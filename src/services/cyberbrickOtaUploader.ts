@@ -90,6 +90,8 @@ interface HealthResponse {
 	protocolVersion?: number;
 	supportedProtocolVersions?: number[];
 	appPath?: string;
+	/** SHA-256 of the app file now on the board (agent 1.6.0+, spec 079). */
+	appSha256?: string;
 	ipAddress?: string;
 	status?: string;
 }
@@ -410,7 +412,7 @@ export class CyberBrickOtaUploader {
 				causeMessage: (error instanceof Error && error.cause instanceof Error) ? error.cause.message : undefined,
 			});
 			if (userError.code === 'upload-timeout') {
-				const recovered = await this.tryRecoverFromUploadTimeout(run, device, token, startedAt, operationId, onProgress, finalAgentVersion);
+				const recovered = await this.tryRecoverFromUploadTimeout(run, device, token, startedAt, operationId, onProgress, finalAgentVersion, run.sha256);
 				if (recovered) { return recovered; }
 			}
 			return this.failRun(run, userError.code, userError.message, device, userError);
@@ -864,16 +866,25 @@ export class CyberBrickOtaUploader {
 		startedAt: string,
 		operationId: string,
 		onProgress?: (run: OtaUploadRun) => void,
-		agentVersion?: string
+		agentVersion?: string,
+		contentSha256?: string
 	): Promise<OtaUploadRun | null> {
 		// The device may have written the file and called machine.reset() before the TCP
-		// response was flushed. Wait for it to reboot, then verify it is back online.
+		// response was flushed. Wait for it to reboot, then confirm the file it now holds is
+		// the one we sent; being online alone does not prove the upload landed (spec 079).
 		const waitingRun = this.createRun(operationId, startedAt, 'verifying', 95, 'Waiting for CyberBrick to restart...', device);
 		onProgress?.(waitingRun);
 		await this.delay(5000);
 		try {
 			const health = await this.withTimeout(this.fetchHealth(device, token), this.healthTimeoutMs, 'timeout');
-			if (health.deviceId === device.deviceId) {
+			const landed = !!contentSha256 && health.appSha256?.toLowerCase() === contentSha256.toLowerCase();
+			if (health.deviceId === device.deviceId && !landed) {
+				log('CyberBrick OTA upload timed out and the board does not hold the new program', 'warn', {
+					deviceId: device.deviceId,
+					reportsAppHash: Boolean(health.appSha256),
+				});
+			}
+			if (health.deviceId === device.deviceId && landed) {
 				const finishedAt = this.nowIso();
 				await this.settingsService.updateDeviceMetadata(device.deviceId, {
 					lastSeenAt: finishedAt,

@@ -134,6 +134,8 @@ export function withCyberBrickRcMainOtaBootstrap(code: string): string {
  */
 function buildCyberBrickOtaAgentRuntimeSource(config: CyberBrickOtaAgentConfig): string {
 	return `import ubinascii as a,uhashlib as h,ujson as j
+try:import uos as o
+except:import os as o
 try:import usocket as s
 except:import socket as s
 try:import cyberbrick_ota_config as c
@@ -179,8 +181,8 @@ def C():
 				time.sleep(.25)
 	except:return ''
 	return ''
-def F(c,l,n,p):
-	q=h.sha256();m=0;f=open(p,'wb')
+def F(c,l,n,p,e):
+	q=h.sha256();m=0;t=p+'.part';f=open(t,'wb')
 	try:
 		if l:
 			x=l[:n]
@@ -189,8 +191,27 @@ def F(c,l,n,p):
 			x=c.recv(1024 if n-m>1024 else n-m)
 			if not x:break
 			f.write(x);q.update(x);m+=len(x)
-		return m,a.hexlify(q.digest()).decode()
 	finally:f.close()
+	s=a.hexlify(q.digest()).decode()
+	if m==n and s==e:
+		try:o.rename(t,p)
+		except:o.remove(p);o.rename(t,p)
+	else:
+		try:o.remove(t)
+		except:pass
+	return m,s
+def G(p):
+	q=h.sha256()
+	try:
+		f=open(p,'rb')
+		try:
+			while 1:
+				x=f.read(512)
+				if not x:break
+				q.update(x)
+		finally:f.close()
+	except:return ''
+	return a.hexlify(q.digest()).decode()
 def H(c):
 	r=b''
 	while b'\\r\\n\\r\\n' not in r:
@@ -203,12 +224,12 @@ def H(c):
 			k,v=i.split(':',1);d[k.lower()]=v.strip()
 	return e,d,l
 def U(c,d,l):
-	e=d.get('x-singular-content-sha256','');o=d.get('x-singular-operation-id','');n,s=F(c,l,int(d.get('content-length',0)),R)
+	e=d.get('x-singular-content-sha256','');o=d.get('x-singular-operation-id','');n,s=F(c,l,int(d.get('content-length',0)),R,e)
 	if s!=e:return J(400,{'error':'write','contentSha256':s})
 	X[0]=1
 	return J(200,{'operationId':o,'deviceId':D,'remotePath':R,'contentSha256':s})
 def M(c,d,l):
-	e=d.get('x-singular-content-sha256','');n,s=F(c,l,int(d.get('content-length',0)),'cyberbrick_ota_agent.py')
+	e=d.get('x-singular-content-sha256','');n,s=F(c,l,int(d.get('content-length',0)),'cyberbrick_ota_agent.py',e)
 	if s!=e:return J(400,{'error':'write','contentSha256':s})
 	X[0]=1
 	return J(200,{'contentSha256':s})
@@ -220,7 +241,7 @@ def S():
 		try:
 			r,d,l=H(c)
 			if not K(d):T(c,J(401,{'error':'auth'}))
-			elif r.startswith('GET /api/v1/health'):T(c,J(200,{'deviceId':D,'agentVersion':A,'protocolVersion':V,'appPath':R}))
+			elif r.startswith('GET /api/v1/health'):T(c,J(200,{'deviceId':D,'agentVersion':A,'protocolVersion':V,'appPath':R,'appSha256':G(R)}))
 			elif r.startswith('POST /api/v1/upload-agent'):T(c,M(c,d,l))
 			elif r.startswith('POST /api/v1/upload'):T(c,U(c,d,l))
 			else:T(c,J(404,{'error':'nf'}))
