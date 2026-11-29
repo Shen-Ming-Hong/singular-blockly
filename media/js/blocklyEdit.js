@@ -301,6 +301,8 @@ const cyberBrickUploadSettingsState = {
 	otaProvisioningState: window.cyberbrickOtaProvisioningState.createInitialState(),
 	activeProgressOperation: null,
 	cleanupProgressStatus: 'idle',
+	progressStartedAt: null,
+	progressTimer: null,
 	cleanupRequestId: null,
 	cleanupStatus: '',
 };
@@ -7049,92 +7051,153 @@ function renderCyberBrickSecretPresenceHint() {
 			'Wi-Fi password will be stored securely only after OTA setup via USB.';
 }
 
+function getCyberBrickProgressMessage(key, fallback) {
+	return window.languageManager?.getMessage(key, fallback) || fallback;
+}
+
+/**
+ * 進度卡的分段進度條：一段代表一個步驟。已完成的填滿、目前這一段持續流動（不知道這一步還要多久，
+ * 參考 Material 的 indeterminate linear progress），之後的留空。清除流程沒有中間步驟，只畫一段。
+ */
+function renderCyberBrickProvisioningSegments(container, states) {
+	if (container.children.length !== states.length) {
+		container.replaceChildren(
+			...states.map(() => {
+				const segment = document.createElement('span');
+				segment.className = 'cyberbrick-provisioning-segment';
+				return segment;
+			})
+		);
+	}
+	states.forEach((state, index) => {
+		container.children[index].dataset.state = state;
+	});
+}
+
+/**
+ * 設定進行中時每秒更新經過時間；動畫被系統的「減少動態效果」關掉時，這個數字仍會前進，讓使用者知道沒有卡住。
+ */
+function updateCyberBrickProvisioningElapsed() {
+	const elapsed = document.getElementById('cyberbrickProvisioningElapsed');
+	const startedAt = cyberBrickUploadSettingsState.progressStartedAt;
+	if (elapsed) {
+		elapsed.textContent = startedAt ? formatProgressElapsed(Date.now() - startedAt) : '';
+	}
+}
+
+function syncCyberBrickProvisioningElapsedTimer(isRunning) {
+	if (isRunning) {
+		if (!cyberBrickUploadSettingsState.progressStartedAt) {
+			cyberBrickUploadSettingsState.progressStartedAt = Date.now();
+		}
+		if (!cyberBrickUploadSettingsState.progressTimer) {
+			cyberBrickUploadSettingsState.progressTimer = setInterval(updateCyberBrickProvisioningElapsed, 1000);
+		}
+	} else {
+		if (cyberBrickUploadSettingsState.progressTimer) {
+			clearInterval(cyberBrickUploadSettingsState.progressTimer);
+		}
+		cyberBrickUploadSettingsState.progressTimer = null;
+		cyberBrickUploadSettingsState.progressStartedAt = null;
+	}
+	updateCyberBrickProvisioningElapsed();
+}
+
 function renderCyberBrickProvisioningProgress() {
+	const provisioningApi = window.cyberbrickOtaProvisioningState;
 	const state = cyberBrickUploadSettingsState.otaProvisioningState;
 	const isCleanup = cyberBrickUploadSettingsState.activeProgressOperation === 'cleanup';
 	const status = isCleanup ? cyberBrickUploadSettingsState.cleanupProgressStatus : state.status;
 	const container = document.getElementById('cyberbrickProvisioningStatus');
 	const progressbar = document.getElementById('cyberbrickProvisioningProgressbar');
-	const fill = document.getElementById('cyberbrickProvisioningProgressFill');
+	const segments = document.getElementById('cyberbrickProvisioningSegments');
 	const icon = document.getElementById('cyberbrickProvisioningIcon');
 	const label = document.getElementById('cyberbrickProvisioningProgressLabel');
-	const stage = document.getElementById('cyberbrickProvisioningStage');
+	const stepCount = document.getElementById('cyberbrickProvisioningStepCount');
+	const stepText = document.getElementById('cyberbrickProvisioningStepText');
 	const keepConnected = document.getElementById('cyberbrickProvisioningKeepConnected');
-	if (!container || !progressbar || !fill || !icon || !label || !stage || !keepConnected) {
+	if (!container || !progressbar || !segments || !icon || !label || !stepCount || !stepText || !keepConnected) {
 		return;
 	}
 	container.classList.toggle('hidden', status === 'idle');
 	container.classList.remove('idle', 'running', 'succeeded', 'failed');
 	container.classList.add(status);
-	const completedCount = state.completedSteps.size;
-	const provisioningPercent =
-		status === 'succeeded' && !isCleanup
-			? 100
-			: (completedCount / window.cyberbrickOtaProvisioningState.COUNTED_STEPS.length) * 100;
-	let progressPercent = provisioningPercent;
-	if (isCleanup) {
-		progressPercent = status === 'running' ? 0 : 100;
-	}
-	progressbar.setAttribute('aria-valuemax', '100');
-	fill.style.width = `${progressPercent}%`;
-	if (isCleanup && status === 'running') {
-		progressbar.removeAttribute('aria-valuenow');
-		progressbar.setAttribute('aria-busy', 'true');
-	} else {
-		progressbar.setAttribute('aria-valuenow', String(Math.round(progressPercent)));
-		progressbar.removeAttribute('aria-busy');
-	}
+	syncCyberBrickProvisioningElapsedTimer(status === 'running');
 
-	let currentStepState = state.failedStep ? state.steps.get(state.failedStep) : null;
-	if (!currentStepState && state.steps.size > 0) {
-		currentStepState = [...state.steps.values()].at(-1);
-	}
-	const stageText = currentStepState
-		? window.languageManager?.getMessage(currentStepState.messageKey, getCyberBrickProvisioningStepMessage(currentStepState)) ||
-			getCyberBrickProvisioningStepMessage(currentStepState)
-		: '';
+	const keepConnectedText = getCyberBrickProgressMessage(
+		'CYBERBRICK_PROVISION_KEEP_CONNECTED',
+		'Please do not press again or unplug the USB cable.'
+	);
+	icon.textContent = status === 'succeeded' ? '✓' : status === 'failed' ? '!' : '';
 
 	if (isCleanup) {
-		stage.textContent = '';
+		// 清除流程沒有中間步驟：執行中是一段持續流動的不定進度，不顯示假的步數
+		renderCyberBrickProvisioningSegments(segments, [status === 'running' ? 'active' : status === 'failed' ? 'failed' : 'done']);
+		label.textContent = cyberBrickUploadSettingsState.cleanupStatus;
+		stepCount.textContent = '';
+		stepText.textContent = '';
+		keepConnected.textContent = status === 'running' ? keepConnectedText : '';
+		progressbar.setAttribute('aria-valuemax', '1');
 		if (status === 'running') {
-			icon.textContent = '⌛';
-			label.textContent = cyberBrickUploadSettingsState.cleanupStatus;
-			keepConnected.textContent =
-				window.languageManager?.getMessage('CYBERBRICK_PROVISION_KEEP_CONNECTED', 'Please do not press again or unplug the USB cable.') ||
-				'Please do not press again or unplug the USB cable.';
-		} else if (status === 'succeeded') {
-			icon.textContent = '✓';
-			label.textContent = cyberBrickUploadSettingsState.cleanupStatus;
-			keepConnected.textContent = '';
-		} else if (status === 'failed') {
-			icon.textContent = '!';
-			label.textContent = cyberBrickUploadSettingsState.cleanupStatus;
-			keepConnected.textContent = '';
+			progressbar.removeAttribute('aria-valuenow');
+			progressbar.setAttribute('aria-busy', 'true');
+		} else {
+			progressbar.setAttribute('aria-valuenow', '1');
+			progressbar.removeAttribute('aria-busy');
 		}
-	} else if (state.status === 'running') {
-		icon.textContent = '⌛';
-		label.textContent = window.languageManager?.getMessage('CYBERBRICK_PROVISION_RUNNING', 'Setting up wireless upload') || 'Setting up wireless upload';
-		stage.textContent = stageText;
-		keepConnected.textContent =
-			window.languageManager?.getMessage('CYBERBRICK_PROVISION_KEEP_CONNECTED', 'Please do not press again or unplug the USB cable.') ||
-			'Please do not press again or unplug the USB cable.';
-	} else if (state.status === 'succeeded') {
-		icon.textContent = '✓';
-		label.textContent = window.languageManager?.getMessage('CYBERBRICK_PROVISION_SUCCEEDED', 'Wireless upload setup completed.') || 'Wireless upload setup completed.';
-		stage.textContent = '';
+		progressbar.setAttribute('aria-valuetext', label.textContent);
+		setCyberBrickProvisioningControlsDisabled(status === 'running');
+		return;
+	}
+
+	const steps = provisioningApi.COUNTED_STEPS;
+	const current = provisioningApi.getCurrentStep(state);
+	renderCyberBrickProvisioningSegments(
+		segments,
+		steps.map(step => {
+			if (state.completedSteps.has(step)) {
+				return 'done';
+			}
+			if (current && current.step === step) {
+				return current.status === 'failed' ? 'failed' : 'active';
+			}
+			return 'pending';
+		})
+	);
+
+	let stepCountText = '';
+	let currentStepText = '';
+	if (current && current.step) {
+		stepCountText = getCyberBrickProgressMessage('CYBERBRICK_PROVISION_STEP_COUNT', 'Step {0} of {1}')
+			.replace('{0}', String(current.index))
+			.replace('{1}', String(current.total));
+		currentStepText = getCyberBrickProvisioningStepText(current.messageKey);
+	}
+
+	if (status === 'running') {
+		label.textContent = getCyberBrickProgressMessage('CYBERBRICK_PROVISION_RUNNING', 'Setting up wireless upload');
+		keepConnected.textContent = keepConnectedText;
+	} else if (status === 'succeeded') {
+		label.textContent = getCyberBrickProgressMessage('CYBERBRICK_PROVISION_SUCCEEDED', 'Wireless upload setup completed.');
+		stepCountText = '';
+		currentStepText = '';
 		keepConnected.textContent = '';
-	} else if (state.status === 'failed') {
-		icon.textContent = '!';
-		label.textContent = window.languageManager?.getMessage('CYBERBRICK_PROVISION_FAILED', 'CyberBrick OTA setup failed.') || 'CyberBrick OTA setup failed.';
-		stage.textContent = stageText;
-		keepConnected.textContent = window.languageManager?.getMessage('CYBERBRICK_PROVISION_RETRY', 'Check this step, then try again.') || 'Check this step, then try again.';
+	} else if (status === 'failed') {
+		label.textContent = getCyberBrickProgressMessage('CYBERBRICK_PROVISION_FAILED', 'CyberBrick OTA setup failed.');
+		keepConnected.textContent = getCyberBrickProgressMessage('CYBERBRICK_PROVISION_RETRY', 'Check this step, then try again.');
 	} else {
-		icon.textContent = '';
 		label.textContent = '';
-		stage.textContent = '';
+		stepCountText = '';
+		currentStepText = '';
 		keepConnected.textContent = '';
 	}
-	progressbar.setAttribute('aria-valuetext', [label.textContent, stage.textContent].filter(Boolean).join(': '));
+	stepCount.textContent = stepCountText;
+	stepText.textContent = currentStepText;
+
+	progressbar.setAttribute('aria-valuemax', String(steps.length));
+	progressbar.setAttribute('aria-valuenow', String(status === 'succeeded' ? steps.length : state.completedSteps.size));
+	progressbar.removeAttribute('aria-busy');
+	progressbar.setAttribute('aria-valuetext', [label.textContent, [stepCountText, currentStepText].filter(Boolean).join(' ')].filter(Boolean).join(': '));
 	setCyberBrickProvisioningControlsDisabled(status === 'running');
 }
 
@@ -7161,54 +7224,27 @@ function setCyberBrickProvisioningControlsDisabled(disabled) {
 	});
 }
 
-function getCyberBrickProvisioningStepMessage(step) {
-	const languageManager = window.languageManager;
-	if (!step || typeof step.step !== 'string') {
-		return languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_UNKNOWN', 'OTA setup step updated.') || 'OTA setup step updated.';
-	}
-	const failedMessages = {
-		'detect-usb': ['CYBERBRICK_PROVISION_STEP_DETECT_USB_FAILED', 'Could not use the CyberBrick USB connection.'],
-		'read-device-id': ['CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FAILED', 'Could not read or create the device identity.'],
-		'install-agent': ['CYBERBRICK_PROVISION_STEP_INSTALL_AGENT_FAILED', 'Could not install the OTA agent.'],
-		'configure-wifi': ['CYBERBRICK_PROVISION_STEP_CONFIGURE_WIFI_FAILED', 'Could not finish the Wi-Fi setup.'],
-		'verify-agent': ['CYBERBRICK_PROVISION_STEP_VERIFY_AGENT_FAILED', 'Could not verify the OTA agent.'],
-		'store-secrets': ['CYBERBRICK_PROVISION_STEP_STORE_SECRETS_FAILED', 'Could not save pairing and security information.'],
-	};
-	const failedMessage = step.status === 'failed' ? failedMessages[step.step] : undefined;
-	if (failedMessage) {
-		return languageManager?.getMessage(failedMessage[0], failedMessage[1]) || failedMessage[1];
-	}
-	if (step.step === 'detect-usb') {
-		return languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_DETECT_USB', 'CyberBrick USB port selected.') || 'CyberBrick USB port selected.';
-	}
-	if (step.step === 'read-device-id') {
-		const isSucceeded = step.success === true || step.status === 'succeeded';
-		if (!isSucceeded) {
-			return languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING', 'Creating device identity.') || 'Creating device identity.';
-		}
-		return step.deviceId
-			? languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATED', 'Device identity created.') || 'Device identity created.'
-			: languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND', 'Device identity found.') || 'Device identity found.';
-	}
-	if (step.step === 'install-agent') {
-		return languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_INSTALL_AGENT', 'OTA agent installed.') || 'OTA agent installed.';
-	}
-	if (step.step === 'configure-wifi') {
-		return step.ipAddress
-			? languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_CONFIGURE_WIFI', 'Wi-Fi configured.') || 'Wi-Fi configured.'
-			: languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_CONFIGURE_WIFI_NO_IP', 'Wi-Fi configuration saved; IP not reported yet.') ||
-				'Wi-Fi configuration saved; IP not reported yet.';
-	}
-	if (step.step === 'store-secrets') {
-		return languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_STORE_SECRETS', 'Secrets stored securely.') || 'Secrets stored securely.';
-	}
-	if (step.step === 'scan-wifi') {
-		return languageManager?.getMessage('CYBERBRICK_WIFI_SCAN_RUNNING', 'Scanning Wi-Fi from CyberBrick...') || 'Scanning Wi-Fi from CyberBrick...';
-	}
-	if (step.step === 'verify-agent') {
-		return languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_VERIFY_AGENT', 'Checking OTA agent.') || 'Checking OTA agent.';
-	}
-	return languageManager?.getMessage('CYBERBRICK_PROVISION_STEP_UNKNOWN', 'OTA setup step updated.') || 'OTA setup step updated.';
+// 進度卡目前這一步的英文備用文字；正式文字來自各語系的 messages.js
+const CYBERBRICK_PROVISION_STEP_FALLBACKS = Object.freeze({
+	CYBERBRICK_PROVISION_STEP_ACTIVE_DETECT_USB: 'Checking the USB connection.',
+	CYBERBRICK_PROVISION_STEP_ACTIVE_READ_DEVICE_ID: 'Reading the device identity.',
+	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Creating device identity.',
+	CYBERBRICK_PROVISION_STEP_ACTIVE_INSTALL_AGENT: 'Installing the OTA agent on CyberBrick.',
+	CYBERBRICK_PROVISION_STEP_ACTIVE_CONFIGURE_WIFI: 'Connecting CyberBrick to Wi-Fi.',
+	CYBERBRICK_PROVISION_STEP_ACTIVE_VERIFY_AGENT: 'Checking that the OTA agent is running.',
+	CYBERBRICK_PROVISION_STEP_ACTIVE_STORE_SECRETS: 'Saving pairing and security information.',
+	CYBERBRICK_PROVISION_STEP_DETECT_USB_FAILED: 'Could not use the CyberBrick USB connection.',
+	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FAILED: 'Could not read or create the device identity.',
+	CYBERBRICK_PROVISION_STEP_INSTALL_AGENT_FAILED: 'Could not install the OTA agent.',
+	CYBERBRICK_PROVISION_STEP_CONFIGURE_WIFI_FAILED: 'Could not finish the Wi-Fi setup.',
+	CYBERBRICK_PROVISION_STEP_VERIFY_AGENT_FAILED: 'Could not verify the OTA agent.',
+	CYBERBRICK_PROVISION_STEP_STORE_SECRETS_FAILED: 'Could not save pairing and security information.',
+	CYBERBRICK_PROVISION_STEP_UNKNOWN: 'OTA setup step updated.',
+});
+
+function getCyberBrickProvisioningStepText(messageKey) {
+	const fallback = CYBERBRICK_PROVISION_STEP_FALLBACKS[messageKey] || CYBERBRICK_PROVISION_STEP_FALLBACKS.CYBERBRICK_PROVISION_STEP_UNKNOWN;
+	return getCyberBrickProgressMessage(messageKey || 'CYBERBRICK_PROVISION_STEP_UNKNOWN', fallback);
 }
 
 function getCyberBrickShortDeviceLabel(deviceId) {

@@ -84,9 +84,9 @@ Provisioning 完成後仍維持 `USB` 模式，必須由使用者明確切換到
 
 > 來源：specs/064-cyberbrick-naming-ota-progress（2026-08）；交付紀錄：[PR #97](https://github.com/Shen-Ming-Hong/singular-blockly/pull/97)
 
-OTA provisioning 與進階「清除 OTA」共用設定 modal 上方的同一張進度卡。Provisioning 依六個實際完成的里程碑呈現 determinate progress；清除流程沒有中間里程碑，因此執行中採 indeterminate sweep，不顯示或虛構百分比。兩個操作都會在送出 Extension Host request 前先顯示 running 狀態並鎖定衝突控制項，結果回來後在同一位置顯示成功或失敗。
+OTA provisioning 與進階「清除 OTA」共用設定 modal 上方的同一張進度卡。Provisioning 以六格分段進度條呈現：已完成的里程碑填滿，正在進行的那一格持續流動（Extension Host 只在步驟結束時回報，WebView 以「第一個未完成的步驟」推得目前步驟，並顯示「第 N 步，共 6 步」與進行式說明）；右上角顯示每秒更新的經過時間。清除流程沒有中間里程碑，執行中整條為一段流動的不定進度，不顯示或虛構百分比（2026-11 重新設計：Ray 回報長步驟期間畫面像卡住）。兩個操作都會在送出 Extension Host request 前先顯示 running 狀態並鎖定衝突控制項，結果回來後在同一位置顯示成功或失敗。
 
-進度卡使用 Singular Blockly 既有亮色／暗色 theme token，forced-colors 改用系統 Highlight；`prefers-reduced-motion` 會停用 sweep、pulse 與寬度 transition，但保留靜態填色與狀態邊框。輔助科技方面，provisioning 提供實際 `aria-valuenow`，清除 running 時省略該值並設定 busy，兩者都提供在地化 `aria-valuetext`。
+進度卡使用 Singular Blockly 既有亮色／暗色 theme token，forced-colors 改用系統 Highlight；`prefers-reduced-motion` 會停止圓環轉動與分段流動，目前這一格改為停在一半的靜態填色，經過時間與步驟文字仍持續更新。輔助科技方面，progressbar 的 `aria-valuenow` 是已完成步數（`aria-valuemax` 為 6），清除 running 時省略該值並設定 busy，兩者都提供在地化 `aria-valuetext`；只有步驟文字是 `role="status"` 的 live region，每秒變動的經過時間設為 `aria-hidden`，不會被反覆朗讀。
 
 #### OTA v1 protocol
 
@@ -101,15 +101,17 @@ OTA v1 使用區域網路 HTTP API：
 	- `X-CyberBrick-Device-Id: <deviceId>`
 	- `X-CyberBrick-Protocol-Version: 2`
 
+上傳時 agent 先寫入 `/app/rc_main.py.part`，收滿 `Content-Length` 且 SHA-256 與 `X-Singular-Content-Sha256` 相符後，才改名覆蓋 `/app/rc_main.py` 並重新開機；不符或連線中斷就刪掉暫存檔，原本的程式保持完整。Agent 1.6.0 起，health 回應包含 `appSha256`（裝置上 `/app/rc_main.py` 的 SHA-256）。上傳兩次都逾時時，擴充功能只有在 health 的 `appSha256` 等於這次送出的雜湊時才回報成功，否則回報逾時（spec 079；TLA+ 模型見 `specs/tla/cyberbrick-ota-upload/`）。
+
 上傳前會檢查主要目標裝置、token、最後 IP、agent health、`deviceId` 是否相符與 protocol version。OTA 失敗時只提供下一步（例如重新掃描、重新 provisioning、手動切回 USB），**不會自動 fallback 到 USB**，避免程式被送到錯誤裝置或造成教室多裝置混淆。
 
 #### OTA Agent 自動升級（061）
 
 > 來源：specs/061-cyberbrick-wifi-monitor-ota-upgrade（2026-05）；交付紀錄：[PR #84](https://github.com/Shen-Ming-Hong/singular-blockly/pull/84)
 
-OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.5.9`，支援無線自動升級的最低版本是 `1.4.0`：
+OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.6.0`，支援無線自動升級的最低版本是 `1.4.0`：
 
-- `1.4.0` 以上但低於目標版本：以 `POST /api/v1/upload-agent` 傳送新 agent，驗證 SHA-256，等待重啟及 health readiness 後再上傳學生程式。
+- `1.4.0` 以上但低於目標版本：以 `POST /api/v1/upload-agent` 傳送新 agent，驗證 SHA-256（1.6.0 起同樣先寫暫存檔再換檔；從更舊版本升級的那一次由舊 agent 直接覆寫），等待重啟及 health readiness 後再上傳學生程式。
 - 等於或高於目標版本：直接上傳，不降級裝置上的較新 agent。
 - 低於 `1.4.0`、版本缺失或格式無效：視為舊版並盡力嘗試同一升級 endpoint；舊 agent 不支援時升級會失敗，但仍繼續既有 OTA 程式上傳。
 - 自動升級失敗：顯示警告並繼續程式上傳；不因維護 agent 版本而阻斷課堂工作。
@@ -277,7 +279,7 @@ async def my_func():
 
 ### OTA 設定進度的一致性
 
-六個 provisioning 里程碑依序為：USB 已選擇、裝置身分已讀取或建立、OTA agent 已安裝、Wi‑Fi 已設定、OTA agent 已驗證、配對與機密已儲存（最後一項須秘密與配對設定都持久化後才完成）；Wi‑Fi 掃描是獨立前置操作，不計入里程碑。學生畫面不顯示分數或百分比，只顯示大型進度條、執行中圖示、目前階段文字與「請勿重複按下或拔除 USB」提示。
+六個 provisioning 里程碑依序為：USB 已選擇、裝置身分已讀取或建立、OTA agent 已安裝、Wi‑Fi 已設定、OTA agent 已驗證、配對與機密已儲存（最後一項須秘密與配對設定都持久化後才完成）；Wi‑Fi 掃描是獨立前置操作，不計入里程碑。學生畫面不顯示百分比；顯示分段進度條、執行中圖示、「第 N 步，共 6 步」與目前步驟的進行式文字、經過時間，以及「請勿重複按下或拔除 USB」提示。
 
 - 同一里程碑的多次狀態只更新文字，進度條只前進一次，不倒退、不超出範圍。
 - 前後端都只允許一個進行中的設定；重複要求回覆專用的「設定進行中」結果，不再次操作裝置。每次請求帶識別碼，畫面忽略舊請求的延遲訊息；所有進度訊息先驗證結構與允許值。
