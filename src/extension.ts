@@ -28,6 +28,7 @@ import { FeedbackEventRecorder } from './services/feedbackDiagnostics';
 import { FeedbackIdentityService } from './services/feedbackIdentity';
 import { createManagedRuntimeFetch } from './services/managedRuntimeProxy';
 import { FeedbackPanel } from './webview/feedbackPanel';
+import { AcademyAiController, resolveAcademyOrigin } from './services/academyAi/academyAiController';
 
 // VSCode API 引用（可在測試中注入）
 let vscodeApi: typeof vscode = vscode;
@@ -211,6 +212,25 @@ export async function activate(context: vscode.ExtensionContext) {
 		);
 
 		setupConfigurationListener(context);
+
+		// 奇點學院 AI 灰字提示：設定預設關閉，關閉時不註冊 provider、不顯示狀態列、不發請求
+		const academyAi = new AcademyAiController({
+			vscodeApi,
+			secrets: context.secrets,
+			localizer: localeService,
+			clientVersion: typeof context.extension?.packageJSON?.version === 'string' ? context.extension.packageJSON.version : '',
+			origin: resolveAcademyOrigin(context.extensionMode),
+			fetchImpl: createManagedRuntimeFetch(() => {
+				const configuration = vscodeApi.workspace.getConfiguration('http');
+				return {
+					proxy: configuration.get<string>('proxy'),
+					proxySupport: configuration.get<string>('proxySupport'),
+					noProxy: configuration.get<string[]>('noProxy', []),
+				};
+			}),
+		});
+		context.subscriptions.push(academyAi);
+		void academyAi.start();
 
 		log('Singular Blockly extension fully activated!', 'info');
 	} catch (error) {

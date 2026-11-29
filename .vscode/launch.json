@@ -19,6 +19,21 @@
 			}
 		},
 		{
+			// Points Singular Academy AI at scripts/academy-ai-mock.mjs (start it first). Only honored outside production.
+			"name": "Run Extension (Academy AI mock)",
+			"type": "extensionHost",
+			"request": "launch",
+			"args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+			"outFiles": ["${workspaceFolder}/dist/**/*.js"],
+			"preLaunchTask": "npm: compile",
+			"trace": true,
+			"internalConsoleOptions": "openOnSessionStart",
+			"env": {
+				"VSCODE_DEBUG_FILTER": "singular-blockly*",
+				"SINGULAR_ACADEMY_ORIGIN": "http://127.0.0.1:8787"
+			}
+		},
+		{
 			"name": "Run Extension (Insiders Compatibility - no WebView debug)",
 			"type": "extensionHost",
 			"request": "launch",

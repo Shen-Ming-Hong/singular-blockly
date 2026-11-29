@@ -44,6 +44,8 @@ Use the clearly labeled **Provide Feedback** button inside the Blockly editor, r
 
 Basic environment diagnostics are on by default and can be disabled. Recent structured events are off by default. The allowlist excludes source code, Blockly workspace content, generated code, file and folder names, paths, machine and device identifiers, serial ports, Wi-Fi and IP information, environment variables, credentials, raw errors, and raw logs. One optional screenshot is locally re-encoded, stripped of original metadata, limited to 1920 pixels and 3 MiB, previewed, and sent only after confirmation.
 
+**Singular Academy AI suggestions** (for Singular Academy students, off by default): after you turn on `singularBlockly.academyAi.enabled` and sign in through the browser, Python files get grey-text suggestions. Only the code just before and after the cursor (up to 6,000 and 2,000 characters) is sent to `academy.singular-ai.org`; file names, paths, and other project files are not. The sign-in token is kept in VS Code SecretStorage and can be revoked from the status bar menu.
+
 Feedback uses an anonymous secret stored in VS Code SecretStorage and a dedicated Cloudflare D1/R2 service; a private GitHub repository is used for maintainer workflow. This user-initiated support transfer is not telemetry or analytics. See the [Privacy Notice](PRIVACY.md), [Support Policy](SUPPORT.md), [Feedback Service Terms](TERMS.md), and [Security Policy](SECURITY.md).
 
 ## Why Singular Blockly?
@@ -160,6 +162,7 @@ Settings are available through VS Code's Settings UI. Defaults below match the e
 | --------------------------------------------------- | -------------------------------------------- | -------------------------------------------- |
 | `singularBlockly.managedRuntime.path`               | `""`                                         | Optional folder for the managed runtime      |
 | `singularBlockly.safetyGuard.suppressWarning`       | `false`                                      | Hide the non-Blockly-project safety warning  |
+| `singularBlockly.academyAi.enabled`                 | `false`                                      | Singular Academy AI suggestions in `.py` files |
 | `singular-blockly.txt.host`                         | `192.168.7.2`                                | TXT Controller host                          |
 | `singular-blockly.txt.username`                     | `ftc`                                        | TXT SSH username                             |
 | `singular-blockly.txt.remotePath`                   | `/tmp/singular_blockly/main.py`              | TXT upload destination                       |

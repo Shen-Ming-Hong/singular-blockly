@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "SSH felhasználónév a TXT vezérlőhöz",
 	"singular-blockly.txt.remotePath.description": "A TXT vezérlőn lévő útvonal, ahová a program feltöltődik",
 	"singular-blockly.txt.runtimePort.description": "A TXT vezérlő futtatókörnyezetének portja",
-	"singular-blockly.cyberbrick.uploadSettings.description": "A párosított CyberBrick OTA eszközök listája és a feltöltési beállítások. Az érzékeny adatokat, például a Wi-Fi jelszavakat és OTA tokeneket, külön a VS Code SecretStorage tárolja."
+	"singular-blockly.cyberbrick.uploadSettings.description": "A párosított CyberBrick OTA eszközök listája és a feltöltési beállítások. Az érzékeny adatokat, például a Wi-Fi jelszavakat és OTA tokeneket, külön a VS Code SecretStorage tárolja.",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Bekapcsolja a Singular Academy AI szürke szöveges javaslatait Python-fájlokban (`.py`). Alapértelmezés szerint ki van kapcsolva. Bekapcsolás után a böngészőben jelentkezel be a Singular Academy-fiókoddal, és a javaslathoz csak a kurzor előtti és utáni kód (legfeljebb 6000 és 2000 karakter) kerül a Singular Academyhez. Lásd: [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
+	"command.academyAi.signIn.title": "Bejelentkezés a Singular Academy AI-ba",
+	"command.academyAi.signOut.title": "Kijelentkezés a Singular Academy AI-ból",
+	"command.academyAi.showMenu.title": "Singular Academy AI beállításai"
 }
