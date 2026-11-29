@@ -47,6 +47,15 @@
 		'verify-agent': 'CYBERBRICK_PROVISION_STEP_VERIFY_AGENT',
 		'store-secrets': 'CYBERBRICK_PROVISION_STEP_STORE_SECRETS',
 	});
+	// 主機只在步驟「完成」時回報；畫面要顯示「正在做」的那一步，所以另外準備進行式文字
+	const ACTIVE_STEP_MESSAGE_KEYS = Object.freeze({
+		'detect-usb': 'CYBERBRICK_PROVISION_STEP_ACTIVE_DETECT_USB',
+		'read-device-id': 'CYBERBRICK_PROVISION_STEP_ACTIVE_READ_DEVICE_ID',
+		'install-agent': 'CYBERBRICK_PROVISION_STEP_ACTIVE_INSTALL_AGENT',
+		'configure-wifi': 'CYBERBRICK_PROVISION_STEP_ACTIVE_CONFIGURE_WIFI',
+		'verify-agent': 'CYBERBRICK_PROVISION_STEP_ACTIVE_VERIFY_AGENT',
+		'store-secrets': 'CYBERBRICK_PROVISION_STEP_ACTIVE_STORE_SECRETS',
+	});
 	const FAILED_STEP_MESSAGE_KEYS = Object.freeze({
 		'detect-usb': 'CYBERBRICK_PROVISION_STEP_DETECT_USB_FAILED',
 		'read-device-id': 'CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FAILED',
@@ -339,8 +348,36 @@
 		return state;
 	}
 
+	/**
+	 * 目前要給使用者看的那一步：執行中是第一個還沒完成的步驟，失敗時是失敗的步驟。
+	 * 回傳 1 起算的位置與總步數，讓畫面顯示「第 N 步，共 M 步」。
+	 */
+	function getCurrentStep(state) {
+		if (!state || state.status === 'idle') {
+			return null;
+		}
+		const total = COUNTED_STEPS.length;
+		if (state.status === 'succeeded') {
+			return Object.freeze({ step: null, index: total, total, status: 'succeeded', messageKey: null });
+		}
+		const step = state.failedStep || COUNTED_STEPS.find(item => !state.completedSteps.has(item)) || COUNTED_STEPS[total - 1];
+		const entry = state.steps.get(step);
+		let status = 'running';
+		let messageKey = ACTIVE_STEP_MESSAGE_KEYS[step];
+		if (state.status === 'failed' || entry?.status === 'failed') {
+			status = 'failed';
+			messageKey = entry?.messageKey || getFailedStepMessageKey(step);
+		} else if (entry?.status === 'running') {
+			// 例如「正在建立裝置識別碼」：主機已經說明這一步正在做什麼
+			messageKey = entry.messageKey;
+		}
+		return Object.freeze({ step, index: COUNTED_STEPS.indexOf(step) + 1, total, status, messageKey });
+	}
+
 	return Object.freeze({
 		COUNTED_STEPS,
+		ACTIVE_STEP_MESSAGE_KEYS,
+		getCurrentStep,
 		createInitialState,
 		parseProgressMessage,
 		parseResultMessage,

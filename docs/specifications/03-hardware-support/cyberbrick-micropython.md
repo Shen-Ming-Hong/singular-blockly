@@ -84,9 +84,9 @@ Provisioning 完成後仍維持 `USB` 模式，必須由使用者明確切換到
 
 > 來源：specs/064-cyberbrick-naming-ota-progress（2026-08）；交付紀錄：[PR #97](https://github.com/Shen-Ming-Hong/singular-blockly/pull/97)
 
-OTA provisioning 與進階「清除 OTA」共用設定 modal 上方的同一張進度卡。Provisioning 依六個實際完成的里程碑呈現 determinate progress；清除流程沒有中間里程碑，因此執行中採 indeterminate sweep，不顯示或虛構百分比。兩個操作都會在送出 Extension Host request 前先顯示 running 狀態並鎖定衝突控制項，結果回來後在同一位置顯示成功或失敗。
+OTA provisioning 與進階「清除 OTA」共用設定 modal 上方的同一張進度卡。Provisioning 以六格分段進度條呈現：已完成的里程碑填滿，正在進行的那一格持續流動（Extension Host 只在步驟結束時回報，WebView 以「第一個未完成的步驟」推得目前步驟，並顯示「第 N 步，共 6 步」與進行式說明）；右上角顯示每秒更新的經過時間。清除流程沒有中間里程碑，執行中整條為一段流動的不定進度，不顯示或虛構百分比（2026-11 重新設計：Ray 回報長步驟期間畫面像卡住）。兩個操作都會在送出 Extension Host request 前先顯示 running 狀態並鎖定衝突控制項，結果回來後在同一位置顯示成功或失敗。
 
-進度卡使用 Singular Blockly 既有亮色／暗色 theme token，forced-colors 改用系統 Highlight；`prefers-reduced-motion` 會停用 sweep、pulse 與寬度 transition，但保留靜態填色與狀態邊框。輔助科技方面，provisioning 提供實際 `aria-valuenow`，清除 running 時省略該值並設定 busy，兩者都提供在地化 `aria-valuetext`。
+進度卡使用 Singular Blockly 既有亮色／暗色 theme token，forced-colors 改用系統 Highlight；`prefers-reduced-motion` 會停止圓環轉動與分段流動，目前這一格改為停在一半的靜態填色，經過時間與步驟文字仍持續更新。輔助科技方面，progressbar 的 `aria-valuenow` 是已完成步數（`aria-valuemax` 為 6），清除 running 時省略該值並設定 busy，兩者都提供在地化 `aria-valuetext`；只有步驟文字是 `role="status"` 的 live region，每秒變動的經過時間設為 `aria-hidden`，不會被反覆朗讀。
 
 #### OTA v1 protocol
 
@@ -277,7 +277,7 @@ async def my_func():
 
 ### OTA 設定進度的一致性
 
-六個 provisioning 里程碑依序為：USB 已選擇、裝置身分已讀取或建立、OTA agent 已安裝、Wi‑Fi 已設定、OTA agent 已驗證、配對與機密已儲存（最後一項須秘密與配對設定都持久化後才完成）；Wi‑Fi 掃描是獨立前置操作，不計入里程碑。學生畫面不顯示分數或百分比，只顯示大型進度條、執行中圖示、目前階段文字與「請勿重複按下或拔除 USB」提示。
+六個 provisioning 里程碑依序為：USB 已選擇、裝置身分已讀取或建立、OTA agent 已安裝、Wi‑Fi 已設定、OTA agent 已驗證、配對與機密已儲存（最後一項須秘密與配對設定都持久化後才完成）；Wi‑Fi 掃描是獨立前置操作，不計入里程碑。學生畫面不顯示百分比；顯示分段進度條、執行中圖示、「第 N 步，共 6 步」與目前步驟的進行式文字、經過時間，以及「請勿重複按下或拔除 USB」提示。
 
 - 同一里程碑的多次狀態只更新文字，進度條只前進一次，不倒退、不超出範圍。
 - 前後端都只允許一個進行中的設定；重複要求回覆專用的「設定進行中」結果，不再次操作裝置。每次請求帶識別碼，畫面忽略舊請求的延遲訊息；所有進度訊息先驗證結構與允許值。

@@ -7,6 +7,11 @@
 //     --out /tmp/sb-visual [--board uno|esp32|cyberbrick] [--theme light|dark] [--repo <path>] [--size 900x700]
 //     [--main-json <file>] [--click "<selector>,<selector>"] [--skip-default] [--keep-tour]
 //     [--command "Singular Blockly: Provide Feedback" --ready "#feedbackForm"]
+//     [--frame-steps <file.json>] [--reduced-motion]
+//
+// --frame-steps 在點擊之後，於 webview frame 內依序執行 [{ "name": "running", "eval": "JS 運算式", "wait": 600 }]，
+// 每一步截圖為 NN-step-<name>.png，用來把元件推到特定狀態（例如進度卡的各個步驟）；
+// --reduced-motion 模擬作業系統的「減少動態效果」（prefers-reduced-motion: reduce）。
 //
 // --main-json 直接放入準備好的 blockly/main.json（不靠拖曳備資料）；--click 依序點擊指定元素，
 // 每一步截圖並自動檢查；--skip-default 略過工具箱、拖曳與右鍵選單；--command／--ready 開其他面板。
@@ -217,6 +222,9 @@ const shot = async (page, name) => {
 
 try {
   const window = await app.firstWindow();
+  if (args["reduced-motion"] !== undefined) {
+    await window.emulateMedia({ reducedMotion: "reduce" });
+  }
   if (sizeMatch) {
     const [width, height] = [Number(sizeMatch[1]), Number(sizeMatch[2])];
     await app.evaluate(
@@ -306,6 +314,15 @@ try {
     await element.click();
     await window.waitForTimeout(800);
     await shot(window, `${String(5 + index).padStart(2, "0")}-click-${index + 1}`);
+  }
+
+  if (args["frame-steps"]) {
+    const steps = JSON.parse(fs.readFileSync(args["frame-steps"], "utf8"));
+    for (const [index, step] of steps.entries()) {
+      await blocklyFrame.evaluate(step.eval);
+      await window.waitForTimeout(step.wait ?? 600);
+      await shot(window, `${String(20 + index).padStart(2, "0")}-step-${step.name}`);
+    }
   }
 
   results.checks.blocklyVersion = await blocklyFrame.evaluate(
