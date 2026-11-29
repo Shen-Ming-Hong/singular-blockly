@@ -344,7 +344,10 @@ suite('MicropythonUploader CyberBrick helper commands', () => {
 		assert.strictEqual(source.includes('/boot.py'), false, 'OTA agent must not modify CyberBrick boot files');
 		assert.ok(source.includes('def H(c):'), 'OTA agent should stream-read HTTP headers before binary upload');
 		assert.ok(source.includes('def U(c,d,l):'), 'OTA agent should use streaming binary upload');
-		assert.ok(source.includes('def F(c,l,n,p):'), 'OTA agent should share a streaming file writer for OTA uploads');
+		assert.ok(source.includes('def F(c,l,n,p,e):'), 'OTA agent should share a streaming file writer for OTA uploads');
+		assert.ok(source.includes("t=p+'.part';f=open(t,'wb')"), 'OTA agent must stream into a temporary file, never straight into the live file (spec 079)');
+		assert.ok(source.includes('if m==n and s==e:'), 'OTA agent must replace the live file only after the whole body arrived with the expected hash (spec 079)');
+		assert.ok(source.includes("'appSha256':G(R)"), 'OTA health must report the hash of the app file on the board (spec 079)');
 		assert.strictEqual(source.includes('data += chunk'), false, 'OTA agent upgrade route must not buffer the whole agent in memory');
 		assert.ok(source.includes("content-length"), 'OTA agent should honor Content-Length for streaming upload');
 		assert.ok(

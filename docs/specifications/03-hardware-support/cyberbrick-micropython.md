@@ -101,6 +101,8 @@ OTA v1 使用區域網路 HTTP API：
 	- `X-CyberBrick-Device-Id: <deviceId>`
 	- `X-CyberBrick-Protocol-Version: 2`
 
+上傳時 agent 先寫入 `/app/rc_main.py.part`，收滿 `Content-Length` 且 SHA-256 與 `X-Singular-Content-Sha256` 相符後，才改名覆蓋 `/app/rc_main.py` 並重新開機；不符或連線中斷就刪掉暫存檔，原本的程式保持完整。Agent 1.6.0 起，health 回應包含 `appSha256`（裝置上 `/app/rc_main.py` 的 SHA-256）。上傳兩次都逾時時，擴充功能只有在 health 的 `appSha256` 等於這次送出的雜湊時才回報成功，否則回報逾時（spec 079；TLA+ 模型見 `specs/tla/cyberbrick-ota-upload/`）。
+
 上傳前會檢查主要目標裝置、token、最後 IP、agent health、`deviceId` 是否相符與 protocol version；最後 IP 連不到時依下方「換網路後找回板子」重新尋找。OTA 失敗時只提供下一步（例如重新掃描、重新 provisioning、手動切回 USB），**不會自動 fallback 到 USB**，避免程式被送到錯誤裝置或造成教室多裝置混淆。
 
 #### 換網路後找回板子（081）
@@ -116,9 +118,9 @@ OTA v1 使用區域網路 HTTP API：
 
 > 來源：specs/061-cyberbrick-wifi-monitor-ota-upgrade（2026-05）；交付紀錄：[PR #84](https://github.com/Shen-Ming-Hong/singular-blockly/pull/84)
 
-OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.5.9`，支援無線自動升級的最低版本是 `1.4.0`：
+OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.6.0`，支援無線自動升級的最低版本是 `1.4.0`：
 
-- `1.4.0` 以上但低於目標版本：以 `POST /api/v1/upload-agent` 傳送新 agent，驗證 SHA-256，等待重啟及 health readiness 後再上傳學生程式。
+- `1.4.0` 以上但低於目標版本：以 `POST /api/v1/upload-agent` 傳送新 agent，驗證 SHA-256（1.6.0 起同樣先寫暫存檔再換檔；從更舊版本升級的那一次由舊 agent 直接覆寫），等待重啟及 health readiness 後再上傳學生程式。
 - 等於或高於目標版本：直接上傳，不降級裝置上的較新 agent。
 - 低於 `1.4.0`、版本缺失或格式無效：視為舊版並盡力嘗試同一升級 endpoint；舊 agent 不支援時升級會失敗，但仍繼續既有 OTA 程式上傳。
 - 自動升級失敗：顯示警告並繼續程式上傳；不因維護 agent 版本而阻斷課堂工作。

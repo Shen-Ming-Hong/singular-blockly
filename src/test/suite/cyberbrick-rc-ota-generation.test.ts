@@ -37,7 +37,7 @@ suite('CyberBrick RC MicroPython OTA coexistence contract', () => {
 		);
 	});
 
-	test('OTA bootstrap waits for Wi-Fi stability and disables reconnect when AP is unavailable', () => {
+	test('OTA bootstrap waits for Wi-Fi but leaves STA reconnecting when the AP is slow (spec 079)', () => {
 		const bootstrap = buildCyberBrickRcMainOtaBootstrap();
 
 		assert.ok(
@@ -45,16 +45,19 @@ suite('CyberBrick RC MicroPython OTA coexistence contract', () => {
 			'Bootstrap must poll every 100ms (5-second wait window) rather than only the original 10ms loop'
 		);
 		assert.ok(
-			bootstrap.includes('reconnects=0'),
-			'Bootstrap must disable Wi-Fi auto-reconnect when AP is not available, to stop channel scanning'
-		);
-		assert.ok(
-			bootstrap.includes('.disconnect()'),
-			'Bootstrap must call disconnect() to stop any in-progress Wi-Fi connection attempt when AP is unavailable'
-		);
-		assert.ok(
 			bootstrap.includes('isconnected()'),
-			'Bootstrap must check isconnected() to detect whether AP was reached before proceeding'
+			'Bootstrap must check isconnected() so RC initialization sees whether the AP was reached'
+		);
+		assert.strictEqual(
+			bootstrap.includes('reconnects=0'),
+			false,
+			'Bootstrap must not disable reconnects: a router that answers after 5 s would keep CyberBrick off Wi-Fi for the whole boot'
+		);
+		assert.strictEqual(
+			bootstrap.includes('.disconnect()'),
+			false,
+			'Bootstrap must not disconnect STA; RC initialization makes its own disconnect/channel decision'
 		);
 	});
+
 });

@@ -58,4 +58,18 @@ describe('Blockly field editor context menu contract', () => {
 			'focus should return to the kept field input when the menu closes'
 		);
 	});
+
+	it('runs Cmd/Ctrl+C, X and V inside text inputs instead of relying on the VS Code round trip', () => {
+		const command = sliceFunction('getTextInputClipboardCommand');
+		assert.match(editorSource, /const TEXT_INPUT_CLIPBOARD_COMMANDS = \{ 67: 'copy', 86: 'paste', 88: 'cut' \};/);
+		assert.ok(command.includes('isTextEditableElement(event.target)'), 'only text inputs are handled; blocks keep Blockly copy and paste');
+		assert.ok(command.includes('isBlocklyTextInputCompositionEvent(event)'), 'IME composition must not be interrupted');
+		const start = editorSource.indexOf("window.addEventListener(\n\t'keydown'");
+		assert.ok(start >= 0, 'a window-level keydown listener should exist');
+		const listener = editorSource.slice(start, editorSource.indexOf('\n);', start) + 3);
+		assert.ok(listener.includes('getTextInputClipboardCommand(event)'));
+		assert.ok(listener.includes('event.stopPropagation();'), 'VS Code must not run the same command again (double paste)');
+		assert.ok(listener.includes('document.execCommand(command);'));
+		assert.ok(/\},\s*true\s*\);$/.test(listener), 'must run in the capture phase, before the VS Code webview keydown handler');
+	});
 });
