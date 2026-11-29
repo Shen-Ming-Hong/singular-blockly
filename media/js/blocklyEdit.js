@@ -249,6 +249,39 @@ window.addEventListener('focus', () => {
 	}
 });
 
+/**
+ * 文字輸入框裡的 Cmd/Ctrl + C、X、V 直接在 WebView 內執行。
+ * VS Code 的 WebView 預設會擋下這三個快捷鍵，轉給 VS Code 的「複製／剪下／貼上」指令，再回頭對 WebView 執行；
+ * Ray 在 macOS 回報（2026-11-29）積木本身可以 Cmd+C／Cmd+V，但積木欄位裡的文字複製、貼上都沒反應，
+ * 這條轉送路徑在 Mac 上沒有作用在輸入框。在捕獲階段自己執行，並攔下事件不再交給 VS Code，避免重複貼上。
+ * 只處理文字輸入框，積木本身的複製貼上仍交給 Blockly；輸入法選字中不攔。
+ */
+const TEXT_INPUT_CLIPBOARD_COMMANDS = { 67: 'copy', 86: 'paste', 88: 'cut' };
+
+function getTextInputClipboardCommand(event) {
+	if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+		return null;
+	}
+	if (isBlocklyTextInputCompositionEvent(event) || !isTextEditableElement(event.target)) {
+		return null;
+	}
+	return TEXT_INPUT_CLIPBOARD_COMMANDS[event.keyCode] || null;
+}
+
+window.addEventListener(
+	'keydown',
+	event => {
+		const command = getTextInputClipboardCommand(event);
+		if (!command) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		document.execCommand(command);
+	},
+	true
+);
+
 window.isBlocklyTextInputCompositionActive = () => isBlocklyTextInputComposing;
 
 const cyberBrickUploadSettingsState = {
