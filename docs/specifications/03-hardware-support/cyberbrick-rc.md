@@ -23,7 +23,7 @@ RC master／slave 生成碼（`media/blockly/generators/micropython/rc.js` 的 `
 | 沒有 OTA config | `False` | 同上 |
 | 讀取 `network` 或 Wi-Fi 狀態發生任何例外 | `False` | 同上（安全降級，不阻擋 RC 主流程） |
 
-OTA bootstrap（`src/services/cyberbrickOtaAgentSource.ts` 寫入 `/app/rc_main.py` 的區塊）在原有短暫等待 agent 狀態 `Y[0] > 1` 之後，再以每 100 ms 檢查一次、最多約 5 秒等待 STA 連線；已連線或 agent 已完成連線流程就提早結束。等待後仍未連線時，停止 STA 背景連線與掃描（`disconnect()` 並設 `reconnects=0`），讓 RC 可用積木 channel 初始化。OTA agent body 與目標版本不因此修改。
+OTA bootstrap（`src/services/cyberbrickOtaAgentSource.ts` 寫入 `/app/rc_main.py` 的區塊）在原有短暫等待 agent 狀態 `Y[0] > 1` 之後，再以每 100 ms 檢查一次、最多約 5 秒等待 STA 連線；已連線或 agent 已完成連線流程就提早結束。等待後仍未連線時，啟動段不關 Wi-Fi、也不停用重連，路由器晚一點配 IP 時 OTA 仍可上線；要不要 `disconnect()`、設 `reconnects=0` 並改用積木 channel，由 RC 初始化的 `_rc_should_keep_wifi_for_ota()` 決定（079 起；先前版本會在啟動段直接斷線，導致開機超過 5 秒才連上 Wi-Fi 的板子整次開機都無法 OTA）。
 
 | 兩台裝置狀態 | 結果 |
 | --- | --- |

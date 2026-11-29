@@ -1,7 +1,7 @@
-# 現況（CyberBrick Wi-Fi 上傳）；修正後改成 holds
-invariant NoTornFile violated
-invariant SuccessMeansNewProgram violated
-invariant SuccessNeverOnTornFile violated
-invariant FailureKeepsBoardBootable violated
+# spec 079 修正後（板子端先寫暫存檔再換檔 + 逾時後核對檔案雜湊）
+invariant NoTornFile holds
+invariant SuccessMeansNewProgram holds
+invariant SuccessNeverOnTornFile holds
+invariant FailureKeepsBoardBootable holds
 property UploadEnds holds
-property EventuallyConsistent violated
+property EventuallyConsistent holds

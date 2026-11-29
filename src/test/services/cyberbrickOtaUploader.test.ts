@@ -285,4 +285,80 @@ suite('CyberBrickOtaUploader', () => {
 		assert.strictEqual(fetchStub.getCall(2).args[0], 'http://192.168.1.50:8266/api/v1/reset', 'should call reset to trigger recovery');
 		assert.strictEqual(fetchStub.getCall(4).args[0], 'http://192.168.1.50:8266/api/v1/upload');
 	});
+
+	suite('upload that times out twice (spec 079)', () => {
+		async function runWithHealthHash(appSha256: (sentSha256: string) => string | undefined) {
+			const device = await seedReadyDevice();
+			let sentSha256 = '';
+			fetchStub.callsFake(async (url: string, init: any) => {
+				if (url.endsWith('/upload')) {
+					sentSha256 = init.headers['X-Singular-Content-Sha256'];
+					return new Promise(() => undefined);
+				}
+				if (url.endsWith('/reset')) {
+					return jsonResponse(200, { restarting: true });
+				}
+				const hash = sentSha256 ? appSha256(sentSha256) : undefined;
+				return jsonResponse(200, {
+					deviceId: device.deviceId,
+					agentVersion: CYBERBRICK_OTA_AGENT_TARGET_VERSION,
+					protocolVersion: 2,
+					supportedProtocolVersions: [2],
+					appPath: CYBERBRICK_OTA_REMOTE_PATH,
+					status: 'ready',
+					...(hash ? { appSha256: hash } : {}),
+				});
+			});
+			const uploader = new CyberBrickOtaUploader(settingsService, {
+				fetch: fetchStub as unknown as CyberBrickFetch,
+				operationIdFactory: () => 'op-double-timeout',
+				uploadTimeoutMs: 10,
+			});
+			(uploader as any).delay = async () => undefined;
+			return uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+		}
+
+		test('does not report success when the board answers health but still holds the old program', async () => {
+			const result = await runWithHealthHash(() => 'a'.repeat(64));
+			assert.notStrictEqual(result.status, 'succeeded', 'being online is not proof the new program landed (TLA+ SuccessMeansNewProgram)');
+		});
+
+		test('does not report success when the agent cannot report the program hash', async () => {
+			const result = await runWithHealthHash(() => undefined);
+			assert.notStrictEqual(result.status, 'succeeded');
+		});
+
+		test('reports success when health shows the new program landed after all', async () => {
+			const result = await runWithHealthHash(sent => sent);
+			assert.strictEqual(result.status, 'succeeded');
+		});
+	});
+	suite('CyberBrick that is not on Wi-Fi at all (spec 079)', () => {
+		for (const code of ['EHOSTDOWN', 'EHOSTUNREACH', 'ENETUNREACH']) {
+			test(`reports offline instead of a generic failure on ${code}`, async () => {
+				await seedReadyDevice();
+				fetchStub.callsFake(async () => {
+					throw new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ${code}`), { code }) });
+				});
+				const uploader = new CyberBrickOtaUploader(settingsService, {
+					fetch: fetchStub as unknown as CyberBrickFetch,
+					operationIdFactory: () => 'op-host-down',
+					uploadTimeoutMs: 10,
+				});
+				(uploader as any).delay = async () => undefined;
+				// Recovery loops poll until a Date.now() deadline; advance a fake clock instead of
+				// spinning for real seconds, which starved the extension host on macOS CI.
+				let fakeNow = Date.now();
+				const nowStub = sinon.stub(Date, 'now').callsFake(() => (fakeNow += 250));
+				let result;
+				try {
+					result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+				} finally {
+					nowStub.restore();
+				}
+				assert.strictEqual(result.status, 'failed');
+				assert.strictEqual(result.errorCode, 'offline');
+			});
+		}
+	});
 });

@@ -1,6 +1,7 @@
 ------------------------- MODULE CyberBrickOtaUpload -------------------------
 (***************************************************************************)
-(* CyberBrick Wi-Fi (OTA) upload of /app/rc_main.py as it works today.     *)
+(* CyberBrick Wi-Fi (OTA) upload of /app/rc_main.py, with the spec 079    *)
+(* fix behind AtomicWrite and VerifyOnRecover.                             *)
 (*                                                                         *)
 (* Source of truth:                                                        *)
 (*   src/services/cyberbrickOtaUploader.ts                                 *)
@@ -23,8 +24,10 @@
 EXTENDS Naturals
 
 CONSTANTS
-    MaxFaults,      \* Wi-Fi drops / resets that cut a request body
-    MaxPowerCycles  \* times the student switches the board off and on
+    MaxFaults,       \* Wi-Fi drops / resets that cut a request body
+    MaxPowerCycles,  \* times the student switches the board off and on
+    AtomicWrite,     \* spec 079: write rc_main.py.part, rename only when the hash matches
+    VerifyOnRecover  \* spec 079: after a timeout, success only if health reports the new hash
 
 Attempts == {1, 2}
 
@@ -136,7 +139,8 @@ A2Timeout ==
 Recover ==
     /\ cpc = "recover"
     /\ cpc' = "done"
-    /\ ui' = IF AgentUp /\ active = 0 THEN "success" ELSE "failed"
+    /\ ui' = IF AgentUp /\ active = 0 /\ (~VerifyOnRecover \/ flash = "new")
+               THEN "success" ELSE "failed"
     /\ UNCHANGED <<flash, running, body, srv, resp, active, pendingReset, faults, powerCycles>>
 
 Client == Start \/ A1Ok \/ A1Bad \/ A1Retry \/ ReopenWithReset \/ ReopenNoReset
@@ -168,7 +172,7 @@ Finish(i) ==
          THEN /\ flash' = "new"
               /\ pendingReset' = TRUE
               /\ resp' = [resp EXCEPT ![i] = IF resp[i] = "none" THEN "ok" ELSE resp[i]]
-         ELSE /\ flash' = "torn"
+         ELSE /\ flash' = IF AtomicWrite THEN flash ELSE "torn"
               /\ UNCHANGED pendingReset
               /\ resp' = [resp EXCEPT ![i] = IF resp[i] = "none" THEN "conn" ELSE resp[i]]
     /\ UNCHANGED <<running, cpc, ui, body, faults, powerCycles>>
