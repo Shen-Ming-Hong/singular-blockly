@@ -36,6 +36,8 @@ const PREFLIGHT_RESPONSE_WINDOW_MIN_RETRY_INTERVAL_MS = 50;
 const PREFLIGHT_RESPONSE_WINDOW_MAX_RETRY_INTERVAL_MS = 100;
 const PREFLIGHT_RESPONSE_WINDOW_MAX_REQUEST_TIMEOUT_MS = 400;
 const DIRECT_UPLOAD_WINDOW_TIMEOUT_MS = 2000;
+/** Network errors meaning the CyberBrick is not on the local network at all (not merely busy). */
+const HOST_UNREACHABLE_ERROR_CODES = new Set(['EHOSTDOWN', 'EHOSTUNREACH', 'ENETUNREACH']);
 
 /**
  * Parses a semver string into a [major, minor, patch] tuple.
@@ -186,7 +188,7 @@ export class CyberBrickOtaUploader {
 					startedAt,
 					'connecting',
 					12,
-					'CyberBrick OTA agent is busy; briefly checking for a response window...',
+					'CyberBrick did not answer; checking again before uploading...',
 					readiness.device,
 				);
 				onProgress?.(run);
@@ -401,14 +403,17 @@ export class CyberBrickOtaUploader {
 				userFacingSummary: status === 'succeeded' ? 'CyberBrick OTA upload complete.' : 'Program was written, but CyberBrick could not restart automatically.',
 			};
 		} catch (error) {
-			const userError = classifyCyberBrickUploadError(error, 'ota-upload-failed');
+			const causeCode = this.getErrorCode(error);
+			const userError = causeCode && HOST_UNREACHABLE_ERROR_CODES.has(causeCode)
+				? createCyberBrickUploadError('offline', undefined, { details: causeCode })
+				: classifyCyberBrickUploadError(error, 'ota-upload-failed');
 			// Log the full error chain so network-level causes (ECONNREFUSED, ETIMEDOUT, etc.)
 			// are visible in the "Singular Blockly" output channel for remote debugging.
 			log('CyberBrick OTA upload threw an exception', 'debug', {
 				classifiedCode: userError.code,
 				rawErrorMessage: error instanceof Error ? error.message : String(error),
 				rawErrorName: error instanceof Error ? error.name : undefined,
-				causeCode: this.getErrorCode(error),
+				causeCode,
 				causeMessage: (error instanceof Error && error.cause instanceof Error) ? error.cause.message : undefined,
 			});
 			if (userError.code === 'upload-timeout') {

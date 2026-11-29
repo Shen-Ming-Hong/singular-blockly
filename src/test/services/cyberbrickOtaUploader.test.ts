@@ -333,4 +333,23 @@ suite('CyberBrickOtaUploader', () => {
 			assert.strictEqual(result.status, 'succeeded');
 		});
 	});
+	suite('CyberBrick that is not on Wi-Fi at all (spec 079)', () => {
+		for (const code of ['EHOSTDOWN', 'EHOSTUNREACH', 'ENETUNREACH']) {
+			test(`reports offline instead of a generic failure on ${code}`, async () => {
+				await seedReadyDevice();
+				fetchStub.callsFake(async () => {
+					throw new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ${code}`), { code }) });
+				});
+				const uploader = new CyberBrickOtaUploader(settingsService, {
+					fetch: fetchStub as unknown as CyberBrickFetch,
+					operationIdFactory: () => 'op-host-down',
+					uploadTimeoutMs: 10,
+				});
+				(uploader as any).delay = async () => undefined;
+				const result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+				assert.strictEqual(result.status, 'failed');
+				assert.strictEqual(result.errorCode, 'offline');
+			});
+		}
+	});
 });

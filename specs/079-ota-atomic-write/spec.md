@@ -36,6 +36,12 @@
 
 **獨立測試方式**：以注入的 fetch 模擬兩次逾時，health 回報舊雜湊、沒有雜湊、新雜湊三種情況。
 
+### 使用者故事 3－Wi-Fi 晚一點連上也能上傳，連不到時講清楚（優先級：P1）
+
+Ray 實機測試時發現（2026-11-29）：板子開機後超過 5 秒才連上 Wi-Fi 時，`rc_main.py` 的 OTA 啟動段會把 Wi-Fi 關掉並停止重連，這次開機就一直連不上；畫面只顯示「CyberBrick OTA upload failed.」。修正後啟動段只等待、不關 Wi-Fi，路由器晚一點配 IP 也能上傳；電腦找不到這台裝置（`EHOSTDOWN`、`EHOSTUNREACH`、`ENETUNREACH`）時回報「離線」，並提示檢查電源與 Wi-Fi。
+
+**獨立測試方式**：契約測試確認啟動段不含 `disconnect()` 與 `reconnects=0`；以注入的 fetch 丟出三種錯誤，確認回報 `offline`。
+
 ### 邊界情境
 
 - 收滿資料但雜湊不符：刪掉暫存檔，回 400，舊程式不變。
@@ -49,13 +55,15 @@
 - **FR-002**：health 回應新增 `appSha256`。
 - **FR-003**：逾時後的回復判斷，只有 `appSha256` 等於這次送出的雜湊時才回報成功。
 - **FR-004**：代理程式目標版本升到 1.6.0；原始碼維持在 4500 bytes 以內。
+- **FR-006**：`rc_main.py` 的 OTA 啟動段等待 Wi-Fi 結束後，不呼叫 `disconnect()`、不設定 `reconnects=0`；RC 初始化照舊自己決定是否斷線與換 channel。
+- **FR-007**：上傳時網路錯誤為 `EHOSTDOWN`、`EHOSTUNREACH`、`ENETUNREACH` 時，錯誤代碼為 `offline`。
 - **FR-005**：`specs/tla/cyberbrick-ota-upload` 更新為修正後的行為，六條性質改為 `holds`。
 
 ## 成功標準 *(必填)*
 
 - **SC-001**：TLC 窮舉修正後的模型，六條性質都沒有反例；任一修正拿掉都會出現反例。
 - **SC-002**：每條反例都有自動測試，在舊寫法下會失敗。
-- **SC-003**：Ray 以實體 CyberBrick 完成：自動升級到 1.6.0、正常 Wi-Fi 上傳、上傳中關掉 Wi-Fi 後重開機仍跑舊程式。
+- **SC-003**：Ray 以實體 CyberBrick 完成：自動升級到 1.6.0、正常 Wi-Fi 上傳、上傳中關掉 Wi-Fi 後重開機仍跑舊程式；拔掉 USB 後只靠電池也能用 Wi-Fi 上傳。
 
 ## Assumptions
 

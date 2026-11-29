@@ -32,6 +32,15 @@ function indentPythonBlock(code: string): string {
 		.join('\n');
 }
 
+/**
+ * Starts the OTA agent from `/app/rc_main.py` and waits up to about 5 seconds for STA Wi-Fi
+ * so RC initialization can see whether the AP is reachable.
+ *
+ * The bootstrap must not disconnect STA or disable reconnects when the wait ends: a router that
+ * assigns an address a little later would otherwise keep the CyberBrick off Wi-Fi for the whole
+ * boot, and every OTA upload fails until the next reset. RC initialization makes its own
+ * disconnect/channel decision (see `_rc_should_keep_wifi_for_ota()` in the RC generator).
+ */
 export function buildCyberBrickRcMainOtaBootstrap(): string {
 	return [
 		CYBERBRICK_OTA_RC_MAIN_BOOTSTRAP_START,
@@ -61,9 +70,6 @@ export function buildCyberBrickRcMainOtaBootstrap(): string {
 		'            if getattr(_singular_blockly_ota_agent, "Y", [0])[0] > 1:',
 		'                break',
 		'            _singular_blockly_ota_yield(100)',
-		'        if not _singular_blockly_ota_wlan.isconnected():',
-		'            _singular_blockly_ota_wlan.disconnect()',
-		'            _singular_blockly_ota_wlan.config(reconnects=0)',
 		'    except Exception:',
 		'        pass',
 		'except Exception:',

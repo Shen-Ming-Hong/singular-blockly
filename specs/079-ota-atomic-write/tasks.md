@@ -16,6 +16,11 @@
 - [x] T004 [US2] 先寫兩次逾時的三種 health 測試，確認舊程式會誤報成功
 - [x] T005 [US2] `tryRecoverFromUploadTimeout` 比對 `appSha256`（FR-003）
 
+## Phase 3b：開機 Wi-Fi 與離線訊息（US3）
+
+- [x] T009 [US3] 先改 `cyberbrick-rc-ota-generation.test.ts` 與新增離線測試，確認舊程式失敗
+- [x] T010 [US3] 啟動段移除 `disconnect()`／`reconnects=0`；上傳錯誤分類 `offline`（FR-006、FR-007）
+
 ## Phase 4：收尾
 
 - [x] T006 更新 `docs/specifications/03-hardware-support/cyberbrick-micropython.md` 與 `specs/tla/cyberbrick-ota-upload/README.md`
