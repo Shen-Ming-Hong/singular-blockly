@@ -73,3 +73,11 @@
 ## 回退方式
 
 單一 squash commit；回退即還原。沒有持久化格式變更，舊版擴充讀得懂所有寫入的資料。
+
+## 第二步（2026-11-29 Ray 要求一起做）
+
+- **agent `C()`**（`cyberbrickOtaAgentSource.ts`）：先 `network.hostname('cyberbrick-' + 裝置 ID 英數字小寫末 8 碼)`；未連線時把 `(SSID, WIFI_PASSWORD)` 與設定檔的 `NETS` 合併去重，`w.scan()` 後只留範圍內的（都不在範圍內或掃描失敗就全部），依序 `connect`、每組等 10 秒、失敗就 `disconnect` 換下一組。目標版本 1.7.0，長憑證下原始碼約 4.0 KB（上限 4.5 KB）。
+- **設定腳本**（`micropythonUploader.configureCyberBrickOtaAgent`）：寫設定檔前用 `exec` 讀舊設定，合併成 `NETS`（新的第一、依 SSID 去重、最多 5 組），連線前同樣設定主機名稱。合併邏輯抽成 `buildCyberBrickRememberedNetworksScript()` 讓 CPython 測試直接執行。
+- **擴充端**（`CyberBrickOtaLanDiscovery.find`）：先 `dns.lookup('<名稱>.local', { family: 4 })`，1.5 秒逾時；結果是私有 IPv4 才做兩階段確認；找不到再掃 /24。結果多一個 `via: 'mdns' | 'scan'` 供日誌。
+- **TLA+**：模型只涵蓋寫檔、重試與重開機；Wi-Fi 連線順序與主機名稱不在模型內，重跑確認性質不變。
+- **相容性**：舊設定檔沒有 `NETS` 時行為與 1.6.0 相同；韌體沒有 `network.hostname` 時 `try` 略過，擴充退回掃描。

@@ -19,6 +19,7 @@ import {
 	buildCyberBrickRcMainOtaBootstrap,
 	CYBERBRICK_OTA_RC_MAIN_BOOTSTRAP_END,
 	CYBERBRICK_OTA_RC_MAIN_BOOTSTRAP_START,
+	cyberBrickMdnsHostname,
 	withCyberBrickRcMainOtaBootstrap,
 } from './cyberbrickOtaAgentSource';
 
@@ -119,6 +120,33 @@ const CYBERBRICK_USB = {
  * 裝置上的目標路徑
  */
 const DEVICE_PATH = '/app/rc_main.py';
+
+/** 板子最多記住幾組 Wi-Fi（spec 081 第二步）。 */
+export const CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS = 5;
+
+/**
+ * 設定 Wi-Fi 時保留之前設定過的網路（spec 081 第二步）：新的放第一個，依 SSID 去重，最多 5 組。
+ * 需要已存在的 `config` 字典（含 `ssid`、`wifiPassword`）；執行後 `_nets` 是要寫入 `NETS` 的清單。
+ */
+export function buildCyberBrickRememberedNetworksScript(configPath: string): string[] {
+	return [
+		'_old = {}',
+		'try:',
+		`    with open(${JSON.stringify(configPath)}) as _f:`,
+		'        exec(_f.read(), _old)',
+		'except Exception:',
+		'    _old = {}',
+		"_nets = [(config['ssid'], config.get('wifiPassword') or '')]",
+		"for _n in [(_old.get('SSID') or '', _old.get('WIFI_PASSWORD') or '')] + list(_old.get('NETS') or []):",
+		'    try:',
+		'        if _n[0] and all(_n[0] != _x[0] for _x in _nets):',
+		'            _nets.append((str(_n[0]), str(_n[1])))',
+		'    except Exception:',
+		'        pass',
+		`_nets = _nets[:${CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS}]`,
+		'del _old',
+	];
+}
 
 /**
  * USB 上傳既有的 OTA 設定檢查（spec 081）：同一次 USB 指令順便印出裝置 ID 與目前 Wi-Fi IP。
@@ -726,10 +754,12 @@ print('OK')
 			'import gc',
 			'import os',
 			`config = json.loads(${JSON.stringify(configJson)})`,
+			...buildCyberBrickRememberedNetworksScript('/cyberbrick_ota_config.py'),
 			"with open('/cyberbrick_ota_config.py', 'w') as f:",
 			"    f.write('DEVICE_ID = ' + repr(config['deviceId']) + '\\n')",
 			"    f.write('SSID = ' + repr(config['ssid']) + '\\n')",
 			"    f.write('WIFI_PASSWORD = ' + repr(config.get('wifiPassword') or '') + '\\n')",
+			"    f.write('NETS = ' + repr(_nets) + '\\n')",
 			"    f.write('OTA_TOKEN = ' + repr(config['otaToken']) + '\\n')",
 			"    f.write('PAIRING_SECRET = ' + repr(config['pairingSecret']) + '\\n')",
 			"    f.write('OTA_PORT = ' + repr(config['otaPort']) + '\\n')",
@@ -781,6 +811,10 @@ print('OK')
 			'    rc_main_error = str(exc)',
 			'try:',
 			'    import network, time',
+			'    try:',
+			`        network.hostname(${JSON.stringify(cyberBrickMdnsHostname(config.deviceId))})`,
+			'    except Exception:',
+			'        pass',
 			'    wlan = network.WLAN(network.STA_IF)',
 			'    wlan.active(True)',
 			'    if _ssid:',

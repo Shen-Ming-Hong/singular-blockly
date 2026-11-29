@@ -26,5 +26,13 @@
 
 - [x] T012 更新 `docs/specifications/03-hardware-support/cyberbrick-micropython.md` 的 OTA 位址說明。
 - [x] T013 `npm run compile`、`npm run lint`、型別檢查、相關測試全過；記錄於 PR。
-- [ ] T014 #308 合併後同步 master，依 `tla-models.md` 確認 TLA+ 模型是否需要更新。
+- [x] T014 #308 合併後同步 master，依 `tla-models.md` 確認 TLA+ 模型是否需要更新。
 - [ ] T015 Ray 實機測試（SC-004），通過後開 PR。
+
+## Phase 5：第二步（mDNS 名稱、記住多組 Wi-Fi）
+
+- [x] T016 [US4] `src/test/services/cyberbrickOtaAgentWifi.test.ts` 與 `src/test/fixtures/cyberbrickOtaAgentWifiHarness.py`：用 CPython 跑 agent `C()`（範圍內優先、最近設定優先、掃描失敗依序、舊設定相容、主機名稱），以及 Wi-Fi 設定的網路合併腳本。
+- [x] T017 [US4] `cyberbrickOtaAgentSource.ts` `C()` 支援 `NETS` 與掃描；`micropythonUploader.ts` 設定腳本保留舊網路（`buildCyberBrickRememberedNetworksScript`）；agent 目標版本 1.7.0。
+- [x] T018 [US5] `cyberbrickMdnsHostname()`；agent 與設定腳本連線前設定主機名稱；`CyberBrickOtaLanDiscovery` 先查 `.local` 再掃描，附測試。
+- [x] T019 文件：`docs/specifications/03-hardware-support/cyberbrick-micropython.md` 補第二步與 agent 版本。
+- [ ] T020 Ray 實機測試（SC-006、SC-007），通過後開 PR。

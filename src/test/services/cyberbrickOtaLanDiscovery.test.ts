@@ -8,6 +8,7 @@ import {
 	isPrivateIpv4,
 	listCyberBrickScanTargets,
 } from '../../services/cyberbrickOtaLanDiscovery';
+import { cyberBrickMdnsHostname } from '../../services/cyberbrickOtaAgentSource';
 import { CYBERBRICK_OTA_PROTOCOL_VERSION, CYBERBRICK_OTA_REMOTE_PATH } from '../../types/cyberbrickUpload';
 import { CYBERBRICK_TEST_DEVICE_ID, CYBERBRICK_TEST_TOKEN, createCyberBrickDevice } from '../fixtures/cyberbrickUploadFixtures';
 
@@ -43,6 +44,8 @@ const AGENT_HEALTH = {
 	protocolVersion: CYBERBRICK_OTA_PROTOCOL_VERSION,
 	appPath: CYBERBRICK_OTA_REMOTE_PATH,
 };
+
+const noMdns = async () => undefined;
 
 function hostOf(url: string): string {
 	return new URL(url).hostname;
@@ -132,12 +135,13 @@ suite('CyberBrickOtaLanDiscovery', () => {
 				}
 				return headers.Authorization === `Bearer ${CYBERBRICK_TEST_TOKEN}` ? response(200, AGENT_HEALTH) : response(401, { error: 'auth' });
 			};
-			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces });
+			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces, resolveHostname: noMdns });
 
 			const result = await discovery.find(device, CYBERBRICK_TEST_TOKEN);
 
 			assert.deepStrictEqual(result.status, 'found');
 			assert.strictEqual(result.status === 'found' && result.ipAddress, '192.168.0.174');
+			assert.strictEqual(result.status === 'found' && result.via, 'scan');
 			const authenticated = calls.filter(call => call.headers.Authorization);
 			assert.deepStrictEqual(authenticated.map(call => call.host), ['192.168.0.174'], 'only the agent-looking host gets the token');
 			assert.strictEqual(calls.length, 254, 'one unauthenticated probe for each of the 253 hosts plus one confirmation');
@@ -155,7 +159,7 @@ suite('CyberBrickOtaLanDiscovery', () => {
 				if (host === '192.168.0.4') { return response(404, { error: 'auth' }); }
 				return refused();
 			};
-			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces });
+			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces, resolveHostname: noMdns });
 
 			const result = await discovery.find(device, CYBERBRICK_TEST_TOKEN);
 
@@ -177,7 +181,7 @@ suite('CyberBrickOtaLanDiscovery', () => {
 				}
 				return response(401, { error: 'auth' });
 			};
-			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces });
+			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces, resolveHostname: noMdns });
 
 			const result = await discovery.find(device, CYBERBRICK_TEST_TOKEN);
 
@@ -189,7 +193,7 @@ suite('CyberBrickOtaLanDiscovery', () => {
 			const fetch: CyberBrickLanFetch = (_url, init) => new Promise((_resolve, reject) => {
 				init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
 			});
-			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces, probeTimeoutMs: 30, overallTimeoutMs: 120 });
+			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces, resolveHostname: noMdns, probeTimeoutMs: 30, overallTimeoutMs: 120 });
 			const startedAt = Date.now();
 
 			const result = await discovery.find(device, CYBERBRICK_TEST_TOKEN);
@@ -198,9 +202,73 @@ suite('CyberBrickOtaLanDiscovery', () => {
 			assert.ok(Date.now() - startedAt < 1000, 'discovery must respect its overall timeout');
 		});
 
+		test('finds the board by its mDNS name first, even outside this /24, without scanning', async () => {
+			const hosts: string[] = [];
+			const resolved: string[] = [];
+			const fetch: CyberBrickLanFetch = async (url, init) => {
+				const host = hostOf(url);
+				hosts.push(host);
+				if (host !== '10.9.8.7') {
+					return refused();
+				}
+				return init?.headers?.Authorization ? response(200, AGENT_HEALTH) : response(401, { error: 'auth' });
+			};
+			const discovery = new CyberBrickOtaLanDiscovery({
+				fetch,
+				networkInterfaces: ifaces,
+				resolveHostname: async name => { resolved.push(name); return '10.9.8.7'; },
+			});
+
+			const result = await discovery.find(device, CYBERBRICK_TEST_TOKEN);
+
+			assert.deepStrictEqual(resolved, [`${cyberBrickMdnsHostname(CYBERBRICK_TEST_DEVICE_ID)}.local`]);
+			assert.strictEqual(result.status === 'found' && result.via, 'mdns');
+			assert.strictEqual(result.status === 'found' && result.ipAddress, '10.9.8.7');
+			assert.deepStrictEqual(hosts, ['10.9.8.7', '10.9.8.7'], 'one unauthenticated probe and one confirmation, no scan');
+		});
+
+		test('never sends the token to a public address an mDNS name resolves to, and falls back to the scan', async () => {
+			const authenticatedHosts: string[] = [];
+			const fetch: CyberBrickLanFetch = async (url, init) => {
+				const host = hostOf(url);
+				if (init?.headers?.Authorization) {
+					authenticatedHosts.push(host);
+				}
+				if (host === '192.168.0.174') {
+					return init?.headers?.Authorization ? response(200, AGENT_HEALTH) : response(401, { error: 'auth' });
+				}
+				return host === '203.0.113.9' ? response(401, { error: 'auth' }) : refused();
+			};
+			const discovery = new CyberBrickOtaLanDiscovery({ fetch, networkInterfaces: ifaces, resolveHostname: async () => '203.0.113.9' });
+
+			const result = await discovery.find(device, CYBERBRICK_TEST_TOKEN);
+
+			assert.strictEqual(result.status === 'found' && result.via, 'scan');
+			assert.deepStrictEqual(authenticatedHosts, ['192.168.0.174']);
+		});
+
+		test('does not wait forever for a slow mDNS lookup', async () => {
+			const discovery = new CyberBrickOtaLanDiscovery({
+				fetch: async () => refused(),
+				networkInterfaces: interfaces({}),
+				resolveHostname: () => new Promise(() => undefined),
+				mdnsTimeoutMs: 30,
+			});
+			const startedAt = Date.now();
+
+			assert.deepStrictEqual(await discovery.find(device, CYBERBRICK_TEST_TOKEN), { status: 'not-found', reason: 'no-local-network' });
+			assert.ok(Date.now() - startedAt < 1000);
+		});
+
+		test('derives the same mDNS name the board uses', () => {
+			assert.strictEqual(cyberBrickMdnsHostname('cyberbrick-001122334455'), 'cyberbrick-22334455');
+			assert.strictEqual(cyberBrickMdnsHostname('CyberBrick-Ab_Cd-EF12'), 'cyberbrick-abcdef12');
+		});
+
 		test('reports no local network without probing', async () => {
 			let called = false;
 			const discovery = new CyberBrickOtaLanDiscovery({
+				resolveHostname: noMdns,
 				fetch: async () => { called = true; return response(401, { error: 'auth' }); },
 				networkInterfaces: interfaces({}),
 			});

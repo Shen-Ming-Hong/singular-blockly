@@ -4,9 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import * as dns from 'dns';
 import * as net from 'net';
 import * as os from 'os';
 import { log } from './logging';
+import { cyberBrickMdnsHostname } from './cyberbrickOtaAgentSource';
 import { CYBERBRICK_OTA_PROTOCOL_VERSION } from '../types/cyberbrickUpload';
 import type { PairedCyberBrickDevice } from '../types/cyberbrickUpload';
 
@@ -38,6 +40,9 @@ export interface CyberBrickOtaLanDiscoveryOptions {
 	concurrency?: number;
 	maxAuthenticatedProbes?: number;
 	overallTimeoutMs?: number;
+	/** 解析 `<主機名稱>.local`（spec 081 第二步）；預設用系統解析器（macOS、Windows 10 以上內建 mDNS）。 */
+	resolveHostname?: (hostname: string) => Promise<string | undefined>;
+	mdnsTimeoutMs?: number;
 }
 
 export interface CyberBrickLanHealth {
@@ -50,7 +55,7 @@ export interface CyberBrickLanHealth {
 }
 
 export type CyberBrickLanDiscoveryResult =
-	| { status: 'found'; ipAddress: string; health: CyberBrickLanHealth }
+	| { status: 'found'; ipAddress: string; health: CyberBrickLanHealth; via: 'mdns' | 'scan' }
 	| { status: 'not-found'; reason: 'no-local-network' | 'no-candidates' | 'no-match' | 'timed-out' };
 
 export interface CyberBrickOtaAddressFinder {
@@ -68,6 +73,13 @@ const DEFAULT_PROBE_TIMEOUT_MS = 700;
 const DEFAULT_CONCURRENCY = 64;
 const DEFAULT_MAX_AUTHENTICATED_PROBES = 3;
 const DEFAULT_OVERALL_TIMEOUT_MS = 6000;
+const DEFAULT_MDNS_TIMEOUT_MS = 1500;
+
+function resolveWithSystemResolver(hostname: string): Promise<string | undefined> {
+	return new Promise(resolve => {
+		dns.lookup(hostname, { family: 4 }, (error, address) => resolve(error ? undefined : address));
+	});
+}
 const SCAN_BLOCK_MASK = 0xffffff00; // /24
 
 export function ipv4ToInt(ip: string): number | undefined {
@@ -158,6 +170,8 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 	private readonly concurrency: number;
 	private readonly maxAuthenticatedProbes: number;
 	private readonly overallTimeoutMs: number;
+	private readonly resolveHostname: (hostname: string) => Promise<string | undefined>;
+	private readonly mdnsTimeoutMs: number;
 
 	constructor(options: CyberBrickOtaLanDiscoveryOptions = {}) {
 		this.fetchImpl = options.fetch ?? (globalThis.fetch.bind(globalThis) as unknown as CyberBrickLanFetch);
@@ -166,6 +180,8 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 		this.concurrency = Math.max(1, options.concurrency ?? DEFAULT_CONCURRENCY);
 		this.maxAuthenticatedProbes = Math.max(1, options.maxAuthenticatedProbes ?? DEFAULT_MAX_AUTHENTICATED_PROBES);
 		this.overallTimeoutMs = options.overallTimeoutMs ?? DEFAULT_OVERALL_TIMEOUT_MS;
+		this.resolveHostname = options.resolveHostname ?? resolveWithSystemResolver;
+		this.mdnsTimeoutMs = options.mdnsTimeoutMs ?? DEFAULT_MDNS_TIMEOUT_MS;
 	}
 
 	isOnLocalSubnet(ipAddress: string): boolean {
@@ -175,6 +191,11 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 	async find(device: PairedCyberBrickDevice, token: string): Promise<CyberBrickLanDiscoveryResult> {
 		const startedAt = Date.now();
 		const port = device.otaPort || 8266;
+		// 先問板子的 mDNS 名稱：不受 /24 限制，也不用掃描；名稱對到的位址一樣要通過兩階段確認
+		const mdnsFound = await this.findByMdns(device, token, port);
+		if (mdnsFound) {
+			return mdnsFound;
+		}
 		const targets = listCyberBrickScanTargets(this.networkInterfaces, device.lastKnownIp ? [device.lastKnownIp] : []);
 		if (targets.length === 0) {
 			log('CyberBrick LAN rediscovery skipped: no private IPv4 network', 'info', { deviceId: device.deviceId });
@@ -198,7 +219,7 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 					checked,
 					durationMs: Date.now() - startedAt,
 				});
-				return { status: 'found', ipAddress, health };
+				return { status: 'found', ipAddress, health, via: 'scan' };
 			}
 		}
 		const reason = candidates.length === 0 ? (timedOut ? 'timed-out' : 'no-candidates') : 'no-match';
@@ -211,6 +232,35 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 			durationMs: Date.now() - startedAt,
 		});
 		return { status: 'not-found', reason };
+	}
+
+	private async findByMdns(device: PairedCyberBrickDevice, token: string, port: number): Promise<CyberBrickLanDiscoveryResult | undefined> {
+		const hostname = `${cyberBrickMdnsHostname(device.deviceId)}.local`;
+		let timer: NodeJS.Timeout | undefined;
+		const ipAddress = await Promise.race([
+			this.resolveHostname(hostname).catch(() => undefined),
+			new Promise<undefined>(resolve => {
+				timer = setTimeout(() => resolve(undefined), this.mdnsTimeoutMs);
+			}),
+		]);
+		if (timer) {
+			clearTimeout(timer);
+		}
+		// 只接受私有 IPv4，避免名稱被解析到公網位址時把 token 送出去
+		if (!ipAddress || !isPrivateIpv4(ipAddress) || ipAddress === device.lastKnownIp) {
+			log('CyberBrick mDNS lookup gave no usable address', 'info', { deviceId: device.deviceId, resolved: Boolean(ipAddress) });
+			return undefined;
+		}
+		const deadline = Date.now() + this.probeTimeoutMs * 2;
+		if (!(await this.looksLikeAgent(ipAddress, port, deadline))) {
+			return undefined;
+		}
+		const health = await this.probeAuthenticated(ipAddress, port, device.deviceId, token, deadline);
+		if (health && health.deviceId === device.deviceId && health.protocolVersion === CYBERBRICK_OTA_PROTOCOL_VERSION) {
+			log('CyberBrick found by mDNS name', 'info', { deviceId: device.deviceId });
+			return { status: 'found', ipAddress, health, via: 'mdns' };
+		}
+		return undefined;
 	}
 
 	/** 第一階段：不帶任何認證標頭；只收回應符合 agent 未授權特徵的位址。 */
