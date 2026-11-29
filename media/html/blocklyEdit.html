@@ -728,22 +728,27 @@
                     </div>
                 </section>
                 <div id="cyberbrickProvisioningStatus"
-                    class="cyberbrick-provisioning-progress-card idle hidden" aria-live="polite" aria-atomic="true">
+                    class="cyberbrick-provisioning-progress-card idle hidden">
                     <div class="cyberbrick-provisioning-progress-heading">
                         <span id="cyberbrickProvisioningIcon" class="cyberbrick-provisioning-icon"
                             aria-hidden="true"></span>
-                        <div>
+                        <div class="cyberbrick-provisioning-progress-text">
                             <strong id="cyberbrickProvisioningProgressLabel"></strong>
                             <div id="cyberbrickProvisioningStage" class="cyberbrick-provisioning-stage"
-                                aria-live="polite"></div>
+                                role="status" aria-live="polite" aria-atomic="true">
+                                <span id="cyberbrickProvisioningStepCount"
+                                    class="cyberbrick-provisioning-step-count"></span>
+                                <span id="cyberbrickProvisioningStepText"></span>
+                            </div>
                         </div>
+                        <span id="cyberbrickProvisioningElapsed" class="cyberbrick-provisioning-elapsed"
+                            aria-hidden="true"></span>
                     </div>
                     <div id="cyberbrickProvisioningProgressbar"
                         class="cyberbrick-provisioning-progress-track" role="progressbar"
-                        aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext=""
+                        aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" aria-valuetext=""
                         aria-labelledby="cyberbrickProvisioningProgressLabel">
-                        <div id="cyberbrickProvisioningProgressFill"
-                            class="cyberbrick-provisioning-progress-fill"></div>
+                        <div id="cyberbrickProvisioningSegments" class="cyberbrick-provisioning-segments"></div>
                     </div>
                     <p id="cyberbrickProvisioningKeepConnected"
                         class="cyberbrick-provisioning-keep-connected"></p>

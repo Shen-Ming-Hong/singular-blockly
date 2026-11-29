@@ -17,6 +17,7 @@ interface ProvisioningApi {
 	reduceState(state: ProvisioningState, event: any): ProvisioningState;
 	parseProgressMessage(message: unknown, activeRequestId: string | null): any | null;
 	parseResultMessage(message: unknown, activeRequestId: string | null): any | null;
+	getCurrentStep(state: ProvisioningState): { step: CountedStep | null; index: number; total: number; status: string; messageKey: string | null } | null;
 }
 
 const FAILED_STEP_MESSAGE_KEYS: Record<CountedStep, string> = {
@@ -63,6 +64,47 @@ describe('CyberBrick OTA provisioning state helper', () => {
 		state = progress(state, 'read-device-id', true, { deviceId: 'brick-1' });
 		assert.strictEqual(state.completedSteps.size, 2);
 		assert.strictEqual(state.steps.get('read-device-id')?.messageKey, 'CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATED');
+	});
+
+	it('shows the step that is running now, not the last one that finished', () => {
+		// The Host only reports a step when it ends, so the long install step used to keep
+		// showing "Device identity created." and looked stuck.
+		let state = start();
+		assert.deepStrictEqual(
+			{ ...api.getCurrentStep(state) },
+			{ step: 'detect-usb', index: 1, total: 6, status: 'running', messageKey: 'CYBERBRICK_PROVISION_STEP_ACTIVE_DETECT_USB' }
+		);
+		state = progress(state, 'detect-usb');
+		state = progress(state, 'read-device-id', false);
+		assert.deepStrictEqual(
+			{ ...api.getCurrentStep(state) },
+			{ step: 'read-device-id', index: 2, total: 6, status: 'running', messageKey: 'CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING' }
+		);
+		state = progress(state, 'read-device-id', true, { deviceId: 'brick-1' });
+		assert.deepStrictEqual(
+			{ ...api.getCurrentStep(state) },
+			{ step: 'install-agent', index: 3, total: 6, status: 'running', messageKey: 'CYBERBRICK_PROVISION_STEP_ACTIVE_INSTALL_AGENT' }
+		);
+		for (const step of api.COUNTED_STEPS.slice(2, 5)) {
+			state = progress(state, step);
+		}
+		assert.strictEqual(api.getCurrentStep(state)?.messageKey, 'CYBERBRICK_PROVISION_STEP_ACTIVE_STORE_SECRETS');
+		assert.strictEqual(api.getCurrentStep(state)?.index, 6);
+
+		const done = api.reduceState(state, { type: 'result', requestId: 'request-1', success: true, status: 'succeeded' });
+		assert.deepStrictEqual({ ...api.getCurrentStep(done) }, { step: null, index: 6, total: 6, status: 'succeeded', messageKey: null });
+		assert.strictEqual(api.getCurrentStep(api.createInitialState()), null);
+	});
+
+	it('points the current step at the failed step with its failure text', () => {
+		let state = start();
+		state = progress(state, 'detect-usb');
+		state = progress(state, 'read-device-id');
+		state = api.reduceState(state, { type: 'result', requestId: 'request-1', success: false, status: 'failed' });
+		assert.deepStrictEqual(
+			{ ...api.getCurrentStep(state) },
+			{ step: 'install-agent', index: 3, total: 6, status: 'failed', messageKey: FAILED_STEP_MESSAGE_KEYS['install-agent'] }
+		);
 	});
 
 	it('never counts scan-wifi or stale progress', () => {
