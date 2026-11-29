@@ -16,40 +16,53 @@ describe('CyberBrick upload settings WebView contract', () => {
 			html,
 			[
 				'id="cyberbrickProvisioningStatus"',
-				'aria-atomic="true"',
 				'id="cyberbrickProvisioningProgressLabel"',
 				'id="cyberbrickProvisioningIcon"',
 				'id="cyberbrickProvisioningProgressbar"',
 				'role="progressbar"',
 				'aria-valuemin="0"',
-				'aria-valuemax="100"',
+				'aria-valuemax="6"',
 				'aria-valuenow="0"',
 				'aria-labelledby="cyberbrickProvisioningProgressLabel"',
-				'id="cyberbrickProvisioningProgressFill"',
+				'id="cyberbrickProvisioningSegments"',
 				'id="cyberbrickProvisioningStage"',
-				'aria-live="polite"',
+				'id="cyberbrickProvisioningStepCount"',
+				'id="cyberbrickProvisioningStepText"',
+				'id="cyberbrickProvisioningElapsed"',
 				'id="cyberbrickProvisioningKeepConnected"',
 			],
 			'CyberBrick child-friendly progress markup'
 		);
+		const card = html.slice(html.indexOf('id="cyberbrickProvisioningStatus"'), html.indexOf('id="cyberbrickProvisioningToggle"'));
+		const cardOpenTag = card.slice(0, card.indexOf('>'));
+		assert(!cardOpenTag.includes('aria-live'), 'the whole card must not be a live region, or the ticking timer is re-read every second');
+		const stage = card.slice(card.indexOf('id="cyberbrickProvisioningStage"'));
+		assert(/^[^>]*role="status"[^>]*aria-live="polite"/.test(stage), 'only the step text announces changes (WCAG 4.1.3)');
+		assert(/id="cyberbrickProvisioningElapsed"[^>]*aria-hidden="true"/.test(card), 'the elapsed timer must not be announced every second');
 		assertContainsAll(
 			css,
 			[
 				'.cyberbrick-provisioning-progress-card',
-				'.cyberbrick-provisioning-progress-track',
-				'min-height: 22px',
-				'.cyberbrick-provisioning-progress-fill',
+				'.cyberbrick-provisioning-segment',
+				".cyberbrick-provisioning-segment[data-state='done']",
+				".cyberbrick-provisioning-segment[data-state='active']::after",
+				".cyberbrick-provisioning-segment[data-state='failed']",
+				'animation: cyberbrick-progress-indeterminate',
+				'animation: cyberbrick-provisioning-spin',
 				'.cyberbrick-provisioning-progress-card.running',
 				'.cyberbrick-provisioning-progress-card.succeeded',
 				'.cyberbrick-provisioning-progress-card.failed',
-				'.cyberbrick-provisioning-icon',
-				'.cyberbrick-provisioning-progress-track::after',
-				'animation: cyberbrick-progress-sweep',
+				'.cyberbrick-provisioning-elapsed',
 				'@media (prefers-reduced-motion: reduce)',
 				'@media (forced-colors: active)',
 				'var(--editor-focus-ring)',
 			],
 			'CyberBrick progress styling'
+		);
+		const reducedMotion = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)', css.indexOf('.cyberbrick-provisioning-progress-card')));
+		assert(
+			/\.cyberbrick-provisioning-segment\[data-state='active'\]::after\s*\{[^}]*animation: none/.test(reducedMotion),
+			'reduced motion must stop the flowing segment but keep it visible'
 		);
 		assert(
 			html.indexOf('id="cyberbrickProvisioningStatus"') < html.indexOf('id="cyberbrickProvisioningToggle"') &&
@@ -57,9 +70,7 @@ describe('CyberBrick upload settings WebView contract', () => {
 			'shared progress should sit outside and before both operation accordions'
 		);
 		assert(!css.includes('var(--button-primary-bg)'), 'progress fill must not rely on an undefined theme token');
-		const visibleProgressMarkup = html.slice(html.indexOf('id="cyberbrickProvisioningStatus"'), html.indexOf('id="cyberbrickProvisionButton"'));
-		assert(!/\d\s*\/\s*6/.test(visibleProgressMarkup), 'student-facing progress must not show n/6');
-		assert(!visibleProgressMarkup.includes('%'), 'student-facing progress must not show a percentage');
+		assert(!card.includes('%'), 'student-facing progress must not show a percentage');
 	});
 
 	it('starts and preserves reducer state while disabling every conflicting provisioning control', () => {
@@ -95,7 +106,10 @@ describe('CyberBrick upload settings WebView contract', () => {
 				'cleanupProgressStatus',
 				"progressbar.removeAttribute('aria-valuenow')",
 				"progressbar.setAttribute('aria-busy', 'true')",
-				"progressbar.setAttribute('aria-valuemax', '100')",
+				"progressbar.setAttribute('aria-valuemax', String(steps.length))",
+				'getCurrentStep(state)',
+				'CYBERBRICK_PROVISION_STEP_COUNT',
+				'syncCyberBrickProvisioningElapsedTimer',
 			],
 			'shared determinate and indeterminate progress behavior'
 		);
@@ -264,7 +278,7 @@ describe('CyberBrick upload settings WebView contract', () => {
 		const provisionProgressBody = extractFunctionBody(script, 'renderCyberBrickProvisioningProgress');
 		assertContainsAll(
 			provisionProgressBody,
-			['currentStepState.messageKey', 'getCyberBrickProvisioningStepMessage(currentStepState)', "state.status === 'running'"],
+			['getCyberBrickProvisioningStepText(current.messageKey)', "status === 'running'"],
 			'OTA setup progress should use reducer-provided localized step keys'
 		);
 		assertDoesNotContainAny(
@@ -273,16 +287,15 @@ describe('CyberBrick upload settings WebView contract', () => {
 			'OTA setup progress should not render backend English messages directly'
 		);
 		assertContainsAll(
-			extractFunctionBody(script, 'getCyberBrickProvisioningStepMessage'),
+			script.slice(script.indexOf('const CYBERBRICK_PROVISION_STEP_FALLBACKS'), script.indexOf('function getCyberBrickProvisioningStepText')),
 			[
-				'CYBERBRICK_PROVISION_STEP_DETECT_USB',
-				'CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND',
+				'CYBERBRICK_PROVISION_STEP_ACTIVE_DETECT_USB',
+				'CYBERBRICK_PROVISION_STEP_ACTIVE_READ_DEVICE_ID',
 				'CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING',
-				'CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATED',
-				'CYBERBRICK_PROVISION_STEP_INSTALL_AGENT',
-				'CYBERBRICK_PROVISION_STEP_CONFIGURE_WIFI',
-				'CYBERBRICK_PROVISION_STEP_CONFIGURE_WIFI_NO_IP',
-				'CYBERBRICK_PROVISION_STEP_STORE_SECRETS',
+				'CYBERBRICK_PROVISION_STEP_ACTIVE_INSTALL_AGENT',
+				'CYBERBRICK_PROVISION_STEP_ACTIVE_CONFIGURE_WIFI',
+				'CYBERBRICK_PROVISION_STEP_ACTIVE_VERIFY_AGENT',
+				'CYBERBRICK_PROVISION_STEP_ACTIVE_STORE_SECRETS',
 				'CYBERBRICK_PROVISION_STEP_DETECT_USB_FAILED',
 				'CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FAILED',
 				'CYBERBRICK_PROVISION_STEP_INSTALL_AGENT_FAILED',
