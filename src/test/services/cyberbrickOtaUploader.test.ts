@@ -346,7 +346,16 @@ suite('CyberBrickOtaUploader', () => {
 					uploadTimeoutMs: 10,
 				});
 				(uploader as any).delay = async () => undefined;
-				const result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+				// Recovery loops poll until a Date.now() deadline; advance a fake clock instead of
+				// spinning for real seconds, which starved the extension host on macOS CI.
+				let fakeNow = Date.now();
+				const nowStub = sinon.stub(Date, 'now').callsFake(() => (fakeNow += 250));
+				let result;
+				try {
+					result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+				} finally {
+					nowStub.restore();
+				}
 				assert.strictEqual(result.status, 'failed');
 				assert.strictEqual(result.errorCode, 'offline');
 			});
