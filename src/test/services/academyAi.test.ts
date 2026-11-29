@@ -62,7 +62,7 @@ class MockAcademy {
 	readonly requests: RecordedRequest[] = [];
 	private server?: http.Server;
 	origin = '';
-	replies: Record<string, MockReply | (() => MockReply)> = {};
+	replies: Record<string, MockReply> = {};
 	operations?: string[];
 
 	async start(): Promise<void> {
@@ -72,8 +72,8 @@ class MockAcademy {
 			req.on('end', () => {
 				this.requests.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body });
 				this.operations?.push(`http:${req.method} ${req.url}`);
-				const entry = this.replies[`${req.method} ${req.url}`];
-				const reply = typeof entry === 'function' ? entry() : entry ?? { status: 404 };
+				const key = `${req.method} ${req.url}`;
+				const reply: MockReply = Object.hasOwn(this.replies, key) ? this.replies[key] : { status: 404 };
 				res.writeHead(reply.status, { 'Content-Type': 'application/json', ...(reply.headers ?? {}) });
 				res.end(reply.body === undefined ? '' : JSON.stringify(reply.body));
 			});
