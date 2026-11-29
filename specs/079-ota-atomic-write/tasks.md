@@ -25,4 +25,4 @@
 
 - [x] T006 更新 `docs/specifications/03-hardware-support/cyberbrick-micropython.md` 與 `specs/tla/cyberbrick-ota-upload/README.md`
 - [x] T007 型別檢查、ESLint、完整單元測試、`npm run compile`
-- [ ] T008 Ray 實機測試（SC-003）
+- [x] T008 Ray 實機測試（SC-003，2026-11-29 通過）
