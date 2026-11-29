@@ -197,6 +197,58 @@ document.addEventListener(
 	true
 );
 
+/**
+ * 在積木欄位的輸入框上按右鍵時，保留欄位編輯器，讓 VS Code 右鍵選單的「剪下／複製／貼上」有對象可以作用。
+ * Blockly 13.5 在欄位輸入框失焦、而且焦點沒有移到其他元素（relatedTarget 為 null）時會直接關閉欄位編輯器；
+ * VS Code 開右鍵選單時正是這樣把焦點從輸入框移走，選單裡的指令要等選單關閉後才對 WebView 執行，
+ * 那時編輯器已經關掉，什麼都沒複製到。一般網頁的輸入框開右鍵選單時也會保留選取，這裡比照處理。
+ * 只放行右鍵後緊接著的那一次失焦；點工作區、按 Tab 或 Esc 仍照 Blockly 原本的方式關閉編輯器。
+ * 選單關閉、焦點回到 WebView 時，把焦點還給同一個輸入框，可以接著打字。
+ */
+const BLOCKLY_FIELD_CONTEXT_MENU_FOCUS_GRACE_MS = 1000;
+let blocklyFieldContextMenuAt = 0;
+let blocklyFieldInputKeptOpen = null;
+
+window.addEventListener(
+	'contextmenu',
+	event => {
+		blocklyFieldContextMenuAt = isBlocklyWidgetTextInput(event.target) ? Date.now() : 0;
+	},
+	true
+);
+
+function shouldKeepBlocklyFieldEditorOnFocusOut(event) {
+	return (
+		isBlocklyWidgetTextInput(event.target) &&
+		event.relatedTarget === null &&
+		blocklyFieldContextMenuAt > 0 &&
+		Date.now() - blocklyFieldContextMenuAt <= BLOCKLY_FIELD_CONTEXT_MENU_FOCUS_GRACE_MS
+	);
+}
+
+window.addEventListener(
+	'focusout',
+	event => {
+		if (!shouldKeepBlocklyFieldEditorOnFocusOut(event)) {
+			return;
+		}
+		blocklyFieldContextMenuAt = 0;
+		blocklyFieldInputKeptOpen = event.target;
+		isBlocklyTextInputComposing = false;
+		// 在捕獲階段攔下，Blockly 掛在 WidgetDiv 上的 focusout 就不會把編輯器關掉。
+		event.stopImmediatePropagation();
+	},
+	true
+);
+
+window.addEventListener('focus', () => {
+	const input = blocklyFieldInputKeptOpen;
+	blocklyFieldInputKeptOpen = null;
+	if (input && input.isConnected && (document.activeElement === document.body || document.activeElement === null)) {
+		input.focus({ preventScroll: true });
+	}
+});
+
 window.isBlocklyTextInputCompositionActive = () => isBlocklyTextInputComposing;
 
 const cyberBrickUploadSettingsState = {

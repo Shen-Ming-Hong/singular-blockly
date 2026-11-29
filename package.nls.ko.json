@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "TXT 컨트롤러 SSH 사용자 이름",
 	"singular-blockly.txt.remotePath.description": "프로그램이 업로드되는 TXT 컨트롤러의 원격 경로",
 	"singular-blockly.txt.runtimePort.description": "TXT 컨트롤러 런타임 포트",
-	"singular-blockly.cyberbrick.uploadSettings.description": "CyberBrick 페어링된 OTA 기기 목록과 업로드 설정이에요. Wi-Fi 비밀번호, OTA 토큰 같은 민감한 값은 VS Code SecretStorage에 따로 저장돼요."
+	"singular-blockly.cyberbrick.uploadSettings.description": "CyberBrick 페어링된 OTA 기기 목록과 업로드 설정이에요. Wi-Fi 비밀번호, OTA 토큰 같은 민감한 값은 VS Code SecretStorage에 따로 저장돼요.",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Python 파일(`.py`)에서 Singular Academy AI 회색 글자 제안을 켭니다. 기본값은 꺼짐입니다. 켜면 브라우저에서 Singular Academy 계정으로 로그인하며, 제안을 받기 위해 커서 앞뒤의 코드(최대 6,000자와 2,000자)만 Singular Academy로 전송됩니다. [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md)를 참고하세요.",
+	"command.academyAi.signIn.title": "Singular Academy AI에 로그인",
+	"command.academyAi.signOut.title": "Singular Academy AI에서 로그아웃",
+	"command.academyAi.showMenu.title": "Singular Academy AI 옵션"
 }

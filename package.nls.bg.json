@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "SSH потребителско име за контролера TXT",
 	"singular-blockly.txt.remotePath.description": "Път на контролера TXT, където се качва програмата",
 	"singular-blockly.txt.runtimePort.description": "Порт на средата за изпълнение на контролера TXT",
-	"singular-blockly.cyberbrick.uploadSettings.description": "Списък на сдвоените OTA устройства CyberBrick и настройки за качване. Чувствителни данни като Wi-Fi пароли и OTA токени се съхраняват отделно във VS Code SecretStorage."
+	"singular-blockly.cyberbrick.uploadSettings.description": "Списък на сдвоените OTA устройства CyberBrick и настройки за качване. Чувствителни данни като Wi-Fi пароли и OTA токени се съхраняват отделно във VS Code SecretStorage.",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Включва сивите предложения на Singular Academy AI за файлове на Python (`.py`). По подразбиране е изключено. Когато е включено, влизате с акаунта си в Singular Academy в браузъра, а към Singular Academy се изпраща само кодът точно преди и след курсора (до 6000 и 2000 знака), за да се получи предложение. Вижте [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
+	"command.academyAi.signIn.title": "Вход в Singular Academy AI",
+	"command.academyAi.signOut.title": "Изход от Singular Academy AI",
+	"command.academyAi.showMenu.title": "Опции на Singular Academy AI"
 }

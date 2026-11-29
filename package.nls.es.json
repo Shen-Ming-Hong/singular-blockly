@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "Usuario SSH del controlador TXT",
 	"singular-blockly.txt.remotePath.description": "Ruta en el controlador TXT donde se sube el programa",
 	"singular-blockly.txt.runtimePort.description": "Puerto del entorno de ejecución del controlador TXT",
-	"singular-blockly.cyberbrick.uploadSettings.description": "Registro de dispositivos OTA emparejados y ajustes de subida de CyberBrick. Los valores sensibles, como contraseñas Wi-Fi y tokens OTA, se guardan por separado en VS Code SecretStorage."
+	"singular-blockly.cyberbrick.uploadSettings.description": "Registro de dispositivos OTA emparejados y ajustes de subida de CyberBrick. Los valores sensibles, como contraseñas Wi-Fi y tokens OTA, se guardan por separado en VS Code SecretStorage.",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Activa las sugerencias en gris de Singular Academy AI para archivos de Python (`.py`). Desactivado de forma predeterminada. Al activarlo, inicias sesión con tu cuenta de Singular Academy en el navegador y solo se envía a Singular Academy el código justo antes y después del cursor (hasta 6.000 y 2.000 caracteres) para obtener una sugerencia. Consulta [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
+	"command.academyAi.signIn.title": "Iniciar sesión en Singular Academy AI",
+	"command.academyAi.signOut.title": "Cerrar sesión de Singular Academy AI",
+	"command.academyAi.showMenu.title": "Opciones de Singular Academy AI"
 }
