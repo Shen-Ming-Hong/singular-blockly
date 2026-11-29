@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "Uživatelské jméno SSH pro řídicí jednotku TXT",
 	"singular-blockly.txt.remotePath.description": "Cesta na řídicí jednotce TXT, kam se program nahraje",
 	"singular-blockly.txt.runtimePort.description": "Port běhového prostředí řídicí jednotky TXT",
-	"singular-blockly.cyberbrick.uploadSettings.description": "Seznam spárovaných zařízení CyberBrick OTA a nastavení nahrávání. Citlivé údaje, jako hesla k Wi-Fi a tokeny OTA, se ukládají zvlášť do VS Code SecretStorage."
+	"singular-blockly.cyberbrick.uploadSettings.description": "Seznam spárovaných zařízení CyberBrick OTA a nastavení nahrávání. Citlivé údaje, jako hesla k Wi-Fi a tokeny OTA, se ukládají zvlášť do VS Code SecretStorage.",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Zapne šedé návrhy Singular Academy AI pro soubory Pythonu (`.py`). Ve výchozím stavu vypnuto. Po zapnutí se přihlásíte účtem Singular Academy v prohlížeči a do Singular Academy se pro návrh odesílá jen kód těsně před kurzorem a za ním (až 6 000 a 2 000 znaků). Viz [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
+	"command.academyAi.signIn.title": "Přihlásit se do Singular Academy AI",
+	"command.academyAi.signOut.title": "Odhlásit se ze Singular Academy AI",
+	"command.academyAi.showMenu.title": "Možnosti Singular Academy AI"
 }

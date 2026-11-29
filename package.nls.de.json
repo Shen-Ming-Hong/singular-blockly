@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "SSH-Benutzername für den TXT Controller",
 	"singular-blockly.txt.remotePath.description": "Pfad auf dem TXT Controller, in den das Programm hochgeladen wird",
 	"singular-blockly.txt.runtimePort.description": "Laufzeit-Port des TXT Controllers",
-	"singular-blockly.cyberbrick.uploadSettings.description": "Liste gekoppelter CyberBrick-OTA-Geräte und Upload-Einstellungen. Vertrauliche Werte wie WLAN-Passwörter und OTA-Tokens werden separat im VS Code SecretStorage gespeichert."
+	"singular-blockly.cyberbrick.uploadSettings.description": "Liste gekoppelter CyberBrick-OTA-Geräte und Upload-Einstellungen. Vertrauliche Werte wie WLAN-Passwörter und OTA-Tokens werden separat im VS Code SecretStorage gespeichert.",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Schaltet graue Singular-Academy-AI-Vorschläge für Python-Dateien (`.py`) ein. Standardmäßig aus. Wenn eingeschaltet, meldest du dich im Browser mit deinem Singular-Academy-Konto an; nur der Code direkt vor und nach dem Cursor (bis zu 6.000 und 2.000 Zeichen) wird für einen Vorschlag an Singular Academy gesendet. Siehe [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
+	"command.academyAi.signIn.title": "Bei Singular Academy AI anmelden",
+	"command.academyAi.signOut.title": "Von Singular Academy AI abmelden",
+	"command.academyAi.showMenu.title": "Singular Academy AI-Optionen"
 }
