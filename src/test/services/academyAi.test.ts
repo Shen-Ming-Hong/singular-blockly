@@ -452,7 +452,16 @@ suite('Academy AI controller', () => {
 			enabled,
 			providers: 0,
 			activeProviders: 0,
-			statusItems: [] as Array<{ text: string; tooltip?: string; command?: string; backgroundColor?: unknown; visible: boolean; disposed: boolean }>,
+			statusItems: [] as Array<{
+				text: string;
+				tooltip?: string;
+				command?: string | vscode.Command;
+				backgroundColor?: unknown;
+				visible: boolean;
+				disposed: boolean;
+			}>,
+			languageId: 'python',
+			editorListeners: [] as Array<() => void>,
 			commands: new Map<string, () => unknown>(),
 			uriHandler: undefined as vscode.UriHandler | undefined,
 			configListeners: [] as Array<(e: vscode.ConfigurationChangeEvent) => void>,
@@ -489,6 +498,7 @@ suite('Academy AI controller', () => {
 				},
 			},
 			languages: {
+				match: (_selector: vscode.DocumentSelector, document: vscode.TextDocument) => (document.languageId === 'python' ? 10 : 0),
 				registerInlineCompletionItemProvider: () => {
 					state.providers += 1;
 					state.activeProviders += 1;
@@ -503,6 +513,13 @@ suite('Academy AI controller', () => {
 				executeCommand: () => Promise.resolve(),
 			},
 			window: {
+				get activeTextEditor() {
+					return { document: { languageId: state.languageId, uri: vscode.Uri.file('/tmp/main.py') } };
+				},
+				onDidChangeActiveTextEditor: (listener: () => void) => {
+					state.editorListeners.push(listener);
+					return disposable();
+				},
 				registerUriHandler: (handler: vscode.UriHandler) => {
 					state.uriHandler = handler;
 					return disposable();
@@ -511,7 +528,7 @@ suite('Academy AI controller', () => {
 					const item = {
 						text: '',
 						tooltip: undefined as string | undefined,
-						command: undefined as string | undefined,
+						command: undefined as string | vscode.Command | undefined,
 						backgroundColor: undefined as unknown,
 						name: '',
 						accessibilityInformation: undefined as unknown,
@@ -519,6 +536,9 @@ suite('Academy AI controller', () => {
 						disposed: false,
 						show() {
 							item.visible = true;
+						},
+						hide() {
+							item.visible = false;
 						},
 						dispose() {
 							item.disposed = true;
@@ -596,13 +616,18 @@ suite('Academy AI controller', () => {
 		assert.strictEqual(controller.getStatus(), 'signed-out');
 		assert.strictEqual(fake.state.activeProviders, 0);
 		assert.strictEqual(fake.state.statusItems[0].command, ACADEMY_AI_COMMANDS.signIn);
-		assert.match(fake.state.statusItems[0].text, /Signed out/);
+		assert.strictEqual(fake.state.statusItems[0].text, '$(sparkle) Sign in to Singular AI');
 
-		await signIn(controller, fake);
+		await fake.state.commands.get(ACADEMY_AI_COMMANDS.signIn)!();
+		assert.strictEqual(controller.getStatus(), 'signing-in');
+		assert.strictEqual(fake.state.statusItems[0].text, '$(loading~spin) Signing in…');
+		const pending = new URL(fake.state.opened.at(-1)!).searchParams.get('state')!;
+		await fake.state.uriHandler!.handleUri(vscode.Uri.parse(`vscode://Singular-Ray.singular-blockly/academy-auth?code=abc&state=${pending}`));
 		assert.strictEqual(controller.getStatus(), 'connected');
 		assert.strictEqual(fake.state.activeProviders, 1);
 		const item = fake.state.statusItems[0];
-		assert.match(item.text, /\$\(sparkle\) Singular AI: Connected/);
+		assert.strictEqual(item.text, '$(sparkle) Singular AI');
+		assert.strictEqual(item.backgroundColor, undefined);
 		assert.strictEqual(item.command, ACADEMY_AI_COMMANDS.showMenu);
 		assert.match(String(item.tooltip), /Ming/);
 		const logged = JSON.stringify(logStub.args);
@@ -644,7 +669,8 @@ suite('Academy AI controller', () => {
 		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
 		assert.strictEqual(fake.state.activeProviders, 0);
 		assert.strictEqual(fake.state.messages.length, messages, 'no notification');
-		assert.match(fake.state.statusItems[0].text, /Not available/);
+		assert.strictEqual(fake.state.statusItems[0].text, '$(circle-slash) Singular AI');
+		assert.match(String(fake.state.statusItems[0].tooltip), /not available/);
 		controller.dispose();
 	});
 
@@ -656,6 +682,10 @@ suite('Academy AI controller', () => {
 		assert.strictEqual(controller.getStatus(), 'unsupported');
 		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
 		assert.ok(fake.state.messages.some(message => /update Singular Blockly/.test(message)));
+		const item = fake.state.statusItems[0];
+		assert.match(item.text, /^\$\(warning\) /);
+		assert.ok(item.backgroundColor instanceof vscode.ThemeColor, 'only update-needed uses the warning background');
+		assert.deepStrictEqual((item.command as vscode.Command).arguments, ['Singular-Ray.singular-blockly']);
 		controller.dispose();
 	});
 
@@ -665,7 +695,8 @@ suite('Academy AI controller', () => {
 		await controller.start();
 		await signIn(controller, fake);
 		await controller.handleSuggestError(new AcademyAiError({ status: 429, code: 'PYTHON_SUGGEST_RATE_LIMIT', retryAfter: '60' }));
-		assert.strictEqual(controller.getStatus(), 'connected');
+		assert.strictEqual(controller.getStatus(), 'paused');
+		assert.strictEqual(fake.state.statusItems[0].text, '$(clock) Singular AI');
 		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
 		now += 60 * 1000;
 		assert.strictEqual(controller.getTokenIfAllowed(), 'secret-token-123');
@@ -674,8 +705,9 @@ suite('Academy AI controller', () => {
 			new AcademyAiError({ status: 429, code: 'PYTHON_SUGGEST_DAILY_LIMIT', resetAt: '2026-11-30T00:00:00+08:00' })
 		);
 		assert.strictEqual(controller.getStatus(), 'quota');
-		assert.match(fake.state.statusItems[0].text, /Limit reached/);
-		assert.ok(fake.state.statusItems[0].backgroundColor instanceof vscode.ThemeColor);
+		assert.match(fake.state.statusItems[0].text, /^\$\(clock\) Singular AI \S/);
+		assert.strictEqual(fake.state.statusItems[0].backgroundColor, undefined, 'quota is not a warning');
+		assert.strictEqual(fake.state.messages.filter(message => /limit is used up/.test(message)).length, 1);
 		now = Date.parse('2026-11-30T00:00:00+08:00') - 1;
 		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
 		now += 1;
@@ -684,12 +716,52 @@ suite('Academy AI controller', () => {
 		controller.dispose();
 	});
 
-	test('503 and network errors change nothing', async () => {
+	test('503 and network errors show a warning icon but keep retrying', async () => {
 		const { controller, fake } = create(true);
 		await controller.start();
 		await signIn(controller, fake);
 		await controller.handleSuggestError(new AcademyAiError({ status: 503, code: 'PYTHON_SUGGEST_UNAVAILABLE' }));
 		await controller.handleSuggestError(new AcademyAiError({ status: 0, code: 'NETWORK' }));
+		assert.strictEqual(controller.getStatus(), 'offline');
+		assert.strictEqual(fake.state.statusItems[0].text, '$(warning) Singular AI');
+		assert.strictEqual(fake.state.statusItems[0].backgroundColor, undefined);
+		assert.strictEqual(controller.getTokenIfAllowed(), 'secret-token-123');
+		await controller.handleSuggestError(new AcademyAiError({ status: 413, code: 'PYTHON_SUGGEST_INPUT_TOO_LARGE' }));
+		assert.strictEqual(controller.getStatus(), 'connected', 'any platform answer means it is reachable again');
+		controller.dispose();
+	});
+
+	test('the item shows only for Python editors', async () => {
+		const { controller, fake } = create(true);
+		await controller.start();
+		await signIn(controller, fake);
+		const item = fake.state.statusItems[0];
+		assert.strictEqual(item.visible, true);
+		fake.state.languageId = 'cpp';
+		fake.state.editorListeners.forEach(listener => listener());
+		assert.strictEqual(item.visible, false);
+		fake.state.languageId = 'python';
+		fake.state.editorListeners.forEach(listener => listener());
+		assert.strictEqual(item.visible, true);
+		controller.dispose();
+	});
+
+	test('snoozing for 15 minutes stops requests and can be resumed', async () => {
+		const now = Date.parse('2026-11-29T05:00:00Z');
+		const { controller, fake } = create(true, () => now);
+		await controller.start();
+		await signIn(controller, fake);
+		const picks: string[] = [];
+		(fake.api.window as { showQuickPick: unknown }).showQuickPick = (items: Array<vscode.QuickPickItem & { action: string }>) => {
+			picks.push(items.map(item => item.action).join(','));
+			return Promise.resolve(items[0]);
+		};
+		await fake.state.commands.get(ACADEMY_AI_COMMANDS.showMenu)!();
+		assert.strictEqual(controller.getStatus(), 'snoozed');
+		assert.strictEqual(fake.state.statusItems[0].text, '$(debug-pause) Singular AI');
+		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
+		await fake.state.commands.get(ACADEMY_AI_COMMANDS.showMenu)!();
+		assert.deepStrictEqual(picks, ['snooze,sign-out,turn-off,privacy', 'resume,sign-out,turn-off,privacy']);
 		assert.strictEqual(controller.getStatus(), 'connected');
 		assert.strictEqual(controller.getTokenIfAllowed(), 'secret-token-123');
 		controller.dispose();

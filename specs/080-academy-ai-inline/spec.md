@@ -10,7 +10,7 @@
 
 ### User Story 1 - 學生登入並在 .py 檔看到灰字提示 (Priority: P1)
 
-學院學生在設定開啟 `singularBlockly.academyAi.enabled`，點狀態列「奇點 AI：未登入」，瀏覽器開啟學院授權頁並同意，回到 VS Code 後狀態列變成「奇點 AI：已連線」。在 `.py` 檔停止打字 300 ms 後，游標後出現灰字，按 Tab 接受。
+學院學生在設定開啟 `singularBlockly.academyAi.enabled`，點狀態列「登入奇點 AI」，瀏覽器開啟學院授權頁並同意，回到 VS Code 後狀態列變成「✨ 奇點 AI」。在 `.py` 檔停止打字 300 ms 後，游標後出現灰字，按 Tab 接受。
 
 **Why this priority**: 這是整個功能的價值。
 
@@ -32,10 +32,10 @@
 **Acceptance Scenarios**:
 
 1. 401（`VSCODE_TOKEN_INVALID`／`VSCODE_TOKEN_EXPIRED`）→ 刪除 token、狀態列「未登入」、提示一次重新登入。
-2. 403 `PYTHON_SUGGEST_NOT_ALLOWED` → 本次工作階段不再送出，狀態列「未開放」，不跳通知。
+2. 403 `PYTHON_SUGGEST_NOT_ALLOWED` → 本次工作階段不再送出，狀態列禁止圖示，不跳通知。
 3. 429 `PYTHON_SUGGEST_RATE_LIMIT` → 依 `Retry-After`（無則 60 秒）暫停。
-4. 429 `PYTHON_SUGGEST_BUDGET`／`PYTHON_SUGGEST_DAILY_LIMIT` → 到 `reset_at`（無則台灣時間隔天 00:00）前不送出，狀態列「額度用完」。
-5. 426 `VSCODE_CLIENT_UNSUPPORTED` → 停止送出，提示一次「請更新 Singular Blockly」，狀態列「請更新」。
+4. 429 `PYTHON_SUGGEST_BUDGET`／`PYTHON_SUGGEST_DAILY_LIMIT` → 到 `reset_at`（無則台灣時間隔天 00:00）前不送出，狀態列時鐘圖示加恢復時間，第一次提示一次。
+5. 426 `VSCODE_CLIENT_UNSUPPORTED` → 停止送出，提示一次「請更新 Singular Blockly」，狀態列「奇點 AI：請更新」（唯一用警告底色）。
 6. 503、413、網路錯誤、逾時 → 這次略過，狀態不變。
 
 ### User Story 3 - 登出與只用 Blockly 的使用者不受影響 (Priority: P3)
@@ -70,7 +70,7 @@
 - **FR-008**: 補全請求 body 只有 `prefix`（≤ 6000 UTF-16 code units，保留靠近游標的部分）與 `suffix`（≤ 2000），帶 `Authorization: Bearer` 與 `X-Singular-Client: singular-blockly/<版本>`。
 - **FR-009**: 停止打字 300 ms 才送；同時最多一個請求，新的取消舊的；游標後同一行只剩空白或 `)]}` 才送；建議選單開著不送；8 秒逾時。
 - **FR-010**: 錯誤依 User Story 2 處理。
-- **FR-011**: 狀態列顯示「奇點 AI：已連線／額度用完／未開放／請更新／未登入」，未登入時點擊開始登入，其他狀態點擊開選單（登出、關閉功能、隱私說明）。
+- **FR-011**: 狀態列項目只在目前編輯器是 Python 時顯示，文字固定「奇點 AI」，以圖示區分已連線、讀取中、限流暫停、自行暫停、連不上、額度用完、未開放、請更新；未登入顯示「登入奇點 AI」、等待回呼顯示「登入中…」。未登入時點擊開始登入，其他狀態點擊開選單（暫停 15 分鐘或恢復、登出、關閉功能、隱私說明）。只有「請更新」使用警告底色（2026-11-29 Ray 選定方案 A）。
 - **FR-012**: 登出先刪本機 token，再以 Bearer 呼叫 `DELETE /api/vscode/token`（逾時 5 秒、失敗不提示）。
 - **FR-013**: 平台網址固定為 `https://academy.singular-ai.org`，不提供使用者設定；只有在非 Production 的 extensionMode 下可用環境變數 `SINGULAR_ACADEMY_ORIGIN` 指向 mock。
 - **FR-014**: 介面字串支援 15 語系；PRIVACY.md 說明送出內容。
@@ -94,5 +94,5 @@
 
 - 平台端點尚未上線，以 mock 測試；介面以 2026-11-29 平台確認的 v0.1 為準。
 - v1 不支援 Notebook、vscode.dev／Codespaces 等遠端與網頁環境。
-- 狀態列點擊開選單、403 顯示「未開放」是 Ray 收到提案後未反對、可逆的 UI 做法；Ray 確認外觀前功能維持預設關閉。
+- 狀態列點擊開選單是 Ray 收到提案後未反對、可逆的 UI 做法；狀態列外觀於 2026-11-29 實測後由 Ray 要求重新提案並選定方案 A，Ray 確認外觀前功能維持預設關閉。
 - 「額度用完」的恢復時間以平台 `reset_at` 為準，台灣時間隔天 00:00 只是備援。
