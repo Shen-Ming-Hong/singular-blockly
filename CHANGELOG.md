@@ -8,6 +8,33 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.95.0] - 2026-11-29
+
+### 🐛 修復 Bug Fixes
+
+- CyberBrick 用 Wi-Fi 上傳時，傳到一半中斷不會再留下半截程式：板子先收完整份並核對內容，才換掉原本的程式（板上的無線上傳程式更新為 1.6.0；已是 1.4.0 以上的板子會在下次無線上傳時自動更新）
+  CyberBrick Wi-Fi uploads no longer leave a half-written program when the transfer is interrupted: the board receives the whole file and checks it before replacing the current program (the wireless upload helper on the board is updated to 1.6.0; boards already on 1.4.0 or later update automatically on the next wireless upload)
+- CyberBrick Wi-Fi 上傳逾時時，只有確認板子上的程式真的是這次的內容才顯示「上傳完成」，不再誤報成功
+  When a CyberBrick Wi-Fi upload times out, it reports success only after confirming the board really has the new program, instead of reporting success by mistake
+- CyberBrick 開機時路由器晚一點才配到網路，之後仍然可以用 Wi-Fi 上傳；連不到板子時會提示檢查電源與 Wi-Fi，不再只顯示「CyberBrick OTA upload failed.」
+  CyberBrick boards that join Wi-Fi a little late after power-on can still receive wireless uploads; when the board cannot be reached, the message now asks you to check power and Wi-Fi instead of only showing "CyberBrick OTA upload failed."
+- 按下上傳後在編譯期間繼續改積木，之後再上傳不會再燒進另一份程式：上傳期間的修改會在上傳結束後才存檔，編譯途中檔案被改過時也不會沿用這次的韌體
+  Editing blocks while an upload is compiling no longer causes a later upload to flash a different program: changes made during an upload are saved when it finishes, and firmware is not reused if the files changed during the build
+- 積木欄位（例如 LED 顏色的數值）可以用右鍵選單複製、剪下、貼上
+  Values in block fields (for example LED color numbers) can be copied, cut, and pasted from the right-click menu
+- 積木欄位裡的文字可以用 Cmd／Ctrl+C、X、V 複製、剪下、貼上
+  Text in block fields can be copied, cut, and pasted with Cmd/Ctrl+C, X, and V
+
+### 🎨 介面 UI
+
+- CyberBrick 無線上傳設定的進度卡改成六格分段進度條，顯示「第 N 步，共 6 步」、目前正在做什麼與經過時間，長步驟進行中也看得出在動；開啟「減少動態效果」時動畫會停止，文字與時間仍會更新
+  The CyberBrick wireless upload setup progress card now shows a six-segment progress bar with "Step N of 6", what is happening now, and the elapsed time, so long steps no longer look stuck; with "reduce motion" turned on, the animation stops while the text and time keep updating
+
+### 🧪 實驗性功能（預設關閉） Experimental (off by default)
+
+- 奇點學院 AI 灰字提示：編輯 Python（`.py`）檔時提供 AI 建議。預設關閉，在設定開啟 `singularBlockly.academyAi.enabled` 後，以奇點學院帳號在瀏覽器登入即可使用；只會送出游標前後的程式碼片段，詳見 PRIVACY.md
+  Singular Academy AI grey-text suggestions: AI suggestions while editing Python (`.py`) files. Off by default; turn on `singularBlockly.academyAi.enabled` in Settings and sign in with a Singular Academy account in the browser. Only the code around the cursor is sent; see PRIVACY.md
+
 ## [0.94.0] - 2026-11-27
 
 ### 🐛 修復 Bug Fixes
