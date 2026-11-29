@@ -12,7 +12,7 @@ import {
 	stripCyberBrickRcMainOtaBootstrap,
 	withCyberBrickRcMainOtaBootstrap,
 } from '../../services/cyberbrickOtaAgentSource';
-import { MicropythonUploader, CommandExecutor } from '../../services/micropythonUploader';
+import { MicropythonUploader, CommandExecutor, CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT, parseCyberBrickOtaConfigCheck } from '../../services/micropythonUploader';
 import { CYBERBRICK_OTA_AGENT_TARGET_VERSION, CYBERBRICK_OTA_REMOTE_PATH } from '../../types/cyberbrickUpload';
 
 suite('MicropythonUploader CyberBrick helper commands', () => {
@@ -686,6 +686,62 @@ suite('MicropythonUploader CyberBrick helper commands', () => {
 		// Check failed → conservative: inject bootstrap to preserve OTA on already-configured devices
 		assert.ok(uploadedCode.includes('_singular_blockly_ota_agent.start_background(False)'), 'should inject OTA bootstrap as conservative fallback when check fails');
 		assert.ok(uploadedCode.includes('print("student")'), 'should preserve user code');
+	});
+
+	test('reports the paired board network from the existing OTA check without an extra USB command (spec 081)', async () => {
+		let uploadedCode = '';
+		const commands: string[] = [];
+		let checkScript = '';
+		const uploader = createUploader({
+			exec: async command => {
+				commands.push(command);
+				if (command.includes('blockly_upload.py')) {
+					const scriptPath = command.match(/'([^']*blockly_upload\.py)'/)?.[1] || command.match(/"([^"]*blockly_upload\.py)"/)?.[1];
+					uploadedCode = fs.readFileSync(scriptPath!, 'utf8');
+					return { stdout: '', stderr: '' };
+				}
+				if (command.includes('blockly_interrupt.py')) {
+					return { stdout: 'OK\n', stderr: '' };
+				}
+				if (command.includes('cyberbrick_exec_')) {
+					const scriptPath = command.match(/'([^']*cyberbrick_exec_[^']*\.py)'/)?.[1] || command.match(/"([^"]*cyberbrick_exec_[^"]*\.py)"/)?.[1];
+					if (scriptPath && fs.existsSync(scriptPath)) {
+						checkScript = fs.readFileSync(scriptPath, 'utf8');
+					}
+					return { stdout: '{"ota": true, "deviceId": "cb-1", "ip": "192.168.0.174"}\nYES\n', stderr: '' };
+				}
+				return { stdout: '', stderr: '' };
+			},
+		});
+		const observed: unknown[] = [];
+		uploader.onCyberBrickNetworkObserved = network => { observed.push(network); };
+
+		await (uploader as unknown as { uploadCode(code: string, port: string): Promise<void> }).uploadCode('print("student")\n', '/dev/cu.usbmodem1201');
+		await new Promise(resolve => setImmediate(resolve));
+
+		assert.deepStrictEqual(observed, [{ deviceId: 'cb-1', ipAddress: '192.168.0.174' }]);
+		assert.strictEqual(commands.filter(command => command.includes('cyberbrick_exec_')).length, 1, 'still exactly one OTA check command');
+		assert.ok(uploadedCode.includes('_singular_blockly_ota_agent.start_background(False)'));
+		assert.strictEqual(checkScript, CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT);
+	});
+
+	test('the OTA check script only reads the board state', () => {
+		assert.ok(!CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT.includes('.connect('), 'must not change Wi-Fi');
+		assert.ok(!CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT.includes('.active('), 'must not toggle Wi-Fi');
+		assert.ok(!CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT.includes('open('), 'must not touch files');
+		assert.ok(CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT.includes('isconnected()'));
+	});
+
+	test('parses the OTA check output and falls back to the old YES/NO answer', () => {
+		assert.deepStrictEqual(parseCyberBrickOtaConfigCheck('{"ota": true, "deviceId": "cb-1", "ip": "10.0.0.8"}\nYES\n'), {
+			hasOtaConfig: true,
+			network: { deviceId: 'cb-1', ipAddress: '10.0.0.8' },
+		});
+		assert.deepStrictEqual(parseCyberBrickOtaConfigCheck('{"ota": true, "deviceId": "cb-1", "ip": ""}\nYES\n'), { hasOtaConfig: true }, 'Wi-Fi not connected yet: keep the old address');
+		assert.deepStrictEqual(parseCyberBrickOtaConfigCheck('{"ota": false, "deviceId": "", "ip": ""}\nNO\n'), { hasOtaConfig: false });
+		assert.deepStrictEqual(parseCyberBrickOtaConfigCheck('{"ota": true, "deviceId": "cb-1", "ip": "evil.example/x"}\n'), { hasOtaConfig: true }, 'only IPv4 addresses are accepted');
+		assert.deepStrictEqual(parseCyberBrickOtaConfigCheck('YES\n'), { hasOtaConfig: true });
+		assert.deepStrictEqual(parseCyberBrickOtaConfigCheck('MPY: soft reboot\n{broken\nNO\n'), { hasOtaConfig: false });
 	});
 
 	test('parsePortList correctly parses Windows CRLF output when CyberBrick is not the last line', () => {

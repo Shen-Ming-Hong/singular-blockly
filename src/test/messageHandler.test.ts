@@ -16,7 +16,7 @@ import { SettingsManager } from '../services/settingsManager';
 import { VSCodeMock, FSMock } from './helpers/mocks';
 import { CyberBrickUploadSettingsService } from '../services/cyberbrickUploadSettingsService';
 import { MockSecretStorage, MockWorkspaceConfiguration, createCyberBrickMockContext } from './helpers/cyberbrickUploadMocks';
-import { CYBERBRICK_UPLOAD_SETTINGS_KEY } from '../types/cyberbrickUpload';
+import { CYBERBRICK_UPLOAD_SETTINGS_KEY, CYBERBRICK_UPLOAD_SETTINGS_PROPERTY } from '../types/cyberbrickUpload';
 import { createCyberBrickDevice, createCyberBrickUploadSettings, createReadyOtaStatus } from './fixtures/cyberbrickUploadFixtures';
 
 describe('WebView Message Handler', () => {
@@ -994,6 +994,32 @@ describe('WebView Message Handler', () => {
 			assert.strictEqual(response.success, true);
 			assert.strictEqual(response.payload.settings.schemaVersion, 2);
 			assert.deepStrictEqual(response.payload.settings.pairedDevices, []);
+		});
+
+		it('remembers the Wi-Fi address a USB upload saw for a paired CyberBrick (spec 081)', async () => {
+			const device = createCyberBrickDevice({ lastKnownIp: '192.168.50.151' });
+			const { configuration } = createCyberBrickMessageHandler(
+				createCyberBrickUploadSettings({ pairedDevices: [device], primaryDeviceId: device.deviceId })
+			);
+
+			await messageHandler.rememberObservedCyberBrickNetwork({ deviceId: device.deviceId, ipAddress: '192.168.0.174' });
+
+			const saved = (configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_PROPERTY) ?? configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_KEY)) as any;
+			assert.strictEqual(saved.pairedDevices[0].lastKnownIp, '192.168.0.174');
+			assert.strictEqual(saved.primaryDeviceId, device.deviceId);
+			assert.strictEqual(webviewMock.postMessage.called, false, 'the observed address is not sent to the webview');
+		});
+
+		it('ignores a USB-observed address from a board that is not paired', async () => {
+			const device = createCyberBrickDevice({ lastKnownIp: '192.168.50.151' });
+			const initial = createCyberBrickUploadSettings({ pairedDevices: [device], primaryDeviceId: device.deviceId });
+			const { configuration } = createCyberBrickMessageHandler(initial);
+
+			await messageHandler.rememberObservedCyberBrickNetwork({ deviceId: 'someone-else', ipAddress: '192.168.0.174' });
+
+			const saved = (configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_PROPERTY) ?? configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_KEY)) as any;
+			assert.strictEqual(saved.pairedDevices.length, 1);
+			assert.strictEqual(saved.pairedDevices[0].lastKnownIp, '192.168.50.151');
 		});
 
 		it('saves upload mode without exposing secrets in the response', async () => {

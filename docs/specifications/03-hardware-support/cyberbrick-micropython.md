@@ -101,7 +101,16 @@ OTA v1 使用區域網路 HTTP API：
 	- `X-CyberBrick-Device-Id: <deviceId>`
 	- `X-CyberBrick-Protocol-Version: 2`
 
-上傳前會檢查主要目標裝置、token、最後 IP、agent health、`deviceId` 是否相符與 protocol version。OTA 失敗時只提供下一步（例如重新掃描、重新 provisioning、手動切回 USB），**不會自動 fallback 到 USB**，避免程式被送到錯誤裝置或造成教室多裝置混淆。
+上傳前會檢查主要目標裝置、token、最後 IP、agent health、`deviceId` 是否相符與 protocol version；最後 IP 連不到時依下方「換網路後找回板子」重新尋找。OTA 失敗時只提供下一步（例如重新掃描、重新 provisioning、手動切回 USB），**不會自動 fallback 到 USB**，避免程式被送到錯誤裝置或造成教室多裝置混淆。
+
+#### 換網路後找回板子（081）
+
+板子換到另一個網路（例如學校與家裡）後 DHCP 會給新 IP，擴充記住的 `lastKnownIp` 就連不到。Extension Host 用兩種方式找回同一台板子，不需要重跑 USB-first provisioning，也不改板上 agent：
+
+- **Wi-Fi 上傳時在區網重新尋找。** 舊 IP 回報離線、逾時、token 被拒（舊 IP 被另一台板子佔走）或身分不符時，`CyberBrickOtaLanDiscovery` 掃描電腦每個 RFC 1918 私有 IPv4 介面所在的 /24（網段比 /24 小時只掃網段內）。第一階段不帶任何認證標頭打 `/api/v1/health`，只有回 401 且 JSON `error` 為 `auth`（agent 的固定未授權回應）的位址才成為候選；第二階段只對最多 3 個候選帶 token 確認 `deviceId` 與協定版本，整體上限 6 秒。找到就更新 `lastKnownIp` 並用新位址上傳。舊 IP 已不在電腦任何網段內時，略過「短暫等待回應窗口」與「樂觀上傳」直接尋找；舊 IP 仍在本機網段內時，這兩步照舊保留。設定面板的狀態查詢不會觸發掃描。
+- **USB 上傳時順便記住 IP。** USB 上傳原本就會執行一次「是否已設定 OTA」的檢查腳本；這支腳本現在同時印出 `DEVICE_ID` 與 `WLAN(STA_IF)` 目前的 IP（只讀，不呼叫 `active()`／`connect()`、不寫檔），USB 指令次數不變。裝置 ID 對得上已配對板子、IP 是 IPv4 時才更新它的 `lastKnownIp`；這個值不會送到 WebView。
+
+都找不到時錯誤碼維持原本分類（例如 `offline`），下一步改為：確認板子與電腦在同一個 Wi-Fi、接上 USB 上傳一次讓擴充記住新位址，或在不同 Wi-Fi 時重新設定。學校網路若開啟 AP client isolation，區網掃描與 OTA 上傳本身都會被擋，這時只能用 USB。板上 mDNS 主機名稱與記住多組 Wi-Fi 屬於下一步（需要改 agent），不在 081 範圍。
 
 #### OTA Agent 自動升級（061）
 

@@ -8,6 +8,7 @@ import * as crypto from 'crypto';
 import { log } from './logging';
 import { CyberBrickUploadSettingsService } from './cyberbrickUploadSettingsService';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from './cyberbrickUploadErrors';
+import type { CyberBrickOtaAddressFinder } from './cyberbrickOtaLanDiscovery';
 import { withCyberBrickRcMainOtaBootstrap, buildCyberBrickOtaAgentSource, CyberBrickOtaAgentConfig } from './cyberbrickOtaAgentSource';
 import {
 	CYBERBRICK_OTA_PROTOCOL_VERSION,
@@ -36,6 +37,13 @@ const PREFLIGHT_RESPONSE_WINDOW_MIN_RETRY_INTERVAL_MS = 50;
 const PREFLIGHT_RESPONSE_WINDOW_MAX_RETRY_INTERVAL_MS = 100;
 const PREFLIGHT_RESPONSE_WINDOW_MAX_REQUEST_TIMEOUT_MS = 400;
 const DIRECT_UPLOAD_WINDOW_TIMEOUT_MS = 2000;
+const REDISCOVERABLE_READINESS_CODES: ReadonlySet<string> = new Set(['offline', 'timeout', 'token-rejected', 'identity-mismatch']);
+const NOT_FOUND_AFTER_REDISCOVERY_MESSAGE = 'CyberBrick was not found at its last address or anywhere else on this network.';
+const NOT_FOUND_AFTER_REDISCOVERY_NEXT_ACTIONS = [
+	'Check that the CyberBrick is powered on and connected to the same Wi-Fi as this computer.',
+	'Connect the CyberBrick with USB and upload once; Singular Blockly will remember its new address.',
+	'If the CyberBrick uses a different Wi-Fi here, run USB-first OTA setup again for this network.',
+];
 
 /**
  * Parses a semver string into a [major, minor, patch] tuple.
@@ -82,6 +90,8 @@ export interface CyberBrickOtaUploaderOptions {
 	retryIntervalMs?: number;
 	postUpgradeRecoveryTimeoutMs?: number;
 	operationIdFactory?: () => string;
+	/** 舊 IP 連不到時在區網重新尋找同一台板子（spec 081）；沒注入就不尋找。 */
+	lanDiscovery?: CyberBrickOtaAddressFinder;
 }
 
 interface HealthResponse {
@@ -112,6 +122,7 @@ export class CyberBrickOtaUploader {
 	private readonly retryIntervalMs: number;
 	private readonly postUpgradeRecoveryTimeoutMs: number;
 	private readonly operationIdFactory: () => string;
+	private readonly lanDiscovery?: CyberBrickOtaAddressFinder;
 
 	constructor(private readonly settingsService: CyberBrickUploadSettingsService, options: CyberBrickOtaUploaderOptions = {}) {
 		this.now = options.now ?? (() => new Date());
@@ -121,6 +132,7 @@ export class CyberBrickOtaUploader {
 		this.retryIntervalMs = options.retryIntervalMs ?? 1000;
 		this.postUpgradeRecoveryTimeoutMs = options.postUpgradeRecoveryTimeoutMs ?? 15000;
 		this.operationIdFactory = options.operationIdFactory ?? (() => `cyberbrick-ota-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`);
+		this.lanDiscovery = options.lanDiscovery;
 	}
 
 	async checkReadiness(deviceId?: string): Promise<OtaReadinessStatus> {
@@ -172,10 +184,12 @@ export class CyberBrickOtaUploader {
 		}
 
 		let readiness = await this.checkReadiness(request.deviceId);
-		let recoveredHealth: HealthResponse | null = null;
+		let rediscoveryAttempted = false;
 		if (!readiness.ready && readiness.device) {
 			const recoveryToken = await this.settingsService.getDeviceSecret(readiness.device.deviceId, 'otaToken');
-			if (recoveryToken && this.shouldAttemptPreflightRecovery(readiness)) {
+			// 舊 IP 已不在電腦任何網段內（換了網路）：等待回應窗口與樂觀上傳都不會成功，直接重新尋找（spec 081）
+			const addressLeftLocalNetwork = this.hasLeftLocalNetwork(readiness.device);
+			if (recoveryToken && this.shouldAttemptPreflightRecovery(readiness) && !addressLeftLocalNetwork) {
 				const preflightRecoveryTimeoutMs = Math.min(Math.max(this.healthTimeoutMs, PREFLIGHT_RESPONSE_WINDOW_MIN_TIMEOUT_MS), PREFLIGHT_RESPONSE_WINDOW_MAX_TIMEOUT_MS);
 				const preflightRecoveryIntervalMs = Math.min(Math.max(this.retryIntervalMs, PREFLIGHT_RESPONSE_WINDOW_MIN_RETRY_INTERVAL_MS), PREFLIGHT_RESPONSE_WINDOW_MAX_RETRY_INTERVAL_MS);
 				const preflightRequestTimeoutMs = Math.min(this.healthTimeoutMs, PREFLIGHT_RESPONSE_WINDOW_MAX_REQUEST_TIMEOUT_MS);
@@ -188,7 +202,7 @@ export class CyberBrickOtaUploader {
 					readiness.device,
 				);
 				onProgress?.(run);
-				recoveredHealth = await this.waitForAgentHealth(
+				const recoveredHealth = await this.waitForAgentHealth(
 					readiness.device,
 					recoveryToken,
 					preflightRecoveryTimeoutMs,
@@ -197,38 +211,45 @@ export class CyberBrickOtaUploader {
 					preflightRequestTimeoutMs,
 				);
 				if (recoveredHealth) {
-					const recoveredChecks = this.buildChecksFromHealth(
-						readiness.device,
-						this.clearTransientPreflightChecks(readiness.checks),
-						recoveredHealth,
-					);
-					const recoveredDevice = recoveredChecks.length === 0 ? this.withHealthMetadata(readiness.device, recoveredHealth, 'ready') : readiness.device;
-					if (recoveredChecks.length === 0) {
-						await this.settingsService.updateDeviceMetadata(recoveredDevice.deviceId, this.metadataFromLiveDevice(recoveredDevice));
-					}
-					readiness = this.toReadinessStatus(
-						recoveredDevice,
-						recoveredChecks.length > 0 ? recoveredChecks : [{ code: 'ok', ok: true, message: 'CyberBrick is ready for OTA upload.', nextActions: [] }],
-					);
-				} else if (this.shouldContinueWithOptimisticUpload(readiness)) {
-					log('CyberBrick OTA preflight health probe missed the current response window; continuing with an optimistic upload attempt', 'info', {
-						deviceId: readiness.device.deviceId,
-						lastKnownIp: readiness.device.lastKnownIp,
-						storedAgentVersion: readiness.device.agentVersion ?? 'unknown',
-						timeoutMs: preflightRecoveryTimeoutMs,
-					});
-					readiness = this.toReadinessStatus(readiness.device, [{
-						code: 'ok',
-						ok: true,
-						message: 'Proceeding with the last known CyberBrick OTA endpoint after a transient health timeout.',
-						nextActions: [],
-					}]);
+					readiness = await this.readinessFromHealth(readiness, readiness.device, recoveredHealth);
 				}
+			}
+			if (!readiness.ready && readiness.device && recoveryToken && this.shouldAttemptRediscovery(readiness)) {
+				rediscoveryAttempted = true;
+				run = this.createRun(operationId, startedAt, 'connecting', 15, 'Searching for CyberBrick on this network...', readiness.device);
+				onProgress?.(run);
+				const found = await this.lanDiscovery!.find(readiness.device, recoveryToken);
+				if (found.status === 'found') {
+					log('CyberBrick OTA address updated after LAN rediscovery', 'info', { deviceId: readiness.device.deviceId });
+					const movedDevice: PairedCyberBrickDevice = { ...readiness.device, lastKnownIp: found.ipAddress };
+					readiness = await this.readinessFromHealth(readiness, movedDevice, { ...found.health, ipAddress: found.ipAddress } as HealthResponse);
+				}
+			}
+			if (!readiness.ready && readiness.device && recoveryToken && !addressLeftLocalNetwork && this.shouldContinueWithOptimisticUpload(readiness)) {
+				log('CyberBrick OTA preflight health probe missed the current response window; continuing with an optimistic upload attempt', 'info', {
+					deviceId: readiness.device.deviceId,
+					lastKnownIp: readiness.device.lastKnownIp,
+					storedAgentVersion: readiness.device.agentVersion ?? 'unknown',
+					rediscoveryAttempted,
+				});
+				readiness = this.toReadinessStatus(readiness.device, [{
+					code: 'ok',
+					ok: true,
+					message: 'Proceeding with the last known CyberBrick OTA endpoint after a transient health timeout.',
+					nextActions: [],
+				}]);
 			}
 		}
 		if (!readiness.ready || !readiness.device) {
 			const code = readiness.blockingReasons[0] || 'invalid-settings';
-			return this.failRun(run, code, readiness.checks.find(check => !check.ok)?.message || 'CyberBrick OTA readiness failed.');
+			const message = readiness.checks.find(check => !check.ok)?.message || 'CyberBrick OTA readiness failed.';
+			if (rediscoveryAttempted) {
+				return this.failRun(run, code, NOT_FOUND_AFTER_REDISCOVERY_MESSAGE, readiness.device, createCyberBrickUploadError(code, NOT_FOUND_AFTER_REDISCOVERY_MESSAGE, {
+					nextActions: NOT_FOUND_AFTER_REDISCOVERY_NEXT_ACTIONS,
+					details: message,
+				}));
+			}
+			return this.failRun(run, code, message);
 		}
 
 		let device = readiness.device;
@@ -614,13 +635,38 @@ export class CyberBrickOtaUploader {
 			&& readiness.blockingReasons.every(code => code === 'offline' || code === 'timeout' || code === 'agent-health-failed');
 	}
 
+	private shouldAttemptRediscovery(readiness: OtaReadinessStatus): boolean {
+		return Boolean(this.lanDiscovery)
+			&& readiness.blockingReasons.length > 0
+			&& readiness.blockingReasons.some(code => REDISCOVERABLE_READINESS_CODES.has(code))
+			&& readiness.blockingReasons.every(code => REDISCOVERABLE_READINESS_CODES.has(code) || code === 'agent-health-failed');
+	}
+
+	private hasLeftLocalNetwork(device: PairedCyberBrickDevice): boolean {
+		return Boolean(this.lanDiscovery && device.lastKnownIp && !this.lanDiscovery.isOnLocalSubnet(device.lastKnownIp));
+	}
+
+	/** 用一次成功的 health 回應重建 readiness；全部通過時把位址與版本寫回設定。 */
+	private async readinessFromHealth(readiness: OtaReadinessStatus, device: PairedCyberBrickDevice, health: HealthResponse): Promise<OtaReadinessStatus> {
+		const checks = this.buildChecksFromHealth(device, this.clearRecoverableChecks(readiness.checks), health);
+		const liveDevice = checks.length === 0 ? this.withHealthMetadata(device, health, 'ready') : readiness.device ?? device;
+		if (checks.length === 0) {
+			await this.settingsService.updateDeviceMetadata(liveDevice.deviceId, this.metadataFromLiveDevice(liveDevice));
+		}
+		return this.toReadinessStatus(
+			liveDevice,
+			checks.length > 0 ? checks : [{ code: 'ok', ok: true, message: 'CyberBrick is ready for OTA upload.', nextActions: [] }],
+		);
+	}
+
+	private clearRecoverableChecks(checks: OtaReadinessCheck[]): OtaReadinessCheck[] {
+		return checks.filter(check => !REDISCOVERABLE_READINESS_CODES.has(check.code) && check.code !== 'agent-health-failed');
+	}
+
 	private shouldContinueWithOptimisticUpload(readiness: OtaReadinessStatus): boolean {
 		return Boolean(readiness.device?.lastKnownIp) && this.shouldAttemptPreflightRecovery(readiness);
 	}
 
-	private clearTransientPreflightChecks(checks: OtaReadinessCheck[]): OtaReadinessCheck[] {
-		return checks.filter(check => check.code !== 'offline' && check.code !== 'timeout' && check.code !== 'agent-health-failed');
-	}
 
 	private getErrorCode(error: unknown): string | undefined {
 		if (!error || typeof error !== 'object') {

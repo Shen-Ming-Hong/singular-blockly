@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { log } from './logging';
@@ -120,6 +121,64 @@ const CYBERBRICK_USB = {
 const DEVICE_PATH = '/app/rc_main.py';
 
 /**
+ * USB 上傳既有的 OTA 設定檢查（spec 081）：同一次 USB 指令順便印出裝置 ID 與目前 Wi-Fi IP。
+ * 只讀不寫：不呼叫 `active()`／`connect()`，不改板上檔案。最後一行保留 `YES`／`NO` 給舊判斷退回用。
+ */
+export const CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT = [
+	'import json',
+	'try:',
+	'    import cyberbrick_ota_config as _c',
+	"    _d = getattr(_c, 'DEVICE_ID', '')",
+	'    _o = True',
+	'except Exception:',
+	"    _d = ''",
+	'    _o = False',
+	"_ip = ''",
+	'if _o:',
+	'    try:',
+	'        import network',
+	'        _w = network.WLAN(network.STA_IF)',
+	'        if _w.isconnected():',
+	'            _ip = _w.ifconfig()[0]',
+	'    except Exception:',
+	'        pass',
+	"print(json.dumps({'ota': _o, 'deviceId': _d, 'ip': _ip}))",
+	"print('YES' if _o else 'NO')",
+	'',
+].join('\n');
+
+export interface CyberBrickObservedNetwork {
+	deviceId: string;
+	ipAddress: string;
+}
+
+/**
+ * 解析 OTA 設定檢查輸出。看不懂 JSON 時退回 `YES` 判斷，且不回報網路狀態。
+ * 回報的 IP 只接受 IPv4，避免把板上任意字串當成位址寫回設定。
+ */
+export function parseCyberBrickOtaConfigCheck(stdout: string): { hasOtaConfig: boolean; network?: CyberBrickObservedNetwork } {
+	for (const line of stdout.split(/\r?\n/)) {
+		const trimmed = line.trim();
+		if (!trimmed.startsWith('{')) {
+			continue;
+		}
+		try {
+			const parsed = JSON.parse(trimmed) as { ota?: unknown; deviceId?: unknown; ip?: unknown };
+			if (typeof parsed.ota !== 'boolean') {
+				continue;
+			}
+			const deviceId = typeof parsed.deviceId === 'string' ? parsed.deviceId.trim() : '';
+			const ipAddress = typeof parsed.ip === 'string' ? parsed.ip.trim() : '';
+			const network = parsed.ota && deviceId && net.isIPv4(ipAddress) && ipAddress !== '0.0.0.0' ? { deviceId, ipAddress } : undefined;
+			return { hasOtaConfig: parsed.ota, ...(network ? { network } : {}) };
+		} catch {
+			// 不是 JSON 的雜訊行，繼續找
+		}
+	}
+	return { hasOtaConfig: stdout.trim().includes('YES') };
+}
+
+/**
  * MicroPython 上傳服務
  * 負責將 MicroPython 程式碼上傳到 CyberBrick
  */
@@ -129,6 +188,8 @@ export class MicropythonUploader {
 	private mpremotePath: string | null = null;
 	private selectedCoreId: CoreEnvironmentId | null = null;
 	private selectedStorageRoot: string | null = null;
+	/** USB 上傳時讀到已設定 OTA 的板子目前的 Wi-Fi IP（spec 081）；由呼叫端決定要不要更新配對資料。 */
+	onCyberBrickNetworkObserved?: (network: CyberBrickObservedNetwork) => void | Promise<void>;
 
 	/**
 	 * 建立 MicropythonUploader 實例
@@ -1455,6 +1516,17 @@ print(json.dumps(result))
 	 * @param code 程式碼
 	 * @param port 連接埠
 	 */
+	private notifyCyberBrickNetworkObserved(network: CyberBrickObservedNetwork): void {
+		const callback = this.onCyberBrickNetworkObserved;
+		if (!callback) {
+			return;
+		}
+		// 記住 IP 是附帶的：失敗不影響 USB 上傳
+		Promise.resolve()
+			.then(() => callback(network))
+			.catch(error => log('[blockly] 更新 CyberBrick 網路位址失敗（已忽略）', 'warn', { message: error instanceof Error ? error.message : String(error) }));
+	}
+
 	private async uploadCode(code: string, port: string): Promise<void> {
 
 		// 檢查裝置是否已設定 OTA（檢查 /cyberbrick_ota_config.py 是否存在）
@@ -1463,10 +1535,13 @@ print(json.dumps(result))
 		// 反之若裝置有 OTA 卻因逾時/port busy 導致誤判為無 OTA，bootstrap 將被移除，OTA 功能損壞。
 		let hasOtaConfig = true; // 預設保守：注入 bootstrap
 		try {
-			const checkScript = "try:\n    import cyberbrick_ota_config\n    print('YES')\nexcept:\n    print('NO')";
-			const result = await this.runCyberBrickPython(port, checkScript, 5000);
-			hasOtaConfig = result.stdout.trim().includes('YES');
-			log('[blockly] OTA 設定檢查', 'debug', { hasOtaConfig });
+			const result = await this.runCyberBrickPython(port, CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT, 5000);
+			const check = parseCyberBrickOtaConfigCheck(result.stdout);
+			hasOtaConfig = check.hasOtaConfig;
+			log('[blockly] OTA 設定檢查', 'debug', { hasOtaConfig, reportedNetwork: Boolean(check.network) });
+			if (check.network) {
+				this.notifyCyberBrickNetworkObserved(check.network);
+			}
 		} catch {
 			// 檢查失敗（逾時、port busy 等）→ 維持保守預設（hasOtaConfig = true）
 			log('[blockly] OTA 設定檢查失敗，採保守策略：注入 bootstrap', 'warn');
