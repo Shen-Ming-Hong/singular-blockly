@@ -1,0 +1,153 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import {
+	ACADEMY_SUGGEST_PATH,
+	ACADEMY_TOKEN_PATH,
+	REVOKE_TIMEOUT_MS,
+	SUGGEST_TIMEOUT_MS,
+	SUGGESTION_TEXT_LIMIT,
+	TOKEN_TIMEOUT_MS,
+	type AcademyErrorInfo,
+} from './academyAiProtocol';
+
+const MAX_RESPONSE_CHARS = 64 * 1024;
+
+/** A platform or transport failure. Never carries the token or the code being edited. */
+export class AcademyAiError extends Error {
+	constructor(readonly info: AcademyErrorInfo) {
+		super(`Singular Academy request failed (${info.status}${info.code ? ` ${info.code}` : ''})`);
+		this.name = 'AcademyAiError';
+	}
+}
+
+export interface AcademyTokenResult {
+	token: string;
+	expiresAt: number;
+	displayName: string;
+}
+
+function isAbortError(error: unknown): boolean {
+	return error instanceof Error && error.name === 'AbortError';
+}
+
+function linkSignals(timeoutMs: number, outer?: AbortSignal): { signal: AbortSignal; dispose: () => void } {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	const onAbort = () => controller.abort();
+	if (outer) {
+		if (outer.aborted) {controller.abort();}
+		else {outer.addEventListener('abort', onAbort, { once: true });}
+	}
+	return {
+		signal: controller.signal,
+		dispose: () => {
+			clearTimeout(timer);
+			outer?.removeEventListener('abort', onAbort);
+		},
+	};
+}
+
+async function readJson(response: Response): Promise<unknown> {
+	const text = await response.text();
+	if (!text || text.length > MAX_RESPONSE_CHARS) {return undefined;}
+	try {
+		return JSON.parse(text) as unknown;
+	} catch {
+		return undefined;
+	}
+}
+
+function toErrorInfo(response: Response, body: unknown): AcademyErrorInfo {
+	const error = body && typeof body === 'object' ? (body as { error?: unknown }).error : undefined;
+	const record = error && typeof error === 'object' ? (error as Record<string, unknown>) : {};
+	return {
+		status: response.status,
+		code: typeof record.code === 'string' ? record.code.slice(0, 64) : undefined,
+		resetAt: typeof record.reset_at === 'string' ? record.reset_at.slice(0, 64) : undefined,
+		retryAfter: response.headers.get('retry-after'),
+	};
+}
+
+export class AcademyAiClient {
+	constructor(
+		private readonly origin: string,
+		private readonly clientVersion: string,
+		private readonly fetchImpl: typeof fetch = globalThis.fetch
+	) {}
+
+	private headers(token?: string): Record<string, string> {
+		const headers: Record<string, string> = {
+			'Content-Type': 'application/json',
+			Accept: 'application/json',
+			'X-Singular-Client': `singular-blockly/${this.clientVersion || '0.0.0'}`,
+		};
+		if (token) {headers.Authorization = `Bearer ${token}`;}
+		return headers;
+	}
+
+	private async request(path: string, init: RequestInit, timeoutMs: number, outer?: AbortSignal): Promise<Response> {
+		const linked = linkSignals(timeoutMs, outer);
+		try {
+			return await this.fetchImpl(new URL(path, this.origin).toString(), {
+				...init,
+				redirect: 'error',
+				signal: linked.signal,
+			});
+		} catch (error) {
+			if (isAbortError(error) && outer?.aborted) {throw error;}
+			throw new AcademyAiError({ status: 0, code: isAbortError(error) ? 'TIMEOUT' : 'NETWORK' });
+		} finally {
+			linked.dispose();
+		}
+	}
+
+	async exchangeToken(code: string, codeVerifier: string, redirectUri: string): Promise<AcademyTokenResult> {
+		const response = await this.request(
+			ACADEMY_TOKEN_PATH,
+			{
+				method: 'POST',
+				headers: this.headers(),
+				body: JSON.stringify({ code, code_verifier: codeVerifier, redirect_uri: redirectUri }),
+			},
+			TOKEN_TIMEOUT_MS
+		);
+		const body = await readJson(response);
+		if (!response.ok) {throw new AcademyAiError(toErrorInfo(response, body));}
+		const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+		const token = record.token;
+		const expiresAt = typeof record.expires_at === 'string' ? Date.parse(record.expires_at) : NaN;
+		if (typeof token !== 'string' || token.length === 0 || token.length > 4096 || /\s/.test(token) || !Number.isFinite(expiresAt)) {
+			throw new AcademyAiError({ status: response.status, code: 'INVALID_RESPONSE' });
+		}
+		const displayName = typeof record.display_name === 'string' ? record.display_name.trim().slice(0, 80) : '';
+		return { token, expiresAt, displayName };
+	}
+
+	/** Returns the suggestion text ('' when there is none). Throws AbortError when `signal` is aborted. */
+	async suggest(token: string, prefix: string, suffix: string, signal?: AbortSignal): Promise<string> {
+		const response = await this.request(
+			ACADEMY_SUGGEST_PATH,
+			{ method: 'POST', headers: this.headers(token), body: JSON.stringify({ prefix, suffix }) },
+			SUGGEST_TIMEOUT_MS,
+			signal
+		);
+		const body = await readJson(response);
+		if (!response.ok) {throw new AcademyAiError(toErrorInfo(response, body));}
+		const text = body && typeof body === 'object' ? (body as { text?: unknown }).text : undefined;
+		return typeof text === 'string' ? text.slice(0, SUGGESTION_TEXT_LIMIT) : '';
+	}
+
+	/** Best effort; the platform always answers 204. Errors are swallowed. */
+	async revoke(token: string): Promise<void> {
+		try {
+			const response = await this.request(ACADEMY_TOKEN_PATH, { method: 'DELETE', headers: this.headers(token) }, REVOKE_TIMEOUT_MS);
+			await response.text().catch(() => '');
+		} catch {
+			// Local sign-out already happened; nothing else to do.
+		}
+	}
+}

@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "TXT 控制器的 SSH 使用者名稱",
 	"singular-blockly.txt.remotePath.description": "程式上傳到 TXT 控制器上的遠端路徑",
 	"singular-blockly.txt.runtimePort.description": "TXT 控制器執行環境的連接埠",
-	"singular-blockly.cyberbrick.uploadSettings.description": "CyberBrick 已配對的 OTA 裝置清單與上傳設定。Wi-Fi 密碼、OTA 權杖等敏感資料另外存放在 VS Code SecretStorage。"
+	"singular-blockly.cyberbrick.uploadSettings.description": "CyberBrick 已配對的 OTA 裝置清單與上傳設定。Wi-Fi 密碼、OTA 權杖等敏感資料另外存放在 VS Code SecretStorage。",
+	"singularBlockly.academyAi.enabled.markdownDescription": "為 Python 檔案（`.py`）開啟奇點學院 AI 灰字提示。預設關閉。開啟後需在瀏覽器以奇點學院帳號登入；只會把游標前後的程式碼（最多 6,000 與 2,000 字元）傳到奇點學院取得建議。詳見 [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md)。",
+	"command.academyAi.signIn.title": "登入奇點學院 AI",
+	"command.academyAi.signOut.title": "登出奇點學院 AI",
+	"command.academyAi.showMenu.title": "奇點學院 AI 選項"
 }

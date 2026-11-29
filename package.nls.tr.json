@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "TXT denetleyicisi için SSH kullanıcı adı",
 	"singular-blockly.txt.remotePath.description": "Programın yükleneceği TXT denetleyicisindeki uzak yol",
 	"singular-blockly.txt.runtimePort.description": "TXT denetleyicisi çalışma ortamı bağlantı noktası",
-	"singular-blockly.cyberbrick.uploadSettings.description": "Eşleştirilmiş CyberBrick OTA cihaz kaydı ve yükleme ayarları. Wi-Fi parolaları ve OTA belirteçleri gibi hassas değerler VS Code SecretStorage içinde ayrıca saklanır."
+	"singular-blockly.cyberbrick.uploadSettings.description": "Eşleştirilmiş CyberBrick OTA cihaz kaydı ve yükleme ayarları. Wi-Fi parolaları ve OTA belirteçleri gibi hassas değerler VS Code SecretStorage içinde ayrıca saklanır.",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Python dosyaları (`.py`) için Singular Academy AI gri metin önerilerini açar. Varsayılan olarak kapalıdır. Açıldığında tarayıcıda Singular Academy hesabınızla oturum açarsınız ve öneri almak için yalnızca imlecin hemen öncesindeki ve sonrasındaki kod (en fazla 6.000 ve 2.000 karakter) Singular Academy'ye gönderilir. Bkz. [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
+	"command.academyAi.signIn.title": "Singular Academy AI'da oturum aç",
+	"command.academyAi.signOut.title": "Singular Academy AI oturumunu kapat",
+	"command.academyAi.showMenu.title": "Singular Academy AI seçenekleri"
 }

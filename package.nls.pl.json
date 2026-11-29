@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "Nazwa użytkownika SSH sterownika TXT",
 	"singular-blockly.txt.remotePath.description": "Ścieżka na sterowniku TXT, do której wysyłany jest program",
 	"singular-blockly.txt.runtimePort.description": "Port środowiska uruchomieniowego sterownika TXT",
-	"singular-blockly.cyberbrick.uploadSettings.description": "Rejestr sparowanych urządzeń OTA CyberBrick i ustawienia wysyłania. Poufne dane, takie jak hasła Wi-Fi i tokeny OTA, są przechowywane osobno w SecretStorage VS Code."
+	"singular-blockly.cyberbrick.uploadSettings.description": "Rejestr sparowanych urządzeń OTA CyberBrick i ustawienia wysyłania. Poufne dane, takie jak hasła Wi-Fi i tokeny OTA, są przechowywane osobno w SecretStorage VS Code.",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Włącza szare podpowiedzi Singular Academy AI dla plików Python (`.py`). Domyślnie wyłączone. Po włączeniu logujesz się kontem Singular Academy w przeglądarce, a do Singular Academy wysyłany jest tylko kod tuż przed kursorem i za nim (do 6000 i 2000 znaków), aby uzyskać podpowiedź. Zobacz [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
+	"command.academyAi.signIn.title": "Zaloguj się do Singular Academy AI",
+	"command.academyAi.signOut.title": "Wyloguj się z Singular Academy AI",
+	"command.academyAi.showMenu.title": "Opcje Singular Academy AI"
 }

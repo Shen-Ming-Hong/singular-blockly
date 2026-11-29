@@ -47,7 +47,8 @@
 		"no-code"
 	],
 	"activationEvents": [
-		"onStartupFinished"
+		"onStartupFinished",
+		"onUri"
 	],
 	"main": "./dist/extension.js",
 	"contributes": {
@@ -88,12 +89,41 @@
 				"command": "singular-blockly.txt.installRuntime",
 				"title": "%command.installTxtRuntime.title%",
 				"category": "Singular Blockly"
+			},
+			{
+				"command": "singular-blockly.academyAi.signIn",
+				"title": "%command.academyAi.signIn.title%",
+				"category": "Singular Blockly"
+			},
+			{
+				"command": "singular-blockly.academyAi.signOut",
+				"title": "%command.academyAi.signOut.title%",
+				"category": "Singular Blockly"
+			},
+			{
+				"command": "singular-blockly.academyAi.showMenu",
+				"title": "%command.academyAi.showMenu.title%",
+				"category": "Singular Blockly"
 			}
 		],
 		"menus": {
 			"issue/reporter": [
 				{
 					"command": "singular-blockly.provideFeedback"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "singular-blockly.academyAi.signIn",
+					"when": "config.singularBlockly.academyAi.enabled"
+				},
+				{
+					"command": "singular-blockly.academyAi.signOut",
+					"when": "config.singularBlockly.academyAi.enabled"
+				},
+				{
+					"command": "singular-blockly.academyAi.showMenu",
+					"when": "config.singularBlockly.academyAi.enabled"
 				}
 			]
 		},
@@ -128,6 +158,12 @@
 					"type": "boolean",
 					"default": false,
 					"description": "%singularBlockly.safetyGuard.suppressWarning.description%"
+				},
+				"singularBlockly.academyAi.enabled": {
+					"type": "boolean",
+					"default": false,
+					"scope": "application",
+					"markdownDescription": "%singularBlockly.academyAi.enabled.markdownDescription%"
 				},
 				"singular-blockly.experimental.blockPacks": {
 					"type": "boolean",

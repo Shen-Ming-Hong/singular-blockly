@@ -1,0 +1,720 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as assert from 'assert';
+import * as http from 'http';
+import type { AddressInfo } from 'net';
+import * as sinon from 'sinon';
+import * as vscode from 'vscode';
+import * as logging from '../../services/logging';
+import { AcademyAiAuth, ACADEMY_SESSION_SECRET_KEY } from '../../services/academyAi/academyAiAuth';
+import { AcademyAiClient, AcademyAiError } from '../../services/academyAi/academyAiClient';
+import {
+	ACADEMY_AI_COMMANDS,
+	AcademyAiController,
+	resolveAcademyOrigin,
+} from '../../services/academyAi/academyAiController';
+import { AcademyAiInlineProvider, type AcademySuggestionSource } from '../../services/academyAi/academyAiInlineProvider';
+import {
+	ACADEMY_ORIGIN,
+	buildConnectUrl,
+	buildRedirectUri,
+	classifyAcademyError,
+	clipPrefix,
+	clipSuffix,
+	createCodeChallenge,
+	isSuggestibleLineSuffix,
+	nextTaipeiMidnight,
+} from '../../services/academyAi/academyAiProtocol';
+
+class MemorySecretStorage {
+	readonly values = new Map<string, string>();
+	readonly operations: string[] = [];
+	get(key: string): Promise<string | undefined> {
+		return Promise.resolve(this.values.get(key));
+	}
+	store(key: string, value: string): Promise<void> {
+		this.operations.push(`store:${key}`);
+		this.values.set(key, value);
+		return Promise.resolve();
+	}
+	delete(key: string): Promise<void> {
+		this.operations.push(`delete:${key}`);
+		this.values.delete(key);
+		return Promise.resolve();
+	}
+}
+
+interface RecordedRequest {
+	method: string;
+	url: string;
+	headers: http.IncomingHttpHeaders;
+	body: string;
+}
+
+type MockReply = { status: number; body?: unknown; headers?: Record<string, string> };
+
+/** Local stand-in for the not-yet-deployed Singular Academy endpoints. */
+class MockAcademy {
+	readonly requests: RecordedRequest[] = [];
+	private server?: http.Server;
+	origin = '';
+	replies: Record<string, MockReply | (() => MockReply)> = {};
+	operations?: string[];
+
+	async start(): Promise<void> {
+		this.server = http.createServer((req, res) => {
+			let body = '';
+			req.on('data', chunk => (body += chunk));
+			req.on('end', () => {
+				this.requests.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body });
+				this.operations?.push(`http:${req.method} ${req.url}`);
+				const entry = this.replies[`${req.method} ${req.url}`];
+				const reply = typeof entry === 'function' ? entry() : entry ?? { status: 404 };
+				res.writeHead(reply.status, { 'Content-Type': 'application/json', ...(reply.headers ?? {}) });
+				res.end(reply.body === undefined ? '' : JSON.stringify(reply.body));
+			});
+		});
+		await new Promise<void>(resolve => this.server!.listen(0, '127.0.0.1', resolve));
+		this.origin = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+	}
+
+	stop(): Promise<void> {
+		return new Promise(resolve => (this.server ? this.server.close(() => resolve()) : resolve()));
+	}
+}
+
+const FUTURE = '2099-01-01T00:00:00+08:00';
+
+suite('Academy AI protocol', () => {
+	test('PKCE S256 matches RFC 7636 Appendix B', () => {
+		assert.strictEqual(
+			createCodeChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
+			'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+		);
+	});
+
+	test('redirect_uri follows the editor scheme and rejects unknown editors', () => {
+		assert.strictEqual(buildRedirectUri('vscode'), 'vscode://Singular-Ray.singular-blockly/academy-auth');
+		assert.strictEqual(buildRedirectUri('vscode-insiders'), 'vscode-insiders://Singular-Ray.singular-blockly/academy-auth');
+		assert.strictEqual(buildRedirectUri('vscodium'), 'vscodium://Singular-Ray.singular-blockly/academy-auth');
+		assert.strictEqual(buildRedirectUri('cursor'), undefined);
+	});
+
+	test('connect URL carries only state, code_challenge and redirect_uri', () => {
+		const url = new URL(buildConnectUrl(ACADEMY_ORIGIN, 'st', 'ch', 'vscode://Singular-Ray.singular-blockly/academy-auth'));
+		assert.strictEqual(url.origin + url.pathname, 'https://academy.singular-ai.org/vscode/connect');
+		assert.deepStrictEqual([...url.searchParams.keys()], ['state', 'code_challenge', 'redirect_uri']);
+		assert.strictEqual(url.searchParams.get('redirect_uri'), 'vscode://Singular-Ray.singular-blockly/academy-auth');
+	});
+
+	test('clipping keeps text near the cursor and never splits a surrogate pair', () => {
+		assert.strictEqual(clipPrefix('abcdef', 3), 'def');
+		assert.strictEqual(clipSuffix('abcdef', 3), 'abc');
+		const emoji = '😀';
+		assert.strictEqual(clipPrefix(`${emoji}xy`, 3), 'xy');
+		assert.strictEqual(clipSuffix(`xy${emoji}`, 3), 'xy');
+		assert.strictEqual(clipPrefix('x'.repeat(7000)).length, 6000);
+		assert.strictEqual(clipSuffix('x'.repeat(3000)).length, 2000);
+	});
+
+	test('only whitespace or closing brackets may follow the cursor', () => {
+		assert.ok(isSuggestibleLineSuffix(''));
+		assert.ok(isSuggestibleLineSuffix('  )]} '));
+		assert.ok(!isSuggestibleLineSuffix('x)'));
+		assert.ok(!isSuggestibleLineSuffix(', b)'));
+	});
+
+	test('next Taipei midnight', () => {
+		assert.strictEqual(new Date(nextTaipeiMidnight(Date.parse('2026-11-29T15:59:00Z'))).toISOString(), '2026-11-29T16:00:00.000Z');
+		assert.strictEqual(new Date(nextTaipeiMidnight(Date.parse('2026-11-29T16:00:00Z'))).toISOString(), '2026-11-30T16:00:00.000Z');
+	});
+
+	test('error classification follows interface v0.1', () => {
+		const now = Date.parse('2026-11-29T05:00:00Z');
+		assert.deepStrictEqual(classifyAcademyError({ status: 401, code: 'VSCODE_TOKEN_EXPIRED' }, now), { kind: 'sign-out' });
+		assert.deepStrictEqual(classifyAcademyError({ status: 401, code: 'VSCODE_TOKEN_INVALID' }, now), { kind: 'sign-out' });
+		assert.deepStrictEqual(classifyAcademyError({ status: 403, code: 'PYTHON_SUGGEST_NOT_ALLOWED' }, now), { kind: 'not-allowed' });
+		assert.deepStrictEqual(classifyAcademyError({ status: 426, code: 'VSCODE_CLIENT_UNSUPPORTED' }, now), { kind: 'unsupported-client' });
+		assert.deepStrictEqual(classifyAcademyError({ status: 429, code: 'PYTHON_SUGGEST_RATE_LIMIT', retryAfter: '12' }, now), { kind: 'pause', until: now + 12000 });
+		assert.deepStrictEqual(classifyAcademyError({ status: 429, code: 'PYTHON_SUGGEST_RATE_LIMIT' }, now), { kind: 'pause', until: now + 60000 });
+		assert.deepStrictEqual(
+			classifyAcademyError({ status: 429, code: 'PYTHON_SUGGEST_DAILY_LIMIT', resetAt: '2026-11-30T00:00:00+08:00' }, now),
+			{ kind: 'quota', until: Date.parse('2026-11-30T00:00:00+08:00') }
+		);
+		assert.deepStrictEqual(classifyAcademyError({ status: 429, code: 'PYTHON_SUGGEST_BUDGET' }, now), { kind: 'quota', until: nextTaipeiMidnight(now) });
+		for (const info of [
+			{ status: 503, code: 'PYTHON_SUGGEST_OFF' },
+			{ status: 503, code: 'PYTHON_SUGGEST_UNAVAILABLE' },
+			{ status: 413, code: 'PYTHON_SUGGEST_INPUT_TOO_LARGE' },
+			{ status: 0, code: 'NETWORK' },
+			{ status: 500 },
+		]) {
+			assert.deepStrictEqual(classifyAcademyError(info, now), { kind: 'skip' });
+		}
+	});
+
+	test('origin override only applies outside production and only to safe origins', () => {
+		const env = { SINGULAR_ACADEMY_ORIGIN: 'http://127.0.0.1:4321' };
+		assert.strictEqual(resolveAcademyOrigin(vscode.ExtensionMode.Production, env), ACADEMY_ORIGIN);
+		assert.strictEqual(resolveAcademyOrigin(vscode.ExtensionMode.Test, env), 'http://127.0.0.1:4321');
+		assert.strictEqual(resolveAcademyOrigin(vscode.ExtensionMode.Test, { SINGULAR_ACADEMY_ORIGIN: 'http://evil.example' }), ACADEMY_ORIGIN);
+		assert.strictEqual(resolveAcademyOrigin(vscode.ExtensionMode.Test, {}), ACADEMY_ORIGIN);
+	});
+});
+
+suite('Academy AI client against a mock platform', () => {
+	let mock: MockAcademy;
+	setup(async () => {
+		mock = new MockAcademy();
+		await mock.start();
+	});
+	teardown(() => mock.stop());
+
+	test('token exchange sends code, code_verifier and redirect_uri with the client header', async () => {
+		mock.replies['POST /api/vscode/token'] = { status: 200, body: { token: 'tok-1', expires_at: FUTURE, display_name: '小明' } };
+		const client = new AcademyAiClient(mock.origin, '0.95.0');
+		const result = await client.exchangeToken('c0de', 'verifier', 'vscode://Singular-Ray.singular-blockly/academy-auth');
+		assert.deepStrictEqual(result, { token: 'tok-1', expiresAt: Date.parse(FUTURE), displayName: '小明' });
+		const request = mock.requests[0];
+		assert.deepStrictEqual(JSON.parse(request.body), {
+			code: 'c0de',
+			code_verifier: 'verifier',
+			redirect_uri: 'vscode://Singular-Ray.singular-blockly/academy-auth',
+		});
+		assert.strictEqual(request.headers['x-singular-client'], 'singular-blockly/0.95.0');
+		assert.strictEqual(request.headers.authorization, undefined);
+	});
+
+	test('token exchange maps 400 VSCODE_AUTH_INVALID', async () => {
+		mock.replies['POST /api/vscode/token'] = { status: 400, body: { error: { code: 'VSCODE_AUTH_INVALID', message: 'bad' } } };
+		const client = new AcademyAiClient(mock.origin, '1.0.0');
+		await assert.rejects(client.exchangeToken('c', 'v', 'r'), (error: unknown) =>
+			error instanceof AcademyAiError && error.info.status === 400 && error.info.code === 'VSCODE_AUTH_INVALID'
+		);
+	});
+
+	test('suggest sends only prefix and suffix with a bearer token', async () => {
+		mock.replies['POST /api/vscode/python-suggest'] = { status: 200, body: { text: 'print("hi")' } };
+		const client = new AcademyAiClient(mock.origin, '1.0.0');
+		assert.strictEqual(await client.suggest('tok', 'a = ', ')'), 'print("hi")');
+		const request = mock.requests[0];
+		assert.deepStrictEqual(Object.keys(JSON.parse(request.body)), ['prefix', 'suffix']);
+		assert.strictEqual(request.headers.authorization, 'Bearer tok');
+	});
+
+	test('suggest truncates long text and exposes reset_at and Retry-After on errors', async () => {
+		mock.replies['POST /api/vscode/python-suggest'] = { status: 200, body: { text: 'x'.repeat(5000) } };
+		const client = new AcademyAiClient(mock.origin, '1.0.0');
+		assert.strictEqual((await client.suggest('tok', '', '')).length, 2000);
+
+		mock.replies['POST /api/vscode/python-suggest'] = {
+			status: 429,
+			headers: { 'Retry-After': '30' },
+			body: { error: { code: 'PYTHON_SUGGEST_DAILY_LIMIT', message: 'x', reset_at: '2026-11-30T00:00:00+08:00' } },
+		};
+		await assert.rejects(client.suggest('tok', '', ''), (error: unknown) => {
+			assert.ok(error instanceof AcademyAiError);
+			assert.deepStrictEqual(error.info, {
+				status: 429,
+				code: 'PYTHON_SUGGEST_DAILY_LIMIT',
+				resetAt: '2026-11-30T00:00:00+08:00',
+				retryAfter: '30',
+			});
+			assert.ok(!error.message.includes('tok'));
+			return true;
+		});
+	});
+
+	test('an aborted suggestion rejects with AbortError', async () => {
+		mock.replies['POST /api/vscode/python-suggest'] = { status: 200, body: { text: 'x' } };
+		const client = new AcademyAiClient(mock.origin, '1.0.0');
+		const controller = new AbortController();
+		controller.abort();
+		await assert.rejects(client.suggest('tok', '', '', controller.signal), (error: unknown) => error instanceof Error && error.name === 'AbortError');
+	});
+
+	test('revoke sends DELETE with the bearer token and never throws', async () => {
+		mock.replies['DELETE /api/vscode/token'] = { status: 204 };
+		const client = new AcademyAiClient(mock.origin, '1.0.0');
+		await client.revoke('tok');
+		assert.strictEqual(mock.requests[0].method, 'DELETE');
+		assert.strictEqual(mock.requests[0].headers.authorization, 'Bearer tok');
+		await new AcademyAiClient('http://127.0.0.1:1', '1.0.0').revoke('tok');
+	});
+});
+
+suite('Academy AI sign-in', () => {
+	let mock: MockAcademy;
+	setup(async () => {
+		mock = new MockAcademy();
+		await mock.start();
+		mock.replies['POST /api/vscode/token'] = { status: 200, body: { token: 'tok-1', expires_at: FUTURE, display_name: 'Ming' } };
+		mock.replies['DELETE /api/vscode/token'] = { status: 204 };
+	});
+	teardown(() => mock.stop());
+
+	function begin(auth: AcademyAiAuth) {
+		const result = auth.startSignIn('vscode');
+		assert.ok(result.ok);
+		return new URL(result.url);
+	}
+
+	test('completes with the matching state, stores the session and reuses the same redirect_uri', async () => {
+		const storage = new MemorySecretStorage();
+		const auth = new AcademyAiAuth(storage, new AcademyAiClient(mock.origin, '1.0.0'), mock.origin);
+		const url = begin(auth);
+		const state = url.searchParams.get('state')!;
+		const result = await auth.completeSignIn({ path: '/academy-auth', query: `code=abc&state=${state}` });
+		assert.ok(result.ok);
+		const body = JSON.parse(mock.requests[0].body);
+		assert.strictEqual(body.redirect_uri, url.searchParams.get('redirect_uri'));
+		assert.strictEqual(createCodeChallenge(body.code_verifier), url.searchParams.get('code_challenge'));
+		assert.deepStrictEqual(await auth.getSession(), { token: 'tok-1', expiresAt: Date.parse(FUTURE), displayName: 'Ming' });
+		// One-time: replaying the same callback fails.
+		const replay = await auth.completeSignIn({ path: '/academy-auth', query: `code=abc&state=${state}` });
+		assert.deepStrictEqual(replay, { ok: false, reason: 'link-expired' });
+	});
+
+	test('rejects a wrong state and consumes the pending sign-in', async () => {
+		const auth = new AcademyAiAuth(new MemorySecretStorage(), new AcademyAiClient(mock.origin, '1.0.0'), mock.origin);
+		const state = begin(auth).searchParams.get('state')!;
+		assert.deepStrictEqual(await auth.completeSignIn({ path: '/academy-auth', query: 'code=abc&state=forged' }), { ok: false, reason: 'link-expired' });
+		assert.deepStrictEqual(await auth.completeSignIn({ path: '/academy-auth', query: `code=abc&state=${state}` }), { ok: false, reason: 'link-expired' });
+		assert.strictEqual(mock.requests.length, 0);
+	});
+
+	test('rejects a callback after 10 minutes and ignores other paths', async () => {
+		let now = Date.parse('2026-11-29T05:00:00Z');
+		const auth = new AcademyAiAuth(new MemorySecretStorage(), new AcademyAiClient(mock.origin, '1.0.0'), mock.origin, () => now);
+		const state = begin(auth).searchParams.get('state')!;
+		assert.deepStrictEqual(await auth.completeSignIn({ path: '/other', query: `code=abc&state=${state}` }), { ok: false, reason: 'ignored' });
+		now += 10 * 60 * 1000 + 1;
+		assert.deepStrictEqual(await auth.completeSignIn({ path: '/academy-auth', query: `code=abc&state=${state}` }), { ok: false, reason: 'link-expired' });
+	});
+
+	test('unsupported editors never open a browser URL', () => {
+		const auth = new AcademyAiAuth(new MemorySecretStorage(), new AcademyAiClient(mock.origin, '1.0.0'), mock.origin);
+		assert.deepStrictEqual(auth.startSignIn('cursor'), { ok: false, reason: 'unsupported-editor' });
+	});
+
+	test('expired or malformed sessions are deleted', async () => {
+		const storage = new MemorySecretStorage();
+		const auth = new AcademyAiAuth(storage, new AcademyAiClient(mock.origin, '1.0.0'), mock.origin);
+		storage.values.set(ACADEMY_SESSION_SECRET_KEY, JSON.stringify({ token: 't', expiresAt: Date.now() - 1, displayName: '' }));
+		assert.strictEqual(await auth.getSession(), undefined);
+		assert.ok(!storage.values.has(ACADEMY_SESSION_SECRET_KEY));
+		storage.values.set(ACADEMY_SESSION_SECRET_KEY, '{not json');
+		assert.strictEqual(await auth.getSession(), undefined);
+	});
+
+	test('sign-out deletes the local session before revoking', async () => {
+		const storage = new MemorySecretStorage();
+		const auth = new AcademyAiAuth(storage, new AcademyAiClient(mock.origin, '1.0.0'), mock.origin);
+		storage.values.set(ACADEMY_SESSION_SECRET_KEY, JSON.stringify({ token: 'tok-9', expiresAt: Date.parse(FUTURE), displayName: '' }));
+		mock.operations = storage.operations;
+		await auth.signOut();
+		assert.deepStrictEqual(storage.operations, [`delete:${ACADEMY_SESSION_SECRET_KEY}`, 'http:DELETE /api/vscode/token']);
+		assert.strictEqual(mock.requests[0].headers.authorization, 'Bearer tok-9');
+	});
+});
+
+suite('Academy AI inline provider', () => {
+	const noCancel = new vscode.CancellationTokenSource().token;
+	const automatic: vscode.InlineCompletionContext = {
+		triggerKind: vscode.InlineCompletionTriggerKind.Automatic,
+		selectedCompletionInfo: undefined,
+		requestUuid: 'test',
+		requestIssuedDateTime: Date.now(),
+		earliestShownDateTime: Date.now(),
+	} as unknown as vscode.InlineCompletionContext;
+
+	function source(overrides: Partial<AcademySuggestionSource> = {}) {
+		const calls: Array<{ prefix: string; suffix: string; signal: AbortSignal }> = [];
+		const errors: unknown[] = [];
+		const value: AcademySuggestionSource = {
+			getTokenIfAllowed: () => Promise.resolve('tok'),
+			suggest: (_token, prefix, suffix, signal) => {
+				calls.push({ prefix, suffix, signal });
+				return Promise.resolve('return a + b');
+			},
+			reportError: error => errors.push(error),
+			...overrides,
+		};
+		return { value, calls, errors };
+	}
+
+	async function pythonDoc(content: string) {
+		return vscode.workspace.openTextDocument({ language: 'python', content });
+	}
+
+	test('returns the platform text at the cursor after the debounce', async () => {
+		const doc = await pythonDoc('def add(a, b):\n    \n\nprint(add(1, 2))\n');
+		const s = source();
+		let waited = 0;
+		const provider = new AcademyAiInlineProvider(s.value, ms => {
+			waited = ms;
+			return Promise.resolve();
+		});
+		const position = new vscode.Position(1, 4);
+		const items = await provider.provideInlineCompletionItems(doc, position, automatic, noCancel);
+		assert.strictEqual(waited, 300);
+		assert.strictEqual(items?.length, 1);
+		assert.strictEqual(items?.[0].insertText, 'return a + b');
+		assert.strictEqual(s.calls[0].prefix, 'def add(a, b):\n    ');
+		assert.strictEqual(s.calls[0].suffix, '\n\nprint(add(1, 2))\n');
+	});
+
+	test('does not request when code follows the cursor or the suggest widget is open', async () => {
+		const doc = await pythonDoc('print(x, y)\n');
+		const s = source();
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 7), automatic, noCancel), undefined);
+		const withWidget = { ...automatic, selectedCompletionInfo: { range: new vscode.Range(0, 0, 0, 1), text: 'p' } } as vscode.InlineCompletionContext;
+		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 10), withWidget, noCancel), undefined);
+		assert.strictEqual(s.calls.length, 0);
+	});
+
+	test('rapid typing sends one request and a newer request cancels the older one', async () => {
+		const doc = await pythonDoc('x = \n');
+		const pending: Array<() => void> = [];
+		const s = source({
+			suggest: (_t, prefix, suffix, signal) =>
+				new Promise((resolve, reject) => {
+					s.calls.push({ prefix, suffix, signal });
+					signal.addEventListener('abort', () => {
+						const error = new Error('aborted');
+						error.name = 'AbortError';
+						reject(error);
+					});
+					pending.push(() => resolve('1'));
+				}),
+		});
+		const gates: Array<() => void> = [];
+		const provider = new AcademyAiInlineProvider(s.value, () => new Promise<void>(resolve => gates.push(resolve)));
+		const pos = new vscode.Position(0, 4);
+		const typing = [0, 1, 2, 3, 4].map(() => provider.provideInlineCompletionItems(doc, pos, automatic, noCancel));
+		gates.forEach(release => release());
+		await new Promise(resolve => setTimeout(resolve, 10));
+		assert.strictEqual(s.calls.length, 1, 'only the last of five quick keystrokes reaches the network');
+		assert.deepStrictEqual(await Promise.all(typing.slice(0, 4)), [undefined, undefined, undefined, undefined]);
+
+		const newer = provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.ok(s.calls[0].signal.aborted, 'the older request is aborted as soon as a newer one starts');
+		assert.strictEqual(await typing[4], undefined);
+		gates.at(-1)!();
+		await new Promise(resolve => setTimeout(resolve, 10));
+		assert.strictEqual(s.calls.length, 2);
+		pending.at(-1)!();
+		assert.strictEqual((await newer)?.[0].insertText, '1');
+		assert.strictEqual(s.errors.length, 0, 'cancellation is not reported as an error');
+	});
+
+	test('does nothing while the source has no usable token', async () => {
+		const doc = await pythonDoc('x = \n');
+		const s = source({ getTokenIfAllowed: () => Promise.resolve(undefined) });
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 4), automatic, noCancel), undefined);
+		assert.strictEqual(s.calls.length, 0);
+	});
+
+	test('reports platform errors', async () => {
+		const doc = await pythonDoc('x = \n');
+		const failure = new AcademyAiError({ status: 503, code: 'PYTHON_SUGGEST_OFF' });
+		const s = source({ suggest: () => Promise.reject(failure) });
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 4), automatic, noCancel), undefined);
+		assert.deepStrictEqual(s.errors, [failure]);
+	});
+});
+
+suite('Academy AI controller', () => {
+	let mock: MockAcademy;
+	let sandbox: sinon.SinonSandbox;
+
+	setup(async () => {
+		sandbox = sinon.createSandbox();
+		mock = new MockAcademy();
+		await mock.start();
+		mock.replies['POST /api/vscode/token'] = { status: 200, body: { token: 'secret-token-123', expires_at: FUTURE, display_name: 'Ming' } };
+		mock.replies['DELETE /api/vscode/token'] = { status: 204 };
+	});
+	teardown(async () => {
+		sandbox.restore();
+		await mock.stop();
+	});
+
+	function createFakeApi(enabled: boolean) {
+		const state = {
+			enabled,
+			providers: 0,
+			activeProviders: 0,
+			statusItems: [] as Array<{ text: string; tooltip?: string; command?: string; backgroundColor?: unknown; visible: boolean; disposed: boolean }>,
+			commands: new Map<string, () => unknown>(),
+			uriHandler: undefined as vscode.UriHandler | undefined,
+			configListeners: [] as Array<(e: vscode.ConfigurationChangeEvent) => void>,
+			opened: [] as string[],
+			messages: [] as string[],
+		};
+		const disposable = (fn: () => void = () => undefined) => ({ dispose: fn });
+		const api = {
+			ExtensionMode: vscode.ExtensionMode,
+			StatusBarAlignment: vscode.StatusBarAlignment,
+			ConfigurationTarget: vscode.ConfigurationTarget,
+			ThemeColor: vscode.ThemeColor,
+			Uri: vscode.Uri,
+			env: {
+				uriScheme: 'vscode',
+				language: 'en',
+				openExternal: (uri: vscode.Uri) => {
+					state.opened.push(uri.toString(true));
+					return Promise.resolve(true);
+				},
+			},
+			workspace: {
+				getConfiguration: () => ({
+					get: (key: string, fallback: unknown) => (key === 'enabled' ? state.enabled : fallback),
+					update: (_key: string, value: boolean) => {
+						state.enabled = value;
+						state.configListeners.forEach(listener => listener({ affectsConfiguration: () => true }));
+						return Promise.resolve();
+					},
+				}),
+				onDidChangeConfiguration: (listener: (e: vscode.ConfigurationChangeEvent) => void) => {
+					state.configListeners.push(listener);
+					return disposable();
+				},
+			},
+			languages: {
+				registerInlineCompletionItemProvider: () => {
+					state.providers += 1;
+					state.activeProviders += 1;
+					return disposable(() => (state.activeProviders -= 1));
+				},
+			},
+			commands: {
+				registerCommand: (id: string, handler: () => unknown) => {
+					state.commands.set(id, handler);
+					return disposable();
+				},
+				executeCommand: () => Promise.resolve(),
+			},
+			window: {
+				registerUriHandler: (handler: vscode.UriHandler) => {
+					state.uriHandler = handler;
+					return disposable();
+				},
+				createStatusBarItem: () => {
+					const item = {
+						text: '',
+						tooltip: undefined as string | undefined,
+						command: undefined as string | undefined,
+						backgroundColor: undefined as unknown,
+						name: '',
+						accessibilityInformation: undefined as unknown,
+						visible: false,
+						disposed: false,
+						show() {
+							item.visible = true;
+						},
+						dispose() {
+							item.disposed = true;
+							item.visible = false;
+						},
+					};
+					state.statusItems.push(item);
+					return item;
+				},
+				showInformationMessage: (message: string) => {
+					state.messages.push(message);
+					return Promise.resolve(undefined);
+				},
+				showWarningMessage: (message: string) => {
+					state.messages.push(message);
+					return Promise.resolve(undefined);
+				},
+				showErrorMessage: (message: string) => {
+					state.messages.push(message);
+					return Promise.resolve(undefined);
+				},
+				showQuickPick: () => Promise.resolve(undefined),
+			},
+		};
+		return { api: api as unknown as typeof vscode, state };
+	}
+
+	const localizer = {
+		getLocalizedMessage: (_key: string, fallback?: string, ...args: unknown[]) =>
+			Promise.resolve(args.reduce<string>((text, arg, index) => text.replace(`{${index}}`, String(arg)), fallback ?? '')),
+	};
+
+	function create(enabled: boolean, now?: () => number) {
+		const fake = createFakeApi(enabled);
+		const storage = new MemorySecretStorage();
+		let fetchCalls = 0;
+		const fetchImpl: typeof fetch = (input, init) => {
+			fetchCalls += 1;
+			return fetch(input, init);
+		};
+		const controller = new AcademyAiController({
+			vscodeApi: fake.api,
+			secrets: storage as unknown as vscode.SecretStorage,
+			localizer,
+			clientVersion: '0.95.0',
+			fetchImpl,
+			origin: mock.origin,
+			now,
+		});
+		return { controller, storage, fake, fetchCalls: () => fetchCalls };
+	}
+
+	async function signIn(controller: AcademyAiController, fake: ReturnType<typeof createFakeApi>) {
+		await fake.state.commands.get(ACADEMY_AI_COMMANDS.signIn)!();
+		const opened = new URL(fake.state.opened.at(-1)!);
+		const state = opened.searchParams.get('state')!;
+		await fake.state.uriHandler!.handleUri(vscode.Uri.parse(`vscode://Singular-Ray.singular-blockly/academy-auth?code=abc&state=${state}`));
+	}
+
+	test('turned off: no provider, no status bar item and no network requests', async () => {
+		const { controller, fake, fetchCalls } = create(false);
+		await controller.start();
+		await fake.state.uriHandler!.handleUri(vscode.Uri.parse('vscode://Singular-Ray.singular-blockly/academy-auth?code=a&state=b'));
+		assert.strictEqual(fake.state.providers, 0);
+		assert.strictEqual(fake.state.statusItems.length, 0);
+		assert.strictEqual(fetchCalls(), 0);
+		assert.strictEqual(controller.getStatus(), 'off');
+		controller.dispose();
+	});
+
+	test('signed out shows a sign-in status; signing in registers the Python provider', async () => {
+		const { controller, fake } = create(true);
+		const logStub = sandbox.stub(logging, 'log');
+		await controller.start();
+		assert.strictEqual(controller.getStatus(), 'signed-out');
+		assert.strictEqual(fake.state.activeProviders, 0);
+		assert.strictEqual(fake.state.statusItems[0].command, ACADEMY_AI_COMMANDS.signIn);
+		assert.match(fake.state.statusItems[0].text, /Signed out/);
+
+		await signIn(controller, fake);
+		assert.strictEqual(controller.getStatus(), 'connected');
+		assert.strictEqual(fake.state.activeProviders, 1);
+		const item = fake.state.statusItems[0];
+		assert.match(item.text, /\$\(sparkle\) Singular AI: Connected/);
+		assert.strictEqual(item.command, ACADEMY_AI_COMMANDS.showMenu);
+		assert.match(String(item.tooltip), /Ming/);
+		const logged = JSON.stringify(logStub.args);
+		assert.ok(!logged.includes('secret-token-123'), 'the token never reaches the log');
+		controller.dispose();
+	});
+
+	test('turning the setting off at runtime removes the provider and status bar item', async () => {
+		const { controller, fake } = create(true);
+		await controller.start();
+		await signIn(controller, fake);
+		fake.state.enabled = false;
+		fake.state.configListeners.forEach(listener => listener({ affectsConfiguration: () => true }));
+		await controller.refresh();
+		assert.strictEqual(fake.state.activeProviders, 0);
+		assert.ok(fake.state.statusItems.every(item => item.disposed));
+		controller.dispose();
+	});
+
+	test('401 clears the token and asks to sign in again once', async () => {
+		const { controller, fake, storage } = create(true);
+		await controller.start();
+		await signIn(controller, fake);
+		await controller.handleSuggestError(new AcademyAiError({ status: 401, code: 'VSCODE_TOKEN_EXPIRED' }));
+		assert.strictEqual(controller.getStatus(), 'signed-out');
+		assert.ok(!storage.values.has(ACADEMY_SESSION_SECRET_KEY));
+		assert.strictEqual(fake.state.activeProviders, 0);
+		assert.strictEqual(fake.state.messages.filter(message => /expired/.test(message)).length, 1);
+		controller.dispose();
+	});
+
+	test('403 not allowed stops silently and shows Not available', async () => {
+		const { controller, fake } = create(true);
+		await controller.start();
+		await signIn(controller, fake);
+		const messages = fake.state.messages.length;
+		await controller.handleSuggestError(new AcademyAiError({ status: 403, code: 'PYTHON_SUGGEST_NOT_ALLOWED' }));
+		assert.strictEqual(controller.getStatus(), 'not-allowed');
+		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
+		assert.strictEqual(fake.state.activeProviders, 0);
+		assert.strictEqual(fake.state.messages.length, messages, 'no notification');
+		assert.match(fake.state.statusItems[0].text, /Not available/);
+		controller.dispose();
+	});
+
+	test('426 asks to update Singular Blockly and stops sending', async () => {
+		const { controller, fake } = create(true);
+		await controller.start();
+		await signIn(controller, fake);
+		await controller.handleSuggestError(new AcademyAiError({ status: 426, code: 'VSCODE_CLIENT_UNSUPPORTED' }));
+		assert.strictEqual(controller.getStatus(), 'unsupported');
+		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
+		assert.ok(fake.state.messages.some(message => /update Singular Blockly/.test(message)));
+		controller.dispose();
+	});
+
+	test('429 rate limit pauses for Retry-After; quota waits until reset_at', async () => {
+		let now = Date.parse('2026-11-29T05:00:00Z');
+		const { controller, fake } = create(true, () => now);
+		await controller.start();
+		await signIn(controller, fake);
+		await controller.handleSuggestError(new AcademyAiError({ status: 429, code: 'PYTHON_SUGGEST_RATE_LIMIT', retryAfter: '60' }));
+		assert.strictEqual(controller.getStatus(), 'connected');
+		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
+		now += 60 * 1000;
+		assert.strictEqual(controller.getTokenIfAllowed(), 'secret-token-123');
+
+		await controller.handleSuggestError(
+			new AcademyAiError({ status: 429, code: 'PYTHON_SUGGEST_DAILY_LIMIT', resetAt: '2026-11-30T00:00:00+08:00' })
+		);
+		assert.strictEqual(controller.getStatus(), 'quota');
+		assert.match(fake.state.statusItems[0].text, /Limit reached/);
+		assert.ok(fake.state.statusItems[0].backgroundColor instanceof vscode.ThemeColor);
+		now = Date.parse('2026-11-30T00:00:00+08:00') - 1;
+		assert.strictEqual(controller.getTokenIfAllowed(), undefined);
+		now += 1;
+		assert.strictEqual(controller.getTokenIfAllowed(), 'secret-token-123');
+		assert.strictEqual(controller.getStatus(), 'connected');
+		controller.dispose();
+	});
+
+	test('503 and network errors change nothing', async () => {
+		const { controller, fake } = create(true);
+		await controller.start();
+		await signIn(controller, fake);
+		await controller.handleSuggestError(new AcademyAiError({ status: 503, code: 'PYTHON_SUGGEST_UNAVAILABLE' }));
+		await controller.handleSuggestError(new AcademyAiError({ status: 0, code: 'NETWORK' }));
+		assert.strictEqual(controller.getStatus(), 'connected');
+		assert.strictEqual(controller.getTokenIfAllowed(), 'secret-token-123');
+		controller.dispose();
+	});
+
+	test('sign out revokes the token and returns to signed out', async () => {
+		const { controller, fake, storage } = create(true);
+		await controller.start();
+		await signIn(controller, fake);
+		await fake.state.commands.get(ACADEMY_AI_COMMANDS.signOut)!();
+		assert.strictEqual(controller.getStatus(), 'signed-out');
+		assert.ok(!storage.values.has(ACADEMY_SESSION_SECRET_KEY));
+		assert.ok(mock.requests.some(request => request.method === 'DELETE' && request.headers.authorization === 'Bearer secret-token-123'));
+		assert.strictEqual(fake.state.activeProviders, 0);
+		controller.dispose();
+	});
+
+	test('a forged callback does not sign in', async () => {
+		const { controller, fake } = create(true);
+		await controller.start();
+		await fake.state.commands.get(ACADEMY_AI_COMMANDS.signIn)!();
+		await fake.state.uriHandler!.handleUri(vscode.Uri.parse('vscode://Singular-Ray.singular-blockly/academy-auth?code=abc&state=forged'));
+		assert.strictEqual(controller.getStatus(), 'signed-out');
+		assert.strictEqual(mock.requests.length, 0);
+		assert.ok(fake.state.messages.some(message => /expired/.test(message)));
+		controller.dispose();
+	});
+});

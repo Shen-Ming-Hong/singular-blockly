@@ -13,5 +13,9 @@
 	"singular-blockly.txt.username.description": "TXT コントローラーの SSH ユーザー名",
 	"singular-blockly.txt.remotePath.description": "プログラムをアップロードする TXT コントローラー上のパス",
 	"singular-blockly.txt.runtimePort.description": "TXT コントローラーのランタイムポート",
-	"singular-blockly.cyberbrick.uploadSettings.description": "CyberBrick のペアリング済み OTA デバイス一覧とアップロード設定です。Wi-Fi パスワードや OTA トークンなどの機密情報は VS Code SecretStorage に別途保存されます。"
+	"singular-blockly.cyberbrick.uploadSettings.description": "CyberBrick のペアリング済み OTA デバイス一覧とアップロード設定です。Wi-Fi パスワードや OTA トークンなどの機密情報は VS Code SecretStorage に別途保存されます。",
+	"singularBlockly.academyAi.enabled.markdownDescription": "Python ファイル（`.py`）で Singular Academy AI のグレー表示の提案を有効にします。既定ではオフです。オンにするとブラウザーで Singular Academy アカウントにサインインし、カーソルの前後のコード（最大 6,000 文字と 2,000 文字）だけが提案のために Singular Academy に送信されます。[PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md) を参照してください。",
+	"command.academyAi.signIn.title": "Singular Academy AI にサインイン",
+	"command.academyAi.signOut.title": "Singular Academy AI からサインアウト",
+	"command.academyAi.showMenu.title": "Singular Academy AI のオプション"
 }
