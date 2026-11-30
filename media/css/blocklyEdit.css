@@ -1560,6 +1560,10 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 	color: var(--editor-description-fg);
 }
 
+.cyberbrick-paired-device-wifi.is-stale {
+	color: var(--editor-description-fg);
+}
+
 .cyberbrick-paired-device-wifi.is-disconnected {
 	color: var(--editor-warning-fg);
 }

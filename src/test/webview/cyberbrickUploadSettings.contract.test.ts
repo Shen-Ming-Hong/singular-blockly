@@ -463,6 +463,11 @@ describe('CyberBrick upload settings WebView contract', () => {
 		const result = extractFunctionBody(script, 'handleCyberBrickWifiStatusCheckResult');
 		assertContainsAll(result, ["setCyberBrickLiveConnection(deviceId, 'wifi')", "setCyberBrickLiveConnection(deviceId, 'not-found')", 'scheduleCyberBrickWifiRecheck(deviceId, attempt + 1)'], 'Wi-Fi check retries before saying not found');
 		assert(extractFunctionBody(script, 'handleCyberBrickUsbPortsResult').indexOf('handleCyberBrickUsbPortsGone(ports)') < extractFunctionBody(script, 'handleCyberBrickUsbPortsResult').indexOf('if (silent && !changed)'), 'unplug is handled even when the port list did not change this tick');
-		assertContainsAll(extractFunctionBody(script, 'startCyberBrickLiveRefresh'), ['renderCyberBrickPairedDevices()', 'CYBERBRICK_LIVE_REFRESH_MS'], 'relative times and live state refresh while open');
+		assertContainsAll(extractFunctionBody(script, 'startCyberBrickLiveRefresh'), ['pollCyberBrickLiveConnections()', 'CYBERBRICK_LIVE_REFRESH_MS'], 'relative times and live state refresh while open');
+		assertContainsAll(extractFunctionBody(script, 'pollCyberBrickLiveConnections'), ['hasPendingCyberBrickWifiCheck(device.deviceId)', 'renderCyberBrickPairedDevices()'], 'polling never stacks requests for the same board');
+		assert(/const CYBERBRICK_LIVE_REFRESH_MS = 5000;/.test(script), 'boards are asked over Wi-Fi every 5 seconds while the dialog is open');
+		const wifiLine = extractFunctionBody(script, 'createCyberBrickWifiLine');
+		assertContainsAll(wifiLine, ["live === 'not-found'", "'is-stale'", 'CYBERBRICK_WIFI_LAST_SEEN'], 'a board that cannot be found shows its Wi-Fi only as last seen');
+		assert(wifiLine.indexOf("'is-stale'") < wifiLine.indexOf('getCyberBrickWifiSignalText'), 'last-seen line drops the signal strength');
 	});
 });

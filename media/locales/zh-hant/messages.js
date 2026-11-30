@@ -87,6 +87,7 @@ window.languageManager.loadMessages('zh-hant', {
 	CYBERBRICK_WIFI_SIGNAL_WEAK: "訊號弱",
 	CYBERBRICK_WIFI_SOURCE_USB: "USB 讀取，{0}",
 	CYBERBRICK_WIFI_SOURCE_WIFI: "Wi-Fi 回報，{0}",
+	CYBERBRICK_WIFI_LAST_SEEN: "上次在 Wi-Fi：{0}",
 	CYBERBRICK_USB_WIFI_READING: "正在用 USB 查看板子連在哪個 Wi-Fi，板子會重新啟動一次。",
 	CYBERBRICK_WIFI_NOT_FOUND_HINT: "{0} 上次連在「{1}」。請把電腦也連到「{1}」，或接上 USB 上傳。",
 	CYBERBRICK_STATUS_NOT_ON_WIFI: "目前沒連上 Wi-Fi",

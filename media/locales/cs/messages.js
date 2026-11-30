@@ -87,6 +87,7 @@ window.languageManager.loadMessages('cs', {
 	CYBERBRICK_WIFI_SIGNAL_WEAK: "slabý signál",
 	CYBERBRICK_WIFI_SOURCE_USB: "načteno přes USB, {0}",
 	CYBERBRICK_WIFI_SOURCE_WIFI: "hlášeno přes Wi-Fi, {0}",
+	CYBERBRICK_WIFI_LAST_SEEN: "Naposledy viděno na Wi-Fi: {0}",
 	CYBERBRICK_USB_WIFI_READING: "Zjišťujeme, kterou Wi-Fi používá CyberBrick připojený přes USB. Jednou se restartuje.",
 	CYBERBRICK_WIFI_NOT_FOUND_HINT: "Deska {0} byla naposledy připojena k Wi-Fi „{1}“. Připojte tento počítač k „{1}“, nebo připojte USB a nahrajte program.",
 	CYBERBRICK_STATUS_NOT_ON_WIFI: "Teď bez Wi-Fi",

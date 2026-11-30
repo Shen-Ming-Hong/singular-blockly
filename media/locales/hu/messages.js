@@ -87,6 +87,7 @@ window.languageManager.loadMessages('hu', {
 	CYBERBRICK_WIFI_SIGNAL_WEAK: "gyenge jel",
 	CYBERBRICK_WIFI_SOURCE_USB: "USB-n olvasva, {0}",
 	CYBERBRICK_WIFI_SOURCE_WIFI: "Wi-Fi-n jelentve, {0}",
+	CYBERBRICK_WIFI_LAST_SEEN: "Utoljára Wi-Fi-n: {0}",
 	CYBERBRICK_USB_WIFI_READING: "Ellenőrizzük, melyik Wi-Fi-t használja az USB-n csatlakoztatott CyberBrick. Egyszer újraindul.",
 	CYBERBRICK_WIFI_NOT_FOUND_HINT: "{0} legutóbb a(z) „{1}” Wi-Fi-hez csatlakozott. Csatlakoztasd ezt a számítógépet a(z) „{1}” hálózathoz, vagy dugd be az USB-t és tölts fel.",
 	CYBERBRICK_STATUS_NOT_ON_WIFI: "Most nincs Wi-Fi-n",

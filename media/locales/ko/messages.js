@@ -87,6 +87,7 @@ window.languageManager.loadMessages('ko', {
 	CYBERBRICK_WIFI_SIGNAL_WEAK: "신호 약함",
 	CYBERBRICK_WIFI_SOURCE_USB: "USB로 확인, {0}",
 	CYBERBRICK_WIFI_SOURCE_WIFI: "Wi-Fi로 보고, {0}",
+	CYBERBRICK_WIFI_LAST_SEEN: "마지막으로 확인된 Wi-Fi: {0}",
 	CYBERBRICK_USB_WIFI_READING: "USB에 연결된 CyberBrick이 어떤 Wi-Fi를 쓰는지 확인하고 있어요. 한 번 다시 시작돼요.",
 	CYBERBRICK_WIFI_NOT_FOUND_HINT: "{0}은(는) 마지막으로 ‘{1}’에 연결되어 있었어요. 이 컴퓨터도 ‘{1}’에 연결하거나 USB를 연결해서 업로드하세요.",
 	CYBERBRICK_STATUS_NOT_ON_WIFI: "지금 Wi-Fi 연결 안 됨",

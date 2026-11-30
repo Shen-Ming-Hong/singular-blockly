@@ -87,6 +87,7 @@ window.languageManager.loadMessages('tr', {
 	CYBERBRICK_WIFI_SIGNAL_WEAK: "zayıf sinyal",
 	CYBERBRICK_WIFI_SOURCE_USB: "USB ile okundu, {0}",
 	CYBERBRICK_WIFI_SOURCE_WIFI: "Wi-Fi ile bildirildi, {0}",
+	CYBERBRICK_WIFI_LAST_SEEN: "En son görüldüğü Wi-Fi: {0}",
 	CYBERBRICK_USB_WIFI_READING: "USB'ye bağlı CyberBrick'in hangi Wi-Fi'yi kullandığı kontrol ediliyor. Bir kez yeniden başlayacak.",
 	CYBERBRICK_WIFI_NOT_FOUND_HINT: "{0} en son “{1}” Wi-Fi ağına bağlıydı. Bu bilgisayarı “{1}” ağına bağlayın veya USB'yi takıp yükleyin.",
 	CYBERBRICK_STATUS_NOT_ON_WIFI: "Şu an Wi-Fi'da değil",

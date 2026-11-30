@@ -87,6 +87,7 @@ window.languageManager.loadMessages('ja', {
 	CYBERBRICK_WIFI_SIGNAL_WEAK: "電波 弱",
 	CYBERBRICK_WIFI_SOURCE_USB: "USB で確認、{0}",
 	CYBERBRICK_WIFI_SOURCE_WIFI: "Wi-Fi で報告、{0}",
+	CYBERBRICK_WIFI_LAST_SEEN: "最後に確認した Wi-Fi：{0}",
 	CYBERBRICK_USB_WIFI_READING: "USB 接続中の CyberBrick がどの Wi-Fi を使っているか確認しています。一度再起動します。",
 	CYBERBRICK_WIFI_NOT_FOUND_HINT: "{0} は前回「{1}」に接続していました。このパソコンも「{1}」につなぐか、USB をつないでアップロードしてください。",
 	CYBERBRICK_STATUS_NOT_ON_WIFI: "いまは Wi-Fi 未接続",

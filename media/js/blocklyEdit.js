@@ -7237,7 +7237,7 @@ function formatCyberBrickRelativeTime(isoTime) {
 	}
 }
 
-function createCyberBrickWifiLine(wifiStatus) {
+function createCyberBrickWifiLine(wifiStatus, live) {
 	const line = document.createElement('div');
 	line.className = 'cyberbrick-paired-device-wifi';
 	const icon = document.createElement('span');
@@ -7251,7 +7251,17 @@ function createCyberBrickWifiLine(wifiStatus) {
 		return line;
 	}
 	let mainText;
-	if (wifiStatus.connected) {
+	// 現在找不到（或正在確認）時，Wi-Fi 那行只是「上次看到」：變灰、拿掉當下才有意義的訊號強度
+	// （Home Assistant 離線裝置保留「上次更新」、Material 對過時資料降低強調）。
+	const stale = live === 'not-found' || live === 'checking';
+	if (wifiStatus.connected && stale) {
+		line.classList.add('is-stale');
+		icon.innerHTML = CYBERBRICK_WIFI_OFF_ICON;
+		mainText = getCyberBrickMessage('CYBERBRICK_WIFI_LAST_SEEN', 'Last seen on Wi-Fi: {0}').replace(
+			'{0}',
+			wifiStatus.ssid || getCyberBrickMessage('CYBERBRICK_WIFI_NAME_UNKNOWN', 'unknown name')
+		);
+	} else if (wifiStatus.connected) {
 		icon.innerHTML = CYBERBRICK_WIFI_ICON;
 		mainText = getCyberBrickMessage('CYBERBRICK_WIFI_CONNECTED', 'Wi-Fi: {0}').replace(
 			'{0}',
@@ -7349,7 +7359,7 @@ function renderCyberBrickPairedDevices() {
 		}
 		body.appendChild(title);
 		body.appendChild(meta);
-		body.appendChild(createCyberBrickWifiLine(cyberBrickUploadSettingsState.wifiStatus?.[device.deviceId]));
+		body.appendChild(createCyberBrickWifiLine(cyberBrickUploadSettingsState.wifiStatus?.[device.deviceId], live));
 		body.appendChild(status);
 
 		const actions = document.createElement('div');
@@ -7780,8 +7790,9 @@ const CYBERBRICK_LIVE_MESSAGE_KEYS = {
 	'not-found': ['CYBERBRICK_LIVE_NOT_FOUND', 'Not found on Wi-Fi right now'],
 };
 // 板子剛重新啟動時 Wi-Fi 要幾秒才連上：拔掉 USB 後分幾次確認，都失敗才說找不到。
-const CYBERBRICK_WIFI_RECHECK_DELAYS_MS = [2000, 5000, 10000];
-const CYBERBRICK_LIVE_REFRESH_MS = 30000;
+const CYBERBRICK_WIFI_RECHECK_DELAYS_MS = [1000, 3000];
+// 設定視窗開著時每 5 秒用 Wi-Fi 問一次（健康檢查很輕；同一塊板子上一次還沒回來就不重送）
+const CYBERBRICK_LIVE_REFRESH_MS = 5000;
 const cyberBrickLiveConnection = new Map();
 const cyberBrickUsbDeviceByPort = new Map();
 const cyberBrickWifiCheckRequests = new Map();
@@ -7798,6 +7809,22 @@ function setCyberBrickLiveConnection(deviceId, live) {
 		cyberBrickLiveConnection.delete(deviceId);
 	}
 	renderCyberBrickPairedDevices();
+}
+
+// 回到 VS Code 視窗時立刻問一次，不等下一輪
+window.addEventListener('focus', () => {
+	if (cyberBrickLiveRefreshTimer && document.getElementById('cyberbrickUploadSettingsModal')?.open) {
+		pollCyberBrickLiveConnections();
+	}
+});
+
+function hasPendingCyberBrickWifiCheck(deviceId) {
+	for (const pending of cyberBrickWifiCheckRequests.values()) {
+		if (pending.deviceId === deviceId) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function requestCyberBrickWifiStatusCheck(deviceId, attempt = 0) {
@@ -7849,8 +7876,14 @@ function handleCyberBrickWifiStatusCheckResult(message) {
 		setCyberBrickLiveConnection(deviceId, 'wifi');
 		return;
 	}
+	// 原本在線（或還沒確認過）卻第一次問不到：先顯示確認中，1 秒、3 秒後再問，避免 Wi-Fi 一時不穩就說找不到
+	const previous = cyberBrickLiveConnection.get(deviceId) || '';
+	if ((previous === '' || previous === 'wifi') && scheduleCyberBrickWifiRecheck(deviceId, 0)) {
+		setCyberBrickLiveConnection(deviceId, 'checking');
+		return;
+	}
 	// 還在確認中就再試；試完才說找不到
-	if (cyberBrickLiveConnection.get(deviceId) === 'checking' && scheduleCyberBrickWifiRecheck(deviceId, attempt + 1)) {
+	if (previous === 'checking' && scheduleCyberBrickWifiRecheck(deviceId, attempt + 1)) {
 		renderCyberBrickPairedDevices();
 		return;
 	}
@@ -7867,14 +7900,20 @@ function startCyberBrickLiveRefresh() {
 			stopCyberBrickLiveRefresh();
 			return;
 		}
-		// 重算「多久以前」，並用 Wi-Fi 再問一次已經不是 USB 接著的板子
-		for (const [deviceId, live] of cyberBrickLiveConnection) {
-			if (live === 'wifi' || live === 'not-found') {
-				requestCyberBrickWifiStatusCheck(deviceId, CYBERBRICK_WIFI_RECHECK_DELAYS_MS.length);
-			}
-		}
-		renderCyberBrickPairedDevices();
+		pollCyberBrickLiveConnections();
 	}, CYBERBRICK_LIVE_REFRESH_MS);
+	pollCyberBrickLiveConnections();
+}
+
+// 重算「多久以前」，並用 Wi-Fi 問一次沒有接 USB、也不在確認重試中的板子
+function pollCyberBrickLiveConnections() {
+	for (const device of cyberBrickUploadSettingsState.settings.pairedDevices || []) {
+		const live = cyberBrickLiveConnection.get(device.deviceId) || '';
+		if ((live === '' || live === 'wifi' || live === 'not-found') && device.lastKnownIp && !hasPendingCyberBrickWifiCheck(device.deviceId)) {
+			requestCyberBrickWifiStatusCheck(device.deviceId, CYBERBRICK_WIFI_RECHECK_DELAYS_MS.length);
+		}
+	}
+	renderCyberBrickPairedDevices();
 }
 
 function stopCyberBrickLiveRefresh() {

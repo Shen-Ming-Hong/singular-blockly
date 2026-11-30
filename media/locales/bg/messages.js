@@ -87,6 +87,7 @@ window.languageManager.loadMessages('bg', {
 	CYBERBRICK_WIFI_SIGNAL_WEAK: "слаб сигнал",
 	CYBERBRICK_WIFI_SOURCE_USB: "прочетено по USB, {0}",
 	CYBERBRICK_WIFI_SOURCE_WIFI: "съобщено по Wi-Fi, {0}",
+	CYBERBRICK_WIFI_LAST_SEEN: "Последно видян в Wi-Fi: {0}",
 	CYBERBRICK_USB_WIFI_READING: "Проверяваме към коя Wi-Fi мрежа е свързан CyberBrick през USB. Платката ще се рестартира веднъж.",
 	CYBERBRICK_WIFI_NOT_FOUND_HINT: "Платката {0} последно беше свързана към Wi-Fi „{1}“. Свържете този компютър към „{1}“ или свържете USB и качете програмата.",
 	CYBERBRICK_STATUS_NOT_ON_WIFI: "В момента без Wi-Fi",

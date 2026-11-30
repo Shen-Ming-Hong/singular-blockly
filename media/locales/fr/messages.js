@@ -87,6 +87,7 @@ window.languageManager.loadMessages('fr', {
 	CYBERBRICK_WIFI_SIGNAL_WEAK: "signal faible",
 	CYBERBRICK_WIFI_SOURCE_USB: "lu par USB, {0}",
 	CYBERBRICK_WIFI_SOURCE_WIFI: "signalé par Wi-Fi, {0}",
+	CYBERBRICK_WIFI_LAST_SEEN: "Vu pour la dernière fois sur le Wi-Fi : {0}",
 	CYBERBRICK_USB_WIFI_READING: "Vérification du Wi-Fi utilisé par le CyberBrick branché en USB. Il redémarre une fois.",
 	CYBERBRICK_WIFI_NOT_FOUND_HINT: "{0} était connecté en dernier au Wi-Fi « {1} ». Connectez cet ordinateur à « {1} », ou branchez l’USB et téléversez.",
 	CYBERBRICK_STATUS_NOT_ON_WIFI: "Pas sur le Wi-Fi pour l’instant",
