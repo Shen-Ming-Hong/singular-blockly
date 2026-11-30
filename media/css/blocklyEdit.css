@@ -1539,6 +1539,39 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 	color: var(--editor-description-fg);
 }
 
+/* 板子目前連在哪個 Wi-Fi（spec 081 T034） */
+.cyberbrick-paired-device-wifi {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	margin: 2px 0 6px;
+	font-size: 0.8rem;
+	line-height: 1.45;
+}
+
+.cyberbrick-paired-device-wifi svg {
+	flex: 0 0 auto;
+	margin-top: 2px;
+	color: var(--editor-description-fg);
+}
+
+.cyberbrick-paired-device-wifi.is-unknown,
+.cyberbrick-paired-device-wifi .cyberbrick-wifi-source {
+	color: var(--editor-description-fg);
+}
+
+.cyberbrick-paired-device-wifi.is-disconnected {
+	color: var(--editor-warning-fg);
+}
+
+.cyberbrick-paired-device-wifi.is-disconnected svg {
+	color: inherit;
+}
+
+.cyberbrick-usb-wifi-read-status {
+	margin-top: 8px;
+}
+
 .cyberbrick-status-badge {
 	display: inline-flex;
 	align-items: center;

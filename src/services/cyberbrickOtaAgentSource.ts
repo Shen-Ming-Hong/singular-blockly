@@ -183,6 +183,13 @@ def I():
 		w=network.WLAN(network.STA_IF)
 		return w.ifconfig()[0] if w.isconnected() else ''
 	except:return ''
+def Q():
+	try:
+		import network
+		w=network.WLAN(network.STA_IF)
+		if w.isconnected():return w.config('essid'),w.status('rssi')
+	except:pass
+	return '',0
 def C():
 	try:
 		import network,time
@@ -264,7 +271,7 @@ def S():
 		try:
 			r,d,l=H(c)
 			if not K(d):T(c,J(401,{'error':'auth'}))
-			elif r.startswith('GET /api/v1/health'):T(c,J(200,{'deviceId':D,'agentVersion':A,'protocolVersion':V,'appPath':R,'appSha256':G(R)}))
+			elif r.startswith('GET /api/v1/health'):q=Q();T(c,J(200,{'deviceId':D,'agentVersion':A,'protocolVersion':V,'appPath':R,'appSha256':G(R),'ssid':q[0],'rssi':q[1]}))
 			elif r.startswith('POST /api/v1/upload-agent'):T(c,M(c,d,l))
 			elif r.startswith('POST /api/v1/upload'):T(c,U(c,d,l))
 			else:T(c,J(404,{'error':'nf'}))

@@ -8,7 +8,7 @@ import * as assert from 'assert';
 import * as crypto from 'crypto';
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
-import { CyberBrickUploadSettingsService } from '../../services/cyberbrickUploadSettingsService';
+import { CyberBrickUploadSettingsService, normalizeCyberBrickDeviceWifiStatus } from '../../services/cyberbrickUploadSettingsService';
 import { CYBERBRICK_UPLOAD_SETTINGS_PROPERTY, CYBERBRICK_UPLOAD_SETTINGS_SECTION } from '../../types/cyberbrickUpload';
 import { MockMemento, MockSecretStorage, MockWorkspaceConfiguration, createCyberBrickMockContext } from '../helpers/cyberbrickUploadMocks';
 import {
@@ -198,5 +198,46 @@ suite('CyberBrickUploadSettingsService Test Suite', () => {
 		assert.strictEqual(readiness.ready, false);
 		assert.deepStrictEqual(readiness.blockingReasons, ['missing-ota-token', 'missing-address']);
 		assert.strictEqual(JSON.stringify(readiness).includes(CYBERBRICK_TEST_TOKEN), false);
+	});
+
+	test('remembers which Wi-Fi a board is on in workspaceState only, and forgets it when the board is deleted (spec 081 T034)', async () => {
+		configuration.values.set(CYBERBRICK_UPLOAD_SETTINGS_PROPERTY, createCyberBrickUploadSettings({
+			primaryDeviceId: CYBERBRICK_TEST_DEVICE_ID,
+			pairedDevices: [createCyberBrickDevice({ deviceId: CYBERBRICK_TEST_DEVICE_ID })],
+		}));
+		await service.rememberDeviceWifiStatus(CYBERBRICK_TEST_DEVICE_ID, {
+			connected: true,
+			ssid: 'Home',
+			rssi: -55,
+			ipAddress: '192.168.0.174',
+			source: 'wifi',
+			seenAt: fixedNow.toISOString(),
+		});
+
+		const panelState = await service.buildPanelState();
+		assert.deepStrictEqual(panelState.wifiStatus, {
+			[CYBERBRICK_TEST_DEVICE_ID]: { connected: true, ssid: 'Home', rssi: -55, ipAddress: '192.168.0.174', source: 'wifi', seenAt: fixedNow.toISOString() },
+		});
+		assert.strictEqual(JSON.stringify(configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_PROPERTY)).includes('Home'), false, 'SSID must not be written to shared workspace settings');
+
+		await service.deletePairedDevice(CYBERBRICK_TEST_DEVICE_ID);
+		assert.deepStrictEqual(service.getDeviceWifiStatuses([CYBERBRICK_TEST_DEVICE_ID]), {});
+	});
+
+	test('normalizes Wi-Fi status reported by the board', () => {
+		const seenAt = fixedNow.toISOString();
+		assert.deepStrictEqual(
+			normalizeCyberBrickDeviceWifiStatus({ connected: true, ssid: ' Ho\u0007me ', rssi: -61.6, ipAddress: '10.0.0.5', source: 'usb', seenAt }),
+			{ connected: true, ssid: 'Home', rssi: -62, ipAddress: '10.0.0.5', source: 'usb', seenAt }
+		);
+		assert.deepStrictEqual(
+			normalizeCyberBrickDeviceWifiStatus({ connected: false, ssid: 'Old', rssi: -40, ipAddress: '10.0.0.5', source: 'usb', seenAt }),
+			{ connected: false, source: 'usb', seenAt },
+			'a disconnected board keeps no network details'
+		);
+		assert.strictEqual(normalizeCyberBrickDeviceWifiStatus({ connected: true, ssid: 'x'.repeat(200), source: 'wifi', seenAt })?.ssid?.length, 64);
+		assert.strictEqual(normalizeCyberBrickDeviceWifiStatus({ connected: true, ssid: 'Home', rssi: 5, ipAddress: 'evil.example', source: 'wifi', seenAt })?.rssi, undefined);
+		assert.strictEqual(normalizeCyberBrickDeviceWifiStatus({ connected: true, ssid: 'Home', source: 'cloud', seenAt }), undefined);
+		assert.strictEqual(normalizeCyberBrickDeviceWifiStatus({ connected: true, ssid: 'Home', source: 'wifi', seenAt: 'yesterday' }), undefined);
 	});
 });

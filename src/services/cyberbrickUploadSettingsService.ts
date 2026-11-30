@@ -15,6 +15,7 @@ import {
 	CYBERBRICK_UPLOAD_SETTINGS_PROPERTY,
 	CYBERBRICK_UPLOAD_SETTINGS_SCHEMA_VERSION,
 	CYBERBRICK_UPLOAD_SETTINGS_SECTION,
+	CyberBrickDeviceWifiStatus,
 	CyberBrickSecretKind,
 	CyberBrickSecretPresence,
 	CyberBrickUploadPanelState,
@@ -33,6 +34,40 @@ type WorkspaceIdentity = vscode.WorkspaceFolder | vscode.Uri | string | { uri?: 
 type WorkspaceStateStore = Pick<vscode.Memento, 'get' | 'update'>;
 
 const CYBERBRICK_UPLOAD_SETTINGS_FALLBACK_STATE_KEY_PREFIX = 'singular-blockly.cyberbrick.uploadSettings.fallback';
+const CYBERBRICK_WIFI_STATUS_STATE_KEY_PREFIX = 'singular-blockly.cyberbrick.wifiStatus';
+const CYBERBRICK_WIFI_SSID_MAX_LENGTH = 64;
+const IPV4_PATTERN = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+
+/**
+ * 檢查並整理板子回報的 Wi-Fi 狀態。SSID 來自板子（可能被改過），只留可顯示的字元並限制長度；
+ * 其他欄位型別不對就丟掉，整筆不合法時回傳 undefined。
+ */
+export function normalizeCyberBrickDeviceWifiStatus(value: unknown): CyberBrickDeviceWifiStatus | undefined {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		return undefined;
+	}
+	const raw = value as Record<string, unknown>;
+	if (raw.source !== 'wifi' && raw.source !== 'usb') {
+		return undefined;
+	}
+	if (typeof raw.seenAt !== 'string' || Number.isNaN(Date.parse(raw.seenAt))) {
+		return undefined;
+	}
+	const ssid = typeof raw.ssid === 'string'
+		? raw.ssid.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CYBERBRICK_WIFI_SSID_MAX_LENGTH)
+		: '';
+	const rssi = typeof raw.rssi === 'number' && Number.isFinite(raw.rssi) && raw.rssi < 0 && raw.rssi >= -120 ? Math.round(raw.rssi) : undefined;
+	const ipAddress = typeof raw.ipAddress === 'string' && IPV4_PATTERN.test(raw.ipAddress) && raw.ipAddress !== '0.0.0.0' ? raw.ipAddress : undefined;
+	const connected = raw.connected === true && Boolean(ssid || ipAddress);
+	return {
+		connected,
+		...(connected && ssid ? { ssid } : {}),
+		...(connected && rssi !== undefined ? { rssi } : {}),
+		...(connected && ipAddress ? { ipAddress } : {}),
+		source: raw.source,
+		seenAt: new Date(Date.parse(raw.seenAt)).toISOString(),
+	};
+}
 
 interface LegacySettingsShape {
 	schemaVersion?: unknown;
@@ -127,6 +162,7 @@ export class CyberBrickUploadSettingsService {
 		const current = await this.loadSettings();
 		const pairedDevices = current.pairedDevices.filter(device => device.deviceId !== normalizedDeviceId);
 		await this.deleteDeviceSecrets(normalizedDeviceId);
+		await this.forgetDeviceWifiStatus(normalizedDeviceId);
 		return this.saveSettings({
 			pairedDevices,
 			primaryDeviceId: current.primaryDeviceId === normalizedDeviceId ? pairedDevices[0]?.deviceId : current.primaryDeviceId,
@@ -187,10 +223,67 @@ export class CyberBrickUploadSettingsService {
 				return [device.deviceId, presence] as const;
 			})
 		);
+		const wifiStatus = this.getDeviceWifiStatuses(settings.pairedDevices.map(device => device.deviceId));
 		return {
 			settings,
 			secretPresence: Object.fromEntries(secretPresenceEntries),
+			...(Object.keys(wifiStatus).length > 0 ? { wifiStatus } : {}),
 		};
+	}
+
+	/** 讀取已配對板子最近一次的 Wi-Fi 狀態（只在這台電腦的 workspaceState）。 */
+	getDeviceWifiStatuses(deviceIds: string[]): Record<string, CyberBrickDeviceWifiStatus> {
+		const stored = this.loadWifiStatusStore();
+		const result: Record<string, CyberBrickDeviceWifiStatus> = {};
+		for (const deviceId of deviceIds) {
+			const status = stored[this.normalizeDeviceId(deviceId)];
+			if (status) {
+				result[this.normalizeDeviceId(deviceId)] = status;
+			}
+		}
+		return result;
+	}
+
+	/** 記住板子目前連在哪個 Wi-Fi；值不合法就忽略，不影響上傳。 */
+	async rememberDeviceWifiStatus(deviceId: string, status: CyberBrickDeviceWifiStatus): Promise<void> {
+		const workspaceState = this.getWorkspaceState();
+		const normalizedDeviceId = this.normalizeDeviceId(deviceId);
+		const normalized = normalizeCyberBrickDeviceWifiStatus(status);
+		if (!workspaceState || !normalizedDeviceId || !normalized) {
+			return;
+		}
+		const stored = this.loadWifiStatusStore();
+		stored[normalizedDeviceId] = normalized;
+		await workspaceState.update(this.getWifiStatusKey(), stored);
+	}
+
+	private async forgetDeviceWifiStatus(deviceId: string): Promise<void> {
+		const workspaceState = this.getWorkspaceState();
+		const stored = this.loadWifiStatusStore();
+		if (!workspaceState || !(deviceId in stored)) {
+			return;
+		}
+		delete stored[deviceId];
+		await workspaceState.update(this.getWifiStatusKey(), stored);
+	}
+
+	private loadWifiStatusStore(): Record<string, CyberBrickDeviceWifiStatus> {
+		const raw = this.getWorkspaceState()?.get<unknown>(this.getWifiStatusKey(), undefined);
+		const result: Record<string, CyberBrickDeviceWifiStatus> = {};
+		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+			return result;
+		}
+		for (const [deviceId, value] of Object.entries(raw as Record<string, unknown>)) {
+			const normalized = normalizeCyberBrickDeviceWifiStatus(value);
+			if (normalized) {
+				result[deviceId] = normalized;
+			}
+		}
+		return result;
+	}
+
+	private getWifiStatusKey(): string {
+		return `${CYBERBRICK_WIFI_STATUS_STATE_KEY_PREFIX}.${this.getWorkspaceHash()}`;
 	}
 
 	async getSecretPresence(deviceId: string): Promise<CyberBrickSecretPresence> {

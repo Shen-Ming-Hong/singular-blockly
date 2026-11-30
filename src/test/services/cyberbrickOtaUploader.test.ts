@@ -60,6 +60,35 @@ suite('CyberBrickOtaUploader', () => {
 		assert.strictEqual(fetchStub.called, false);
 	});
 
+	test('remembers the Wi-Fi name the agent reports in health (spec 081 T034)', async () => {
+		const device = await seedReadyDevice();
+		fetchStub.resolves(jsonResponse(200, {
+			deviceId: device.deviceId,
+			agentVersion: CYBERBRICK_OTA_AGENT_TARGET_VERSION,
+			protocolVersion: 2,
+			appPath: CYBERBRICK_OTA_REMOTE_PATH,
+			ssid: 'Home',
+			rssi: -64,
+		}));
+		const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch });
+
+		await uploader.checkReadiness();
+
+		const { seenAt, ...wifi } = settingsService.getDeviceWifiStatuses([device.deviceId])[device.deviceId];
+		assert.deepStrictEqual(wifi, { connected: true, ssid: 'Home', rssi: -64, ipAddress: '192.168.1.50', source: 'wifi' });
+		assert.ok(!Number.isNaN(Date.parse(seenAt)));
+	});
+
+	test('does not record Wi-Fi details from a health answer for a different board', async () => {
+		const device = await seedReadyDevice();
+		fetchStub.resolves(jsonResponse(200, { deviceId: 'someone-else', protocolVersion: 2, appPath: CYBERBRICK_OTA_REMOTE_PATH, ssid: 'Other' }));
+		const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch });
+
+		await uploader.checkReadiness();
+
+		assert.deepStrictEqual(settingsService.getDeviceWifiStatuses([device.deviceId]), {});
+	});
+
 	test('detects identity mismatch during health validation', async () => {
 		await seedReadyDevice();
 		fetchStub.resolves(jsonResponse(200, {

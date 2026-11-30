@@ -32,6 +32,8 @@ interface WifiOutcome {
 	tried: string[];
 	hostname: string | null;
 	connected: string | null;
+	wifiBefore: [string, number];
+	wifiAfter: [string, number];
 }
 
 /**
@@ -73,6 +75,15 @@ suite('CyberBrick OTA agent Wi-Fi networks and mDNS name (spec 081)', () => {
 		WIFI_PASSWORD: 'home-pass',
 		NETS: [['Home', 'home-pass'], ['School', 'school-pass']],
 	};
+
+	test('health reports the Wi-Fi name and signal only while connected (spec 081 T034)', () => {
+		const outcome = connect({ config, visible: ['School'], accepts: { School: 'school-pass' } });
+
+		assert.deepStrictEqual(outcome.wifiBefore, ['', 0]);
+		assert.deepStrictEqual(outcome.wifiAfter, ['School', -57]);
+		const source = buildCyberBrickOtaAgentSource({ deviceId: DEVICE_ID, otaToken: 'token-test', otaPort: 8266 });
+		assert.match(source, /'ssid':q\[0\],'rssi':q\[1\]/, 'the health answer carries the Wi-Fi fields');
+	});
 
 	test('connects to the remembered school network when only it is in range', () => {
 		const outcome = connect({ config, visible: ['School', 'Cafe'], accepts: { Home: 'home-pass', School: 'school-pass' } });

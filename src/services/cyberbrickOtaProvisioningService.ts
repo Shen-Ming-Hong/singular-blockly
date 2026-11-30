@@ -223,6 +223,20 @@ export class CyberBrickOtaProvisioningService {
 
 			await this.settingsService.upsertPairedDevice(device, { makePrimary: !existingSettings.primaryDeviceId });
 			settingsStored = true;
+			if (configureResult.ipAddress) {
+				// 剛用 USB 設定好的 Wi-Fi 就是板子現在連的網路（spec 081 T034）
+				try {
+					await this.settingsService.rememberDeviceWifiStatus(deviceId, {
+						connected: true,
+						ssid: request.ssid,
+						ipAddress: configureResult.ipAddress,
+						source: 'usb',
+						seenAt: now,
+					});
+				} catch {
+					// 只影響清單上的 Wi-Fi 名稱顯示，不讓設定失敗
+				}
+			}
 
 			const panelState = await this.settingsService.buildPanelState();
 			emit({ step: 'store-secrets', success: true, message: 'Secrets stored securely.', deviceId });

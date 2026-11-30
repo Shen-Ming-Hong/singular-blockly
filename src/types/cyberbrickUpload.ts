@@ -11,7 +11,7 @@ export const CYBERBRICK_UPLOAD_SETTINGS_KEY = `${CYBERBRICK_UPLOAD_SETTINGS_SECT
 export const CYBERBRICK_OTA_REMOTE_PATH = '/app/rc_main.py';
 export const CYBERBRICK_OTA_PROTOCOL_VERSION = 2;
 export const CYBERBRICK_OTA_DEFAULT_PORT = 8266;
-export const CYBERBRICK_OTA_AGENT_TARGET_VERSION = '1.7.0';
+export const CYBERBRICK_OTA_AGENT_TARGET_VERSION = '1.8.0';
 export const CYBERBRICK_OTA_UPLOAD_AGENT_MIN_VERSION = '1.4.0';
 export const CYBERBRICK_OTA_RESET_MIN_VERSION = '1.5.0';
 
@@ -110,10 +110,27 @@ export interface CyberBrickSecretPresence {
 	pairingSecretSet: boolean;
 }
 
+/**
+ * 板子最近一次被看到時連在哪個 Wi-Fi（spec 081 T034）。
+ * 只存在這台電腦的 workspaceState，不寫進可能被分享的 `.vscode/settings.json`。
+ */
+export interface CyberBrickDeviceWifiStatus {
+	/** 是否連上 Wi-Fi；USB 讀到「沒連上」時為 false。 */
+	connected: boolean;
+	ssid?: string;
+	/** 訊號強度（dBm）。 */
+	rssi?: number;
+	ipAddress?: string;
+	/** 從哪裡讀到：板子用 Wi-Fi 回報，或 USB 接著時讀取。 */
+	source: 'wifi' | 'usb';
+	seenAt: string;
+}
+
 export interface CyberBrickUploadPanelState {
 	settings: CyberBrickUploadSettings;
 	secretPresence: Record<string, CyberBrickSecretPresence>;
 	readiness?: OtaReadinessStatus;
+	wifiStatus?: Record<string, CyberBrickDeviceWifiStatus>;
 }
 
 export interface WifiNetworkSuggestion {

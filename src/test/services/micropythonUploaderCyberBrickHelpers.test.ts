@@ -747,6 +747,29 @@ suite('MicropythonUploader CyberBrick helper commands', () => {
 		assert.deepStrictEqual(parseCyberBrickOtaConfigCheck('MPY: soft reboot\n{broken\nNO\n'), { hasOtaConfig: false });
 	});
 
+	test('parseCyberBrickOtaConfigCheck reports which Wi-Fi the board is on (spec 081 T034)', () => {
+		assert.ok(CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT.includes("config('essid')"), 'config check reads the SSID');
+		assert.ok(!/\.connect\(|\.active\(/.test(CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT), 'config check stays read-only');
+		assert.deepStrictEqual(
+			parseCyberBrickOtaConfigCheck('{"ota": true, "deviceId": "cb-1", "ip": "10.0.0.8", "connected": true, "ssid": "Home", "rssi": -58}\nYES\n'),
+			{
+				hasOtaConfig: true,
+				network: { deviceId: 'cb-1', ipAddress: '10.0.0.8' },
+				wifi: { deviceId: 'cb-1', connected: true, ssid: 'Home', rssi: -58, ipAddress: '10.0.0.8' },
+			}
+		);
+		assert.deepStrictEqual(
+			parseCyberBrickOtaConfigCheck('{"ota": true, "deviceId": "cb-1", "ip": "", "connected": false, "ssid": "", "rssi": 0}\nYES\n'),
+			{ hasOtaConfig: true, wifi: { deviceId: 'cb-1', connected: false } },
+			'a board that is not on any Wi-Fi is reported as disconnected'
+		);
+		assert.deepStrictEqual(
+			parseCyberBrickOtaConfigCheck('{"ota": false, "deviceId": "", "ip": "", "connected": false}\nNO\n'),
+			{ hasOtaConfig: false },
+			'boards without Wi-Fi upload set up report nothing'
+		);
+	});
+
 	test('parsePortList correctly parses Windows CRLF output when CyberBrick is not the last line', () => {
 		const uploader = createUploader({ exec: async () => ({ stdout: '', stderr: '' }) });
 		const parsePortList = (uploader as unknown as { parsePortList(output: string): unknown[] }).parsePortList.bind(uploader);

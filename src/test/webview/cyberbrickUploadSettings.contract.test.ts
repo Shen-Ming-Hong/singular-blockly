@@ -415,4 +415,34 @@ describe('CyberBrick upload settings WebView contract', () => {
 		assert.strictEqual(property.default.schemaVersion, 2);
 		assert.deepStrictEqual(property.default.pairedDevices, []);
 	});
+
+	it('shows which Wi-Fi each board is on without trusting the SSID as HTML (spec 081 T034)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const html = readWorkspaceFile(htmlPath);
+		const wifiLine = extractFunctionBody(script, 'createCyberBrickWifiLine');
+		assertContainsAll(wifiLine, ['text.textContent = mainText', 'CYBERBRICK_WIFI_NOT_CONNECTED', 'CYBERBRICK_WIFI_UNKNOWN', 'formatCyberBrickRelativeTime'], 'Wi-Fi line');
+		assert(!/innerHTML\s*=\s*[^;]*ssid/i.test(wifiLine), 'the SSID comes from the board and must never be written as HTML');
+		assert(extractFunctionBody(script, 'renderCyberBrickPairedDevices').includes('createCyberBrickWifiLine('), 'every card shows its Wi-Fi line');
+		assertContainsAll(html, ['id="cyberbrickUsbWifiReadStatus"', 'role="status"'], 'USB Wi-Fi read status');
+	});
+
+	it('reads Wi-Fi over USB once per plug-in, only from the list view of an open dialog (spec 081 T034)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const read = extractFunctionBody(script, 'maybeReadCyberBrickUsbWifi');
+		assertContainsAll(
+			read,
+			[
+				'!dialog?.open',
+				'usbPort === cyberBrickUsbWifiReadPort',
+				'isCyberBrickProvisioningFormVisible()',
+				"otaProvisioningState.status === 'running'",
+				"command: 'cyberbrickUsbWifiReadRequest'",
+				"cyberBrickUsbWifiReadPort = ''",
+			],
+			'USB Wi-Fi read guard'
+		);
+		assert(extractFunctionBody(script, 'handleCyberBrickUsbPortsResult').includes('maybeReadCyberBrickUsbWifi()'), 'a detected USB board triggers the read');
+		assert(extractFunctionBody(script, 'requestCyberBrickWifiScan').includes('cyberBrickUsbWifiReadPort = usbPort'), 'the add form does not restart the board a second time');
+		assert(extractFunctionBody(script, 'getCyberBrickWifiNotFoundHint').includes('CYBERBRICK_WIFI_NOT_FOUND_HINT'), 'Wi-Fi upload failures name the last known Wi-Fi');
+	});
 });

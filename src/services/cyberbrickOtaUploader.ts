@@ -106,6 +106,9 @@ interface HealthResponse {
 	appSha256?: string;
 	ipAddress?: string;
 	status?: string;
+	/** 板子目前連的 Wi-Fi 名稱與訊號（agent 1.8.0+，spec 081 T034）。 */
+	ssid?: string;
+	rssi?: number;
 }
 
 interface UploadResponse {
@@ -226,7 +229,9 @@ export class CyberBrickOtaUploader {
 				if (found.status === 'found') {
 					log('CyberBrick OTA address updated after LAN rediscovery', 'info', { deviceId: readiness.device.deviceId });
 					const movedDevice: PairedCyberBrickDevice = { ...readiness.device, lastKnownIp: found.ipAddress };
-					readiness = await this.readinessFromHealth(readiness, movedDevice, { ...found.health, ipAddress: found.ipAddress } as HealthResponse);
+					const foundHealth = { ...found.health, ipAddress: found.ipAddress } as HealthResponse;
+					await this.rememberWifiFromHealth(movedDevice, foundHealth);
+					readiness = await this.readinessFromHealth(readiness, movedDevice, foundHealth);
 				}
 			}
 			if (!readiness.ready && readiness.device && recoveryToken && !addressLeftLocalNetwork && this.shouldContinueWithOptimisticUpload(readiness)) {
@@ -464,7 +469,30 @@ export class CyberBrickOtaUploader {
 		if (!response.ok) {
 			throw createCyberBrickUploadError('agent-health-failed', `CyberBrick OTA health check failed with HTTP ${response.status}.`);
 		}
-		return (await response.json()) as HealthResponse;
+		const health = (await response.json()) as HealthResponse;
+		if (health && health.deviceId === device.deviceId) {
+			await this.rememberWifiFromHealth(device, health);
+		}
+		return health;
+	}
+
+	/** health 回應帶了 Wi-Fi 名稱時記下來（agent 1.8.0+）；失敗不影響上傳。 */
+	private async rememberWifiFromHealth(device: PairedCyberBrickDevice, health: HealthResponse): Promise<void> {
+		if (typeof health.ssid !== 'string' || !health.ssid) {
+			return;
+		}
+		try {
+			await this.settingsService.rememberDeviceWifiStatus(device.deviceId, {
+				connected: true,
+				ssid: health.ssid,
+				...(typeof health.rssi === 'number' ? { rssi: health.rssi } : {}),
+				...(health.ipAddress || device.lastKnownIp ? { ipAddress: health.ipAddress || device.lastKnownIp } : {}),
+				source: 'wifi',
+				seenAt: this.nowIso(),
+			});
+		} catch (error) {
+			log('CyberBrick Wi-Fi status could not be saved', 'warn', { message: error instanceof Error ? error.message : String(error) });
+		}
 	}
 
 	private validateUploadResponse(response: UploadResponse, operationId: string, deviceId: string, contentSha256: string): void {

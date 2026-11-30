@@ -12,7 +12,7 @@ import { FileService } from '../services/fileService';
 import { SettingsManager } from '../services/settingsManager';
 import { LocaleService } from '../services/localeService';
 import { showManagedRuntimePathTooLong } from '../services/managedRuntimeProgressPresenter';
-import { MicropythonUploader, UploadProgress, UploadResult, UploadStage, ComPortInfo, CyberBrickObservedNetwork } from '../services/micropythonUploader';
+import { MicropythonUploader, UploadProgress, UploadResult, UploadStage, ComPortInfo, CyberBrickObservedNetwork, CyberBrickObservedWifi } from '../services/micropythonUploader';
 import { ArduinoUploader } from '../services/arduinoUploader';
 import {
 	BLOCK_PACKS_SETTING_SECTION,
@@ -277,6 +277,7 @@ function sanitizeCyberBrickProvisioningPanelState(panelState: CyberBrickUploadPa
 			pairedDevices: panelState.settings.pairedDevices.map(sanitizeCyberBrickPairedDevice),
 		},
 		secretPresence,
+		...(panelState.wifiStatus ? { wifiStatus: panelState.wifiStatus } : {}),
 	};
 }
 
@@ -612,6 +613,9 @@ export class WebViewMessageHandler {
 					break;
 				case 'cyberbrickPairedDeviceDeleteRequest':
 					await this.handleCyberBrickPairedDeviceDeleteRequest(message);
+					break;
+				case 'cyberbrickUsbWifiReadRequest':
+					await this.handleCyberBrickUsbWifiReadRequest(message);
 					break;
 				// Serial Monitor 功能
 				case 'startMonitor':
@@ -2476,6 +2480,71 @@ export class WebViewMessageHandler {
 		log('[blockly] 已從 USB 更新 CyberBrick 的 Wi-Fi 位址', 'info', { deviceId: paired.deviceId });
 	}
 
+	/** USB 讀到已配對板子的 Wi-Fi 狀態時記下來，清單就能顯示板子連在哪個 Wi-Fi（spec 081 T034）。 */
+	async rememberObservedCyberBrickWifi(wifi: CyberBrickObservedWifi): Promise<void> {
+		let service: CyberBrickUploadSettingsService;
+		try {
+			service = this.getCyberBrickUploadSettingsService();
+		} catch {
+			return;
+		}
+		const settings = await service.loadSettings();
+		const paired = settings.pairedDevices.find(device => device.deviceId === wifi.deviceId.trim());
+		if (!paired) {
+			return;
+		}
+		await service.rememberDeviceWifiStatus(paired.deviceId, {
+			connected: wifi.connected,
+			...(wifi.ssid ? { ssid: wifi.ssid } : {}),
+			...(wifi.rssi !== undefined ? { rssi: wifi.rssi } : {}),
+			...(wifi.ipAddress ? { ipAddress: wifi.ipAddress } : {}),
+			source: 'usb',
+			seenAt: new Date().toISOString(),
+		});
+	}
+
+	/**
+	 * 設定對話框開著、偵測到 USB 板子時讀一次它連在哪個 Wi-Fi（spec 081 T034）。
+	 * 讀取會中斷板上程式並重新啟動板子，所以上傳或序列埠監看進行中時不讀。
+	 */
+	private async handleCyberBrickUsbWifiReadRequest(message: any): Promise<void> {
+		const payload = message?.payload || {};
+		const usbPort = typeof payload.usbPort === 'string' ? payload.usbPort.trim() : '';
+		if (!usbPort) {
+			this.postCyberBrickResponse('cyberbrickUsbWifiReadResult', message, false, undefined, createCyberBrickUploadError('usb-port-missing'));
+			return;
+		}
+		if (this.uploadInProgress || this.serialMonitorService?.isRunning()) {
+			this.postCyberBrickResponse('cyberbrickUsbWifiReadResult', message, false, { usbPort, skipped: 'busy' });
+			return;
+		}
+		const workspaceFolders = vscodeApi.workspace.workspaceFolders;
+		if (!workspaceFolders?.length) {
+			this.postCyberBrickResponse('cyberbrickUsbWifiReadResult', message, false, undefined, createCyberBrickUploadError('invalid-settings'));
+			return;
+		}
+		try {
+			const uploader = this.createMicropythonUploader(workspaceFolders[0].uri.fsPath);
+			const check = await uploader.readCyberBrickWifiStatus(usbPort);
+			if (check.network) {
+				await this.rememberObservedCyberBrickNetwork(check.network);
+			}
+			if (check.wifi) {
+				await this.rememberObservedCyberBrickWifi(check.wifi);
+			}
+			const panelState = await this.getCyberBrickUploadSettingsService().buildPanelState();
+			this.postCyberBrickResponse('cyberbrickUsbWifiReadResult', message, true, {
+				usbPort,
+				...(check.wifi ? { deviceId: check.wifi.deviceId } : {}),
+				hasOtaConfig: check.hasOtaConfig,
+				panelState: sanitizeCyberBrickProvisioningPanelState(panelState),
+			});
+		} catch (error) {
+			log('[blockly] 用 USB 讀取 CyberBrick Wi-Fi 狀態失敗', 'warn', { message: error instanceof Error ? error.message : String(error) });
+			this.postCyberBrickResponse('cyberbrickUsbWifiReadResult', message, false, { usbPort }, classifyCyberBrickUploadError(error));
+		}
+	}
+
 	private async handleCyberBrickUploadSettingsLoad(message: any): Promise<void> {
 		try {
 			const payload = message?.payload || {};
@@ -2768,6 +2837,7 @@ export class WebViewMessageHandler {
 		const uploader = this.createMicropythonUploader(workspaceRoot);
 		// USB 上傳時順便記住已配對板子現在的 Wi-Fi IP，之後拔掉 USB 也找得到（spec 081）
 		uploader.onCyberBrickNetworkObserved = network => this.rememberObservedCyberBrickNetwork(network);
+		uploader.onCyberBrickWifiObserved = wifi => this.rememberObservedCyberBrickWifi(wifi);
 
 		try {
 			// 先偵測 USB 連線（若已明確指定 port 則直接使用）
