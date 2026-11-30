@@ -361,6 +361,8 @@ suite('MicropythonUploader CyberBrick helper commands', () => {
 			source.includes("while b'\\r\\n\\r\\n' not in r:"),
 			'OTA agent should keep header parsing delimiters escaped in generated Python source',
 		);
+		assert.ok(source.includes('z.settimeout(5)'), 'OTA agent should wake up from accept() so it can notice a dropped Wi-Fi');
+		assert.ok(source.includes('except OSError:\n\t\t\tif not I():C()'), 'OTA agent should reconnect to its remembered Wi-Fi after the connection drops instead of staying offline until reboot');
 		assert.strictEqual(source.includes('uzlib'), false, 'OTA agent must not depend on uzlib because the target MicroPython build does not provide it');
 		assert.ok(source.length < 4500, `OTA agent source should stay compact enough for low-memory devices (got ${source.length} bytes)`);
 		const longSource = buildCyberBrickOtaAgentSource({

@@ -168,6 +168,8 @@ export class CyberBrickOtaUploader {
 			}
 			return this.toReadinessStatus(liveDevice, checks);
 		} catch (error) {
+			const cause = error && typeof error === 'object' ? ((error as { cause?: { code?: unknown } }).cause?.code ?? (error as { code?: unknown }).code) : undefined;
+			log('CyberBrick OTA health check failed', 'debug', { deviceId: baseline.device.deviceId, code: typeof cause === 'string' ? cause : undefined });
 			return this.withAdditionalCheck(baseline, {
 				code: this.classifyNetworkCode(error),
 				ok: false,

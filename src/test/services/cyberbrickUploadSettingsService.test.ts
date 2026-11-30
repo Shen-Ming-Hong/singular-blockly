@@ -240,4 +240,19 @@ suite('CyberBrickUploadSettingsService Test Suite', () => {
 		assert.strictEqual(normalizeCyberBrickDeviceWifiStatus({ connected: true, ssid: 'Home', source: 'cloud', seenAt }), undefined);
 		assert.strictEqual(normalizeCyberBrickDeviceWifiStatus({ connected: true, ssid: 'Home', source: 'wifi', seenAt: 'yesterday' }), undefined);
 	});
+
+	test('does not rewrite workspace settings when only the seen time moved a little (frequent Wi-Fi checks)', async () => {
+		const lastSeenAt = '2026-01-20T11:58:00.000Z';
+		configuration.values.set(
+			CYBERBRICK_UPLOAD_SETTINGS_PROPERTY,
+			createCyberBrickUploadSettings({ pairedDevices: [createCyberBrickDevice({ lastKnownIp: '192.168.0.174', lastSeenAt, agentVersion: '1.8.1' })] })
+		);
+
+		await service.updateDeviceMetadata(CYBERBRICK_TEST_DEVICE_ID, { lastKnownIp: '192.168.0.174', lastSeenAt: fixedNow.toISOString(), agentVersion: '1.8.1' });
+		assert.ok(configuration.update.notCalled, 'same IP and version within 10 minutes is not saved');
+
+		await service.updateDeviceMetadata(CYBERBRICK_TEST_DEVICE_ID, { lastKnownIp: '192.168.0.200', lastSeenAt: fixedNow.toISOString() });
+		assert.ok(configuration.update.calledOnce, 'a new IP is saved right away');
+	});
 });
+

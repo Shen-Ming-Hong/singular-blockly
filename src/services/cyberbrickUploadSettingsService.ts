@@ -76,6 +76,9 @@ interface LegacySettingsShape {
 	devices?: unknown;
 }
 
+/** 只有「上次看到」時間變了時，最多每 10 分鐘寫一次設定檔。 */
+const CYBERBRICK_SEEN_AT_SAVE_INTERVAL_MS = 10 * 60 * 1000;
+
 export class CyberBrickUploadSettingsService {
 	private readonly now: () => Date;
 	private readonly configuration?: Pick<vscode.WorkspaceConfiguration, 'get' | 'update'>;
@@ -175,6 +178,11 @@ export class CyberBrickUploadSettingsService {
 	): Promise<CyberBrickUploadSettings> {
 		const normalizedDeviceId = this.normalizeDeviceId(deviceId);
 		const current = await this.loadSettings();
+		// 設定視窗每幾秒確認一次板子：只有時間變了就不寫 .vscode/settings.json，免得工作區和 git 一直變動
+		const existing = current.pairedDevices.find(device => device.deviceId === normalizedDeviceId);
+		if (existing && this.isOnlyFreshSeenTime(existing, metadata)) {
+			return current;
+		}
 		const pairedDevices = current.pairedDevices.map(device => {
 			if (device.deviceId !== normalizedDeviceId) {
 				return device;
@@ -186,6 +194,23 @@ export class CyberBrickUploadSettingsService {
 			});
 		});
 		return this.saveSettings({ pairedDevices });
+	}
+
+	private isOnlyFreshSeenTime(
+		device: PairedCyberBrickDevice,
+		metadata: Partial<Pick<PairedCyberBrickDevice, 'lastKnownIp' | 'lastSeenAt' | 'lastSuccessfulUploadAt' | 'statusSummary' | 'agentVersion'>>
+	): boolean {
+		for (const [key, value] of Object.entries(metadata)) {
+			if (key !== 'lastSeenAt' && value !== undefined && value !== device[key as keyof PairedCyberBrickDevice]) {
+				return false;
+			}
+		}
+		if (!metadata.lastSeenAt) {
+			return true;
+		}
+		const previous = Date.parse(device.lastSeenAt || '');
+		const next = Date.parse(metadata.lastSeenAt);
+		return !Number.isNaN(previous) && !Number.isNaN(next) && next - previous < CYBERBRICK_SEEN_AT_SAVE_INTERVAL_MS;
 	}
 
 	async storeDeviceSecret(deviceId: string, kind: CyberBrickSecretKind, value: string): Promise<void> {

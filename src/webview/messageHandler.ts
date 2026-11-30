@@ -2561,6 +2561,10 @@ export class WebViewMessageHandler {
 		}
 		try {
 			const readiness = await this.getCyberBrickOtaUploader().checkReadiness(deviceId);
+			if (!readiness.ready) {
+				const failed = readiness.checks.filter(check => !check.ok).map(check => check.code);
+				log('CyberBrick Wi-Fi status check could not reach the board', 'info', { deviceId, codes: failed });
+			}
 			const panelState = await this.getCyberBrickUploadSettingsService().buildPanelState();
 			this.postCyberBrickResponse('cyberbrickWifiStatusCheckResult', message, true, {
 				deviceId,

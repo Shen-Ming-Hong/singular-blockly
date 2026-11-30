@@ -265,9 +265,13 @@ def M(c,d,l):
 	return J(200,{'contentSha256':s})
 def S():
 	if not I():C()
-	z=s.socket();z.setsockopt(s.SOL_SOCKET,s.SO_REUSEADDR,1);z.bind(('0.0.0.0',P));z.listen(1);Y[0]=2
+	z=s.socket();z.setsockopt(s.SOL_SOCKET,s.SO_REUSEADDR,1);z.bind(('0.0.0.0',P));z.listen(1);Y[0]=2;z.settimeout(5)
 	while 1:
-		c,_=z.accept()
+		try:c,_=z.accept()
+		except OSError:
+			if not I():C()
+			continue
+		c.settimeout(30)
 		try:
 			r,d,l=H(c)
 			if not K(d):T(c,J(401,{'error':'auth'}))
