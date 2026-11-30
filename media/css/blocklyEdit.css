@@ -4990,9 +4990,72 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	color: var(--ui-muted);
 }
 
+/*
+ * 展開圖示（Ray 2026-11-30 選 C）：照 VS Code Codicons 用 16px 細線 chevron，放在標題左邊、展開時轉向下；
+ * 「新增」會換到專注畫面而不是往下展開，所以改成「＋」按鈕（Material 3 Buttons、Apple HIG Disclosure controls）。
+ */
+#cyberbrickUploadSettingsModal .cyberbrick-accordion-toggle {
+	justify-content: flex-start;
+	gap: 6px;
+}
+
 #cyberbrickUploadSettingsModal .cyberbrick-accordion-arrow {
-	color: var(--ui-muted);
-	font-size: 10px;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	opacity: 1;
+	color: currentColor;
+	transition: transform 0.15s ease;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-accordion-section.is-open > .cyberbrick-accordion-toggle .cyberbrick-accordion-arrow {
+	transform: rotate(90deg);
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-ota-cleanup-section .cyberbrick-accordion-toggle {
+	font-weight: 500;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-provisioning-section > .cyberbrick-accordion-toggle {
+	align-self: flex-start;
+	width: auto;
+	min-height: 32px;
+	margin: 0 0 8px;
+	padding: 6px 12px;
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
+	color: var(--ui-text);
+	font-weight: 500;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-provisioning-section > .cyberbrick-accordion-toggle:hover {
+	border-color: var(--ui-primary);
+	color: var(--ui-primary);
+}
+
+/* 下拉選單用和工具列開發板選單同一個細線箭頭；只改按鈕，選項清單維持原生（不支援 base-select 時退回原生 select） */
+#cyberbrickUploadSettingsModal select.cyberbrick-upload-input {
+	appearance: base-select;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px 6px 10px;
+	cursor: pointer;
+}
+
+#cyberbrickUploadSettingsModal select.cyberbrick-upload-input::picker-icon {
+	content: '';
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	margin-left: auto;
+	background-color: currentColor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+	transition: rotate 0.2s ease;
+}
+
+#cyberbrickUploadSettingsModal select.cyberbrick-upload-input:open::picker-icon {
+	rotate: 180deg;
 }
 
 #cyberbrickUploadSettingsModal .cyberbrick-accordion-body {
