@@ -6732,8 +6732,14 @@ function startCyberBrickUsbPortWatch() {
 		}
 		const requestPending =
 			cyberBrickUsbPortsRequestInFlight && Date.now() - cyberBrickUsbPortsRequestedAt < CYBERBRICK_USB_PORTS_REQUEST_STALE_MS;
-		// 清單畫面也要偵測：板子插上時讀一次它連在哪個 Wi-Fi（spec 081 T034）
-		if (requestPending || cyberBrickUploadSettingsState.usbPorts.length > 0) {
+		// 對話框開著就持續偵測插拔（Arduino IDE 2、MakeCode 的連接埠清單也是即時更新）：
+		// 插上時自動選好，拔掉時清單與 Wi-Fi 讀取狀態一起更新，不會一直顯示已經不在的連接埠。
+		if (
+			requestPending ||
+			cyberBrickUsbWifiReadRequestId ||
+			cyberBrickUploadSettingsState.otaProvisioningState.status === 'running' ||
+			cyberBrickUploadSettingsState.cleanupProgressStatus === 'running'
+		) {
 			return;
 		}
 		requestCyberBrickUsbPorts({ silent: true });
@@ -6794,6 +6800,7 @@ function requestCyberBrickWifiScan() {
 	}
 	// 新增表單已經用這個連接埠跟板子溝通，設定完成後不必再為了讀 Wi-Fi 重新啟動一次
 	cyberBrickUsbWifiReadPort = usbPort;
+	markCyberBrickUsbTouched(usbPort);
 	vscode.postMessage({
 		command: 'cyberbrickWifiScanRequest',
 		requestId: createCyberBrickUploadRequestId('cyberbrick-wifi-scan'),
@@ -6914,6 +6921,8 @@ function requestCyberBrickOtaProvisioning() {
 	);
 	renderCyberBrickProvisioningProgress();
 	cyberBrickLastProvisionRequest = { friendlyName, ssid };
+	cyberBrickUsbWifiReadPort = usbPort;
+	markCyberBrickUsbTouched(usbPort);
 	vscode.postMessage({
 		command: 'cyberbrickOtaProvisionRequest',
 		requestId,
@@ -7642,6 +7651,7 @@ async function requestCyberBrickOtaCleanup() {
 	cyberBrickUploadSettingsState.cleanupStatus =
 		window.languageManager?.getMessage('CYBERBRICK_OTA_CLEANUP_RUNNING', 'Removing OTA files over USB...') || 'Removing OTA files over USB...';
 	renderCyberBrickProvisioningProgress();
+	markCyberBrickUsbTouched(usbPort);
 	vscode.postMessage({
 		command: 'cyberbrickOtaCleanupRequest',
 		requestId,
@@ -7679,6 +7689,20 @@ function handleCyberBrickUploadSettingsSaved(message) {
 // 讀取會中斷板上程式並重新啟動板子，所以同一次插上只讀一次；拔掉再插才會再讀。
 let cyberBrickUsbWifiReadPort = '';
 let cyberBrickUsbWifiReadRequestId = '';
+// 讀取、設定或清除時板子會重新啟動，USB 會短暫消失再出現；這段時間內不把它當成「重新插上」，
+// 否則會一讀再讀、讓板子不停重開。
+const CYBERBRICK_USB_TOUCH_COOLDOWN_MS = 60000;
+const cyberBrickUsbTouchedAt = new Map();
+
+function markCyberBrickUsbTouched(usbPort) {
+	if (usbPort) {
+		cyberBrickUsbTouchedAt.set(usbPort, Date.now());
+	}
+}
+
+function wasCyberBrickUsbRecentlyTouched(usbPort) {
+	return Date.now() - (cyberBrickUsbTouchedAt.get(usbPort) || 0) < CYBERBRICK_USB_TOUCH_COOLDOWN_MS;
+}
 
 function setCyberBrickUsbWifiReadStatus(text) {
 	const status = document.getElementById('cyberbrickUsbWifiReadStatus');
@@ -7703,6 +7727,7 @@ function maybeReadCyberBrickUsbWifi() {
 		!usbPort ||
 		usbPort === cyberBrickUsbWifiReadPort ||
 		cyberBrickUsbWifiReadRequestId ||
+		wasCyberBrickUsbRecentlyTouched(usbPort) ||
 		isCyberBrickProvisioningFormVisible() ||
 		cyberBrickUploadSettingsState.otaProvisioningState.status === 'running' ||
 		(cyberBrickUploadSettingsState.settings.pairedDevices || []).length === 0
@@ -7710,6 +7735,7 @@ function maybeReadCyberBrickUsbWifi() {
 		return;
 	}
 	cyberBrickUsbWifiReadPort = usbPort;
+	markCyberBrickUsbTouched(usbPort);
 	cyberBrickUsbWifiReadRequestId = createCyberBrickUploadRequestId('cyberbrick-usb-wifi');
 	setCyberBrickUsbWifiReadStatus(
 		getCyberBrickMessage('CYBERBRICK_USB_WIFI_READING', 'Checking which Wi-Fi the CyberBrick on USB is using. It restarts once.')
@@ -7726,6 +7752,7 @@ function handleCyberBrickUsbWifiReadResult(message) {
 		return;
 	}
 	cyberBrickUsbWifiReadRequestId = '';
+	markCyberBrickUsbTouched(message.payload?.usbPort || cyberBrickUsbWifiReadPort);
 	setCyberBrickUsbWifiReadStatus('');
 	if (message.success && message.payload?.panelState) {
 		applyCyberBrickUploadPanelState(message.payload.panelState);
@@ -7735,6 +7762,10 @@ function handleCyberBrickUsbWifiReadResult(message) {
 		// 正在上傳或監看序列埠：這次不讀，下次插上再試
 		cyberBrickUsbWifiReadPort = '';
 	}
+}
+
+function getCyberBrickUsbPortsSignature(ports, autoDetected) {
+	return `${(ports || []).map(port => port?.path || '').sort().join('|')}#${autoDetected || ''}`;
 }
 
 function handleCyberBrickUsbPortsResult(message) {
@@ -7749,8 +7780,23 @@ function handleCyberBrickUsbPortsResult(message) {
 		toast.show(message.error?.message || window.languageManager?.getMessage('CYBERBRICK_USB_PORTS_FAILED', 'Could not list CyberBrick USB ports.'), 'error', 5000);
 		return;
 	}
-	cyberBrickUploadSettingsState.usbPorts = Array.isArray(message.payload?.ports) ? message.payload.ports : [];
-	cyberBrickUploadSettingsState.autoDetectedUsbPort = typeof message.payload?.autoDetected === 'string' ? message.payload.autoDetected : '';
+	const ports = Array.isArray(message.payload?.ports) ? message.payload.ports : [];
+	const autoDetected = typeof message.payload?.autoDetected === 'string' ? message.payload.autoDetected : '';
+	const signature = getCyberBrickUsbPortsSignature(ports, autoDetected);
+	const changed = signature !== getCyberBrickUsbPortsSignature(cyberBrickUploadSettingsState.usbPorts, cyberBrickUploadSettingsState.autoDetectedUsbPort);
+	cyberBrickUploadSettingsState.usbPorts = ports;
+	cyberBrickUploadSettingsState.autoDetectedUsbPort = autoDetected;
+	if (silent && !changed) {
+		// 背景偵測沒變化：不重畫下拉選單，免得使用者正在選的時候被關掉
+		return;
+	}
+	// 拔掉的連接埠：之後再插上時重新自動掃描 Wi-Fi
+	if (cyberBrickWifiAutoScannedPort && !ports.some(port => port.path === cyberBrickWifiAutoScannedPort)) {
+		cyberBrickWifiAutoScannedPort = '';
+	}
+	if (cyberBrickUsbWifiReadPort && !ports.some(port => port.path === cyberBrickUsbWifiReadPort)) {
+		cyberBrickUsbWifiReadPort = '';
+	}
 	renderCyberBrickUsbPorts();
 	maybeAutoScanCyberBrickWifi();
 	maybeReadCyberBrickUsbWifi();

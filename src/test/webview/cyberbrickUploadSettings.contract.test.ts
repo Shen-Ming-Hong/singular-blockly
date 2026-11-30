@@ -445,4 +445,14 @@ describe('CyberBrick upload settings WebView contract', () => {
 		assert(extractFunctionBody(script, 'requestCyberBrickWifiScan').includes('cyberBrickUsbWifiReadPort = usbPort'), 'the add form does not restart the board a second time');
 		assert(extractFunctionBody(script, 'getCyberBrickWifiNotFoundHint').includes('CYBERBRICK_WIFI_NOT_FOUND_HINT'), 'Wi-Fi upload failures name the last known Wi-Fi');
 	});
+
+	it('keeps watching USB while the dialog is open so an unplugged board disappears from the list', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const watch = extractFunctionBody(script, 'startCyberBrickUsbPortWatch');
+		assert(!/usbPorts\.length\s*>\s*0/.test(watch), 'finding a board must not stop the watch, or unplugging is never noticed');
+		assertContainsAll(watch, ["cleanupProgressStatus === 'running'", 'cyberBrickUsbWifiReadRequestId', 'requestCyberBrickUsbPorts({ silent: true })'], 'USB watch pauses only while the board is busy');
+		const result = extractFunctionBody(script, 'handleCyberBrickUsbPortsResult');
+		assertContainsAll(result, ['if (silent && !changed)', "cyberBrickUsbWifiReadPort = ''", 'renderCyberBrickUsbPorts()'], 'USB ports result');
+		assert(extractFunctionBody(script, 'maybeReadCyberBrickUsbWifi').includes('wasCyberBrickUsbRecentlyTouched(usbPort)'), 'a board that just restarted is not read again in a loop');
+	});
 });
