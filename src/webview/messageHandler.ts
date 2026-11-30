@@ -405,7 +405,7 @@ export class WebViewMessageHandler {
 				this.cyberBrickUploadSettingsService,
 				micropythonUploader
 			);
-			this.cyberBrickOtaUploader = new CyberBrickOtaUploader(this.cyberBrickUploadSettingsService);
+			this.cyberBrickOtaUploader = this.createCyberBrickOtaUploader(this.cyberBrickUploadSettingsService);
 
 			// 初始化 Serial Monitor 服務
 			this.serialMonitorService = new SerialMonitorService(workspaceRoot, this.coreEnvironmentManager);
@@ -450,7 +450,7 @@ export class WebViewMessageHandler {
 			);
 		}
 		if (this.cyberBrickUploadSettingsService && !this.cyberBrickOtaUploader) {
-			this.cyberBrickOtaUploader = new CyberBrickOtaUploader(this.cyberBrickUploadSettingsService);
+			this.cyberBrickOtaUploader = this.createCyberBrickOtaUploader(this.cyberBrickUploadSettingsService);
 		}
 	}
 
@@ -2441,11 +2441,17 @@ export class WebViewMessageHandler {
 		return this.cyberBrickOtaProvisioningService;
 	}
 
+	/**
+	 * 每個建立 OTA 上傳器的地方都要帶 LAN 探索（spec 081）：少了它，換網路後不會用 mDNS 或掃描找回板子，
+	 * 只會一直對舊 IP 上傳到逾時。
+	 */
+	private createCyberBrickOtaUploader(settingsService: CyberBrickUploadSettingsService): CyberBrickOtaUploader {
+		return new CyberBrickOtaUploader(settingsService, { lanDiscovery: new CyberBrickOtaLanDiscovery() });
+	}
+
 	private getCyberBrickOtaUploader(): CyberBrickOtaUploader {
 		if (!this.cyberBrickOtaUploader) {
-			this.cyberBrickOtaUploader = new CyberBrickOtaUploader(this.getCyberBrickUploadSettingsService(), {
-				lanDiscovery: new CyberBrickOtaLanDiscovery(),
-			});
+			this.cyberBrickOtaUploader = this.createCyberBrickOtaUploader(this.getCyberBrickUploadSettingsService());
 		}
 		return this.cyberBrickOtaUploader;
 	}
