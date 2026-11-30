@@ -6558,6 +6558,8 @@ function updateCyberBrickUploadSettingsTexts() {
 	setText('cyberbrickUploadSettingsTitle', languageManager.getMessage('CYBERBRICK_UPLOAD_SETTINGS_TITLE', 'CyberBrick Upload Settings'));
 	setText('cyberbrickPairedDevicesTitle', languageManager.getMessage('CYBERBRICK_PAIRED_DEVICES_TITLE', 'My CyberBricks'));
 	setText('cyberbrickProvisioningTitle', languageManager.getMessage('CYBERBRICK_PROVISIONING_TITLE', 'Add CyberBrick Wireless Upload'));
+	setText('cyberbrickProvisioningFormTitle', languageManager.getMessage('CYBERBRICK_PROVISIONING_TITLE', 'Add CyberBrick Wireless Upload'));
+	setText('cyberbrickProvisioningBackLabel', languageManager.getMessage('CYBERBRICK_PAIRED_DEVICES_TITLE', 'My CyberBricks'));
 	setText('cyberbrickUsbPortLabel', languageManager.getMessage('CYBERBRICK_USB_PORT_LABEL', 'USB Port'));
 	// 重新整理、重新掃描是圖示按鈕，文字放在 title 與 aria-label。
 	const setIconButtonLabel = (id, value) => {
@@ -6623,6 +6625,17 @@ function initCyberBrickUploadSettingsPanel() {
 	if (provisioningToggle) {
 		provisioningToggle.addEventListener('click', () => {
 			toggleCyberBrickAccordion('cyberbrickProvisioningToggle', 'cyberbrickProvisioningBody', 'cyberbrickProvisioningToggle');
+			// 展開後切到專注畫面、開關按鈕被隱藏，焦點移到返回連結，避免焦點掉到 body
+			if (provisioningToggle.getAttribute('aria-expanded') === 'true') {
+				document.getElementById('cyberbrickProvisioningBack')?.focus();
+			}
+		});
+	}
+	const provisioningBack = document.getElementById('cyberbrickProvisioningBack');
+	if (provisioningBack) {
+		provisioningBack.addEventListener('click', () => {
+			closeCyberBrickProvisioningAccordion();
+			provisioningToggle?.focus();
 		});
 	}
 	const advancedToggle = document.getElementById('cyberbrickAdvancedToggle');

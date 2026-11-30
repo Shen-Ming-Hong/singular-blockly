@@ -36,3 +36,10 @@
 - [x] T018 [US5] `cyberbrickMdnsHostname()`；agent 與設定腳本連線前設定主機名稱；`CyberBrickOtaLanDiscovery` 先查 `.local` 再掃描，附測試。
 - [x] T019 文件：`docs/specifications/03-hardware-support/cyberbrick-micropython.md` 補第二步與 agent 版本。
 - [ ] T020 Ray 實機測試（SC-006、SC-007），通過後開 PR。
+
+## Phase 6：設定對話框不超出視窗（Ray 2026-11-30 選 B）
+
+- [x] T021 [US6] `media/css/blocklyEdit.css`：CyberBrick 設定對話框垂直置中、最高等於可視高度減 16px 邊距，只有內容區捲動；新增表單展開時隱藏「我的 CyberBrick」與進階設定（專注畫面）。
+- [x] T022 [US6] `media/html/blocklyEdit.html`、`media/js/blocklyEdit.js`：專注畫面加「← My CyberBricks」返回連結與表單標題（沿用既有 i18n key）；展開後焦點移到返回連結，返回後焦點回到開關。
+- [x] T023 [US6] 雲端截圖驗證：淺色／深色 1280×800、900×700、900×520，斷言對話框不超出視窗、焦點移動正確。
+- [ ] T024 Ray 確認外觀（新 UI 發布門檻）。

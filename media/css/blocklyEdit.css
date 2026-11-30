@@ -1217,6 +1217,96 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 	max-width: 560px;
 }
 
+/*
+ * CyberBrick 設定對話框不超出視窗（Ray 2026-11-30 選 B）：卡片垂直置中、最高等於可視高度減邊距，
+ * 只有內容區捲動，頁面本身不跟著捲（Material 3 Dialogs、Apple HIG Sheets、WCAG 2.2 SC 1.4.10）。
+ */
+#cyberbrickUploadSettingsModal[open] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	box-sizing: border-box;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-upload-modal-content {
+	display: flex;
+	flex-direction: column;
+	width: min(560px, 100%);
+	max-height: 100%;
+	margin: 0;
+}
+
+#cyberbrickUploadSettingsModal .modal-header {
+	flex: none;
+}
+
+#cyberbrickUploadSettingsModal .modal-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+/* 專注畫面：新增表單展開時，只留返回連結、表單標題與表單；清單與進階設定先收起（對話框只做單一任務） */
+.cyberbrick-back-link,
+.cyberbrick-provisioning-form-title {
+	display: none;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-accordion-toggle {
+	display: none;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-back-link {
+	display: inline-flex;
+	align-self: flex-start;
+	align-items: center;
+	gap: 6px;
+	min-height: 28px;
+	margin: 0 0 6px -6px;
+	padding: 2px 6px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--editor-description-fg);
+	font: inherit;
+	font-size: 0.86rem;
+	cursor: pointer;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-back-link:hover {
+	color: var(--editor-surface-fg);
+	background: var(--editor-card-border);
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-back-link:focus-visible {
+	outline: 2px solid var(--editor-focus-ring);
+	outline-offset: 1px;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-provisioning-form-title {
+	display: block;
+	margin: 0 0 4px;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-accordion-body {
+	border: 0;
+	padding: 4px 0 0;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-accordion-body #cyberbrickProvisionButton {
+	align-self: flex-end;
+	width: auto;
+	margin: 4px 0 0;
+	padding: 8px 16px;
+	border-radius: 4px;
+}
+
+.cyberbrick-upload-modal-content .modal-body:has(> .cyberbrick-provisioning-section.is-open) > .cyberbrick-upload-section:not(.cyberbrick-provisioning-section) {
+	display: none;
+}
+
 .cyberbrick-upload-section {
 	display: flex;
 	flex-direction: column;
@@ -3012,6 +3102,7 @@ body.theme-dark .empty-backup-list {
  * 交給下面的 ::-webkit-scrollbar 規則畫；只有不支援的瀏覽器才用標準屬性。
  */
 body.preview-mode .txt-preview-canvas,
+#cyberbrickUploadSettingsModal .modal-body,
 #txtTestPanelDialog .modal-body,
 .modal,
 .sample-modal-content .modal-body,
@@ -3038,6 +3129,7 @@ body.preview-mode .txt-preview-canvas,
 
 @supports not selector(::-webkit-scrollbar) {
 	body.preview-mode .txt-preview-canvas,
+	#cyberbrickUploadSettingsModal .modal-body,
 	#txtTestPanelDialog .modal-body,
 	.modal,
 	.sample-modal-content .modal-body,
@@ -3065,6 +3157,7 @@ body.preview-mode .txt-preview-canvas,
 
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar,
 .modal::-webkit-scrollbar,
 .sample-modal-content .modal-body::-webkit-scrollbar,
@@ -3090,6 +3183,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-track,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-track,
 .modal::-webkit-scrollbar-track,
 .sample-modal-content .modal-body::-webkit-scrollbar-track,
@@ -3117,6 +3211,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-thumb,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-thumb,
 .modal::-webkit-scrollbar-thumb,
 .sample-modal-content .modal-body::-webkit-scrollbar-thumb,
@@ -3144,6 +3239,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-thumb:hover,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-thumb:hover,
 .modal::-webkit-scrollbar-thumb:hover,
 .sample-modal-content .modal-body::-webkit-scrollbar-thumb:hover,
@@ -3167,6 +3263,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-corner,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-corner,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-corner,
 .modal::-webkit-scrollbar-corner,
 .sample-modal-content .modal-body::-webkit-scrollbar-corner,
