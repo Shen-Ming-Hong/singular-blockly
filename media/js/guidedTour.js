@@ -16,6 +16,8 @@
 	'use strict';
 
 	const SEEN_KEY = 'singularBlockly.guidedTour.seen.v1';
+	// 第一次打開 CyberBrick 連線設定（齒輪）時的說明卡片，和主導覽分開記錄。
+	const CYBERBRICK_SEEN_KEY = 'singularBlockly.cyberbrickConnectionTour.seen.v1';
 	const AUTO_START_DELAY_MS = 1200;
 	const AUTO_START_MAX_TRIES = 20;
 	const TRACK_INTERVAL_MS = 250;
@@ -25,18 +27,18 @@
 		return window.languageManager?.getMessage(key, fallback) || fallback;
 	}
 
-	function hasSeenTour() {
+	function hasSeenTour(key = SEEN_KEY) {
 		try {
-			return window.localStorage.getItem(SEEN_KEY) === '1';
+			return window.localStorage.getItem(key) === '1';
 		} catch {
 			// 無法讀取時當成看過，避免每次都自動跳出。
 			return true;
 		}
 	}
 
-	function markTourSeen() {
+	function markTourSeen(key = SEEN_KEY) {
 		try {
-			window.localStorage.setItem(SEEN_KEY, '1');
+			window.localStorage.setItem(key, '1');
 		} catch {
 			// 寫不進去也不影響使用。
 		}
@@ -155,6 +157,64 @@
 		THEME: 'Switch the editor between light and dark here. To see this tour again, click the ? button in the toolbar.',
 	};
 
+	/**
+	 * CyberBrick 連線設定的說明步驟，卡片放在設定對話框裡（top layer），才不會被對話框蓋住。
+	 * 沒有已配對的板子時對話框直接是新增表單，走 USB → Wi-Fi → 設定；已有板子時先介紹清單和「＋ 新增」。
+	 */
+	function buildCyberBrickSteps() {
+		const byId = (id) => document.getElementById(id);
+		// 表單是「標籤＋欄位」兩兩排列的 grid，圈的時候把標籤一起圈進來。
+		const field = (id) => byId(id)?.closest('.cyberbrick-wifi-ssid-field, .cyberbrick-password-field, .cyberbrick-upload-inline-field') || byId(id);
+		const label = (id) => document.querySelector(`label[for="${id}"]`);
+		return [
+			{
+				key: 'CYBERBRICK_PAIRED',
+				fallbackTitle: 'Your CyberBricks',
+				target: () => byId('cyberbrickPairedDevicesList'),
+				manual: true,
+			},
+			{
+				key: 'CYBERBRICK_ADD',
+				fallbackTitle: 'Add another CyberBrick',
+				target: () => byId('cyberbrickProvisioningToggle'),
+				// 按下「＋」就換到新增表單，自動接著介紹表單。
+				done: () => byId('cyberbrickProvisioningToggle')?.getAttribute('aria-expanded') === 'true',
+			},
+			{
+				key: 'CYBERBRICK_USB',
+				fallbackTitle: 'Plug in with USB',
+				target: () => field('cyberbrickUsbPortSelect'),
+				extra: () => [label('cyberbrickUsbPortSelect')],
+				snapshot: () => byId('cyberbrickUsbPortSelect')?.value || '',
+				done: (before) => (byId('cyberbrickUsbPortSelect')?.value || '') !== before && !!byId('cyberbrickUsbPortSelect')?.value,
+			},
+			{
+				key: 'CYBERBRICK_WIFI',
+				fallbackTitle: 'Choose Wi-Fi',
+				target: () => field('cyberbrickWifiSsidSelect'),
+				extra: () => [label('cyberbrickWifiSsidSelect'), field('cyberbrickWifiPasswordInput'), label('cyberbrickWifiPasswordInput')],
+				manual: true,
+			},
+			{
+				key: 'CYBERBRICK_SETUP',
+				fallbackTitle: 'Set up once, then use Wi-Fi',
+				target: () => byId('cyberbrickProvisionButton'),
+				manual: true,
+				// 按鈕在對話框底部，卡片放上面才不會蓋到視窗底部的通知。
+				above: true,
+			},
+		];
+	}
+
+	const CYBERBRICK_FALLBACK_BODIES = {
+		CYBERBRICK_PAIRED: 'These are the CyberBricks you have set up. Click Select to choose which one Wi-Fi upload sends to.',
+		CYBERBRICK_ADD: 'To use another CyberBrick, click here and set it up once with a USB cable.',
+		CYBERBRICK_USB: 'Plug the CyberBrick into this computer with a USB cable, then pick its port here.',
+		CYBERBRICK_WIFI: 'Pick the Wi-Fi network this computer uses and type its password. The CyberBrick remembers each network you set up.',
+		CYBERBRICK_SETUP:
+			'Click here and keep the USB cable plugged in until it finishes. After that you can unplug it and upload over Wi-Fi. If the CyberBrick gets a new address, Singular Blockly finds it again.',
+	};
+
 	let active = null;
 
 	function unionRect(elements, pad) {
@@ -174,7 +234,7 @@
 		return { top: top - pad, left: left - pad, right: right + pad, bottom: bottom + pad, width: right - left + pad * 2, height: bottom - top + pad * 2 };
 	}
 
-	function placeCard(card, rect) {
+	function placeCard(card, rect, preferAbove = false) {
 		const margin = 12;
 		const edge = 16;
 		const vw = window.innerWidth;
@@ -186,6 +246,9 @@
 		if (!rect) {
 			top = (vh - ch) / 2;
 			left = (vw - cw) / 2;
+		} else if (preferAbove && rect.top - margin - ch >= edge) {
+			top = rect.top - margin - ch;
+			left = rect.right - cw;
 		} else if (rect.bottom + margin + ch <= vh - edge) {
 			top = rect.bottom + margin;
 			left = rect.left + rect.width / 2 - cw / 2;
@@ -209,8 +272,8 @@
 	function start(options = {}) {
 		stop({ markSeen: false });
 
-		// 語言與主題在可收合的工具列裡；導覽期間先展開，結束後還原。
-		const secondary = document.getElementById('toolbarSecondaryActions');
+		// 語言與主題在可收合的工具列裡；導覽期間先展開，結束後還原。CyberBrick 說明在對話框裡，不動工具列。
+		const secondary = options.container ? null : document.getElementById('toolbarSecondaryActions');
 		const wasCollapsed = !!secondary?.hidden;
 		const setExpanded = (expanded) => {
 			if (typeof window.setToolbarActionsExpanded === 'function') {
@@ -222,7 +285,9 @@
 		if (wasCollapsed) setExpanded(true);
 
 		// 每一步是否可用要在走到那一步時才判斷：例如先選好開發板，主程式積木和上傳按鈕才會出現。
-		const steps = buildSteps();
+		const steps = options.steps || buildSteps();
+		const bodies = options.bodies || FALLBACK_BODIES;
+		const seenKey = options.seenKey || SEEN_KEY;
 		const isAvailable = (step) => (step.target ? isVisible(step.target()) : step.when ? step.when() : true);
 		const availableIndexes = () => steps.map((step, i) => (isAvailable(step) ? i : -1)).filter((i) => i >= 0);
 
@@ -250,7 +315,7 @@
 				<button type="button" class="guided-tour-next"></button>
 			</div>`;
 		layer.append(spot, card);
-		document.body.appendChild(layer);
+		(options.container || document.body).appendChild(layer);
 
 		const progress = card.querySelector('.guided-tour-progress');
 		const title = card.querySelector('.guided-tour-title');
@@ -283,7 +348,7 @@
 				spot.style.width = '0px';
 				spot.style.height = '0px';
 			}
-			placeCard(card, rect);
+			placeCard(card, rect, !!step.above);
 		}
 
 		function renderText() {
@@ -293,17 +358,20 @@
 			const position = available.indexOf(index);
 			progress.textContent = `${(position >= 0 ? position : available.filter((i) => i < index).length) + 1} / ${Math.max(available.length, 1)}`;
 			title.textContent = msg(`GUIDED_TOUR_${step.key}_TITLE`, step.fallbackTitle);
-			body.textContent = msg(`GUIDED_TOUR_${step.key}_BODY`, FALLBACK_BODIES[step.key]);
+			body.textContent = msg(`GUIDED_TOUR_${step.key}_BODY`, bodies[step.key]);
 			hint.hidden = !!step.manual;
 			hint.textContent = doneStep
 				? msg('GUIDED_TOUR_STEP_DONE', 'Nice work!')
 				: msg('GUIDED_TOUR_TRY_IT', 'Try it now. You can also click Next.');
 			hint.classList.toggle('is-done', doneStep);
-			skip.textContent = msg('GUIDED_TOUR_SKIP', 'Skip tour');
+			skip.textContent = options.container ? msg('GUIDED_TOUR_CYBERBRICK_SKIP', 'Skip') : msg('GUIDED_TOUR_SKIP', 'Skip tour');
 			skip.hidden = last;
 			back.textContent = msg('GUIDED_TOUR_BACK', 'Back');
 			back.hidden = !steps.slice(0, index).some(isAvailable);
-			next.textContent = last ? msg('GUIDED_TOUR_DONE', 'Start coding') : msg('GUIDED_TOUR_NEXT', 'Next');
+			const doneText = options.container
+				? msg('GUIDED_TOUR_CYBERBRICK_DONE', 'Got it')
+				: msg('GUIDED_TOUR_DONE', 'Start coding');
+			next.textContent = last ? doneText : msg('GUIDED_TOUR_NEXT', 'Next');
 		}
 
 		function render(focusNext) {
@@ -356,6 +424,8 @@
 		// 遮罩不擋點擊，所以 Esc 要在整個文件上監聽；正在操作下拉選單或對話框時讓它們先處理。
 		const onKeydown = (event) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) return;
+			// 在對話框裡的說明：Esc 會關掉對話框，由下面的 close 事件結束說明。
+			if (options.container) return;
 			if (document.querySelector('dialog[open], .blocklyWidgetDiv:not(:empty), .blocklyDropDownDiv[style*="display: block"]')) return;
 			// 原生 select 的選單開著時，Esc 由瀏覽器關閉選單
 			if (document.querySelector('select:open')) return;
@@ -378,6 +448,9 @@
 			}
 		};
 		workspace?.addChangeListener(onBlocklyEvent);
+		// 對話框關掉時說明一起結束，並記成看過。
+		const onContainerClose = () => stop();
+		options.container?.addEventListener('close', onContainerClose);
 		document.addEventListener('keydown', onKeydown);
 		window.addEventListener('resize', onResize);
 		window.addEventListener('languageChanged', onLanguageChanged);
@@ -387,10 +460,12 @@
 			layer,
 			go,
 			returnFocus: options.returnFocus || null,
+			seenKey,
 			cleanup() {
 				clearInterval(tracker);
 				clearTimeout(advanceTimer);
 				workspace?.removeChangeListener(onBlocklyEvent);
+				options.container?.removeEventListener('close', onContainerClose);
 				document.removeEventListener('keydown', onKeydown);
 				window.removeEventListener('resize', onResize);
 				window.removeEventListener('languageChanged', onLanguageChanged);
@@ -407,11 +482,11 @@
 
 	function stop(options = {}) {
 		if (!active) return;
-		const { layer, cleanup, returnFocus } = active;
+		const { layer, cleanup, returnFocus, seenKey } = active;
 		active = null;
 		cleanup();
 		layer.remove();
-		if (options.markSeen !== false) markTourSeen();
+		if (options.markSeen !== false) markTourSeen(seenKey);
 		if (returnFocus && isVisible(returnFocus)) {
 			returnFocus.focus();
 		} else if (returnFocus) {
@@ -439,6 +514,21 @@
 		setTimeout(attempt, AUTO_START_DELAY_MS);
 	}
 
+	/**
+	 * 第一次打開 CyberBrick 連線設定時顯示說明卡片；看過（完成、略過或關掉對話框）就不再自動出現。
+	 * 主導覽正在進行時不插隊。
+	 */
+	function maybeStartCyberBrickConnectionTour() {
+		const dialog = document.getElementById('cyberbrickUploadSettingsModal');
+		if (!dialog?.open || active || hasSeenTour(CYBERBRICK_SEEN_KEY)) return false;
+		return start({
+			container: dialog,
+			steps: buildCyberBrickSteps(),
+			bodies: CYBERBRICK_FALLBACK_BODIES,
+			seenKey: CYBERBRICK_SEEN_KEY,
+		});
+	}
+
 	function updateButtonText() {
 		const button = document.getElementById('guidedTourButton');
 		if (!button) return;
@@ -463,6 +553,7 @@
 		stop,
 		go: (i) => active?.go(i),
 		isActive: () => !!active,
+		maybeStartCyberBrickConnectionTour,
 	};
 
 	if (document.readyState === 'loading') {

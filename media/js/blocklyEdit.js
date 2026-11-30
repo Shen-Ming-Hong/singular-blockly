@@ -6656,12 +6656,15 @@ function initCyberBrickUploadSettingsPanel() {
 	renderCyberBrickUploadSettings();
 }
 
+let cyberBrickConnectionTourPending = false;
+
 function openCyberBrickUploadSettingsModal() {
 	showModalDialog(document.getElementById('cyberbrickUploadSettingsModal'));
 	renderCyberBrickUploadSettings();
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
 		return;
 	}
+	cyberBrickConnectionTourPending = true;
 	requestCyberBrickUploadSettingsLoad();
 	requestCyberBrickUsbPorts();
 }
@@ -6782,6 +6785,11 @@ function applyCyberBrickUploadPanelState(panelState) {
 		panelState.secretPresence && typeof panelState.secretPresence === 'object' ? panelState.secretPresence : {};
 	cyberBrickUploadSettingsState.readiness = panelState.readiness || null;
 	renderCyberBrickUploadSettings();
+	// 第一次打開連線設定的說明卡片要等清單載入，才知道該介紹清單還是新增表單。
+	if (cyberBrickConnectionTourPending) {
+		cyberBrickConnectionTourPending = false;
+		window.guidedTour?.maybeStartCyberBrickConnectionTour?.();
+	}
 }
 
 function renderCyberBrickUploadSettings() {

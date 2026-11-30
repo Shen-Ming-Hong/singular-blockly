@@ -44,3 +44,5 @@
 - [x] T023 [US6] 雲端截圖驗證：淺色／深色 1280×800、900×700、900×520，斷言對話框不超出視窗、焦點移動正確。
 - [ ] T024 Ray 確認外觀（新 UI 發布門檻）。
 - [x] T025 [US6] 展開圖示改版（Ray 2026-11-30 選 C）：「新增」改成「＋」按鈕，進階設定用左側 16px 細線 chevron；表單下拉選單改用與工具列開發板選單相同的細線箭頭。
+- [x] T026 [US7] 第一次打開 CyberBrick 連線設定（齒輪）時顯示說明卡片（Ray 2026-11-30）：`media/js/guidedTour.js` 讓導覽卡片可以放進設定對話框，步驟為已配對清單、＋ 新增、USB 連接埠、Wi-Fi、設定按鈕；看過記在 `singularBlockly.cyberbrickConnectionTour.seen.v1`，關掉對話框也算看過；15 語系新增 12 個 `GUIDED_TOUR_CYBERBRICK_*` key。
+- [ ] T027 Ray 確認說明卡片外觀與文字。
