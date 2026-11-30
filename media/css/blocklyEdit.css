@@ -1558,6 +1558,17 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 	border-color: var(--editor-warning-border);
 }
 
+.cyberbrick-selected-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0 6px;
+	color: var(--ui-primary, var(--editor-focus-ring));
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
 .cyberbrick-paired-device-actions {
 	display: flex;
 	gap: 6px;

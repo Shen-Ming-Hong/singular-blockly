@@ -6358,7 +6358,7 @@ function updateUIForBoard(boardId, isCyberBrick, isTxt = false) {
 	// T017: 根據板子類型更新 Tooltip
 	if (uploadButton && window.languageManager) {
 		if (isCyberBrick) {
-			uploadButton.title = window.languageManager.getMessage('UPLOAD_BUTTON_TITLE', 'Upload to CyberBrick');
+			updateCyberBrickUploadButtonTitle();
 			uploadButton.classList.remove('spinning', 'txt-mode', 'txt-running', 'txt-uploading');
 		} else if (isTxt) {
 			uploadButton.title = window.languageManager.getMessage('UPLOAD_BUTTON_TITLE_TXT', 'Upload to TXT Controller');
@@ -6839,7 +6839,7 @@ function showCyberBrickProvisioningDone() {
 		'cyberbrickProvisioningDoneSummary',
 		(isSelected
 			? getCyberBrickMessage('CYBERBRICK_DONE_SELECTED', 'It remembers the Wi-Fi "{0}" and is the board Wi-Fi upload sends to.')
-			: getCyberBrickMessage('CYBERBRICK_DONE_NOT_SELECTED', 'It remembers the Wi-Fi "{0}". To upload to it over Wi-Fi, click Select next to it in My CyberBricks.')
+			: getCyberBrickMessage('CYBERBRICK_DONE_NOT_SELECTED', 'It remembers the Wi-Fi "{0}". To upload to it over Wi-Fi, click Upload to this one next to it in My CyberBricks.')
 		).replace('{0}', ssid)
 	);
 	setText('cyberbrickProvisioningDoneStepUnplug', getCyberBrickMessage('CYBERBRICK_DONE_STEP_UNPLUG', 'Unplug the USB cable. While USB is plugged in, upload uses USB.'));
@@ -7134,6 +7134,37 @@ function clearCyberBrickWifiPasswordInput() {
 	updateCyberBrickWifiPasswordToggleState();
 }
 
+/**
+ * 上傳按鈕的提示寫出 Wi-Fi 上傳的目標板子：沒接 USB 時會自動用 Wi-Fi 傳到這台（Ray 2026-11-30）。
+ */
+function updateCyberBrickUploadButtonTitle() {
+	const uploadButton = document.getElementById('uploadButton');
+	const board = typeof window.getCurrentBoard === 'function' ? window.getCurrentBoard() : window.currentBoard;
+	if (!uploadButton || board !== 'cyberbrick') {
+		return;
+	}
+	const baseTitle = getCyberBrickMessage('UPLOAD_BUTTON_TITLE', 'Upload to CyberBrick');
+	const settings = cyberBrickUploadSettingsState.settings;
+	const target = (settings.pairedDevices || []).find(device => device.deviceId === settings.primaryDeviceId);
+	uploadButton.title = target
+		? getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_TARGET', '{0} (without USB, over Wi-Fi to {1})')
+				.replace('{0}', baseTitle)
+				.replace('{1}', target.friendlyName || target.deviceId)
+		: baseTitle;
+}
+
+const CYBERBRICK_STATUS_MESSAGE_KEYS = {
+	ready: ['CYBERBRICK_STATUS_READY', 'Ready for Wi-Fi'],
+	'needs setup': ['CYBERBRICK_STATUS_NEEDS_SETUP', 'Needs setup again'],
+	'restart failed': ['CYBERBRICK_STATUS_RESTART_FAILED', 'Restart failed'],
+};
+
+function getCyberBrickStatusText(device) {
+	const summary = device.statusSummary || (device.lastKnownIp ? 'ready' : 'needs setup');
+	const entry = CYBERBRICK_STATUS_MESSAGE_KEYS[summary];
+	return entry ? getCyberBrickMessage(entry[0], entry[1]) : summary;
+}
+
 function renderCyberBrickPairedDevices() {
 	const list = document.getElementById('cyberbrickPairedDevicesList');
 	if (!list) {
@@ -7149,6 +7180,7 @@ function renderCyberBrickPairedDevices() {
 			"No CyberBrick added yet. Expand 'Add CyberBrick Wireless Upload' below to get started.";
 		list.appendChild(empty);
 		openCyberBrickProvisioningAccordion();
+		updateCyberBrickUploadButtonTitle();
 		return;
 	}
 
@@ -7160,8 +7192,10 @@ function renderCyberBrickPairedDevices() {
 	for (const device of devices) {
 		const card = document.createElement('div');
 		card.className = 'cyberbrick-paired-device-card';
-		if (device.deviceId === cyberBrickUploadSettingsState.settings.primaryDeviceId) {
+		const isSelected = device.deviceId === cyberBrickUploadSettingsState.settings.primaryDeviceId;
+		if (isSelected) {
 			card.classList.add('primary');
+			card.setAttribute('aria-current', 'true');
 		}
 
 		const body = document.createElement('div');
@@ -7180,22 +7214,34 @@ function renderCyberBrickPairedDevices() {
 		if (!device.lastKnownIp) {
 			status.classList.add('warning');
 		}
-		status.textContent = device.statusSummary || (device.lastKnownIp ? 'ready' : 'needs setup');
+		status.textContent = getCyberBrickStatusText(device);
 		body.appendChild(title);
 		body.appendChild(meta);
 		body.appendChild(status);
 
 		const actions = document.createElement('div');
 		actions.className = 'cyberbrick-paired-device-actions';
-		const selectButton = document.createElement('button');
-		selectButton.type = 'button';
-		selectButton.className = 'secondary-btn';
-		selectButton.textContent = window.languageManager?.getMessage('CYBERBRICK_SET_PRIMARY_BUTTON', 'Use') || 'Use';
-		selectButton.addEventListener('click', event => {
-			event.preventDefault();
-			event.stopPropagation();
-			saveCyberBrickPrimaryDevice(device.deviceId);
-		});
+		// 目前的上傳目標用「✓ 上傳目標」文字標示（不只靠框線顏色，WCAG 2.2 SC 1.4.1）；其他板子才有切換按鈕。
+		let selectButton;
+		if (isSelected) {
+			selectButton = document.createElement('span');
+			selectButton.className = 'cyberbrick-selected-tag';
+			selectButton.innerHTML =
+				'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>';
+			const tagText = document.createElement('span');
+			tagText.textContent = getCyberBrickMessage('CYBERBRICK_SELECTED_TARGET', 'Upload target');
+			selectButton.appendChild(tagText);
+		} else {
+			selectButton = document.createElement('button');
+			selectButton.type = 'button';
+			selectButton.className = 'secondary-btn';
+			selectButton.textContent = getCyberBrickMessage('CYBERBRICK_USE_THIS_BUTTON', 'Upload to this one');
+			selectButton.addEventListener('click', event => {
+				event.preventDefault();
+				event.stopPropagation();
+				saveCyberBrickPrimaryDevice(device.deviceId);
+			});
+		}
 		const deleteButton = document.createElement('button');
 		deleteButton.type = 'button';
 		deleteButton.className = 'secondary-btn';
@@ -7212,6 +7258,7 @@ function renderCyberBrickPairedDevices() {
 		card.appendChild(actions);
 		list.appendChild(card);
 	}
+	updateCyberBrickUploadButtonTitle();
 }
 
 function renderCyberBrickSecretPresenceHint() {
