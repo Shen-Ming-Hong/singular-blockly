@@ -15,6 +15,8 @@
 | `AgentReset`、`PowerCycle` | 代理程式自己重開機；學生關掉再打開電源 |
 | `Boot` | 官方 `boot.py` 會 `import rc_main`，OTA 代理程式也是由 `rc_main.py` 開頭的 bootstrap 啟動。檔案只寫了一半的 Python 會語法錯誤，所以**程式和 Wi-Fi 上傳都不會啟動** |
 
+模型從 `Start` 開始，假設擴充功能已經連到對的那一台板子。上傳前怎麼找到位址（`checkReadiness()`、spec 081 的區網重新尋找 `CyberBrickOtaLanDiscovery` 與 USB 上傳時記住的 IP）不在模型內：這段只決定要連哪個 IP，採用前都要 health 回報相同的 `deviceId`，不改變寫檔、重試與成功判定，所以不影響上面的性質。spec 081 第二步（agent 1.7.0）只改 agent 的 Wi-Fi 連線順序與主機名稱，`U()`／`F()` 寫檔與重開機不變（2026-11-29 重跑 TLC，6 條仍成立）。
+
 假設：板子的檔案系統是 LittleFS（MicroPython ESP32 預設），寫到一半斷電會保留舊檔，只有 `close()` 之後才生效。如果 CyberBrick 韌體用的是 FAT，斷電也會留下半截檔，情況更糟。簡化：Wi-Fi 最多斷 1 次、學生最多關電源 1 次；舊版代理程式（沒有 2 秒短視窗、只嘗試一次）沒有另外建模，它直接走第二次嘗試的路徑。
 
 ## 性質

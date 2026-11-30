@@ -719,6 +719,10 @@
         <div class="modal-content cyberbrick-upload-modal-content">
             <div class="modal-header">
                 <h2 id="cyberbrickUploadSettingsTitle">CyberBrick Upload Settings</h2>
+                <!-- 重看連線說明卡片（Lucide circle-help，ISC） -->
+                <button type="button" class="modal-close cyberbrick-tour-button" id="cyberbrickConnectionTourButton" title="Show tips" aria-label="Show tips">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
+                </button>
                 <button type="button" class="modal-close" id="cyberbrickUploadSettingsClose">&times;</button>
             </div>
             <div class="modal-body">
@@ -754,10 +758,16 @@
                         class="cyberbrick-provisioning-keep-connected"></p>
                 </div>
                 <section class="cyberbrick-upload-section cyberbrick-provisioning-section cyberbrick-accordion-section">
+                    <!-- 展開新增表單時改成專注畫面：只留返回連結與表單（spec 081 UI） -->
+                    <button type="button" class="cyberbrick-back-link" id="cyberbrickProvisioningBack">
+                        <svg class="cyberbrick-back-link-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>
+                        <span id="cyberbrickProvisioningBackLabel">My CyberBricks</span>
+                    </button>
+                    <h3 id="cyberbrickProvisioningFormTitle" class="cyberbrick-provisioning-form-title">Add CyberBrick Wireless Upload</h3>
                     <button type="button" class="cyberbrick-accordion-toggle" id="cyberbrickProvisioningToggle"
                         aria-expanded="false" aria-controls="cyberbrickProvisioningBody">
+                        <svg class="cyberbrick-accordion-arrow cyberbrick-add-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
                         <span id="cyberbrickProvisioningTitle">Add CyberBrick Wireless Upload</span>
-                        <span class="cyberbrick-accordion-arrow" aria-hidden="true">&#9660;</span>
                     </button>
                     <div class="cyberbrick-accordion-body hidden" id="cyberbrickProvisioningBody">
                         <div class="cyberbrick-upload-grid">
@@ -809,11 +819,29 @@
                             Upload</button>
                     </div>
                 </section>
+                <!-- 設定完成畫面：告訴使用者拔掉 USB 後按上傳就會走 Wi-Fi（Ray 2026-11-30） -->
+                <section class="cyberbrick-upload-section cyberbrick-provisioning-done" id="cyberbrickProvisioningDone"
+                    aria-labelledby="cyberbrickProvisioningDoneTitle">
+                    <div class="cyberbrick-provisioning-done-hero">
+                        <svg class="cyberbrick-provisioning-done-icon" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>
+                        <h3 id="cyberbrickProvisioningDoneTitle" tabindex="-1"></h3>
+                        <p id="cyberbrickProvisioningDoneSummary"></p>
+                    </div>
+                    <ol class="cyberbrick-provisioning-done-steps">
+                        <li id="cyberbrickProvisioningDoneStepUnplug"></li>
+                        <li id="cyberbrickProvisioningDoneStepUpload"></li>
+                        <li id="cyberbrickProvisioningDoneStepMove"></li>
+                    </ol>
+                    <div class="cyberbrick-provisioning-done-actions">
+                        <button type="button" class="secondary-btn" id="cyberbrickProvisioningDoneBack"></button>
+                        <button type="button" class="primary-btn" id="cyberbrickProvisioningDoneUpload"></button>
+                    </div>
+                </section>
                 <section class="cyberbrick-upload-section cyberbrick-ota-cleanup-section cyberbrick-accordion-section">
                     <button type="button" class="cyberbrick-accordion-toggle cyberbrick-advanced-toggle"
                         id="cyberbrickAdvancedToggle" aria-expanded="false" aria-controls="cyberbrickAdvancedBody">
+                        <svg class="cyberbrick-accordion-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
                         <span id="cyberbrickOtaCleanupTitle">Advanced Settings</span>
-                        <span class="cyberbrick-accordion-arrow" aria-hidden="true">&#9660;</span>
                     </button>
                     <div class="cyberbrick-accordion-body hidden" id="cyberbrickAdvancedBody">
                         <p id="cyberbrickOtaCleanupDescription" class="cyberbrick-upload-help"></p>

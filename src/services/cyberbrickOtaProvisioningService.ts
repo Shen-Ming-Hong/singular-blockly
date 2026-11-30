@@ -237,7 +237,7 @@ export class CyberBrickOtaProvisioningService {
 					{ deviceId, kind: 'pairingSecret', hasValue: true },
 					{ deviceId, kind: 'wifiPassword', hasValue: Boolean(request.wifiPassword) },
 				],
-				userFacingSummary: 'CyberBrick OTA setup completed. Upload mode remains USB until you choose OTA.',
+				userFacingSummary: 'Wireless upload is ready. Unplug USB and click Upload to send over Wi-Fi.',
 			};
 			log('CyberBrick OTA provisioning completed', 'info', { deviceId, hasIp: Boolean(device.lastKnownIp) });
 			return { result, panelState };

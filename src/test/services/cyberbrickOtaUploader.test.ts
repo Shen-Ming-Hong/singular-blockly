@@ -286,6 +286,194 @@ suite('CyberBrickOtaUploader', () => {
 		assert.strictEqual(fetchStub.getCall(4).args[0], 'http://192.168.1.50:8266/api/v1/upload');
 	});
 
+	suite('LAN rediscovery after a network change (spec 081)', () => {
+		const NEW_IP = '192.168.0.174';
+		const liveHealth = (deviceId: string) => ({
+			deviceId,
+			agentVersion: CYBERBRICK_OTA_AGENT_TARGET_VERSION,
+			protocolVersion: 2,
+			supportedProtocolVersions: [2],
+			appPath: CYBERBRICK_OTA_REMOTE_PATH,
+			status: 'ready',
+		});
+
+		function hostDown() {
+			return Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'EHOSTDOWN' } }));
+		}
+
+		function createFinder(result: unknown, onLocalSubnet: boolean) {
+			return {
+				find: sinon.stub().resolves(result),
+				isOnLocalSubnet: sinon.stub().returns(onLocalSubnet),
+			};
+		}
+
+		function fakeAgentAt(ip: string, deviceId: string) {
+			fetchStub.callsFake(async (url: string, init: any) => {
+				if (!url.startsWith(`http://${ip}:`)) {
+					return hostDown();
+				}
+				if (url.endsWith('/health')) {
+					return jsonResponse(200, liveHealth(deviceId));
+				}
+				return jsonResponse(200, {
+					operationId: init.headers['X-Singular-Operation-Id'],
+					deviceId,
+					remotePath: CYBERBRICK_OTA_REMOTE_PATH,
+					bytesWritten: init.body.length,
+					contentSha256: init.headers['X-Singular-Content-Sha256'],
+					restarted: false,
+					status: 'written',
+				});
+			});
+		}
+
+		test('uploads to the rediscovered address and remembers it when the old one is on another network', async () => {
+			const device = await seedReadyDevice();
+			fakeAgentAt(NEW_IP, device.deviceId);
+			const finder = createFinder({ status: 'found', ipAddress: NEW_IP, health: liveHealth(device.deviceId) }, false);
+			const uploader = new CyberBrickOtaUploader(settingsService, {
+				fetch: fetchStub as unknown as CyberBrickFetch,
+				lanDiscovery: finder,
+				healthTimeoutMs: 50,
+				retryIntervalMs: 10,
+			});
+			const stages: string[] = [];
+
+			const result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' }, run => stages.push(run.stageMessage));
+
+			assert.strictEqual(result.status, 'succeeded');
+			assert.strictEqual(finder.find.callCount, 1);
+			assert.strictEqual(finder.find.firstCall.args[1], CYBERBRICK_TEST_TOKEN);
+			assert.ok(stages.includes('Searching for CyberBrick on this network...'));
+			assert.ok(!stages.some(stage => stage.includes('briefly checking')), 'an address on another network skips the busy-window wait');
+			const uploadCall = fetchStub.getCalls().find(call => String(call.args[0]).endsWith('/upload'));
+			assert.strictEqual(uploadCall?.args[0], `http://${NEW_IP}:8266/api/v1/upload`);
+			const saved = await settingsService.loadSettings();
+			assert.strictEqual(saved.pairedDevices[0].lastKnownIp, NEW_IP);
+		});
+
+		test('looks for its own board when another CyberBrick now answers at the old address', async () => {
+			const device = await seedReadyDevice();
+			fetchStub.callsFake(async (url: string, init: any) => {
+				if (url.startsWith('http://192.168.1.50:')) {
+					return jsonResponse(401, { error: 'auth' });
+				}
+				if (!url.startsWith(`http://${NEW_IP}:`)) {
+					return hostDown();
+				}
+				if (url.endsWith('/health')) {
+					return jsonResponse(200, liveHealth(device.deviceId));
+				}
+				return jsonResponse(200, {
+					operationId: init.headers['X-Singular-Operation-Id'],
+					deviceId: device.deviceId,
+					remotePath: CYBERBRICK_OTA_REMOTE_PATH,
+					contentSha256: init.headers['X-Singular-Content-Sha256'],
+					status: 'written',
+				});
+			});
+			const finder = createFinder({ status: 'found', ipAddress: NEW_IP, health: liveHealth(device.deviceId) }, true);
+			const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch, lanDiscovery: finder });
+
+			const result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+
+			assert.strictEqual(result.status, 'succeeded');
+			assert.ok(!fetchStub.getCalls().some(call => String(call.args[0]) === 'http://192.168.1.50:8266/api/v1/upload'), 'never upload to the other board');
+		});
+
+		test('ignores a rediscovered board whose identity does not match', async () => {
+			const device = await seedReadyDevice();
+			fakeAgentAt(NEW_IP, 'someone-else');
+			const finder = createFinder({ status: 'found', ipAddress: NEW_IP, health: liveHealth('someone-else') }, false);
+			const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch, lanDiscovery: finder });
+
+			const result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+
+			assert.strictEqual(result.status, 'failed');
+			assert.strictEqual(result.errorCode, 'identity-mismatch');
+			assert.ok(!fetchStub.getCalls().some(call => String(call.args[0]).endsWith('/upload')));
+			const saved = await settingsService.loadSettings();
+			assert.strictEqual(saved.pairedDevices[0].lastKnownIp, device.lastKnownIp);
+		});
+
+		test('explains the next step when the board is nowhere on this network', async () => {
+			await seedReadyDevice();
+			fetchStub.callsFake(() => hostDown());
+			const finder = createFinder({ status: 'not-found', reason: 'no-candidates' }, false);
+			const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch, lanDiscovery: finder });
+
+			const result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+
+			assert.strictEqual(result.status, 'failed');
+			assert.strictEqual(result.errorCode, 'offline', 'the error code stays in its existing category');
+			assert.ok(result.error?.nextActions.some(action => action.includes('USB') && action.includes('remember')));
+			assert.ok(!fetchStub.getCalls().some(call => String(call.args[0]).endsWith('/upload')), 'no optimistic upload to an address on another network');
+		});
+
+		test('keeps the busy-window wait and optimistic upload for an address still on this network', async () => {
+			const device = await seedReadyDevice();
+			let healthCalls = 0;
+			fetchStub.callsFake(async (url: string, init: any) => {
+				if (url.endsWith('/health')) {
+					healthCalls++;
+					return Promise.reject(Object.assign(new Error('timeout'), { code: 'timeout' }));
+				}
+				return jsonResponse(200, {
+					operationId: init.headers['X-Singular-Operation-Id'],
+					deviceId: device.deviceId,
+					remotePath: CYBERBRICK_OTA_REMOTE_PATH,
+					contentSha256: init.headers['X-Singular-Content-Sha256'],
+					status: 'written',
+				});
+			});
+			const finder = createFinder({ status: 'not-found', reason: 'no-candidates' }, true);
+			const uploader = new CyberBrickOtaUploader(settingsService, {
+				fetch: fetchStub as unknown as CyberBrickFetch,
+				lanDiscovery: finder,
+				healthTimeoutMs: 20,
+				retryIntervalMs: 10,
+			});
+
+			const result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+
+			assert.strictEqual(finder.find.callCount, 1);
+			assert.ok(healthCalls > 1, 'the busy-window wait still runs first');
+			assert.strictEqual(result.status, 'succeeded');
+			assert.strictEqual(fetchStub.getCalls().find(call => String(call.args[0]).endsWith('/upload'))?.args[0], 'http://192.168.1.50:8266/api/v1/upload');
+		});
+
+		test('keeps the rediscovery advice when the optimistic upload to a same-network address also fails', async () => {
+			await seedReadyDevice();
+			fetchStub.callsFake(() => hostDown());
+			const finder = createFinder({ status: 'not-found', reason: 'no-candidates' }, true);
+			const uploader = new CyberBrickOtaUploader(settingsService, {
+				fetch: fetchStub as unknown as CyberBrickFetch,
+				lanDiscovery: finder,
+				healthTimeoutMs: 20,
+				retryIntervalMs: 10,
+			});
+
+			const result = await uploader.upload({ board: 'cyberbrick', code: 'print(1)' });
+
+			assert.strictEqual(result.status, 'failed');
+			assert.strictEqual(result.errorCode, 'offline');
+			assert.ok(result.error?.nextActions.some(action => action.includes('USB') && action.includes('remember')));
+		});
+
+		test('does not rediscover when only checking readiness for the settings panel', async () => {
+			await seedReadyDevice();
+			fetchStub.callsFake(() => hostDown());
+			const finder = createFinder({ status: 'not-found', reason: 'no-candidates' }, false);
+			const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch, lanDiscovery: finder });
+
+			const readiness = await uploader.checkReadiness();
+
+			assert.strictEqual(readiness.ready, false);
+			assert.strictEqual(finder.find.called, false);
+		});
+	});
+
 	suite('upload that times out twice (spec 079)', () => {
 		async function runWithHealthHash(appSha256: (sentSha256: string) => string | undefined) {
 			const device = await seedReadyDevice();

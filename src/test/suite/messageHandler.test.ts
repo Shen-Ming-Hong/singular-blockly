@@ -445,3 +445,49 @@ suite('MessageHandler – Block pack import setting', () => {
 		assert.ok(webviewPostMessage.calledWith({ command: 'blockPackLibraryResults', requestId: 'lib-4', items: [], failed: true }));
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Suite: CyberBrick OTA uploader wiring (spec 081)
+// ---------------------------------------------------------------------------
+
+suite('MessageHandler – CyberBrick OTA uploader wiring', () => {
+	let sandbox: sinon.SinonSandbox;
+
+	setup(() => {
+		sandbox = sinon.createSandbox();
+	});
+
+	teardown(() => {
+		_reset();
+		sandbox.restore();
+	});
+
+	test('every OTA uploader the handler creates can rediscover a board on a new network', () => {
+		const vscodeMock = {
+			window: { showWarningMessage: sandbox.stub() },
+			workspace: { workspaceFolders: [] as unknown[] },
+		};
+		_setVSCodeApi(vscodeMock as any);
+		const { handler } = makeHandlerHarness(sandbox, vscodeMock);
+
+		const created = (handler as any).createCyberBrickOtaUploader(sandbox.createStubInstance(CyberBrickUploadSettingsService));
+		assert.ok(created instanceof CyberBrickOtaUploader);
+		assert.ok((created as any).lanDiscovery, 'factory must attach LAN discovery');
+
+		const existing = (handler as any).cyberBrickOtaUploader;
+		if (existing) {
+			assert.ok(existing.lanDiscovery, 'uploader created during initialization must attach LAN discovery');
+		}
+		(handler as any).cyberBrickOtaUploader = undefined;
+		assert.ok((handler as any).getCyberBrickOtaUploader().lanDiscovery, 'lazily created uploader must attach LAN discovery');
+	});
+
+	test('messageHandler builds OTA uploaders only through the factory that attaches LAN discovery', () => {
+		const fs = require('fs') as typeof import('fs');
+		const path = require('path') as typeof import('path');
+		const source = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'webview', 'messageHandler.ts'), 'utf8');
+		const constructions = source.match(/new CyberBrickOtaUploader\(/g) ?? [];
+		assert.strictEqual(constructions.length, 1, 'only createCyberBrickOtaUploader() may construct CyberBrickOtaUploader');
+		assert.match(source, /new CyberBrickOtaUploader\(settingsService, \{ lanDiscovery: new CyberBrickOtaLanDiscovery\(\) \}\)/);
+	});
+});
