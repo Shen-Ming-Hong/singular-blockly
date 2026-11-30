@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 修復 Bug Fixes
 
-- CyberBrick 用 Wi-Fi 上傳時，傳到一半中斷不會再留下半截程式：板子先收完整份並核對內容，才換掉原本的程式（板上的無線上傳程式更新為 1.6.0；已是 1.4.0 以上的板子會在下次無線上傳時自動更新）
-  CyberBrick Wi-Fi uploads no longer leave a half-written program when the transfer is interrupted: the board receives the whole file and checks it before replacing the current program (the wireless upload helper on the board is updated to 1.6.0; boards already on 1.4.0 or later update automatically on the next wireless upload)
+- CyberBrick 用 Wi-Fi 上傳時，傳到一半中斷不會再留下半截程式：板子先收完整份並核對內容，才換掉原本的程式（板上的無線上傳程式更新為 1.7.0；已是 1.4.0 以上的板子會在下次無線上傳時自動更新）
+  CyberBrick Wi-Fi uploads no longer leave a half-written program when the transfer is interrupted: the board receives the whole file and checks it before replacing the current program (the wireless upload helper on the board is updated to 1.7.0; boards already on 1.4.0 or later update automatically on the next wireless upload)
 - CyberBrick Wi-Fi 上傳逾時時，只有確認板子上的程式真的是這次的內容才顯示「上傳完成」，不再誤報成功
   When a CyberBrick Wi-Fi upload times out, it reports success only after confirming the board really has the new program, instead of reporting success by mistake
 - CyberBrick 開機時路由器晚一點才配到網路，之後仍然可以用 Wi-Fi 上傳；連不到板子時會提示檢查電源與 Wi-Fi，不再只顯示「CyberBrick OTA upload failed.」
@@ -25,10 +25,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 積木欄位裡的文字可以用 Cmd／Ctrl+C、X、V 複製、剪下、貼上
   Text in block fields can be copied, cut, and pasted with Cmd/Ctrl+C, X, and V
 
+### ✨ 新功能 Features
+
+- CyberBrick 換了 Wi-Fi、IP 改變後，Wi-Fi 上傳會自動找回板子並更新位址：先用板子的網路名稱（`cyberbrick-<8 碼>.local`），找不到再掃描目前網段；用 USB 上傳時也會順便記下板子目前的 IP
+  When a CyberBrick moves to another Wi-Fi network and its IP changes, Wi-Fi upload finds the board again and updates its address: first by the board's network name (`cyberbrick-<8 characters>.local`), then by scanning the current network; USB uploads also record the board's current IP
+- CyberBrick 可以記住最多 5 組 Wi-Fi，開機時自動連上範圍內最近設定的那一組
+  CyberBrick boards remember up to 5 Wi-Fi networks and connect to the most recently set one in range when they start
+
 ### 🎨 介面 UI
 
 - CyberBrick 無線上傳設定的進度卡改成六格分段進度條，顯示「第 N 步，共 6 步」、目前正在做什麼與經過時間，長步驟進行中也看得出在動；開啟「減少動態效果」時動畫會停止，文字與時間仍會更新
   The CyberBrick wireless upload setup progress card now shows a six-segment progress bar with "Step N of 6", what is happening now, and the elapsed time, so long steps no longer look stuck; with "reduce motion" turned on, the animation stops while the text and time keep updating
+- CyberBrick 無線上傳的連線設定重新整理：對話框不再超出視窗；第一次打開有說明卡片，標題旁的「?」可以再看一次；新增板子時會自動偵測 USB 連接的板子並掃描 Wi-Fi；設定完成後有「完成，去上傳」指出上傳按鈕；清單標示目前的「上傳目標」，其他板子可以按「改傳到這台」
+  The CyberBrick wireless upload connection settings are reorganized: the dialog no longer goes past the window; a tip card appears the first time and the "?" next to the title shows it again; adding a board detects a board connected by USB and scans Wi-Fi automatically; after setup, "Done, go upload" points to the Upload button; the list marks the current "Upload target", and other boards offer "Upload to this one"
 
 ### 🧪 實驗性功能（預設關閉） Experimental (off by default)
 
