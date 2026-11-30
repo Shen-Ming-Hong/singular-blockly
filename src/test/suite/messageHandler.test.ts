@@ -549,4 +549,21 @@ suite('MessageHandler – CyberBrick Wi-Fi status over USB', () => {
 		assert.strictEqual(reply.success, false);
 		assert.strictEqual(reply.payload.skipped, 'busy');
 	});
+
+	test('checks a board over Wi-Fi after USB is unplugged and returns the refreshed list', async () => {
+		const { handler, webviewPostMessage, settingsSvcStub } = makeHandlerHarness(sandbox, vscodeMock);
+		const device = makeDevice();
+		settingsSvcStub.buildPanelState.resolves({ settings: makeSettings({ pairedDevices: [device] }), secretPresence: {} });
+		const checkReadiness = sandbox.stub().resolves({ ready: true, device, checks: [], blockingReasons: [], nextActions: [] });
+		(handler as any).cyberBrickOtaUploader = { checkReadiness };
+
+		await handler.handleMessage({ command: 'cyberbrickWifiStatusCheckRequest', requestId: 'wifi-check-1', payload: { deviceId: device.deviceId } } as any);
+
+		assert.ok(checkReadiness.calledOnceWith(device.deviceId));
+		const reply = webviewPostMessage.getCalls().map(call => call.args[0]).find(msg => msg.command === 'cyberbrickWifiStatusCheckResult');
+		assert.strictEqual(reply.success, true);
+		assert.strictEqual(reply.payload.reachable, true);
+		assert.strictEqual(reply.payload.deviceId, device.deviceId);
+	});
 });
+

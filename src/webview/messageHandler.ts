@@ -617,6 +617,9 @@ export class WebViewMessageHandler {
 				case 'cyberbrickUsbWifiReadRequest':
 					await this.handleCyberBrickUsbWifiReadRequest(message);
 					break;
+				case 'cyberbrickWifiStatusCheckRequest':
+					await this.handleCyberBrickWifiStatusCheckRequest(message);
+					break;
 				// Serial Monitor 功能
 				case 'startMonitor':
 					await this.handleStartMonitor(message);
@@ -2542,6 +2545,30 @@ export class WebViewMessageHandler {
 		} catch (error) {
 			log('[blockly] 用 USB 讀取 CyberBrick Wi-Fi 狀態失敗', 'warn', { message: error instanceof Error ? error.message : String(error) });
 			this.postCyberBrickResponse('cyberbrickUsbWifiReadResult', message, false, { usbPort }, classifyCyberBrickUploadError(error));
+		}
+	}
+
+	/**
+	 * USB 拔掉後改用 Wi-Fi 問一次板子的狀態（spec 081 T034）：health 成功時會記下板子目前連的 Wi-Fi，
+	 * 回傳更新後的清單。不重新尋找、不上傳，所以不會打擾板子。
+	 */
+	private async handleCyberBrickWifiStatusCheckRequest(message: any): Promise<void> {
+		const payload = message?.payload || {};
+		const deviceId = typeof payload.deviceId === 'string' ? payload.deviceId.trim() : '';
+		if (!deviceId) {
+			this.postCyberBrickResponse('cyberbrickWifiStatusCheckResult', message, false, undefined, createCyberBrickUploadError('device-not-paired'));
+			return;
+		}
+		try {
+			const readiness = await this.getCyberBrickOtaUploader().checkReadiness(deviceId);
+			const panelState = await this.getCyberBrickUploadSettingsService().buildPanelState();
+			this.postCyberBrickResponse('cyberbrickWifiStatusCheckResult', message, true, {
+				deviceId,
+				reachable: readiness.ready,
+				panelState: sanitizeCyberBrickProvisioningPanelState(panelState),
+			});
+		} catch (error) {
+			this.postCyberBrickResponse('cyberbrickWifiStatusCheckResult', message, false, { deviceId, reachable: false }, classifyCyberBrickUploadError(error));
 		}
 	}
 
