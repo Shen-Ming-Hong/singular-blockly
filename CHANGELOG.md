@@ -35,6 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 奇點學院 AI 灰字提示：編輯 Python（`.py`）檔時提供 AI 建議。預設關閉，在設定開啟 `singularBlockly.academyAi.enabled` 後，以奇點學院帳號在瀏覽器登入即可使用；只會送出游標前後的程式碼片段，詳見 PRIVACY.md
   Singular Academy AI grey-text suggestions: AI suggestions while editing Python (`.py`) files. Off by default; turn on `singularBlockly.academyAi.enabled` in Settings and sign in with a Singular Academy account in the browser. Only the code around the cursor is sent; see PRIVACY.md
 
+### 🔧 維護 Maintenance
+
+- 更新內建的 `tar` 至 7.5.24（用來解開 Singular Core 下載的套件）
+  Updated the bundled `tar` to 7.5.24 (used to extract packages downloaded by Singular Core)
+
 ## [0.94.0] - 2026-11-27
 
 ### 🐛 修復 Bug Fixes
