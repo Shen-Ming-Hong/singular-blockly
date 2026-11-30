@@ -6653,6 +6653,8 @@ function initCyberBrickUploadSettingsPanel() {
 		// Esc 也會關掉對話框，所以在 close 事件停止 USB 自動偵測。
 		modal.addEventListener('close', stopCyberBrickUsbPortWatch);
 	}
+	document.getElementById('cyberbrickProvisioningDoneBack')?.addEventListener('click', backToCyberBrickListFromDone);
+	document.getElementById('cyberbrickProvisioningDoneUpload')?.addEventListener('click', finishCyberBrickProvisioningAndUpload);
 	const usbPortSelect = document.getElementById('cyberbrickUsbPortSelect');
 	if (usbPortSelect) {
 		usbPortSelect.addEventListener('change', maybeAutoScanCyberBrickWifi);
@@ -6665,6 +6667,7 @@ function initCyberBrickUploadSettingsPanel() {
 let cyberBrickConnectionTourPending = false;
 
 function openCyberBrickUploadSettingsModal() {
+	hideCyberBrickProvisioningDone();
 	showModalDialog(document.getElementById('cyberbrickUploadSettingsModal'));
 	renderCyberBrickUploadSettings();
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
@@ -6794,6 +6797,80 @@ function requestCyberBrickWifiScan() {
 	});
 }
 
+// 設定完成畫面要顯示的板子名稱與 Wi-Fi 名稱（不含密碼）
+let cyberBrickLastProvisionRequest = null;
+
+function getCyberBrickMessage(key, fallback) {
+	return window.languageManager?.getMessage(key, fallback) || fallback;
+}
+
+/**
+ * 設定完成後的下一步（Ray 2026-11-30）：表單換成完成畫面，說明「拔掉 USB 後按上傳就走 Wi-Fi」；
+ * 「完成，去上傳」關掉對話框並用說明卡片圈出上傳按鈕（Apple HIG 配對完成畫面、Material 3 成功狀態）。
+ */
+function findProvisionedCyberBrick() {
+	const devices = cyberBrickUploadSettingsState.settings.pairedDevices || [];
+	const requestedName = cyberBrickLastProvisionRequest?.friendlyName || '';
+	const byName = requestedName ? devices.find(device => device.friendlyName === requestedName) : null;
+	if (byName) {
+		return byName;
+	}
+	// 沒填名字時找最近更新的那一台
+	return [...devices].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0] || null;
+}
+
+function showCyberBrickProvisioningDone() {
+	const body = document.querySelector('#cyberbrickUploadSettingsModal .modal-body');
+	const device = findProvisionedCyberBrick();
+	if (!body || !device) {
+		return;
+	}
+	const name = device.friendlyName || device.deviceId;
+	const ssid = cyberBrickLastProvisionRequest?.ssid || '';
+	const isSelected = device.deviceId === cyberBrickUploadSettingsState.settings.primaryDeviceId;
+	const setText = (id, text) => {
+		const el = document.getElementById(id);
+		if (el) {
+			el.textContent = text;
+		}
+	};
+	setText('cyberbrickProvisioningDoneTitle', getCyberBrickMessage('CYBERBRICK_DONE_TITLE', '{0} can upload over Wi-Fi now').replace('{0}', name));
+	setText(
+		'cyberbrickProvisioningDoneSummary',
+		(isSelected
+			? getCyberBrickMessage('CYBERBRICK_DONE_SELECTED', 'It remembers the Wi-Fi "{0}" and is the board Wi-Fi upload sends to.')
+			: getCyberBrickMessage('CYBERBRICK_DONE_NOT_SELECTED', 'It remembers the Wi-Fi "{0}". To upload to it over Wi-Fi, click Select next to it in My CyberBricks.')
+		).replace('{0}', ssid)
+	);
+	setText('cyberbrickProvisioningDoneStepUnplug', getCyberBrickMessage('CYBERBRICK_DONE_STEP_UNPLUG', 'Unplug the USB cable. While USB is plugged in, upload uses USB.'));
+	setText('cyberbrickProvisioningDoneStepUpload', getCyberBrickMessage('CYBERBRICK_DONE_STEP_UPLOAD', 'Click Upload in the toolbar to send your program over Wi-Fi.'));
+	setText('cyberbrickProvisioningDoneStepMove', getCyberBrickMessage('CYBERBRICK_DONE_STEP_MOVE', 'In a new place, set up that Wi-Fi once with USB.'));
+	setText('cyberbrickProvisioningDoneBack', getCyberBrickMessage('CYBERBRICK_DONE_BACK', 'Back to My CyberBricks'));
+	setText('cyberbrickProvisioningDoneUpload', getCyberBrickMessage('CYBERBRICK_DONE_UPLOAD', 'Done, go upload'));
+	body.dataset.provisionedName = name;
+	body.classList.add('is-provisioning-done');
+	body.scrollTop = 0;
+	document.getElementById('cyberbrickProvisioningDoneTitle')?.focus();
+}
+
+function hideCyberBrickProvisioningDone() {
+	document.querySelector('#cyberbrickUploadSettingsModal .modal-body')?.classList.remove('is-provisioning-done');
+}
+
+function finishCyberBrickProvisioningAndUpload() {
+	const name = document.querySelector('#cyberbrickUploadSettingsModal .modal-body')?.dataset.provisionedName || '';
+	hideCyberBrickProvisioningDone();
+	closeCyberBrickProvisioningAccordion();
+	closeCyberBrickUploadSettingsModal();
+	window.guidedTour?.showCyberBrickUploadHint?.(name);
+}
+
+function backToCyberBrickListFromDone() {
+	hideCyberBrickProvisioningDone();
+	closeCyberBrickProvisioningAccordion();
+	document.getElementById('cyberbrickProvisioningToggle')?.focus();
+}
+
 function requestCyberBrickOtaProvisioning() {
 	if (
 		cyberBrickUploadSettingsState.otaProvisioningState.status === 'running' ||
@@ -6832,6 +6909,7 @@ function requestCyberBrickOtaProvisioning() {
 		{ type: 'start', requestId }
 	);
 	renderCyberBrickProvisioningProgress();
+	cyberBrickLastProvisionRequest = { friendlyName, ssid };
 	vscode.postMessage({
 		command: 'cyberbrickOtaProvisionRequest',
 		requestId,
@@ -7519,10 +7597,15 @@ function handleCyberBrickOtaProvisionResult(message) {
 	setCyberBrickProvisioningControlsDisabled(false);
 	if (parsed.success) {
 		const successMessage =
-			window.languageManager?.getMessage('CYBERBRICK_PROVISION_SUCCEEDED', 'CyberBrick OTA setup completed. Upload mode remains USB.') ||
-			'CyberBrick OTA setup completed. Upload mode remains USB.';
+			window.languageManager?.getMessage('CYBERBRICK_PROVISION_SUCCEEDED', 'Wireless upload is ready. Unplug USB and click Upload to send over Wi-Fi.') ||
+			'Wireless upload is ready. Unplug USB and click Upload to send over Wi-Fi.';
 		clearCyberBrickWifiPasswordInput();
-		toast.show(successMessage, 'success', 6000);
+		const dialog = document.getElementById('cyberbrickUploadSettingsModal');
+		if (dialog?.open) {
+			showCyberBrickProvisioningDone();
+		} else {
+			toast.show(successMessage, 'success', 6000);
+		}
 		const rcChannelNote = window.languageManager?.getMessage(
 			'CYBERBRICK_OTA_RC_CHANNEL_NOTE',
 			'RC channel note: Both devices on same Wi-Fi → use Wi-Fi channel, RC and OTA both work. Neither on Wi-Fi → use configured channel, RC works. One on Wi-Fi, other not → RC may fail to pair.'

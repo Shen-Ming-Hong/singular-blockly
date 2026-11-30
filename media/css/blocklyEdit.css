@@ -1303,7 +1303,72 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 	border-radius: 4px;
 }
 
-.cyberbrick-upload-modal-content .modal-body:has(> .cyberbrick-provisioning-section.is-open) > .cyberbrick-upload-section:not(.cyberbrick-provisioning-section) {
+/* 設定完成畫面：顯示時只留這一區（和專注畫面同一個做法） */
+/* .cyberbrick-upload-section 在後面設了 display: flex，這裡要更高的權重才藏得住 */
+.cyberbrick-upload-modal-content .modal-body > .cyberbrick-provisioning-done {
+	display: none;
+}
+
+.cyberbrick-upload-modal-content .modal-body.is-provisioning-done > :not(.cyberbrick-provisioning-done) {
+	display: none;
+}
+
+.cyberbrick-upload-modal-content .modal-body.is-provisioning-done > .cyberbrick-provisioning-done {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+}
+
+.cyberbrick-provisioning-done-hero {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 8px 0;
+	text-align: center;
+}
+
+.cyberbrick-provisioning-done-icon {
+	color: var(--ui-success, #2e7d32);
+}
+
+.cyberbrick-provisioning-done-hero h3 {
+	margin: 0;
+	font-size: 16px;
+}
+
+.cyberbrick-provisioning-done-hero h3:focus {
+	outline: none;
+}
+
+.cyberbrick-provisioning-done-hero p {
+	margin: 0;
+	color: var(--ui-muted, var(--editor-description-fg));
+}
+
+.cyberbrick-provisioning-done-steps {
+	margin: 4px 0 0;
+	padding-left: 22px;
+	line-height: 1.8;
+}
+
+.cyberbrick-provisioning-done-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+.cyberbrick-provisioning-done-actions button {
+	width: auto;
+	margin: 0;
+	padding: 8px 16px;
+	border-radius: 4px;
+}
+
+.cyberbrick-upload-modal-content .modal-body:has(> .cyberbrick-provisioning-section.is-open) > .cyberbrick-upload-section:not(.cyberbrick-provisioning-section, .cyberbrick-provisioning-done) {
 	display: none;
 }
 

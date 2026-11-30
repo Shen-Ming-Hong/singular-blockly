@@ -819,6 +819,24 @@
                             Upload</button>
                     </div>
                 </section>
+                <!-- 設定完成畫面：告訴使用者拔掉 USB 後按上傳就會走 Wi-Fi（Ray 2026-11-30） -->
+                <section class="cyberbrick-upload-section cyberbrick-provisioning-done" id="cyberbrickProvisioningDone"
+                    aria-labelledby="cyberbrickProvisioningDoneTitle">
+                    <div class="cyberbrick-provisioning-done-hero">
+                        <svg class="cyberbrick-provisioning-done-icon" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>
+                        <h3 id="cyberbrickProvisioningDoneTitle" tabindex="-1"></h3>
+                        <p id="cyberbrickProvisioningDoneSummary"></p>
+                    </div>
+                    <ol class="cyberbrick-provisioning-done-steps">
+                        <li id="cyberbrickProvisioningDoneStepUnplug"></li>
+                        <li id="cyberbrickProvisioningDoneStepUpload"></li>
+                        <li id="cyberbrickProvisioningDoneStepMove"></li>
+                    </ol>
+                    <div class="cyberbrick-provisioning-done-actions">
+                        <button type="button" class="secondary-btn" id="cyberbrickProvisioningDoneBack"></button>
+                        <button type="button" class="primary-btn" id="cyberbrickProvisioningDoneUpload"></button>
+                    </div>
+                </section>
                 <section class="cyberbrick-upload-section cyberbrick-ota-cleanup-section cyberbrick-accordion-section">
                     <button type="button" class="cyberbrick-accordion-toggle cyberbrick-advanced-toggle"
                         id="cyberbrickAdvancedToggle" aria-expanded="false" aria-controls="cyberbrickAdvancedBody">

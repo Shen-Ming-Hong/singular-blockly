@@ -273,7 +273,7 @@
 		stop({ markSeen: false });
 
 		// 語言與主題在可收合的工具列裡；導覽期間先展開，結束後還原。CyberBrick 說明在對話框裡，不動工具列。
-		const secondary = options.container ? null : document.getElementById('toolbarSecondaryActions');
+		const secondary = options.container || options.compact ? null : document.getElementById('toolbarSecondaryActions');
 		const wasCollapsed = !!secondary?.hidden;
 		const setExpanded = (expanded) => {
 			if (typeof window.setToolbarActionsExpanded === 'function') {
@@ -357,18 +357,20 @@
 			const last = isLast();
 			const position = available.indexOf(index);
 			progress.textContent = `${(position >= 0 ? position : available.filter((i) => i < index).length) + 1} / ${Math.max(available.length, 1)}`;
+			// 只有一張卡片時不顯示「1 / 1」
+			progress.hidden = steps.length <= 1;
 			title.textContent = msg(`GUIDED_TOUR_${step.key}_TITLE`, step.fallbackTitle);
-			body.textContent = msg(`GUIDED_TOUR_${step.key}_BODY`, bodies[step.key]);
+			body.textContent = msg(`GUIDED_TOUR_${step.key}_BODY`, bodies[step.key]).replace('{0}', step.bodyArg || '');
 			hint.hidden = !!step.manual;
 			hint.textContent = doneStep
 				? msg('GUIDED_TOUR_STEP_DONE', 'Nice work!')
 				: msg('GUIDED_TOUR_TRY_IT', 'Try it now. You can also click Next.');
 			hint.classList.toggle('is-done', doneStep);
-			skip.textContent = options.container ? msg('GUIDED_TOUR_CYBERBRICK_SKIP', 'Skip') : msg('GUIDED_TOUR_SKIP', 'Skip tour');
+			skip.textContent = options.container || options.compact ? msg('GUIDED_TOUR_CYBERBRICK_SKIP', 'Skip') : msg('GUIDED_TOUR_SKIP', 'Skip tour');
 			skip.hidden = last;
 			back.textContent = msg('GUIDED_TOUR_BACK', 'Back');
 			back.hidden = !steps.slice(0, index).some(isAvailable);
-			const doneText = options.container
+			const doneText = options.container || options.compact
 				? msg('GUIDED_TOUR_CYBERBRICK_DONE', 'Got it')
 				: msg('GUIDED_TOUR_DONE', 'Start coding');
 			next.textContent = last ? doneText : msg('GUIDED_TOUR_NEXT', 'Next');
@@ -532,6 +534,30 @@
 		});
 	}
 
+	/**
+	 * CyberBrick 設定完成、對話框關掉後，圈出上傳按鈕提醒「拔掉 USB 再按上傳就會走 Wi-Fi」。
+	 * 只有一張卡片，按「知道了」結束；用另一個 seenKey，不影響主導覽與連線說明是否看過，每次設定完成都提醒。
+	 */
+	function showCyberBrickUploadHint(name) {
+		if (!isVisible(document.getElementById('uploadButton'))) return false;
+		return start({
+			compact: true,
+			steps: [
+				{
+					key: 'CYBERBRICK_UPLOAD',
+					fallbackTitle: 'Upload over Wi-Fi',
+					target: () => document.getElementById('uploadButton'),
+					manual: true,
+					bodyArg: name || 'CyberBrick',
+				},
+			],
+			bodies: {
+				CYBERBRICK_UPLOAD: 'Unplug the USB cable, then click here. Your program is sent to {0} over Wi-Fi.',
+			},
+			seenKey: 'singularBlockly.cyberbrickUploadHint.unused',
+		});
+	}
+
 	function updateButtonText() {
 		const tipsButton = document.getElementById('cyberbrickConnectionTourButton');
 		if (tipsButton) {
@@ -567,6 +593,7 @@
 		go: (i) => active?.go(i),
 		isActive: () => !!active,
 		maybeStartCyberBrickConnectionTour,
+		showCyberBrickUploadHint,
 	};
 
 	if (document.readyState === 'loading') {
