@@ -6650,6 +6650,12 @@ function initCyberBrickUploadSettingsPanel() {
 				closeCyberBrickUploadSettingsModal();
 			}
 		});
+		// Esc 也會關掉對話框，所以在 close 事件停止 USB 自動偵測。
+		modal.addEventListener('close', stopCyberBrickUsbPortWatch);
+	}
+	const usbPortSelect = document.getElementById('cyberbrickUsbPortSelect');
+	if (usbPortSelect) {
+		usbPortSelect.addEventListener('change', maybeAutoScanCyberBrickWifi);
 	}
 
 	updateCyberBrickUploadSettingsTexts();
@@ -6665,6 +6671,7 @@ function openCyberBrickUploadSettingsModal() {
 		return;
 	}
 	cyberBrickConnectionTourPending = true;
+	startCyberBrickUsbPortWatch();
 	requestCyberBrickUploadSettingsLoad();
 	requestCyberBrickUsbPorts();
 }
@@ -6688,13 +6695,80 @@ function requestCyberBrickUploadSettingsLoad() {
 	});
 }
 
-function requestCyberBrickUsbPorts() {
+// 第一次設定時板子常常是打開對話框之後才插上 USB：新增表單開著、還沒找到 CyberBrick 時每 3 秒重新找一次，
+// 找到後自動選好並掃描 Wi-Fi（Arduino IDE 2、MakeCode 的自動偵測開發板做法）。
+const CYBERBRICK_USB_PORT_WATCH_MS = 3000;
+// 第一次列出連接埠可能要等 mpremote 準備好；超過這個時間還沒回來就當成遺失，讓自動偵測可以再問。
+const CYBERBRICK_USB_PORTS_REQUEST_STALE_MS = 30000;
+let cyberBrickUsbPortsRequestInFlight = false;
+let cyberBrickUsbPortsRequestedAt = 0;
+let cyberBrickUsbPortsSilentRequestId = '';
+let cyberBrickUsbPortWatchTimer = null;
+let cyberBrickWifiAutoScannedPort = '';
+
+function isCyberBrickProvisioningFormVisible() {
+	const dialog = document.getElementById('cyberbrickUploadSettingsModal');
+	const body = document.getElementById('cyberbrickProvisioningBody');
+	return !!dialog?.open && !!body && !body.classList.contains('hidden');
+}
+
+function startCyberBrickUsbPortWatch() {
+	if (cyberBrickUsbPortWatchTimer) {
+		return;
+	}
+	cyberBrickUsbPortWatchTimer = setInterval(() => {
+		const dialog = document.getElementById('cyberbrickUploadSettingsModal');
+		if (!dialog?.open) {
+			stopCyberBrickUsbPortWatch();
+			return;
+		}
+		const requestPending =
+			cyberBrickUsbPortsRequestInFlight && Date.now() - cyberBrickUsbPortsRequestedAt < CYBERBRICK_USB_PORTS_REQUEST_STALE_MS;
+		if (
+			requestPending ||
+			cyberBrickUploadSettingsState.usbPorts.length > 0 ||
+			!isCyberBrickProvisioningFormVisible()
+		) {
+			return;
+		}
+		requestCyberBrickUsbPorts({ silent: true });
+	}, CYBERBRICK_USB_PORT_WATCH_MS);
+}
+
+function stopCyberBrickUsbPortWatch() {
+	if (cyberBrickUsbPortWatchTimer) {
+		clearInterval(cyberBrickUsbPortWatchTimer);
+		cyberBrickUsbPortWatchTimer = null;
+	}
+}
+
+// 選好 USB 連接埠、Wi-Fi 清單還是空的時候自動掃描一次；同一個連接埠不重複自動掃描，之後由「重新掃描」按鈕處理。
+function maybeAutoScanCyberBrickWifi() {
+	const usbPort = getSelectedCyberBrickUsbPort();
+	if (
+		!usbPort ||
+		usbPort === cyberBrickWifiAutoScannedPort ||
+		cyberBrickUploadSettingsState.wifiNetworks.length > 0 ||
+		!isCyberBrickProvisioningFormVisible() ||
+		cyberBrickUploadSettingsState.otaProvisioningState.status === 'running'
+	) {
+		return;
+	}
+	cyberBrickWifiAutoScannedPort = usbPort;
+	requestCyberBrickWifiScan();
+}
+
+function requestCyberBrickUsbPorts(options = {}) {
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
 		return;
 	}
+	const requestId = createCyberBrickUploadRequestId('cyberbrick-usb-ports');
+	cyberBrickUsbPortsRequestInFlight = true;
+	cyberBrickUsbPortsRequestedAt = Date.now();
+	cyberBrickUsbPortsSilentRequestId = options.silent === true ? requestId : '';
 	vscode.postMessage({
 		command: 'cyberbrickUsbPortsRequest',
-		requestId: createCyberBrickUploadRequestId('cyberbrick-usb-ports'),
+		requestId,
 		payload: { filter: 'cyberbrick' },
 	});
 }
@@ -6845,7 +6919,10 @@ function renderCyberBrickUsbPorts() {
 	portSelect.textContent = '';
 	const placeholder = document.createElement('option');
 	placeholder.value = '';
-	placeholder.textContent = window.languageManager?.getMessage('CYBERBRICK_USB_PORT_PLACEHOLDER', 'Select USB port') || 'Select USB port';
+	placeholder.textContent =
+		cyberBrickUploadSettingsState.usbPorts.length === 0
+			? window.languageManager?.getMessage('CYBERBRICK_USB_PORT_WAITING', 'Plug in the CyberBrick with USB...') || 'Plug in the CyberBrick with USB...'
+			: window.languageManager?.getMessage('CYBERBRICK_USB_PORT_PLACEHOLDER', 'Select USB port') || 'Select USB port';
 	portSelect.appendChild(placeholder);
 	for (const port of cyberBrickUploadSettingsState.usbPorts) {
 		const option = document.createElement('option');
@@ -7367,13 +7444,21 @@ function handleCyberBrickUploadSettingsSaved(message) {
 }
 
 function handleCyberBrickUsbPortsResult(message) {
+	cyberBrickUsbPortsRequestInFlight = false;
+	const silent = !!message.requestId && message.requestId === cyberBrickUsbPortsSilentRequestId;
+	cyberBrickUsbPortsSilentRequestId = '';
 	if (!message.success) {
+		// 背景自動偵測失敗不跳通知，避免每 3 秒一個錯誤；按重新整理時才顯示。
+		if (silent) {
+			return;
+		}
 		toast.show(message.error?.message || window.languageManager?.getMessage('CYBERBRICK_USB_PORTS_FAILED', 'Could not list CyberBrick USB ports.'), 'error', 5000);
 		return;
 	}
 	cyberBrickUploadSettingsState.usbPorts = Array.isArray(message.payload?.ports) ? message.payload.ports : [];
 	cyberBrickUploadSettingsState.autoDetectedUsbPort = typeof message.payload?.autoDetected === 'string' ? message.payload.autoDetected : '';
 	renderCyberBrickUsbPorts();
+	maybeAutoScanCyberBrickWifi();
 }
 
 function handleCyberBrickWifiScanProgress(message) {

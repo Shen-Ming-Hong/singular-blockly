@@ -46,3 +46,4 @@
 - [x] T025 [US6] 展開圖示改版（Ray 2026-11-30 選 C）：「新增」改成「＋」按鈕，進階設定用左側 16px 細線 chevron；表單下拉選單改用與工具列開發板選單相同的細線箭頭。
 - [x] T026 [US7] 第一次打開 CyberBrick 連線設定（齒輪）時顯示說明卡片（Ray 2026-11-30）：`media/js/guidedTour.js` 讓導覽卡片可以放進設定對話框，步驟為已配對清單、＋ 新增、USB 連接埠、Wi-Fi、設定按鈕；看過記在 `singularBlockly.cyberbrickConnectionTour.seen.v1`，關掉對話框也算看過；15 語系新增 12 個 `GUIDED_TOUR_CYBERBRICK_*` key。
 - [ ] T027 Ray 確認說明卡片外觀與文字。
+- [x] T028 [US7] 第一次設定時板子常在打開對話框後才插上：新增表單開著、還沒找到 CyberBrick 時每 3 秒自動重新找 USB 連接埠（背景失敗不跳通知）；找到後自動選好並掃描一次 Wi-Fi；沒找到時下拉選單顯示「請用 USB 線接上 CyberBrick…」（新 key `CYBERBRICK_USB_PORT_WAITING`）。

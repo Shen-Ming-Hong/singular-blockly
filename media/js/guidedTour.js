@@ -209,7 +209,7 @@
 	const CYBERBRICK_FALLBACK_BODIES = {
 		CYBERBRICK_PAIRED: 'These are the CyberBricks you have set up. Click Select to choose which one Wi-Fi upload sends to.',
 		CYBERBRICK_ADD: 'To use another CyberBrick, click here and set it up once with a USB cable.',
-		CYBERBRICK_USB: 'Plug the CyberBrick into this computer with a USB cable, then pick its port here.',
+		CYBERBRICK_USB: 'Plug the CyberBrick into this computer with a USB cable. When it is found, its port is chosen here for you.',
 		CYBERBRICK_WIFI: 'Pick the Wi-Fi network this computer uses and type its password. The CyberBrick remembers each network you set up.',
 		CYBERBRICK_SETUP:
 			'Click here and keep the USB cable plugged in until it finishes. After that you can unplug it and upload over Wi-Fi. If the CyberBrick gets a new address, Singular Blockly finds it again.',
