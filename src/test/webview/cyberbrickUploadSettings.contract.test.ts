@@ -456,6 +456,33 @@ describe('CyberBrick upload settings WebView contract', () => {
 		assert(extractFunctionBody(script, 'maybeReadCyberBrickUsbWifi').includes('wasCyberBrickUsbRecentlyTouched(usbPort)'), 'a board that just restarted is not read again in a loop');
 	});
 
+	it('shows the CyberBrick connection on the main toolbar with dot, icon and text (Ray 2026-11-30, option A)', () => {
+		const html = readWorkspaceFile(htmlPath);
+		const primary = html.slice(html.indexOf('id="toolbarPrimaryActions"'), html.indexOf('id="toolbarActionsToggle"'));
+		assertContainsAll(
+			primary,
+			['id="cyberbrickUploadSettingsButton"', 'class="cyberbrick-status-chip-dot"', 'id="cyberbrickToolbarStatusText"', 'aria-live="polite"'],
+			'status chip stays visible when the toolbar is collapsed'
+		);
+		const script = readWorkspaceFile(scriptPath);
+		const status = extractFunctionBody(script, 'getCyberBrickToolbarStatus');
+		assertContainsAll(status, ["key = 'uploading'", "key = 'usb'", "key = 'none'", "'wifi'", "'lost'", "'checking'"], 'all toolbar states');
+		const render = extractFunctionBody(script, 'renderCyberBrickToolbarStatus');
+		assertContainsAll(render, ['textEl.textContent = text', "button.setAttribute('aria-label'", 'cyberBrickToolbarLastKey !== status.key'], 'text via textContent, announced only on state change');
+		const tick = extractFunctionBody(script, 'tickCyberBrickToolbarStatus');
+		assertContainsAll(
+			tick,
+			['isCyberBrickToolbarWatchActive()', 'uploadState.isUploading', 'monitorState.isRunning', "status.key === 'usb'", 'hasPendingCyberBrickWifiCheck', 'CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS'],
+			'background checks pause during upload/monitor and back off when the board is lost'
+		);
+		assertContainsAll(
+			extractFunctionBody(script, 'isCyberBrickToolbarWatchActive'),
+			["board === 'cyberbrick'", "document.visibilityState === 'visible'", 'document.hasFocus()', '?.open'],
+			'only checks while CyberBrick is selected, visible and focused, and leaves the dialog to its own faster watch'
+		);
+		assert(!/maybeReadCyberBrickUsbWifi/.test(extractFunctionBody(script, 'tickCyberBrickToolbarStatus')), 'the toolbar never reads Wi-Fi over USB because that restarts the board');
+	});
+
 	it('shows how each board is connected right now, separate from the last seen Wi-Fi (spec 081 T034)', () => {
 		const script = readWorkspaceFile(scriptPath);
 		const gone = extractFunctionBody(script, 'handleCyberBrickUsbPortsGone');

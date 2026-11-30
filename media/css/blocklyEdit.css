@@ -1185,32 +1185,121 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 
 /* CyberBrick 上傳設定按鈕與對話框 */
 .cyberbrick-upload-settings-switch {
-	margin-left: 10px;
-}
-
-#cyberbrickUploadSettingsButton {
 	display: flex;
 	align-items: center;
-	justify-content: center;
-	width: 32px;
+}
+
+/* 主畫面的 CyberBrick 連線狀態膠囊：燈號＋圖示＋文字（WCAG 1.4.1 不只靠顏色），點一下開設定。
+   參考 Scratch 3 擴充狀態、MakeCode 配對圖示、Arduino IDE 2 連接埠、VS Code 狀態列項目。 */
+body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip:not(#ui-none) {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex: 0 0 auto;
+	width: auto;
+	max-width: 220px;
 	height: 32px;
+	padding: 0 11px 0 9px;
+	border: 1px solid var(--ui-border);
+	border-radius: 999px;
+	background-color: var(--ui-surface-subtle);
+	color: var(--ui-text);
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip:not(#ui-none):hover {
+	background-color: var(--ui-hover);
+}
+
+body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip.is-lost:not(#ui-none) {
+	border-color: var(--ui-warn-border);
+	background-color: var(--ui-warn-bg);
+	color: var(--ui-warn-fg);
+}
+
+.cyberbrick-status-chip-dot {
+	flex: 0 0 auto;
+	width: 8px;
+	height: 8px;
 	border-radius: 50%;
-	border: none;
-	background-color: #00897b;
-	color: #ffffff;
-	cursor: pointer;
-	transition:
-		background-color 0.3s,
-		box-shadow 0.2s ease;
+	background: var(--cyberbrick-chip-dot, var(--ui-muted));
 }
 
-#cyberbrickUploadSettingsButton:hover {
-	background-color: #00695c;
+.cyberbrick-status-chip.is-usb,
+.cyberbrick-status-chip.is-wifi {
+	--cyberbrick-chip-dot: var(--ui-success);
 }
 
-#cyberbrickUploadSettingsButton:focus-visible {
-	outline: 2px solid var(--editor-focus-ring);
-	outline-offset: 2px;
+.cyberbrick-status-chip.is-lost {
+	--cyberbrick-chip-dot: var(--ui-warning);
+}
+
+.cyberbrick-status-chip.is-uploading {
+	--cyberbrick-chip-dot: var(--ui-primary);
+}
+
+.cyberbrick-status-chip.is-none .cyberbrick-status-chip-dot {
+	background: transparent;
+	border: 1.5px solid var(--ui-muted);
+}
+
+.cyberbrick-status-chip.is-checking .cyberbrick-status-chip-dot,
+.cyberbrick-status-chip.is-uploading .cyberbrick-status-chip-dot {
+	animation: cyberbrick-chip-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes cyberbrick-chip-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cyberbrick-status-chip .cyberbrick-status-chip-dot {
+		animation: none !important;
+	}
+}
+
+.cyberbrick-status-chip-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.cyberbrick-status-chip-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* 窄的時候只留燈號和圖示，文字仍在 aria-label 與提示 */
+@media (max-width: 720px) {
+	.cyberbrick-status-chip-text {
+		display: none;
+	}
+
+	body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip:not(#ui-none) {
+		padding: 0 9px;
+	}
+}
+
+@media (forced-colors: active) {
+	.cyberbrick-status-chip-dot {
+		background: CanvasText;
+		forced-color-adjust: none;
+	}
+}
+
+.cyberbrick-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .cyberbrick-upload-modal-content {

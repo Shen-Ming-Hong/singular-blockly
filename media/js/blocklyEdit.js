@@ -6563,7 +6563,8 @@ function updateCyberBrickUploadSettingsTexts() {
 			element.title = value;
 		}
 	};
-	setTitle('cyberbrickUploadSettingsButton', languageManager.getMessage('CYBERBRICK_UPLOAD_SETTINGS_BUTTON_TITLE', 'CyberBrick upload settings'));
+	// 狀態膠囊自己寫提示與 aria-label（含目前狀態），語言切換後重畫
+	renderCyberBrickToolbarStatus();
 	setText('cyberbrickUploadSettingsTitle', languageManager.getMessage('CYBERBRICK_UPLOAD_SETTINGS_TITLE', 'CyberBrick Upload Settings'));
 	setText('cyberbrickPairedDevicesTitle', languageManager.getMessage('CYBERBRICK_PAIRED_DEVICES_TITLE', 'My CyberBricks'));
 	setText('cyberbrickProvisioningTitle', languageManager.getMessage('CYBERBRICK_PROVISIONING_TITLE', 'Add CyberBrick Wireless Upload'));
@@ -6610,6 +6611,7 @@ function initCyberBrickUploadSettingsPanel() {
 	if (button) {
 		button.addEventListener('click', openCyberBrickUploadSettingsModal);
 	}
+	startCyberBrickToolbarStatusWatch();
 	if (closeBtn) {
 		closeBtn.addEventListener('click', closeCyberBrickUploadSettingsModal);
 	}
@@ -7162,22 +7164,193 @@ function clearCyberBrickWifiPasswordInput() {
 }
 
 /**
- * 上傳按鈕的提示寫出 Wi-Fi 上傳的目標板子：沒接 USB 時會自動用 Wi-Fi 傳到這台（Ray 2026-11-30）。
+ * 上傳按鈕的提示寫出這次會走哪條路：接著 USB 走 USB，否則用 Wi-Fi 傳到目標板子（Ray 2026-11-30）。
+ * 同時更新工具列的 CyberBrick 狀態膠囊。
  */
 function updateCyberBrickUploadButtonTitle() {
+	renderCyberBrickToolbarStatus();
 	const uploadButton = document.getElementById('uploadButton');
 	const board = typeof window.getCurrentBoard === 'function' ? window.getCurrentBoard() : window.currentBoard;
 	if (!uploadButton || board !== 'cyberbrick') {
 		return;
 	}
 	const baseTitle = getCyberBrickMessage('UPLOAD_BUTTON_TITLE', 'Upload to CyberBrick');
-	const settings = cyberBrickUploadSettingsState.settings;
-	const target = (settings.pairedDevices || []).find(device => device.deviceId === settings.primaryDeviceId);
-	uploadButton.title = target
-		? getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_TARGET', '{0} (without USB, over Wi-Fi to {1})')
-				.replace('{0}', baseTitle)
-				.replace('{1}', target.friendlyName || target.deviceId)
-		: baseTitle;
+	const status = getCyberBrickToolbarStatus();
+	if (status.key === 'usb') {
+		uploadButton.title = getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_USB', '{0} (over USB)').replace('{0}', baseTitle);
+	} else if (status.key === 'lost') {
+		uploadButton.title = getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_LOST', '{0} (over Wi-Fi to {1}, which cannot be found right now)')
+			.replace('{0}', baseTitle)
+			.replace('{1}', status.name);
+	} else if (status.target) {
+		uploadButton.title = getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_TARGET', '{0} (without USB, over Wi-Fi to {1})')
+			.replace('{0}', baseTitle)
+			.replace('{1}', status.name);
+	} else {
+		uploadButton.title = baseTitle;
+	}
+}
+
+// ---- 主畫面工具列的 CyberBrick 連線狀態膠囊（Ray 2026-11-30 選方案 A） ----
+// 參考 Scratch 3 擴充狀態圖示、MakeCode 配對圖示、Arduino IDE 2 連接埠、ESPHome 線上／離線與 VS Code 狀態列：
+// 燈號＋圖示＋文字一起表達（WCAG 1.4.1），狀態改變用 aria-live 念出（WCAG 4.1.3），點一下開設定。
+const CYBERBRICK_TOOLBAR_TICK_MS = 3000;
+const CYBERBRICK_TOOLBAR_WIFI_ONLINE_MS = 15000;
+const CYBERBRICK_TOOLBAR_WIFI_LOST_FAST_MS = 5000;
+const CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS = 30000;
+const CYBERBRICK_TOOLBAR_LOST_FAST_WINDOW_MS = 60000;
+const CYBERBRICK_USB_ICON =
+	'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="1" /><circle cx="4" cy="20" r="1" /><path d="M4.7 19.3 19 5" /><path d="m21 3-3 1 2 2Z" /><path d="M9.26 7.68 5 12l2 5" /><path d="m10 14 5 2 3.5-3.5" /><path d="m18 12 1-1 1 1-1 1Z" /></svg>';
+const CYBERBRICK_CHECKING_ICON =
+	'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2" /><path d="M3 12A9 9 0 0 1 18.5 5.8" /><path d="M18 2v4h-4" /><path d="M6 22v-4h4" /></svg>';
+const CYBERBRICK_GEAR_ICON =
+	'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg>';
+const CYBERBRICK_UPLOAD_ICON =
+	'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4" /><path d="m7 9 5-5 5 5" /><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" /></svg>';
+let cyberBrickToolbarTimer = null;
+let cyberBrickToolbarLastWifiCheckAt = 0;
+let cyberBrickToolbarLastKey = '';
+let cyberBrickUploadPercent = null;
+const cyberBrickLostSince = new Map();
+
+function getCyberBrickToolbarStatus() {
+	const settings = cyberBrickUploadSettingsState.settings || {};
+	const devices = settings.pairedDevices || [];
+	const target = devices.find(device => device.deviceId === settings.primaryDeviceId) || null;
+	const name = target ? target.friendlyName || getCyberBrickShortDeviceLabel(target.deviceId) : '';
+	let key;
+	if (uploadState.isUploading) {
+		key = 'uploading';
+	} else if ((cyberBrickUploadSettingsState.usbPorts || []).length > 0) {
+		key = 'usb';
+	} else if (!target) {
+		key = 'none';
+	} else {
+		const live = cyberBrickLiveConnection.get(target.deviceId) || '';
+		key = live === 'wifi' ? 'wifi' : live === 'not-found' ? 'lost' : 'checking';
+	}
+	return { key, target, name };
+}
+
+function getCyberBrickToolbarStatusText(status) {
+	switch (status.key) {
+		case 'uploading':
+			return (
+				getCyberBrickMessage('CYBERBRICK_TOOLBAR_UPLOADING', 'Uploading') + (typeof cyberBrickUploadPercent === 'number' ? ` ${cyberBrickUploadPercent}%` : '…')
+			);
+		case 'usb':
+			return getCyberBrickMessage('CYBERBRICK_TOOLBAR_USB', 'USB connected');
+		case 'wifi':
+			return getCyberBrickMessage('CYBERBRICK_TOOLBAR_WIFI', '{0} · Wi-Fi').replace('{0}', status.name);
+		case 'lost':
+			return getCyberBrickMessage('CYBERBRICK_TOOLBAR_LOST', '{0} not found').replace('{0}', status.name);
+		case 'none':
+			return getCyberBrickMessage('CYBERBRICK_TOOLBAR_NONE', 'Set up Wi-Fi upload');
+		default:
+			return getCyberBrickMessage('CYBERBRICK_TOOLBAR_CHECKING', 'Checking…');
+	}
+}
+
+function renderCyberBrickToolbarStatus() {
+	const button = document.getElementById('cyberbrickUploadSettingsButton');
+	const icon = document.getElementById('cyberbrickToolbarStatusIcon');
+	const textEl = document.getElementById('cyberbrickToolbarStatusText');
+	if (!button || !icon || !textEl) {
+		return;
+	}
+	const status = getCyberBrickToolbarStatus();
+	const text = getCyberBrickToolbarStatusText(status);
+	for (const key of ['uploading', 'usb', 'wifi', 'lost', 'none', 'checking']) {
+		button.classList.toggle(`is-${key}`, key === status.key);
+	}
+	const iconHtml = {
+		uploading: CYBERBRICK_UPLOAD_ICON,
+		usb: CYBERBRICK_USB_ICON,
+		wifi: CYBERBRICK_WIFI_ICON,
+		lost: CYBERBRICK_WIFI_OFF_ICON,
+		none: CYBERBRICK_GEAR_ICON,
+		checking: CYBERBRICK_CHECKING_ICON,
+	}[status.key];
+	if (icon.dataset.key !== status.key) {
+		icon.innerHTML = iconHtml;
+		icon.dataset.key = status.key;
+	}
+	textEl.textContent = text;
+	// 提示：板子名稱、上次所在的 Wi-Fi 與時間，再加上「點一下開啟設定」
+	const lines = [text];
+	if (status.target) {
+		const wifi = cyberBrickUploadSettingsState.wifiStatus?.[status.target.deviceId];
+		const wifiLine = wifi ? createCyberBrickWifiLine(wifi, status.key === 'lost' ? 'not-found' : status.key === 'checking' ? 'checking' : '').textContent : '';
+		lines.push(status.key === 'usb' ? status.name : `${status.name}${status.target.lastKnownIp ? ` · ${status.target.lastKnownIp}` : ''}`);
+		if (wifiLine) {
+			lines.push(wifiLine);
+		}
+	}
+	const hint = getCyberBrickMessage('CYBERBRICK_TOOLBAR_OPEN_HINT', 'Click to open CyberBrick upload settings');
+	lines.push(hint);
+	button.title = lines.join('\n');
+	button.setAttribute('aria-label', `${text}. ${hint}`);
+	// 只在狀態種類改變時念出來，避免上傳百分比一直打斷螢幕閱讀器
+	const liveRegion = document.getElementById('cyberbrickToolbarStatusLive');
+	if (liveRegion && cyberBrickToolbarLastKey !== status.key) {
+		if (cyberBrickToolbarLastKey) {
+			liveRegion.textContent = text;
+		}
+		cyberBrickToolbarLastKey = status.key;
+	}
+}
+
+function isCyberBrickToolbarWatchActive() {
+	const board = typeof window.getCurrentBoard === 'function' ? window.getCurrentBoard() : window.currentBoard;
+	return (
+		board === 'cyberbrick' &&
+		document.visibilityState === 'visible' &&
+		document.hasFocus() &&
+		!document.getElementById('cyberbrickUploadSettingsModal')?.open
+	);
+}
+
+// 設定對話框關著時的背景確認：只在選 CyberBrick、編輯器看得到、VS Code 在前景時才問；上傳、序列埠監看與設定 Wi-Fi 時暫停。
+// USB 每 3 秒列一次連接埠（只讀系統清單，不開序列埠）；Wi-Fi 在線 15 秒一次，找不到時前 1 分鐘每 5 秒、之後每 30 秒。
+function tickCyberBrickToolbarStatus(force = false) {
+	if (!isCyberBrickToolbarWatchActive()) {
+		return;
+	}
+	renderCyberBrickToolbarStatus();
+	if (uploadState.isUploading || monitorState.isRunning || cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
+		return;
+	}
+	const requestPending = cyberBrickUsbPortsRequestInFlight && Date.now() - cyberBrickUsbPortsRequestedAt < CYBERBRICK_USB_PORTS_REQUEST_STALE_MS;
+	if (!requestPending) {
+		requestCyberBrickUsbPorts({ silent: true });
+	}
+	const status = getCyberBrickToolbarStatus();
+	if (!status.target || !status.target.lastKnownIp || status.key === 'usb' || hasPendingCyberBrickWifiCheck(status.target.deviceId)) {
+		return;
+	}
+	const now = Date.now();
+	let interval = CYBERBRICK_TOOLBAR_WIFI_ONLINE_MS;
+	if (status.key === 'lost') {
+		const lostFor = now - (cyberBrickLostSince.get(status.target.deviceId) || now);
+		interval = lostFor < CYBERBRICK_TOOLBAR_LOST_FAST_WINDOW_MS ? CYBERBRICK_TOOLBAR_WIFI_LOST_FAST_MS : CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS;
+	} else if (status.key === 'checking' && !cyberBrickLiveConnection.has(status.target.deviceId)) {
+		interval = 0;
+	}
+	if (force || now - cyberBrickToolbarLastWifiCheckAt >= interval) {
+		cyberBrickToolbarLastWifiCheckAt = now;
+		requestCyberBrickWifiStatusCheck(status.target.deviceId, CYBERBRICK_WIFI_RECHECK_DELAYS_MS.length);
+	}
+}
+
+function startCyberBrickToolbarStatusWatch() {
+	if (cyberBrickToolbarTimer) {
+		return;
+	}
+	cyberBrickToolbarTimer = setInterval(() => tickCyberBrickToolbarStatus(), CYBERBRICK_TOOLBAR_TICK_MS);
+	// 切回這個視窗或分頁時立刻確認一次，不等下一輪
+	window.addEventListener('focus', () => tickCyberBrickToolbarStatus(true));
+	document.addEventListener('visibilitychange', () => tickCyberBrickToolbarStatus(true));
+	renderCyberBrickToolbarStatus();
 }
 
 const CYBERBRICK_STATUS_MESSAGE_KEYS = {
@@ -7803,12 +7976,16 @@ function setCyberBrickLiveConnection(deviceId, live) {
 	if (!deviceId) {
 		return;
 	}
+	if (live === 'not-found' && cyberBrickLiveConnection.get(deviceId) !== 'not-found') {
+		cyberBrickLostSince.set(deviceId, Date.now());
+	}
 	if (live) {
 		cyberBrickLiveConnection.set(deviceId, live);
 	} else {
 		cyberBrickLiveConnection.delete(deviceId);
 	}
 	renderCyberBrickPairedDevices();
+	updateCyberBrickUploadButtonTitle();
 }
 
 // 回到 VS Code 視窗時立刻問一次，不等下一輪
@@ -7844,7 +8021,7 @@ function scheduleCyberBrickWifiRecheck(deviceId, attempt) {
 		setTimeout(() => {
 			cyberBrickWifiRecheckTimers.delete(deviceId);
 			const dialog = document.getElementById('cyberbrickUploadSettingsModal');
-			if (dialog?.open && cyberBrickLiveConnection.get(deviceId) !== 'usb') {
+			if ((dialog?.open || isCyberBrickToolbarWatchActive()) && cyberBrickLiveConnection.get(deviceId) !== 'usb') {
 				requestCyberBrickWifiStatusCheck(deviceId, attempt);
 			}
 		}, delay)
@@ -7921,12 +8098,8 @@ function stopCyberBrickLiveRefresh() {
 		clearInterval(cyberBrickLiveRefreshTimer);
 		cyberBrickLiveRefreshTimer = null;
 	}
-	for (const timer of cyberBrickWifiRecheckTimers.values()) {
-		clearTimeout(timer);
-	}
-	cyberBrickWifiRecheckTimers.clear();
-	cyberBrickWifiCheckRequests.clear();
-	cyberBrickLiveConnection.clear();
+	// 即時狀態留著給工具列的狀態膠囊用；重新確認的計時器到點時會自己檢查還要不要問
+	updateCyberBrickUploadButtonTitle();
 }
 
 // 對照 USB 連接埠清單更新即時狀態：還插著的板子標成 USB（重新打開對話框時也一樣），
@@ -7997,6 +8170,7 @@ function handleCyberBrickUsbPortsResult(message) {
 	cyberBrickUploadSettingsState.usbPorts = ports;
 	cyberBrickUploadSettingsState.autoDetectedUsbPort = autoDetected;
 	handleCyberBrickUsbPortsGone(ports);
+	updateCyberBrickUploadButtonTitle();
 	if (silent && !changed) {
 		// 背景偵測沒變化：不重畫下拉選單，免得使用者正在選的時候被關掉
 		return;
@@ -8422,6 +8596,10 @@ function setUploadButtonState(state) {
 			uploadButton.classList.remove('spinning', 'txt-mode', 'txt-running', 'txt-uploading');
 			break;
 	}
+	if (!uploadState.isUploading) {
+		cyberBrickUploadPercent = null;
+	}
+	updateCyberBrickUploadButtonTitle();
 }
 
 /**
@@ -8492,6 +8670,10 @@ function handleUploadProgress(message) {
 	// 只顯示短標籤與進度條；工具原始輸出由 Extension 寫到輸出面板（spec 076）
 	// 進度提示持續顯示到成功或失敗（handleUploadResult），經過時間由提示本身每秒更新
 	toast.showProgress(view.text, uploadState.startTime || undefined, view.value);
+	if (boardKey === 'cyberbrick') {
+		cyberBrickUploadPercent = typeof view.value === 'number' ? view.value : cyberBrickUploadPercent;
+		renderCyberBrickToolbarStatus();
+	}
 }
 
 /**
