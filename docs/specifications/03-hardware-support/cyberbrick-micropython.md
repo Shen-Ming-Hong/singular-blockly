@@ -103,13 +103,26 @@ OTA v1 使用區域網路 HTTP API：
 
 上傳時 agent 先寫入 `/app/rc_main.py.part`，收滿 `Content-Length` 且 SHA-256 與 `X-Singular-Content-Sha256` 相符後，才改名覆蓋 `/app/rc_main.py` 並重新開機；不符或連線中斷就刪掉暫存檔，原本的程式保持完整。Agent 1.6.0 起，health 回應包含 `appSha256`（裝置上 `/app/rc_main.py` 的 SHA-256）。上傳兩次都逾時時，擴充功能只有在 health 的 `appSha256` 等於這次送出的雜湊時才回報成功，否則回報逾時（spec 079；TLA+ 模型見 `specs/tla/cyberbrick-ota-upload/`）。
 
-上傳前會檢查主要目標裝置、token、最後 IP、agent health、`deviceId` 是否相符與 protocol version。OTA 失敗時只提供下一步（例如重新掃描、重新 provisioning、手動切回 USB），**不會自動 fallback 到 USB**，避免程式被送到錯誤裝置或造成教室多裝置混淆。
+上傳前會檢查主要目標裝置、token、最後 IP、agent health、`deviceId` 是否相符與 protocol version；最後 IP 連不到時依下方「換網路後找回板子」重新尋找。OTA 失敗時只提供下一步（例如重新掃描、重新 provisioning、手動切回 USB），**不會自動 fallback 到 USB**，避免程式被送到錯誤裝置或造成教室多裝置混淆。
+
+#### 換網路後找回板子（081）
+
+板子換到另一個網路（例如學校與家裡）後 DHCP 會給新 IP，擴充記住的 `lastKnownIp` 就連不到。Extension Host 用兩種方式找回同一台板子，不需要重跑 USB-first provisioning，也不改板上 agent：
+
+- **Wi-Fi 上傳時在區網重新尋找。** 舊 IP 回報離線、逾時、token 被拒（舊 IP 被另一台板子佔走）或身分不符時，`CyberBrickOtaLanDiscovery` 掃描電腦每個 RFC 1918 私有 IPv4 介面所在的 /24（網段比 /24 小時只掃網段內）。第一階段不帶任何認證標頭打 `/api/v1/health`，只有回 401 且 JSON `error` 為 `auth`（agent 的固定未授權回應）的位址才成為候選；第二階段只對最多 3 個候選帶 token 確認 `deviceId` 與協定版本，整體上限 6 秒。找到就更新 `lastKnownIp` 並用新位址上傳。舊 IP 已不在電腦任何網段內時，略過「短暫等待回應窗口」與「樂觀上傳」直接尋找；舊 IP 仍在本機網段內時，這兩步照舊保留。設定面板的狀態查詢不會觸發掃描。
+- **USB 上傳時順便記住 IP。** USB 上傳原本就會執行一次「是否已設定 OTA」的檢查腳本；這支腳本現在同時印出 `DEVICE_ID` 與 `WLAN(STA_IF)` 目前的 IP（只讀，不呼叫 `active()`／`connect()`、不寫檔），USB 指令次數不變。裝置 ID 對得上已配對板子、IP 是 IPv4 時才更新它的 `lastKnownIp`；這個值不會送到 WebView。
+
+都找不到時錯誤碼維持原本分類（例如 `offline`），下一步改為：確認板子與電腦在同一個 Wi-Fi、接上 USB 上傳一次讓擴充記住新位址，或在不同 Wi-Fi 時重新設定。學校網路若開啟 AP client isolation，區網掃描與 OTA 上傳本身都會被擋，這時只能用 USB。
+081 第二步（agent 1.7.0）再加兩項：
+
+- **記住多組 Wi-Fi。** USB 設定 Wi-Fi 時，設定腳本先讀板上舊的 `/cyberbrick_ota_config.py`，把新網路放第一個、依 SSID 去重，最多保留 5 組寫進 `NETS`（`SSID`／`WIFI_PASSWORD` 仍是最新那組，舊版 agent 與 RC 產生碼照舊可用）。Agent 連線時先 `scan()`，依記住的順序只嘗試範圍內的網路，每組最多等 10 秒；掃描失敗就依序全部嘗試。學生在學校與家裡各用 USB 設定一次後，板子在哪裡開機就連哪裡。記住的網路沒有清單畫面，「清除 OTA」會一併清掉。
+- **mDNS 名稱。** Agent 與設定腳本連線前呼叫 `network.hostname('cyberbrick-<裝置 ID 英數字小寫末 8 碼>')`（`cyberBrickMdnsHostname()`），MicroPython 內建的 mDNS responder 會回應 `<名稱>.local`。擴充重新尋找時先查這個名稱（最多 1.5 秒、只接受私有 IPv4、同樣兩階段確認），查不到才掃描 /24。韌體沒有 `network.hostname()` 或網路擋多播時自動退回掃描。
 
 #### OTA Agent 自動升級（061）
 
 > 來源：specs/061-cyberbrick-wifi-monitor-ota-upgrade（2026-05）；交付紀錄：[PR #84](https://github.com/Shen-Ming-Hong/singular-blockly/pull/84)
 
-OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.6.0`，支援無線自動升級的最低版本是 `1.4.0`：
+OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.7.0`，支援無線自動升級的最低版本是 `1.4.0`：
 
 - `1.4.0` 以上但低於目標版本：以 `POST /api/v1/upload-agent` 傳送新 agent，驗證 SHA-256（1.6.0 起同樣先寫暫存檔再換檔；從更舊版本升級的那一次由舊 agent 直接覆寫），等待重啟及 health readiness 後再上傳學生程式。
 - 等於或高於目標版本：直接上傳，不降級裝置上的較新 agent。

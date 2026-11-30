@@ -14,6 +14,14 @@ export const CYBERBRICK_OTA_RC_MAIN_KEEP_ALIVE_START = '# Singular Blockly Cyber
 export const CYBERBRICK_OTA_RC_MAIN_KEEP_ALIVE_END = '# Singular Blockly CyberBrick OTA keep-alive END';
 export const CYBERBRICK_OTA_KEEP_ALIVE_MARKER = '[Singular Blockly] Program finished; Wi-Fi upload stays ready';
 
+/**
+ * 板子的 mDNS 主機名稱（spec 081 第二步）：`cyberbrick-` 加上裝置 ID 的最後 8 個英數字（小寫）。
+ * 必須與 agent `C()` 裡的推導一致；板子連上 Wi-Fi 後，MicroPython 的 mDNS responder 會回應 `<名稱>.local`。
+ */
+export function cyberBrickMdnsHostname(deviceId: string): string {
+	return `cyberbrick-${deviceId.toLowerCase().replace(/[^a-z0-9]/g, '').slice(-8)}`;
+}
+
 export interface CyberBrickOtaAgentConfig {
 	deviceId: string;
 	otaToken: string;
@@ -178,13 +186,22 @@ def I():
 def C():
 	try:
 		import network,time
+		try:network.hostname('cyberbrick-'+''.join(x for x in D.lower() if x in 'abcdefghijklmnopqrstuvwxyz0123456789')[-8:])
+		except:pass
 		w=network.WLAN(network.STA_IF);w.active(1)
 		if w.isconnected():return w.ifconfig()[0]
-		if N:
-			w.connect(N,W)
+		L=[(N,W)]+[x for x in _cfg('NETS',[]) if x[0]!=N]
+		try:
+			v=[x[0].decode() for x in w.scan()];L=[x for x in L if x[0] in v] or L
+		except:pass
+		for n,p in L:
+			if not n:continue
+			w.connect(n,p)
 			for _ in range(40):
 				if w.isconnected():return w.ifconfig()[0]
 				time.sleep(.25)
+			try:w.disconnect()
+			except:pass
 	except:return ''
 	return ''
 def F(c,l,n,p,e):

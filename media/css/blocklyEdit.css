@@ -1217,6 +1217,161 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 	max-width: 560px;
 }
 
+/*
+ * CyberBrick 設定對話框不超出視窗（Ray 2026-11-30 選 B）：卡片垂直置中、最高等於可視高度減邊距，
+ * 只有內容區捲動，頁面本身不跟著捲（Material 3 Dialogs、Apple HIG Sheets、WCAG 2.2 SC 1.4.10）。
+ */
+#cyberbrickUploadSettingsModal[open] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	box-sizing: border-box;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-upload-modal-content {
+	display: flex;
+	flex-direction: column;
+	width: min(560px, 100%);
+	max-height: 100%;
+	margin: 0;
+}
+
+#cyberbrickUploadSettingsModal .modal-header {
+	flex: none;
+}
+
+#cyberbrickUploadSettingsModal .modal-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+/* 專注畫面：新增表單展開時，只留返回連結、表單標題與表單；清單與進階設定先收起（對話框只做單一任務） */
+.cyberbrick-back-link,
+.cyberbrick-provisioning-form-title {
+	display: none;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-accordion-toggle {
+	display: none;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-back-link {
+	display: inline-flex;
+	align-self: flex-start;
+	align-items: center;
+	gap: 6px;
+	min-height: 28px;
+	margin: 0 0 6px -6px;
+	padding: 2px 6px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--editor-description-fg);
+	font: inherit;
+	font-size: 0.86rem;
+	cursor: pointer;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-back-link:hover {
+	color: var(--editor-surface-fg);
+	background: var(--editor-card-border);
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-back-link:focus-visible {
+	outline: 2px solid var(--editor-focus-ring);
+	outline-offset: 1px;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-provisioning-form-title {
+	display: block;
+	margin: 0 0 4px;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-accordion-body {
+	border: 0;
+	padding: 4px 0 0;
+}
+
+.cyberbrick-provisioning-section.is-open > .cyberbrick-accordion-body #cyberbrickProvisionButton {
+	align-self: flex-end;
+	width: auto;
+	margin: 4px 0 0;
+	padding: 8px 16px;
+	border-radius: 4px;
+}
+
+/* 設定完成畫面：顯示時只留這一區（和專注畫面同一個做法） */
+/* .cyberbrick-upload-section 在後面設了 display: flex，這裡要更高的權重才藏得住 */
+.cyberbrick-upload-modal-content .modal-body > .cyberbrick-provisioning-done {
+	display: none;
+}
+
+.cyberbrick-upload-modal-content .modal-body.is-provisioning-done > :not(.cyberbrick-provisioning-done) {
+	display: none;
+}
+
+.cyberbrick-upload-modal-content .modal-body.is-provisioning-done > .cyberbrick-provisioning-done {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+}
+
+.cyberbrick-provisioning-done-hero {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 8px 0;
+	text-align: center;
+}
+
+.cyberbrick-provisioning-done-icon {
+	color: var(--ui-success, #2e7d32);
+}
+
+.cyberbrick-provisioning-done-hero h3 {
+	margin: 0;
+	font-size: 16px;
+}
+
+.cyberbrick-provisioning-done-hero h3:focus {
+	outline: none;
+}
+
+.cyberbrick-provisioning-done-hero p {
+	margin: 0;
+	color: var(--ui-muted, var(--editor-description-fg));
+}
+
+.cyberbrick-provisioning-done-steps {
+	margin: 4px 0 0;
+	padding-left: 22px;
+	line-height: 1.8;
+}
+
+.cyberbrick-provisioning-done-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+.cyberbrick-provisioning-done-actions button {
+	width: auto;
+	margin: 0;
+	padding: 8px 16px;
+	border-radius: 4px;
+}
+
+.cyberbrick-upload-modal-content .modal-body:has(> .cyberbrick-provisioning-section.is-open) > .cyberbrick-upload-section:not(.cyberbrick-provisioning-section, .cyberbrick-provisioning-done) {
+	display: none;
+}
+
 .cyberbrick-upload-section {
 	display: flex;
 	flex-direction: column;
@@ -1401,6 +1556,17 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 	background: var(--editor-warning-bg);
 	color: var(--editor-warning-fg);
 	border-color: var(--editor-warning-border);
+}
+
+.cyberbrick-selected-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0 6px;
+	color: var(--ui-primary, var(--editor-focus-ring));
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
 }
 
 .cyberbrick-paired-device-actions {
@@ -3012,6 +3178,7 @@ body.theme-dark .empty-backup-list {
  * 交給下面的 ::-webkit-scrollbar 規則畫；只有不支援的瀏覽器才用標準屬性。
  */
 body.preview-mode .txt-preview-canvas,
+#cyberbrickUploadSettingsModal .modal-body,
 #txtTestPanelDialog .modal-body,
 .modal,
 .sample-modal-content .modal-body,
@@ -3038,6 +3205,7 @@ body.preview-mode .txt-preview-canvas,
 
 @supports not selector(::-webkit-scrollbar) {
 	body.preview-mode .txt-preview-canvas,
+	#cyberbrickUploadSettingsModal .modal-body,
 	#txtTestPanelDialog .modal-body,
 	.modal,
 	.sample-modal-content .modal-body,
@@ -3065,6 +3233,7 @@ body.preview-mode .txt-preview-canvas,
 
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar,
 .modal::-webkit-scrollbar,
 .sample-modal-content .modal-body::-webkit-scrollbar,
@@ -3090,6 +3259,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-track,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-track,
 .modal::-webkit-scrollbar-track,
 .sample-modal-content .modal-body::-webkit-scrollbar-track,
@@ -3117,6 +3287,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-thumb,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-thumb,
 .modal::-webkit-scrollbar-thumb,
 .sample-modal-content .modal-body::-webkit-scrollbar-thumb,
@@ -3144,6 +3315,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-thumb:hover,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-thumb:hover,
 .modal::-webkit-scrollbar-thumb:hover,
 .sample-modal-content .modal-body::-webkit-scrollbar-thumb:hover,
@@ -3167,6 +3339,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-corner,
+#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-corner,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-corner,
 .modal::-webkit-scrollbar-corner,
 .sample-modal-content .modal-body::-webkit-scrollbar-corner,
@@ -4740,6 +4913,15 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 }
 
 :is(#backupModal, #cyberbrickUploadSettingsModal) .modal-header h2 {
+	flex: 1 1 auto;
+}
+
+/* 標題旁的「?」重看說明卡片，和關閉按鈕排在一起 */
+#cyberbrickUploadSettingsModal .cyberbrick-tour-button {
+	margin-right: 4px;
+}
+
+:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-header h2 {
 	margin: 0;
 	font-size: 16px;
 	font-weight: 600;
@@ -4893,9 +5075,72 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	color: var(--ui-muted);
 }
 
+/*
+ * 展開圖示（Ray 2026-11-30 選 C）：照 VS Code Codicons 用 16px 細線 chevron，放在標題左邊、展開時轉向下；
+ * 「新增」會換到專注畫面而不是往下展開，所以改成「＋」按鈕（Material 3 Buttons、Apple HIG Disclosure controls）。
+ */
+#cyberbrickUploadSettingsModal .cyberbrick-accordion-toggle {
+	justify-content: flex-start;
+	gap: 6px;
+}
+
 #cyberbrickUploadSettingsModal .cyberbrick-accordion-arrow {
-	color: var(--ui-muted);
-	font-size: 10px;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	opacity: 1;
+	color: currentColor;
+	transition: transform 0.15s ease;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-accordion-section.is-open > .cyberbrick-accordion-toggle .cyberbrick-accordion-arrow {
+	transform: rotate(90deg);
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-ota-cleanup-section .cyberbrick-accordion-toggle {
+	font-weight: 500;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-provisioning-section > .cyberbrick-accordion-toggle {
+	align-self: flex-start;
+	width: auto;
+	min-height: 32px;
+	margin: 0 0 8px;
+	padding: 6px 12px;
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
+	color: var(--ui-text);
+	font-weight: 500;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-provisioning-section > .cyberbrick-accordion-toggle:hover {
+	border-color: var(--ui-primary);
+	color: var(--ui-primary);
+}
+
+/* 下拉選單用和工具列開發板選單同一個細線箭頭；只改按鈕，選項清單維持原生（不支援 base-select 時退回原生 select） */
+#cyberbrickUploadSettingsModal select.cyberbrick-upload-input {
+	appearance: base-select;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px 6px 10px;
+	cursor: pointer;
+}
+
+#cyberbrickUploadSettingsModal select.cyberbrick-upload-input::picker-icon {
+	content: '';
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	margin-left: auto;
+	background-color: currentColor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+	transition: rotate 0.2s ease;
+}
+
+#cyberbrickUploadSettingsModal select.cyberbrick-upload-input:open::picker-icon {
+	rotate: 180deg;
 }
 
 #cyberbrickUploadSettingsModal .cyberbrick-accordion-body {

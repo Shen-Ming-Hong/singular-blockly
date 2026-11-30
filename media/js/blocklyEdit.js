@@ -6358,7 +6358,7 @@ function updateUIForBoard(boardId, isCyberBrick, isTxt = false) {
 	// T017: 根據板子類型更新 Tooltip
 	if (uploadButton && window.languageManager) {
 		if (isCyberBrick) {
-			uploadButton.title = window.languageManager.getMessage('UPLOAD_BUTTON_TITLE', 'Upload to CyberBrick');
+			updateCyberBrickUploadButtonTitle();
 			uploadButton.classList.remove('spinning', 'txt-mode', 'txt-running', 'txt-uploading');
 		} else if (isTxt) {
 			uploadButton.title = window.languageManager.getMessage('UPLOAD_BUTTON_TITLE_TXT', 'Upload to TXT Controller');
@@ -6558,6 +6558,8 @@ function updateCyberBrickUploadSettingsTexts() {
 	setText('cyberbrickUploadSettingsTitle', languageManager.getMessage('CYBERBRICK_UPLOAD_SETTINGS_TITLE', 'CyberBrick Upload Settings'));
 	setText('cyberbrickPairedDevicesTitle', languageManager.getMessage('CYBERBRICK_PAIRED_DEVICES_TITLE', 'My CyberBricks'));
 	setText('cyberbrickProvisioningTitle', languageManager.getMessage('CYBERBRICK_PROVISIONING_TITLE', 'Add CyberBrick Wireless Upload'));
+	setText('cyberbrickProvisioningFormTitle', languageManager.getMessage('CYBERBRICK_PROVISIONING_TITLE', 'Add CyberBrick Wireless Upload'));
+	setText('cyberbrickProvisioningBackLabel', languageManager.getMessage('CYBERBRICK_PAIRED_DEVICES_TITLE', 'My CyberBricks'));
 	setText('cyberbrickUsbPortLabel', languageManager.getMessage('CYBERBRICK_USB_PORT_LABEL', 'USB Port'));
 	// 重新整理、重新掃描是圖示按鈕，文字放在 title 與 aria-label。
 	const setIconButtonLabel = (id, value) => {
@@ -6623,6 +6625,17 @@ function initCyberBrickUploadSettingsPanel() {
 	if (provisioningToggle) {
 		provisioningToggle.addEventListener('click', () => {
 			toggleCyberBrickAccordion('cyberbrickProvisioningToggle', 'cyberbrickProvisioningBody', 'cyberbrickProvisioningToggle');
+			// 展開後切到專注畫面、開關按鈕被隱藏，焦點移到返回連結，避免焦點掉到 body
+			if (provisioningToggle.getAttribute('aria-expanded') === 'true') {
+				document.getElementById('cyberbrickProvisioningBack')?.focus();
+			}
+		});
+	}
+	const provisioningBack = document.getElementById('cyberbrickProvisioningBack');
+	if (provisioningBack) {
+		provisioningBack.addEventListener('click', () => {
+			closeCyberBrickProvisioningAccordion();
+			provisioningToggle?.focus();
 		});
 	}
 	const advancedToggle = document.getElementById('cyberbrickAdvancedToggle');
@@ -6637,18 +6650,31 @@ function initCyberBrickUploadSettingsPanel() {
 				closeCyberBrickUploadSettingsModal();
 			}
 		});
+		// Esc 也會關掉對話框，所以在 close 事件停止 USB 自動偵測。
+		modal.addEventListener('close', stopCyberBrickUsbPortWatch);
+	}
+	document.getElementById('cyberbrickProvisioningDoneBack')?.addEventListener('click', backToCyberBrickListFromDone);
+	document.getElementById('cyberbrickProvisioningDoneUpload')?.addEventListener('click', finishCyberBrickProvisioningAndUpload);
+	const usbPortSelect = document.getElementById('cyberbrickUsbPortSelect');
+	if (usbPortSelect) {
+		usbPortSelect.addEventListener('change', maybeAutoScanCyberBrickWifi);
 	}
 
 	updateCyberBrickUploadSettingsTexts();
 	renderCyberBrickUploadSettings();
 }
 
+let cyberBrickConnectionTourPending = false;
+
 function openCyberBrickUploadSettingsModal() {
+	hideCyberBrickProvisioningDone();
 	showModalDialog(document.getElementById('cyberbrickUploadSettingsModal'));
 	renderCyberBrickUploadSettings();
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
 		return;
 	}
+	cyberBrickConnectionTourPending = true;
+	startCyberBrickUsbPortWatch();
 	requestCyberBrickUploadSettingsLoad();
 	requestCyberBrickUsbPorts();
 }
@@ -6672,13 +6698,80 @@ function requestCyberBrickUploadSettingsLoad() {
 	});
 }
 
-function requestCyberBrickUsbPorts() {
+// 第一次設定時板子常常是打開對話框之後才插上 USB：新增表單開著、還沒找到 CyberBrick 時每 3 秒重新找一次，
+// 找到後自動選好並掃描 Wi-Fi（Arduino IDE 2、MakeCode 的自動偵測開發板做法）。
+const CYBERBRICK_USB_PORT_WATCH_MS = 3000;
+// 第一次列出連接埠可能要等 mpremote 準備好；超過這個時間還沒回來就當成遺失，讓自動偵測可以再問。
+const CYBERBRICK_USB_PORTS_REQUEST_STALE_MS = 30000;
+let cyberBrickUsbPortsRequestInFlight = false;
+let cyberBrickUsbPortsRequestedAt = 0;
+let cyberBrickUsbPortsSilentRequestId = '';
+let cyberBrickUsbPortWatchTimer = null;
+let cyberBrickWifiAutoScannedPort = '';
+
+function isCyberBrickProvisioningFormVisible() {
+	const dialog = document.getElementById('cyberbrickUploadSettingsModal');
+	const body = document.getElementById('cyberbrickProvisioningBody');
+	return !!dialog?.open && !!body && !body.classList.contains('hidden');
+}
+
+function startCyberBrickUsbPortWatch() {
+	if (cyberBrickUsbPortWatchTimer) {
+		return;
+	}
+	cyberBrickUsbPortWatchTimer = setInterval(() => {
+		const dialog = document.getElementById('cyberbrickUploadSettingsModal');
+		if (!dialog?.open) {
+			stopCyberBrickUsbPortWatch();
+			return;
+		}
+		const requestPending =
+			cyberBrickUsbPortsRequestInFlight && Date.now() - cyberBrickUsbPortsRequestedAt < CYBERBRICK_USB_PORTS_REQUEST_STALE_MS;
+		if (
+			requestPending ||
+			cyberBrickUploadSettingsState.usbPorts.length > 0 ||
+			!isCyberBrickProvisioningFormVisible()
+		) {
+			return;
+		}
+		requestCyberBrickUsbPorts({ silent: true });
+	}, CYBERBRICK_USB_PORT_WATCH_MS);
+}
+
+function stopCyberBrickUsbPortWatch() {
+	if (cyberBrickUsbPortWatchTimer) {
+		clearInterval(cyberBrickUsbPortWatchTimer);
+		cyberBrickUsbPortWatchTimer = null;
+	}
+}
+
+// 選好 USB 連接埠、Wi-Fi 清單還是空的時候自動掃描一次；同一個連接埠不重複自動掃描，之後由「重新掃描」按鈕處理。
+function maybeAutoScanCyberBrickWifi() {
+	const usbPort = getSelectedCyberBrickUsbPort();
+	if (
+		!usbPort ||
+		usbPort === cyberBrickWifiAutoScannedPort ||
+		cyberBrickUploadSettingsState.wifiNetworks.length > 0 ||
+		!isCyberBrickProvisioningFormVisible() ||
+		cyberBrickUploadSettingsState.otaProvisioningState.status === 'running'
+	) {
+		return;
+	}
+	cyberBrickWifiAutoScannedPort = usbPort;
+	requestCyberBrickWifiScan();
+}
+
+function requestCyberBrickUsbPorts(options = {}) {
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
 		return;
 	}
+	const requestId = createCyberBrickUploadRequestId('cyberbrick-usb-ports');
+	cyberBrickUsbPortsRequestInFlight = true;
+	cyberBrickUsbPortsRequestedAt = Date.now();
+	cyberBrickUsbPortsSilentRequestId = options.silent === true ? requestId : '';
 	vscode.postMessage({
 		command: 'cyberbrickUsbPortsRequest',
-		requestId: createCyberBrickUploadRequestId('cyberbrick-usb-ports'),
+		requestId,
 		payload: { filter: 'cyberbrick' },
 	});
 }
@@ -6702,6 +6795,80 @@ function requestCyberBrickWifiScan() {
 		requestId: createCyberBrickUploadRequestId('cyberbrick-wifi-scan'),
 		payload: { usbPort },
 	});
+}
+
+// 設定完成畫面要顯示的板子名稱與 Wi-Fi 名稱（不含密碼）
+let cyberBrickLastProvisionRequest = null;
+
+function getCyberBrickMessage(key, fallback) {
+	return window.languageManager?.getMessage(key, fallback) || fallback;
+}
+
+/**
+ * 設定完成後的下一步（Ray 2026-11-30）：表單換成完成畫面，說明「拔掉 USB 後按上傳就走 Wi-Fi」；
+ * 「完成，去上傳」關掉對話框並用說明卡片圈出上傳按鈕（Apple HIG 配對完成畫面、Material 3 成功狀態）。
+ */
+function findProvisionedCyberBrick() {
+	const devices = cyberBrickUploadSettingsState.settings.pairedDevices || [];
+	const requestedName = cyberBrickLastProvisionRequest?.friendlyName || '';
+	const byName = requestedName ? devices.find(device => device.friendlyName === requestedName) : null;
+	if (byName) {
+		return byName;
+	}
+	// 沒填名字時找最近更新的那一台
+	return [...devices].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0] || null;
+}
+
+function showCyberBrickProvisioningDone() {
+	const body = document.querySelector('#cyberbrickUploadSettingsModal .modal-body');
+	const device = findProvisionedCyberBrick();
+	if (!body || !device) {
+		return;
+	}
+	const name = device.friendlyName || device.deviceId;
+	const ssid = cyberBrickLastProvisionRequest?.ssid || '';
+	const isSelected = device.deviceId === cyberBrickUploadSettingsState.settings.primaryDeviceId;
+	const setText = (id, text) => {
+		const el = document.getElementById(id);
+		if (el) {
+			el.textContent = text;
+		}
+	};
+	setText('cyberbrickProvisioningDoneTitle', getCyberBrickMessage('CYBERBRICK_DONE_TITLE', '{0} can upload over Wi-Fi now').replace('{0}', name));
+	setText(
+		'cyberbrickProvisioningDoneSummary',
+		(isSelected
+			? getCyberBrickMessage('CYBERBRICK_DONE_SELECTED', 'It remembers the Wi-Fi "{0}" and is the board Wi-Fi upload sends to.')
+			: getCyberBrickMessage('CYBERBRICK_DONE_NOT_SELECTED', 'It remembers the Wi-Fi "{0}". To upload to it over Wi-Fi, click Upload to this one next to it in My CyberBricks.')
+		).replace('{0}', ssid)
+	);
+	setText('cyberbrickProvisioningDoneStepUnplug', getCyberBrickMessage('CYBERBRICK_DONE_STEP_UNPLUG', 'Unplug the USB cable. While USB is plugged in, upload uses USB.'));
+	setText('cyberbrickProvisioningDoneStepUpload', getCyberBrickMessage('CYBERBRICK_DONE_STEP_UPLOAD', 'Click Upload in the toolbar to send your program over Wi-Fi.'));
+	setText('cyberbrickProvisioningDoneStepMove', getCyberBrickMessage('CYBERBRICK_DONE_STEP_MOVE', 'In a new place, set up that Wi-Fi once with USB.'));
+	setText('cyberbrickProvisioningDoneBack', getCyberBrickMessage('CYBERBRICK_DONE_BACK', 'Back to My CyberBricks'));
+	setText('cyberbrickProvisioningDoneUpload', getCyberBrickMessage('CYBERBRICK_DONE_UPLOAD', 'Done, go upload'));
+	body.dataset.provisionedName = name;
+	body.classList.add('is-provisioning-done');
+	body.scrollTop = 0;
+	document.getElementById('cyberbrickProvisioningDoneTitle')?.focus();
+}
+
+function hideCyberBrickProvisioningDone() {
+	document.querySelector('#cyberbrickUploadSettingsModal .modal-body')?.classList.remove('is-provisioning-done');
+}
+
+function finishCyberBrickProvisioningAndUpload() {
+	const name = document.querySelector('#cyberbrickUploadSettingsModal .modal-body')?.dataset.provisionedName || '';
+	hideCyberBrickProvisioningDone();
+	closeCyberBrickProvisioningAccordion();
+	closeCyberBrickUploadSettingsModal();
+	window.guidedTour?.showCyberBrickUploadHint?.(name);
+}
+
+function backToCyberBrickListFromDone() {
+	hideCyberBrickProvisioningDone();
+	closeCyberBrickProvisioningAccordion();
+	document.getElementById('cyberbrickProvisioningToggle')?.focus();
 }
 
 function requestCyberBrickOtaProvisioning() {
@@ -6742,6 +6909,7 @@ function requestCyberBrickOtaProvisioning() {
 		{ type: 'start', requestId }
 	);
 	renderCyberBrickProvisioningProgress();
+	cyberBrickLastProvisionRequest = { friendlyName, ssid };
 	vscode.postMessage({
 		command: 'cyberbrickOtaProvisionRequest',
 		requestId,
@@ -6769,6 +6937,11 @@ function applyCyberBrickUploadPanelState(panelState) {
 		panelState.secretPresence && typeof panelState.secretPresence === 'object' ? panelState.secretPresence : {};
 	cyberBrickUploadSettingsState.readiness = panelState.readiness || null;
 	renderCyberBrickUploadSettings();
+	// 第一次打開連線設定的說明卡片要等清單載入，才知道該介紹清單還是新增表單。
+	if (cyberBrickConnectionTourPending) {
+		cyberBrickConnectionTourPending = false;
+		window.guidedTour?.maybeStartCyberBrickConnectionTour?.();
+	}
 }
 
 function renderCyberBrickUploadSettings() {
@@ -6824,7 +6997,10 @@ function renderCyberBrickUsbPorts() {
 	portSelect.textContent = '';
 	const placeholder = document.createElement('option');
 	placeholder.value = '';
-	placeholder.textContent = window.languageManager?.getMessage('CYBERBRICK_USB_PORT_PLACEHOLDER', 'Select USB port') || 'Select USB port';
+	placeholder.textContent =
+		cyberBrickUploadSettingsState.usbPorts.length === 0
+			? window.languageManager?.getMessage('CYBERBRICK_USB_PORT_WAITING', 'Plug in the CyberBrick with USB...') || 'Plug in the CyberBrick with USB...'
+			: window.languageManager?.getMessage('CYBERBRICK_USB_PORT_PLACEHOLDER', 'Select USB port') || 'Select USB port';
 	portSelect.appendChild(placeholder);
 	for (const port of cyberBrickUploadSettingsState.usbPorts) {
 		const option = document.createElement('option');
@@ -6958,6 +7134,37 @@ function clearCyberBrickWifiPasswordInput() {
 	updateCyberBrickWifiPasswordToggleState();
 }
 
+/**
+ * 上傳按鈕的提示寫出 Wi-Fi 上傳的目標板子：沒接 USB 時會自動用 Wi-Fi 傳到這台（Ray 2026-11-30）。
+ */
+function updateCyberBrickUploadButtonTitle() {
+	const uploadButton = document.getElementById('uploadButton');
+	const board = typeof window.getCurrentBoard === 'function' ? window.getCurrentBoard() : window.currentBoard;
+	if (!uploadButton || board !== 'cyberbrick') {
+		return;
+	}
+	const baseTitle = getCyberBrickMessage('UPLOAD_BUTTON_TITLE', 'Upload to CyberBrick');
+	const settings = cyberBrickUploadSettingsState.settings;
+	const target = (settings.pairedDevices || []).find(device => device.deviceId === settings.primaryDeviceId);
+	uploadButton.title = target
+		? getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_TARGET', '{0} (without USB, over Wi-Fi to {1})')
+				.replace('{0}', baseTitle)
+				.replace('{1}', target.friendlyName || target.deviceId)
+		: baseTitle;
+}
+
+const CYBERBRICK_STATUS_MESSAGE_KEYS = {
+	ready: ['CYBERBRICK_STATUS_READY', 'Ready for Wi-Fi'],
+	'needs setup': ['CYBERBRICK_STATUS_NEEDS_SETUP', 'Needs setup again'],
+	'restart failed': ['CYBERBRICK_STATUS_RESTART_FAILED', 'Restart failed'],
+};
+
+function getCyberBrickStatusText(device) {
+	const summary = device.statusSummary || (device.lastKnownIp ? 'ready' : 'needs setup');
+	const entry = CYBERBRICK_STATUS_MESSAGE_KEYS[summary];
+	return entry ? getCyberBrickMessage(entry[0], entry[1]) : summary;
+}
+
 function renderCyberBrickPairedDevices() {
 	const list = document.getElementById('cyberbrickPairedDevicesList');
 	if (!list) {
@@ -6973,6 +7180,7 @@ function renderCyberBrickPairedDevices() {
 			"No CyberBrick added yet. Expand 'Add CyberBrick Wireless Upload' below to get started.";
 		list.appendChild(empty);
 		openCyberBrickProvisioningAccordion();
+		updateCyberBrickUploadButtonTitle();
 		return;
 	}
 
@@ -6984,8 +7192,10 @@ function renderCyberBrickPairedDevices() {
 	for (const device of devices) {
 		const card = document.createElement('div');
 		card.className = 'cyberbrick-paired-device-card';
-		if (device.deviceId === cyberBrickUploadSettingsState.settings.primaryDeviceId) {
+		const isSelected = device.deviceId === cyberBrickUploadSettingsState.settings.primaryDeviceId;
+		if (isSelected) {
 			card.classList.add('primary');
+			card.setAttribute('aria-current', 'true');
 		}
 
 		const body = document.createElement('div');
@@ -7004,22 +7214,34 @@ function renderCyberBrickPairedDevices() {
 		if (!device.lastKnownIp) {
 			status.classList.add('warning');
 		}
-		status.textContent = device.statusSummary || (device.lastKnownIp ? 'ready' : 'needs setup');
+		status.textContent = getCyberBrickStatusText(device);
 		body.appendChild(title);
 		body.appendChild(meta);
 		body.appendChild(status);
 
 		const actions = document.createElement('div');
 		actions.className = 'cyberbrick-paired-device-actions';
-		const selectButton = document.createElement('button');
-		selectButton.type = 'button';
-		selectButton.className = 'secondary-btn';
-		selectButton.textContent = window.languageManager?.getMessage('CYBERBRICK_SET_PRIMARY_BUTTON', 'Use') || 'Use';
-		selectButton.addEventListener('click', event => {
-			event.preventDefault();
-			event.stopPropagation();
-			saveCyberBrickPrimaryDevice(device.deviceId);
-		});
+		// 目前的上傳目標用「✓ 上傳目標」文字標示（不只靠框線顏色，WCAG 2.2 SC 1.4.1）；其他板子才有切換按鈕。
+		let selectButton;
+		if (isSelected) {
+			selectButton = document.createElement('span');
+			selectButton.className = 'cyberbrick-selected-tag';
+			selectButton.innerHTML =
+				'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>';
+			const tagText = document.createElement('span');
+			tagText.textContent = getCyberBrickMessage('CYBERBRICK_SELECTED_TARGET', 'Upload target');
+			selectButton.appendChild(tagText);
+		} else {
+			selectButton = document.createElement('button');
+			selectButton.type = 'button';
+			selectButton.className = 'secondary-btn';
+			selectButton.textContent = getCyberBrickMessage('CYBERBRICK_USE_THIS_BUTTON', 'Upload to this one');
+			selectButton.addEventListener('click', event => {
+				event.preventDefault();
+				event.stopPropagation();
+				saveCyberBrickPrimaryDevice(device.deviceId);
+			});
+		}
 		const deleteButton = document.createElement('button');
 		deleteButton.type = 'button';
 		deleteButton.className = 'secondary-btn';
@@ -7036,6 +7258,7 @@ function renderCyberBrickPairedDevices() {
 		card.appendChild(actions);
 		list.appendChild(card);
 	}
+	updateCyberBrickUploadButtonTitle();
 }
 
 function renderCyberBrickSecretPresenceHint() {
@@ -7328,6 +7551,11 @@ function handleCyberBrickUploadSettingsLoaded(message) {
 	if (!message.success) {
 		const errorMessage = message.error?.message || window.languageManager?.getMessage('CYBERBRICK_UPLOAD_SETTINGS_LOAD_FAILED', 'Could not load CyberBrick upload settings.');
 		toast.show(errorMessage, 'error', 5000);
+		// 讀不到設定時畫面仍是新增表單，說明卡片照樣顯示。
+		if (cyberBrickConnectionTourPending) {
+			cyberBrickConnectionTourPending = false;
+			window.guidedTour?.maybeStartCyberBrickConnectionTour?.();
+		}
 		return;
 	}
 	applyCyberBrickUploadPanelState(message.payload);
@@ -7346,13 +7574,21 @@ function handleCyberBrickUploadSettingsSaved(message) {
 }
 
 function handleCyberBrickUsbPortsResult(message) {
+	cyberBrickUsbPortsRequestInFlight = false;
+	const silent = !!message.requestId && message.requestId === cyberBrickUsbPortsSilentRequestId;
+	cyberBrickUsbPortsSilentRequestId = '';
 	if (!message.success) {
+		// 背景自動偵測失敗不跳通知，避免每 3 秒一個錯誤；按重新整理時才顯示。
+		if (silent) {
+			return;
+		}
 		toast.show(message.error?.message || window.languageManager?.getMessage('CYBERBRICK_USB_PORTS_FAILED', 'Could not list CyberBrick USB ports.'), 'error', 5000);
 		return;
 	}
 	cyberBrickUploadSettingsState.usbPorts = Array.isArray(message.payload?.ports) ? message.payload.ports : [];
 	cyberBrickUploadSettingsState.autoDetectedUsbPort = typeof message.payload?.autoDetected === 'string' ? message.payload.autoDetected : '';
 	renderCyberBrickUsbPorts();
+	maybeAutoScanCyberBrickWifi();
 }
 
 function handleCyberBrickWifiScanProgress(message) {
@@ -7408,10 +7644,15 @@ function handleCyberBrickOtaProvisionResult(message) {
 	setCyberBrickProvisioningControlsDisabled(false);
 	if (parsed.success) {
 		const successMessage =
-			window.languageManager?.getMessage('CYBERBRICK_PROVISION_SUCCEEDED', 'CyberBrick OTA setup completed. Upload mode remains USB.') ||
-			'CyberBrick OTA setup completed. Upload mode remains USB.';
+			window.languageManager?.getMessage('CYBERBRICK_PROVISION_SUCCEEDED', 'Wireless upload is ready. Unplug USB and click Upload to send over Wi-Fi.') ||
+			'Wireless upload is ready. Unplug USB and click Upload to send over Wi-Fi.';
 		clearCyberBrickWifiPasswordInput();
-		toast.show(successMessage, 'success', 6000);
+		const dialog = document.getElementById('cyberbrickUploadSettingsModal');
+		if (dialog?.open) {
+			showCyberBrickProvisioningDone();
+		} else {
+			toast.show(successMessage, 'success', 6000);
+		}
 		const rcChannelNote = window.languageManager?.getMessage(
 			'CYBERBRICK_OTA_RC_CHANNEL_NOTE',
 			'RC channel note: Both devices on same Wi-Fi → use Wi-Fi channel, RC and OTA both work. Neither on Wi-Fi → use configured channel, RC works. One on Wi-Fi, other not → RC may fail to pair.'

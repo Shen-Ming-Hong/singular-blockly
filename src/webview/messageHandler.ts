@@ -12,7 +12,7 @@ import { FileService } from '../services/fileService';
 import { SettingsManager } from '../services/settingsManager';
 import { LocaleService } from '../services/localeService';
 import { showManagedRuntimePathTooLong } from '../services/managedRuntimeProgressPresenter';
-import { MicropythonUploader, UploadProgress, UploadResult, UploadStage, ComPortInfo } from '../services/micropythonUploader';
+import { MicropythonUploader, UploadProgress, UploadResult, UploadStage, ComPortInfo, CyberBrickObservedNetwork } from '../services/micropythonUploader';
 import { ArduinoUploader } from '../services/arduinoUploader';
 import {
 	BLOCK_PACKS_SETTING_SECTION,
@@ -50,6 +50,7 @@ import { TxtTestService } from '../services/txtTestService';
 import { CyberBrickUploadSettingsService } from '../services/cyberbrickUploadSettingsService';
 import { CyberBrickOtaProvisioningService } from '../services/cyberbrickOtaProvisioningService';
 import { CyberBrickOtaUploader } from '../services/cyberbrickOtaUploader';
+import { CyberBrickOtaLanDiscovery } from '../services/cyberbrickOtaLanDiscovery';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from '../services/cyberbrickUploadErrors';
 import {
 	CYBERBRICK_NAME_FALLBACK_MESSAGES,
@@ -404,7 +405,7 @@ export class WebViewMessageHandler {
 				this.cyberBrickUploadSettingsService,
 				micropythonUploader
 			);
-			this.cyberBrickOtaUploader = new CyberBrickOtaUploader(this.cyberBrickUploadSettingsService);
+			this.cyberBrickOtaUploader = this.createCyberBrickOtaUploader(this.cyberBrickUploadSettingsService);
 
 			// 初始化 Serial Monitor 服務
 			this.serialMonitorService = new SerialMonitorService(workspaceRoot, this.coreEnvironmentManager);
@@ -449,7 +450,7 @@ export class WebViewMessageHandler {
 			);
 		}
 		if (this.cyberBrickUploadSettingsService && !this.cyberBrickOtaUploader) {
-			this.cyberBrickOtaUploader = new CyberBrickOtaUploader(this.cyberBrickUploadSettingsService);
+			this.cyberBrickOtaUploader = this.createCyberBrickOtaUploader(this.cyberBrickUploadSettingsService);
 		}
 	}
 
@@ -2440,11 +2441,39 @@ export class WebViewMessageHandler {
 		return this.cyberBrickOtaProvisioningService;
 	}
 
+	/**
+	 * 每個建立 OTA 上傳器的地方都要帶 LAN 探索（spec 081）：少了它，換網路後不會用 mDNS 或掃描找回板子，
+	 * 只會一直對舊 IP 上傳到逾時。
+	 */
+	private createCyberBrickOtaUploader(settingsService: CyberBrickUploadSettingsService): CyberBrickOtaUploader {
+		return new CyberBrickOtaUploader(settingsService, { lanDiscovery: new CyberBrickOtaLanDiscovery() });
+	}
+
 	private getCyberBrickOtaUploader(): CyberBrickOtaUploader {
 		if (!this.cyberBrickOtaUploader) {
-			this.cyberBrickOtaUploader = new CyberBrickOtaUploader(this.getCyberBrickUploadSettingsService());
+			this.cyberBrickOtaUploader = this.createCyberBrickOtaUploader(this.getCyberBrickUploadSettingsService());
 		}
 		return this.cyberBrickOtaUploader;
+	}
+
+	/**
+	 * USB 上傳讀到的裝置 ID 對得上已配對板子時，更新它記住的 IP（spec 081）。
+	 * 不新增配對、不改主要裝置；IP 沒變就不寫設定。這個值不送給 WebView。
+	 */
+	async rememberObservedCyberBrickNetwork(network: CyberBrickObservedNetwork): Promise<void> {
+		let service: CyberBrickUploadSettingsService;
+		try {
+			service = this.getCyberBrickUploadSettingsService();
+		} catch {
+			return;
+		}
+		const settings = await service.loadSettings();
+		const paired = settings.pairedDevices.find(device => device.deviceId === network.deviceId.trim());
+		if (!paired || paired.lastKnownIp === network.ipAddress) {
+			return;
+		}
+		await service.updateDeviceMetadata(paired.deviceId, { lastKnownIp: network.ipAddress, lastSeenAt: new Date().toISOString() });
+		log('[blockly] 已從 USB 更新 CyberBrick 的 Wi-Fi 位址', 'info', { deviceId: paired.deviceId });
 	}
 
 	private async handleCyberBrickUploadSettingsLoad(message: any): Promise<void> {
@@ -2737,6 +2766,8 @@ export class WebViewMessageHandler {
 	 */
 	private async handleMicropythonUpload(workspaceRoot: string, message: UploadRequestMessage): Promise<void> {
 		const uploader = this.createMicropythonUploader(workspaceRoot);
+		// USB 上傳時順便記住已配對板子現在的 Wi-Fi IP，之後拔掉 USB 也找得到（spec 081）
+		uploader.onCyberBrickNetworkObserved = network => this.rememberObservedCyberBrickNetwork(network);
 
 		try {
 			// 先偵測 USB 連線（若已明確指定 port 則直接使用）
