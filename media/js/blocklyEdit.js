@@ -7426,6 +7426,11 @@ function handleCyberBrickUploadSettingsLoaded(message) {
 	if (!message.success) {
 		const errorMessage = message.error?.message || window.languageManager?.getMessage('CYBERBRICK_UPLOAD_SETTINGS_LOAD_FAILED', 'Could not load CyberBrick upload settings.');
 		toast.show(errorMessage, 'error', 5000);
+		// 讀不到設定時畫面仍是新增表單，說明卡片照樣顯示。
+		if (cyberBrickConnectionTourPending) {
+			cyberBrickConnectionTourPending = false;
+			window.guidedTour?.maybeStartCyberBrickConnectionTour?.();
+		}
 		return;
 	}
 	applyCyberBrickUploadPanelState(message.payload);

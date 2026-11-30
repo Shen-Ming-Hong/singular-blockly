@@ -1644,6 +1644,7 @@ window.languageManager.loadMessages('cs', {
 	GUIDED_TOUR_THEME_BODY: "Tady přepínáš editor mezi světlým a tmavým vzhledem. Průvodce znovu spustíš tlačítkem ? na panelu nástrojů.",
 	GUIDED_TOUR_TRY_IT: "Zkus to hned. Můžeš také kliknout na Další.",
 	GUIDED_TOUR_STEP_DONE: "Výborně!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Zobrazit tipy",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Přeskočit",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Rozumím",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Tvoje CyberBricky",

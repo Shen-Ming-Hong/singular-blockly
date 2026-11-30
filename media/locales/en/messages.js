@@ -1646,6 +1646,7 @@ window.languageManager.loadMessages('en', {
 	GUIDED_TOUR_THEME_BODY: "Switch the editor between light and dark here. To see this tour again, click the ? button in the toolbar.",
 	GUIDED_TOUR_TRY_IT: "Try it now. You can also click Next.",
 	GUIDED_TOUR_STEP_DONE: "Nice work!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Show tips",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Skip",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Got it",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Your CyberBricks",

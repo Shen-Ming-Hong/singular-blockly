@@ -1643,6 +1643,7 @@ window.languageManager.loadMessages('ru', {
 	GUIDED_TOUR_THEME_BODY: "Здесь редактор переключается между светлой и тёмной темой. Чтобы снова посмотреть обзор, нажмите кнопку ? на панели инструментов.",
 	GUIDED_TOUR_TRY_IT: "Попробуйте сейчас. Можно также нажать «Далее».",
 	GUIDED_TOUR_STEP_DONE: "Отлично!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Показать подсказки",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Пропустить",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Понятно",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Твои CyberBrick",

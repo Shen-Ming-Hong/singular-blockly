@@ -1642,6 +1642,7 @@ window.languageManager.loadMessages('it', {
 	GUIDED_TOUR_THEME_BODY: "Qui passi l’editor dal tema chiaro a quello scuro. Per rivedere questa visita, fai clic sul pulsante ? nella barra degli strumenti.",
 	GUIDED_TOUR_TRY_IT: "Provalo ora. Puoi anche fare clic su Avanti.",
 	GUIDED_TOUR_STEP_DONE: "Ottimo lavoro!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Mostra suggerimenti",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Salta",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Ho capito",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "I tuoi CyberBrick",

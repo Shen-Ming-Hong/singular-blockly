@@ -1637,6 +1637,7 @@ window.languageManager.loadMessages('ko', {
 	GUIDED_TOUR_THEME_BODY: "여기에서 편집기를 밝은 테마와 어두운 테마로 바꿉니다. 둘러보기를 다시 보려면 도구 모음의 ? 버튼을 클릭하세요.",
 	GUIDED_TOUR_TRY_IT: "지금 직접 해 보세요. 다음을 클릭해도 됩니다.",
 	GUIDED_TOUR_STEP_DONE: "잘했어요!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "도움말 보기",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "건너뛰기",
 	GUIDED_TOUR_CYBERBRICK_DONE: "확인",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "내 CyberBrick",

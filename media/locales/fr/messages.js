@@ -1634,6 +1634,7 @@ window.languageManager.loadMessages('fr', {
 	GUIDED_TOUR_THEME_BODY: "Bascule ici l’éditeur entre clair et sombre. Pour revoir cette visite, clique sur le bouton ? de la barre d’outils.",
 	GUIDED_TOUR_TRY_IT: "Essaie maintenant. Tu peux aussi cliquer sur Suivant.",
 	GUIDED_TOUR_STEP_DONE: "Bravo !",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Afficher l’aide",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Passer",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Compris",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Tes CyberBricks",

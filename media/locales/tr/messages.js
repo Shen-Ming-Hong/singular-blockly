@@ -1647,6 +1647,7 @@ window.languageManager.loadMessages('tr', {
 	GUIDED_TOUR_THEME_BODY: "Düzenleyiciyi buradan açık ve koyu tema arasında değiştir. Bu turu tekrar görmek için araç çubuğundaki ? düğmesine tıkla.",
 	GUIDED_TOUR_TRY_IT: "Şimdi dene. İstersen İleri düğmesine de tıklayabilirsin.",
 	GUIDED_TOUR_STEP_DONE: "Harika!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "İpuçlarını göster",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Atla",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Anladım",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "CyberBrick'lerin",

@@ -4837,6 +4837,15 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 }
 
 :is(#backupModal, #cyberbrickUploadSettingsModal) .modal-header h2 {
+	flex: 1 1 auto;
+}
+
+/* 標題旁的「?」重看說明卡片，和關閉按鈕排在一起 */
+#cyberbrickUploadSettingsModal .cyberbrick-tour-button {
+	margin-right: 4px;
+}
+
+:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-header h2 {
 	margin: 0;
 	font-size: 16px;
 	font-weight: 600;

@@ -1646,6 +1646,7 @@ window.languageManager.loadMessages('de', {
 	GUIDED_TOUR_THEME_BODY: "Hier schaltest du den Editor zwischen hell und dunkel um. Um diese Einführung erneut zu sehen, klicke auf die ?-Schaltfläche in der Symbolleiste.",
 	GUIDED_TOUR_TRY_IT: "Probier es jetzt aus. Du kannst auch auf Weiter klicken.",
 	GUIDED_TOUR_STEP_DONE: "Gut gemacht!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Tipps anzeigen",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Überspringen",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Verstanden",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Deine CyberBricks",

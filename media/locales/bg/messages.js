@@ -1649,6 +1649,7 @@ window.languageManager.loadMessages('bg', {
 	GUIDED_TOUR_THEME_BODY: "Тук превключваш редактора между светла и тъмна тема. За да видиш обиколката отново, щракни бутона ? в лентата с инструменти.",
 	GUIDED_TOUR_TRY_IT: "Опитай сега. Можеш и да щракнеш „Напред“.",
 	GUIDED_TOUR_STEP_DONE: "Браво!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Покажи съвети",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Пропусни",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Ясно",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Твоите CyberBrick",

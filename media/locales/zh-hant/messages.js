@@ -1625,6 +1625,7 @@ window.languageManager.loadMessages('zh-hant', {
 	GUIDED_TOUR_THEME_BODY: "在這裡切換編輯器的亮色與暗色。想再看一次導覽，按工具列的「?」按鈕。",
 	GUIDED_TOUR_TRY_IT: "現在就試試看，也可以直接按「下一步」。",
 	GUIDED_TOUR_STEP_DONE: "做得好！",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "顯示說明",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "略過",
 	GUIDED_TOUR_CYBERBRICK_DONE: "知道了",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "我的 CyberBrick",

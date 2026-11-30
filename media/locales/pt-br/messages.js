@@ -1641,6 +1641,7 @@ window.languageManager.loadMessages('pt-br', {
 	GUIDED_TOUR_THEME_BODY: "Aqui você alterna o editor entre claro e escuro. Para ver este tour de novo, clique no botão ? na barra de ferramentas.",
 	GUIDED_TOUR_TRY_IT: "Experimente agora. Você também pode clicar em Próximo.",
 	GUIDED_TOUR_STEP_DONE: "Muito bem!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Ver dicas",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Pular",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Entendi",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Seus CyberBricks",

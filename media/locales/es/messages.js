@@ -1644,6 +1644,7 @@ window.languageManager.loadMessages('es', {
 	GUIDED_TOUR_THEME_BODY: "Aquí cambias el editor entre tema claro y oscuro. Para ver este recorrido otra vez, haz clic en el botón ? de la barra de herramientas.",
 	GUIDED_TOUR_TRY_IT: "Pruébalo ahora. También puedes hacer clic en Siguiente.",
 	GUIDED_TOUR_STEP_DONE: "¡Bien hecho!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Ver ayuda",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Omitir",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Entendido",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Tus CyberBricks",

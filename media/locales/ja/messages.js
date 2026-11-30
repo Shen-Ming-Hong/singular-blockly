@@ -1637,6 +1637,7 @@ window.languageManager.loadMessages('ja', {
 	GUIDED_TOUR_THEME_BODY: "ここでエディターのライトとダークを切り替えます。もう一度ツアーを見るには、ツールバーの ? ボタンをクリックします。",
 	GUIDED_TOUR_TRY_IT: "実際に操作してみましょう。「次へ」をクリックして進むこともできます。",
 	GUIDED_TOUR_STEP_DONE: "よくできました！",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "ヒントを表示",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "スキップ",
 	GUIDED_TOUR_CYBERBRICK_DONE: "OK",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "マイ CyberBrick",

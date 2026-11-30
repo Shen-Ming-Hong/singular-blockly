@@ -518,18 +518,27 @@
 	 * 第一次打開 CyberBrick 連線設定時顯示說明卡片；看過（完成、略過或關掉對話框）就不再自動出現。
 	 * 主導覽正在進行時不插隊。
 	 */
-	function maybeStartCyberBrickConnectionTour() {
+	function maybeStartCyberBrickConnectionTour(options = {}) {
 		const dialog = document.getElementById('cyberbrickUploadSettingsModal');
-		if (!dialog?.open || active || hasSeenTour(CYBERBRICK_SEEN_KEY)) return false;
+		if (!dialog?.open) return false;
+		// 按標題旁的「?」可以隨時重看；自動顯示只在第一次，而且不打斷正在進行的主導覽。
+		if (!options.force && (active || hasSeenTour(CYBERBRICK_SEEN_KEY))) return false;
 		return start({
 			container: dialog,
 			steps: buildCyberBrickSteps(),
 			bodies: CYBERBRICK_FALLBACK_BODIES,
 			seenKey: CYBERBRICK_SEEN_KEY,
+			returnFocus: options.returnFocus || null,
 		});
 	}
 
 	function updateButtonText() {
+		const tipsButton = document.getElementById('cyberbrickConnectionTourButton');
+		if (tipsButton) {
+			const tipsLabel = msg('GUIDED_TOUR_CYBERBRICK_BUTTON', 'Show tips');
+			tipsButton.title = tipsLabel;
+			tipsButton.setAttribute('aria-label', tipsLabel);
+		}
 		const button = document.getElementById('guidedTourButton');
 		if (!button) return;
 		const label = msg('GUIDED_TOUR_BUTTON', 'Start guided tour');
@@ -541,6 +550,10 @@
 		const button = document.getElementById('guidedTourButton');
 		if (button) {
 			button.addEventListener('click', () => start({ returnFocus: button }));
+		}
+		const tipsButton = document.getElementById('cyberbrickConnectionTourButton');
+		if (tipsButton) {
+			tipsButton.addEventListener('click', () => maybeStartCyberBrickConnectionTour({ force: true, returnFocus: tipsButton }));
 		}
 		updateButtonText();
 		window.addEventListener('languageChanged', updateButtonText);

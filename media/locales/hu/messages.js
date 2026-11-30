@@ -1649,6 +1649,7 @@ window.languageManager.loadMessages('hu', {
 	GUIDED_TOUR_THEME_BODY: "Itt válthatsz a szerkesztő világos és sötét témája között. A bemutató újbóli megtekintéséhez kattints az eszköztár ? gombjára.",
 	GUIDED_TOUR_TRY_IT: "Próbáld ki most. A Tovább gombra is kattinthatsz.",
 	GUIDED_TOUR_STEP_DONE: "Szép munka!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Tippek megjelenítése",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Kihagyás",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Értem",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "A CyberBrick-jeid",

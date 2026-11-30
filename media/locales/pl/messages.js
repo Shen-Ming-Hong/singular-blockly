@@ -1647,6 +1647,7 @@ window.languageManager.loadMessages('pl', {
 	GUIDED_TOUR_THEME_BODY: "Tutaj przełączasz edytor między motywem jasnym i ciemnym. Aby obejrzeć przewodnik ponownie, kliknij przycisk ? na pasku narzędzi.",
 	GUIDED_TOUR_TRY_IT: "Spróbuj teraz. Możesz też kliknąć Dalej.",
 	GUIDED_TOUR_STEP_DONE: "Świetnie!",
+	GUIDED_TOUR_CYBERBRICK_BUTTON: "Pokaż wskazówki",
 	GUIDED_TOUR_CYBERBRICK_SKIP: "Pomiń",
 	GUIDED_TOUR_CYBERBRICK_DONE: "Rozumiem",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Twoje CyberBrick",
