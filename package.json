@@ -275,12 +275,12 @@
 		"ci:static": "npm run check:skills && npm run check:project-skills && npm run check:managed-runtime && npm run test:managed-runtime:evidence && npm run compile-tests && npm run compile && npm run lint && npm run lint:i18n && npm run lint:release && npm run validate:i18n && npm run test:i18n && npm run test:release && npm run feedback:portal-locales:check && npm run feedback:contracts && npm run feedback:typecheck && npm run feedback:verify-vsix:test && npm run feedback:triage-skill:test && npm run feedback:test"
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-plugin": "^1.8.5",
+		"@cloudflare/vitest-plugin": "^1.9.2",
 		"@types/mocha": "^10.0.10",
-		"@types/node": "~24.19.2",
+		"@types/node": "~24.19.4",
 		"@types/sinon": "^22.0.2",
 		"@types/vscode": "~1.125.0",
-		"@typescript-eslint/eslint-plugin": "^8.73.0",
+		"@typescript-eslint/eslint-plugin": "^8.74.0",
 		"@typescript-eslint/parser": "^8.70.0",
 		"@vscode/test-cli": "^0.0.15",
 		"@vscode/test-electron": "^3.1.0",
@@ -297,13 +297,13 @@
 		"vitest": "^4.1.12",
 		"webpack": "^5.113.0",
 		"webpack-cli": "^7.3.1",
-		"wrangler": "^4.158.0"
+		"wrangler": "^4.168.0"
 	},
 	"dependencies": {
 		"@blockly/theme-modern": "^13.5.0",
 		"@vscode/proxy-agent": "0.46.0",
 		"node-ssh": "^14.0.0",
-		"tar": "7.5.23"
+		"tar": "7.5.24"
 	},
 	"overrides": {
 		"sharp": "0.35.5",
