@@ -490,6 +490,11 @@ describe('CyberBrick upload settings WebView contract', () => {
 	it('shows how each board is connected right now, separate from the last seen Wi-Fi (spec 081 T034)', () => {
 		const script = readWorkspaceFile(scriptPath);
 		const gone = extractFunctionBody(script, 'handleCyberBrickUsbPortsGone');
+		assertContainsAll(
+			gone,
+			['vanishedUnknown', "setCyberBrickLiveConnection(targetId, 'checking')", 'scheduleCyberBrickWifiRecheck(targetId, 0)'],
+			'unplugging an unknown USB port on the main screen stops trusting the old Wi-Fi state of the upload target'
+		);
 		assertContainsAll(gone, ["setCyberBrickLiveConnection(deviceId, 'usb')", "setCyberBrickLiveConnection(deviceId, 'checking')", 'scheduleCyberBrickWifiRecheck(deviceId, 0)', 'CYBERBRICK_USB_RESTART_GRACE_MS'], 'unplug switches to a Wi-Fi check');
 		const result = extractFunctionBody(script, 'handleCyberBrickWifiStatusCheckResult');
 		assertContainsAll(result, ["setCyberBrickLiveConnection(deviceId, 'wifi')", "setCyberBrickLiveConnection(deviceId, 'not-found')", 'scheduleCyberBrickWifiRecheck(deviceId, attempt + 1)'], 'Wi-Fi check retries before saying not found');

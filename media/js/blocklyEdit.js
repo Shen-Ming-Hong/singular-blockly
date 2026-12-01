@@ -8104,7 +8104,21 @@ function stopCyberBrickLiveRefresh() {
 
 // 對照 USB 連接埠清單更新即時狀態：還插著的板子標成 USB（重新打開對話框時也一樣），
 // 連接埠消失的板子改用 Wi-Fi 確認。
-function handleCyberBrickUsbPortsGone(ports) {
+function handleCyberBrickUsbPortsGone(ports, previousPorts = []) {
+	const isRestarting = port => Date.now() - (cyberBrickUsbTouchedAt.get(port) || 0) < CYBERBRICK_USB_RESTART_GRACE_MS;
+	// 主畫面不會用 USB 讀板子，所以不知道消失的連接埠是哪一塊；只靠 USB 供電的板子一拔就斷電，
+	// 上傳目標之前的「Wi-Fi 已連線」不再可信，改成確認中並馬上用 Wi-Fi 問。
+	const vanishedUnknown = previousPorts.some(
+		item => item?.path && !ports.some(current => current.path === item.path) && !cyberBrickUsbDeviceByPort.has(item.path) && !isRestarting(item.path)
+	);
+	if (vanishedUnknown) {
+		const settings = cyberBrickUploadSettingsState.settings || {};
+		const targetId = settings.primaryDeviceId;
+		if (targetId && (settings.pairedDevices || []).some(device => device.deviceId === targetId) && cyberBrickLiveConnection.get(targetId) !== 'checking') {
+			setCyberBrickLiveConnection(targetId, 'checking');
+			scheduleCyberBrickWifiRecheck(targetId, 0);
+		}
+	}
 	for (const [port, deviceId] of [...cyberBrickUsbDeviceByPort]) {
 		if (ports.some(item => item.path === port)) {
 			if (cyberBrickLiveConnection.get(deviceId) !== 'usb') {
@@ -8112,7 +8126,7 @@ function handleCyberBrickUsbPortsGone(ports) {
 			}
 			continue;
 		}
-		if (Date.now() - (cyberBrickUsbTouchedAt.get(port) || 0) < CYBERBRICK_USB_RESTART_GRACE_MS) {
+		if (isRestarting(port)) {
 			// 讀完 Wi-Fi 後板子正在重新啟動，USB 只是暫時消失
 			continue;
 		}
@@ -8167,9 +8181,10 @@ function handleCyberBrickUsbPortsResult(message) {
 	const autoDetected = typeof message.payload?.autoDetected === 'string' ? message.payload.autoDetected : '';
 	const signature = getCyberBrickUsbPortsSignature(ports, autoDetected);
 	const changed = signature !== getCyberBrickUsbPortsSignature(cyberBrickUploadSettingsState.usbPorts, cyberBrickUploadSettingsState.autoDetectedUsbPort);
+	const previousPorts = cyberBrickUploadSettingsState.usbPorts || [];
 	cyberBrickUploadSettingsState.usbPorts = ports;
 	cyberBrickUploadSettingsState.autoDetectedUsbPort = autoDetected;
-	handleCyberBrickUsbPortsGone(ports);
+	handleCyberBrickUsbPortsGone(ports, previousPorts);
 	updateCyberBrickUploadButtonTitle();
 	if (silent && !changed) {
 		// 背景偵測沒變化：不重畫下拉選單，免得使用者正在選的時候被關掉

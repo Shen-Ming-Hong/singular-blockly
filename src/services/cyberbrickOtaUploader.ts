@@ -142,7 +142,8 @@ export class CyberBrickOtaUploader {
 		this.lanDiscovery = options.lanDiscovery;
 	}
 
-	async checkReadiness(deviceId?: string): Promise<OtaReadinessStatus> {
+	/** healthTimeoutMs：畫面上的連線狀態確認用較短的逾時，板子斷電時能更快顯示找不到。 */
+	async checkReadiness(deviceId?: string, options: { healthTimeoutMs?: number } = {}): Promise<OtaReadinessStatus> {
 		const baseline = await this.settingsService.buildOtaReadinessStatus(deviceId);
 		if (!baseline.ready || !baseline.device) {
 			return baseline;
@@ -159,7 +160,7 @@ export class CyberBrickOtaUploader {
 		}
 
 		try {
-			const health = await this.fetchHealth(baseline.device, token);
+			const health = await this.fetchHealth(baseline.device, token, options.healthTimeoutMs);
 			const checks = this.buildChecksFromHealth(baseline.device, baseline.checks, health);
 			const liveDevice = checks.length === 0 ? this.withHealthMetadata(baseline.device, health, 'ready') : baseline.device;
 			if (checks.length === 0) {
@@ -456,13 +457,13 @@ export class CyberBrickOtaUploader {
 		}
 	}
 
-	private async fetchHealth(device: PairedCyberBrickDevice, token: string): Promise<HealthResponse> {
+	private async fetchHealth(device: PairedCyberBrickDevice, token: string, timeoutMs = this.healthTimeoutMs): Promise<HealthResponse> {
 		const response = await this.withTimeout(
 			this.fetchImpl(`${this.getBaseUrl(device)}/health`, {
 				method: 'GET',
 				headers: this.buildHeaders(device.deviceId, token),
 			}),
-			this.healthTimeoutMs,
+			timeoutMs,
 			'timeout'
 		);
 		if (response.status === 401 || response.status === 403) {

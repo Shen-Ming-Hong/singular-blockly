@@ -559,7 +559,7 @@ suite('MessageHandler – CyberBrick Wi-Fi status over USB', () => {
 
 		await handler.handleMessage({ command: 'cyberbrickWifiStatusCheckRequest', requestId: 'wifi-check-1', payload: { deviceId: device.deviceId } } as any);
 
-		assert.ok(checkReadiness.calledOnceWith(device.deviceId));
+		assert.ok(checkReadiness.calledOnceWith(device.deviceId, { healthTimeoutMs: 2500 }));
 		const reply = webviewPostMessage.getCalls().map(call => call.args[0]).find(msg => msg.command === 'cyberbrickWifiStatusCheckResult');
 		assert.strictEqual(reply.success, true);
 		assert.strictEqual(reply.payload.reachable, true);

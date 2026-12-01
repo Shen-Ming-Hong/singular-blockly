@@ -2560,7 +2560,8 @@ export class WebViewMessageHandler {
 			return;
 		}
 		try {
-			const readiness = await this.getCyberBrickOtaUploader().checkReadiness(deviceId);
+			// 區網裡 health 通常幾十毫秒就回；2.5 秒沒回就當這次沒找到，由畫面再重試
+			const readiness = await this.getCyberBrickOtaUploader().checkReadiness(deviceId, { healthTimeoutMs: 2500 });
 			if (!readiness.ready) {
 				const failed = readiness.checks.filter(check => !check.ok).map(check => check.code);
 				log('CyberBrick Wi-Fi status check could not reach the board', 'info', { deviceId, codes: failed });
