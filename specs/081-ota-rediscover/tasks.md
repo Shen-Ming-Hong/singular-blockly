@@ -57,4 +57,4 @@
 - [x] T033 `src/webview/messageHandler.ts`：初始化時建立的 `CyberBrickOtaUploader` 沒帶 `lanDiscovery`，換網路後不會判斷舊 IP 已離開網段，也不跑 mDNS 與掃描。三處改走 `createCyberBrickOtaUploader()`，並補接線測試。
 - [x] T034 [US9] 後續小 PR（Ray 2026-11-30 選「目前 PR 合併後另開」）：agent 1.8.0 health 回報目前 Wi-Fi 名稱與訊號，清單卡片顯示板子連在哪個 Wi-Fi；找不到板子時錯誤訊息說明板子上次所在的 Wi-Fi 並給修正方法。（電腦目前網段沒放進訊息：學生看不懂網段，改說 Wi-Fi 名稱。）
 - [x] T035 [US9] USB 接著時也顯示（Ray 2026-11-30）：設定對話框停在清單畫面、偵測到 USB 板子時讀一次 Wi-Fi 狀態並重新啟動板子；USB 上傳、USB 設定 Wi-Fi 成功時也記下。只存在這台電腦的 workspaceState。
-- [ ] T036 Ray 實機測試（SC-009）與外觀確認。
+- [x] T036 Ray 實機測試（SC-009）與外觀確認：2026-12-01 Ray 在本機 F5 實測 Wi-Fi 顯示、拔插 USB 的即時狀態、斷線重連與工具列狀態膠囊，回報「目前測試OK」。
