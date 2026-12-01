@@ -296,17 +296,6 @@
                     </svg>
                 </button>
             </div>
-            <!-- CyberBrick 上傳設定按鈕（僅在選擇 CyberBrick 時顯示） -->
-            <div class="cyberbrick-upload-settings-switch" id="cyberbrickUploadSettingsContainer"
-                style="display: none;">
-                <button id="cyberbrickUploadSettingsButton" title="" aria-haspopup="dialog"
-                    aria-controls="cyberbrickUploadSettingsModal">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-                        <circle cx="12" cy="12" r="3" />
-                    </svg>
-                </button>
-            </div>
             <!-- TXT 連線設定按鈕（僅在選擇 TXT Controller 時顯示） -->
             <div class="txt-config-switch" id="txtConfigContainer" style="display: none;">
                 <button id="txtConfigButton" title="TXT 連線設定">
@@ -346,6 +335,17 @@
             </div>
             </div>
             <div id="toolbarPrimaryActions" class="toolbar-action-group toolbar-primary-actions">
+                <!-- CyberBrick 連線狀態膠囊（僅在選擇 CyberBrick 時顯示；點一下開設定。Ray 2026-11-30 選方案 A） -->
+                <div class="cyberbrick-upload-settings-switch" id="cyberbrickUploadSettingsContainer"
+                    style="display: none;">
+                    <button id="cyberbrickUploadSettingsButton" type="button" class="cyberbrick-status-chip is-checking" title=""
+                        aria-haspopup="dialog" aria-controls="cyberbrickUploadSettingsModal">
+                        <span class="cyberbrick-status-chip-dot" aria-hidden="true"></span>
+                        <span class="cyberbrick-status-chip-icon" id="cyberbrickToolbarStatusIcon" aria-hidden="true"></span>
+                        <span class="cyberbrick-status-chip-text" id="cyberbrickToolbarStatusText"></span>
+                    </button>
+                    <span id="cyberbrickToolbarStatusLive" class="cyberbrick-visually-hidden" role="status" aria-live="polite"></span>
+                </div>
                 <div class="backup-switch">
                     <button id="backupButton" title="備份管理">
                         <svg class="backup-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -730,6 +730,7 @@
                     <h3 id="cyberbrickPairedDevicesTitle">My CyberBricks</h3>
                     <div id="cyberbrickPairedDevicesList" class="cyberbrick-paired-device-list" aria-live="polite">
                     </div>
+                    <p id="cyberbrickUsbWifiReadStatus" class="cyberbrick-upload-help cyberbrick-usb-wifi-read-status hidden" role="status" aria-live="polite"></p>
                 </section>
                 <div id="cyberbrickProvisioningStatus"
                     class="cyberbrick-provisioning-progress-card idle hidden">

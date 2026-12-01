@@ -52,6 +52,8 @@ export interface CyberBrickLanHealth {
 	appPath?: string;
 	ipAddress?: string;
 	status?: string;
+	ssid?: string;
+	rssi?: number;
 }
 
 export type CyberBrickLanDiscoveryResult =

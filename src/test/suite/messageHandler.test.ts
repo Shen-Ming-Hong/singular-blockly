@@ -491,3 +491,79 @@ suite('MessageHandler – CyberBrick OTA uploader wiring', () => {
 		assert.match(source, /new CyberBrickOtaUploader\(settingsService, \{ lanDiscovery: new CyberBrickOtaLanDiscovery\(\) \}\)/);
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Suite: CyberBrick Wi-Fi status over USB (spec 081 T034)
+// ---------------------------------------------------------------------------
+
+suite('MessageHandler – CyberBrick Wi-Fi status over USB', () => {
+	let sandbox: sinon.SinonSandbox;
+	let vscodeMock: any;
+
+	setup(() => {
+		sandbox = sinon.createSandbox();
+		vscodeMock = {
+			window: { showWarningMessage: sandbox.stub().resolves(), showErrorMessage: sandbox.stub().resolves() },
+			workspace: { workspaceFolders: [{ uri: { fsPath: '/mock/workspace' } }] },
+		};
+		_setVSCodeApi(vscodeMock);
+	});
+
+	teardown(() => {
+		_reset();
+		sandbox.restore();
+	});
+
+	test('reads the paired board over USB, remembers its Wi-Fi and returns the refreshed list', async () => {
+		const { handler, webviewPostMessage, settingsSvcStub } = makeHandlerHarness(sandbox, vscodeMock);
+		const device = makeDevice();
+		settingsSvcStub.loadSettings.resolves(makeSettings({ primaryDeviceId: device.deviceId, pairedDevices: [device] }));
+		settingsSvcStub.buildPanelState.resolves({ settings: makeSettings({ pairedDevices: [device] }), secretPresence: {} });
+		const read = sandbox.stub(MicropythonUploader.prototype, 'readCyberBrickWifiStatus').resolves({
+			hasOtaConfig: true,
+			wifi: { deviceId: device.deviceId, connected: true, ssid: 'Home', rssi: -58, ipAddress: '192.168.0.174' },
+		});
+
+		await handler.handleMessage({ command: 'cyberbrickUsbWifiReadRequest', requestId: 'usb-wifi-1', payload: { usbPort: '/dev/cu.usbmodem1' } } as any);
+
+		assert.ok(read.calledOnceWith('/dev/cu.usbmodem1'));
+		const saved = settingsSvcStub.rememberDeviceWifiStatus.firstCall.args;
+		assert.strictEqual(saved[0], device.deviceId);
+		assert.strictEqual(saved[1].source, 'usb');
+		assert.strictEqual(saved[1].ssid, 'Home');
+		const reply = webviewPostMessage.getCalls().map(call => call.args[0]).find(msg => msg.command === 'cyberbrickUsbWifiReadResult');
+		assert.strictEqual(reply.success, true);
+		assert.strictEqual(reply.requestId, 'usb-wifi-1');
+		assert.ok(reply.payload.panelState.settings);
+	});
+
+	test('does not interrupt the board while an upload is running', async () => {
+		const { handler, webviewPostMessage } = makeHandlerHarness(sandbox, vscodeMock);
+		const read = sandbox.stub(MicropythonUploader.prototype, 'readCyberBrickWifiStatus');
+		(handler as any).uploadInProgress = true;
+
+		await handler.handleMessage({ command: 'cyberbrickUsbWifiReadRequest', requestId: 'usb-wifi-2', payload: { usbPort: '/dev/cu.usbmodem1' } } as any);
+
+		assert.strictEqual(read.called, false);
+		const reply = webviewPostMessage.getCalls().map(call => call.args[0]).find(msg => msg.command === 'cyberbrickUsbWifiReadResult');
+		assert.strictEqual(reply.success, false);
+		assert.strictEqual(reply.payload.skipped, 'busy');
+	});
+
+	test('checks a board over Wi-Fi after USB is unplugged and returns the refreshed list', async () => {
+		const { handler, webviewPostMessage, settingsSvcStub } = makeHandlerHarness(sandbox, vscodeMock);
+		const device = makeDevice();
+		settingsSvcStub.buildPanelState.resolves({ settings: makeSettings({ pairedDevices: [device] }), secretPresence: {} });
+		const checkReadiness = sandbox.stub().resolves({ ready: true, device, checks: [], blockingReasons: [], nextActions: [] });
+		(handler as any).cyberBrickOtaUploader = { checkReadiness };
+
+		await handler.handleMessage({ command: 'cyberbrickWifiStatusCheckRequest', requestId: 'wifi-check-1', payload: { deviceId: device.deviceId } } as any);
+
+		assert.ok(checkReadiness.calledOnceWith(device.deviceId, { healthTimeoutMs: 1500 }));
+		const reply = webviewPostMessage.getCalls().map(call => call.args[0]).find(msg => msg.command === 'cyberbrickWifiStatusCheckResult');
+		assert.strictEqual(reply.success, true);
+		assert.strictEqual(reply.payload.reachable, true);
+		assert.strictEqual(reply.payload.deviceId, device.deviceId);
+	});
+});
+
