@@ -7304,13 +7304,13 @@ function isCyberBrickToolbarWatchActive() {
 	const board = typeof window.getCurrentBoard === 'function' ? window.getCurrentBoard() : window.currentBoard;
 	return (
 		board === 'cyberbrick' &&
+		// 不看 document.hasFocus()：WebView 只有在使用者點進編輯器時才有焦點，焦點在終端機或檔案總管時也要偵測插拔
 		document.visibilityState === 'visible' &&
-		document.hasFocus() &&
 		!document.getElementById('cyberbrickUploadSettingsModal')?.open
 	);
 }
 
-// 設定對話框關著時的背景確認：只在選 CyberBrick、編輯器看得到、VS Code 在前景時才問；上傳、序列埠監看與設定 Wi-Fi 時暫停。
+// 設定對話框關著時的背景確認：只在選 CyberBrick、編輯器分頁看得到時才問；上傳、序列埠監看與設定 Wi-Fi 時暫停。
 // USB 每 3 秒列一次連接埠（只讀系統清單，不開序列埠）；Wi-Fi 在線 15 秒一次，找不到時前 1 分鐘每 5 秒、之後每 30 秒。
 function tickCyberBrickToolbarStatus(force = false) {
 	if (!isCyberBrickToolbarWatchActive()) {

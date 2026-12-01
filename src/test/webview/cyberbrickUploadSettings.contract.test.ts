@@ -477,8 +477,12 @@ describe('CyberBrick upload settings WebView contract', () => {
 		);
 		assertContainsAll(
 			extractFunctionBody(script, 'isCyberBrickToolbarWatchActive'),
-			["board === 'cyberbrick'", "document.visibilityState === 'visible'", 'document.hasFocus()', '?.open'],
-			'only checks while CyberBrick is selected, visible and focused, and leaves the dialog to its own faster watch'
+			["board === 'cyberbrick'", "document.visibilityState === 'visible'", '?.open'],
+			'only checks while CyberBrick is selected and the editor is visible, and leaves the dialog to its own faster watch'
+		);
+		assert(
+			!/document\.hasFocus\(\)\s*&&/.test(extractFunctionBody(script, 'isCyberBrickToolbarWatchActive')),
+			'plugging in USB is noticed even when focus is in the terminal or explorer, not only inside the editor'
 		);
 		assert(!/maybeReadCyberBrickUsbWifi/.test(extractFunctionBody(script, 'tickCyberBrickToolbarStatus')), 'the toolbar never reads Wi-Fi over USB because that restarts the board');
 	});
