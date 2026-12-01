@@ -183,6 +183,13 @@ def I():
 		w=network.WLAN(network.STA_IF)
 		return w.ifconfig()[0] if w.isconnected() else ''
 	except:return ''
+def Q():
+	try:
+		import network
+		w=network.WLAN(network.STA_IF)
+		if w.isconnected():return w.config('essid'),w.status('rssi')
+	except:pass
+	return '',0
 def C():
 	try:
 		import network,time
@@ -258,13 +265,17 @@ def M(c,d,l):
 	return J(200,{'contentSha256':s})
 def S():
 	if not I():C()
-	z=s.socket();z.setsockopt(s.SOL_SOCKET,s.SO_REUSEADDR,1);z.bind(('0.0.0.0',P));z.listen(1);Y[0]=2
+	z=s.socket();z.setsockopt(s.SOL_SOCKET,s.SO_REUSEADDR,1);z.bind(('0.0.0.0',P));z.listen(1);Y[0]=2;z.settimeout(5)
 	while 1:
-		c,_=z.accept()
+		try:c,_=z.accept()
+		except OSError:
+			if not I():C()
+			continue
+		c.settimeout(30)
 		try:
 			r,d,l=H(c)
 			if not K(d):T(c,J(401,{'error':'auth'}))
-			elif r.startswith('GET /api/v1/health'):T(c,J(200,{'deviceId':D,'agentVersion':A,'protocolVersion':V,'appPath':R,'appSha256':G(R)}))
+			elif r.startswith('GET /api/v1/health'):q=Q();T(c,J(200,{'deviceId':D,'agentVersion':A,'protocolVersion':V,'appPath':R,'appSha256':G(R),'ssid':q[0],'rssi':q[1]}))
 			elif r.startswith('POST /api/v1/upload-agent'):T(c,M(c,d,l))
 			elif r.startswith('POST /api/v1/upload'):T(c,U(c,d,l))
 			else:T(c,J(404,{'error':'nf'}))

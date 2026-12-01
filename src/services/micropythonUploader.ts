@@ -162,15 +162,24 @@ export const CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT = [
 	"    _d = ''",
 	'    _o = False',
 	"_ip = ''",
+	"_ss = ''",
+	'_rs = 0',
+	'_cn = False',
 	'if _o:',
 	'    try:',
 	'        import network',
 	'        _w = network.WLAN(network.STA_IF)',
-	'        if _w.isconnected():',
+	'        _cn = _w.isconnected()',
+	'        if _cn:',
 	'            _ip = _w.ifconfig()[0]',
+	'            try:',
+	"                _ss = _w.config('essid')",
+	"                _rs = _w.status('rssi')",
+	'            except Exception:',
+	'                pass',
 	'    except Exception:',
 	'        pass',
-	"print(json.dumps({'ota': _o, 'deviceId': _d, 'ip': _ip}))",
+	"print(json.dumps({'ota': _o, 'deviceId': _d, 'ip': _ip, 'connected': _cn, 'ssid': _ss, 'rssi': _rs}))",
 	"print('YES' if _o else 'NO')",
 	'',
 ].join('\n');
@@ -180,25 +189,45 @@ export interface CyberBrickObservedNetwork {
 	ipAddress: string;
 }
 
+/** USB 讀到的板子 Wi-Fi 狀態（spec 081 T034）；`connected` 為 false 表示板子沒連上任何 Wi-Fi。 */
+export interface CyberBrickObservedWifi {
+	deviceId: string;
+	connected: boolean;
+	ssid?: string;
+	rssi?: number;
+	ipAddress?: string;
+}
+
 /**
  * 解析 OTA 設定檢查輸出。看不懂 JSON 時退回 `YES` 判斷，且不回報網路狀態。
  * 回報的 IP 只接受 IPv4，避免把板上任意字串當成位址寫回設定。
  */
-export function parseCyberBrickOtaConfigCheck(stdout: string): { hasOtaConfig: boolean; network?: CyberBrickObservedNetwork } {
+export function parseCyberBrickOtaConfigCheck(stdout: string): { hasOtaConfig: boolean; network?: CyberBrickObservedNetwork; wifi?: CyberBrickObservedWifi } {
 	for (const line of stdout.split(/\r?\n/)) {
 		const trimmed = line.trim();
 		if (!trimmed.startsWith('{')) {
 			continue;
 		}
 		try {
-			const parsed = JSON.parse(trimmed) as { ota?: unknown; deviceId?: unknown; ip?: unknown };
+			const parsed = JSON.parse(trimmed) as { ota?: unknown; deviceId?: unknown; ip?: unknown; connected?: unknown; ssid?: unknown; rssi?: unknown };
 			if (typeof parsed.ota !== 'boolean') {
 				continue;
 			}
 			const deviceId = typeof parsed.deviceId === 'string' ? parsed.deviceId.trim() : '';
 			const ipAddress = typeof parsed.ip === 'string' ? parsed.ip.trim() : '';
-			const network = parsed.ota && deviceId && net.isIPv4(ipAddress) && ipAddress !== '0.0.0.0' ? { deviceId, ipAddress } : undefined;
-			return { hasOtaConfig: parsed.ota, ...(network ? { network } : {}) };
+			const validIp = net.isIPv4(ipAddress) && ipAddress !== '0.0.0.0';
+			const network = parsed.ota && deviceId && validIp ? { deviceId, ipAddress } : undefined;
+			// 舊版擴充送出的檢查腳本沒有 connected 欄位：不回報 Wi-Fi 狀態
+			const wifi: CyberBrickObservedWifi | undefined = parsed.ota && deviceId && typeof parsed.connected === 'boolean'
+				? {
+					deviceId,
+					connected: parsed.connected,
+					...(parsed.connected && typeof parsed.ssid === 'string' && parsed.ssid ? { ssid: parsed.ssid } : {}),
+					...(parsed.connected && typeof parsed.rssi === 'number' && parsed.rssi < 0 ? { rssi: parsed.rssi } : {}),
+					...(parsed.connected && validIp ? { ipAddress } : {}),
+				}
+				: undefined;
+			return { hasOtaConfig: parsed.ota, ...(network ? { network } : {}), ...(wifi ? { wifi } : {}) };
 		} catch {
 			// 不是 JSON 的雜訊行，繼續找
 		}
@@ -218,6 +247,8 @@ export class MicropythonUploader {
 	private selectedStorageRoot: string | null = null;
 	/** USB 上傳時讀到已設定 OTA 的板子目前的 Wi-Fi IP（spec 081）；由呼叫端決定要不要更新配對資料。 */
 	onCyberBrickNetworkObserved?: (network: CyberBrickObservedNetwork) => void | Promise<void>;
+	/** USB 上傳時讀到板子目前連的 Wi-Fi（spec 081 T034）。 */
+	onCyberBrickWifiObserved?: (wifi: CyberBrickObservedWifi) => void | Promise<void>;
 
 	/**
 	 * 建立 MicropythonUploader 實例
@@ -1561,6 +1592,34 @@ print(json.dumps(result))
 			.catch(error => log('[blockly] 更新 CyberBrick 網路位址失敗（已忽略）', 'warn', { message: error instanceof Error ? error.message : String(error) }));
 	}
 
+	private notifyCyberBrickWifiObserved(wifi: CyberBrickObservedWifi): void {
+		const callback = this.onCyberBrickWifiObserved;
+		if (!callback) {
+			return;
+		}
+		Promise.resolve()
+			.then(() => callback(wifi))
+			.catch(error => log('[blockly] 記住 CyberBrick Wi-Fi 狀態失敗（已忽略）', 'warn', { message: error instanceof Error ? error.message : String(error) }));
+	}
+
+	/**
+	 * 設定對話框開著時用 USB 讀一次板子連在哪個 Wi-Fi（spec 081 T034）。
+	 * 讀取要先中斷板上程式，所以讀完一律重新啟動板子，讓學生的程式和 Wi-Fi 上傳回到原本的狀態。
+	 * 板子沒設定過 Wi-Fi 上傳時回傳 `hasOtaConfig: false`，不帶 Wi-Fi 狀態。
+	 */
+	async readCyberBrickWifiStatus(port: string): Promise<{ hasOtaConfig: boolean; network?: CyberBrickObservedNetwork; wifi?: CyberBrickObservedWifi }> {
+		try {
+			const result = await this.runCyberBrickPython(port, CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT, 8000);
+			return parseCyberBrickOtaConfigCheck(result.stdout);
+		} finally {
+			try {
+				await this.restartDevice(port);
+			} catch (error) {
+				log('[blockly] 讀完 Wi-Fi 狀態後重新啟動 CyberBrick 失敗', 'warn', { code: this.getCommandErrorCode(error) });
+			}
+		}
+	}
+
 	private async uploadCode(code: string, port: string): Promise<void> {
 
 		// 檢查裝置是否已設定 OTA（檢查 /cyberbrick_ota_config.py 是否存在）
@@ -1575,6 +1634,9 @@ print(json.dumps(result))
 			log('[blockly] OTA 設定檢查', 'debug', { hasOtaConfig, reportedNetwork: Boolean(check.network) });
 			if (check.network) {
 				this.notifyCyberBrickNetworkObserved(check.network);
+			}
+			if (check.wifi) {
+				this.notifyCyberBrickWifiObserved(check.wifi);
 			}
 		} catch {
 			// 檢查失敗（逾時、port busy 等）→ 維持保守預設（hasOtaConfig = true）

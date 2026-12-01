@@ -415,4 +415,95 @@ describe('CyberBrick upload settings WebView contract', () => {
 		assert.strictEqual(property.default.schemaVersion, 2);
 		assert.deepStrictEqual(property.default.pairedDevices, []);
 	});
+
+	it('shows which Wi-Fi each board is on without trusting the SSID as HTML (spec 081 T034)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const html = readWorkspaceFile(htmlPath);
+		const wifiLine = extractFunctionBody(script, 'createCyberBrickWifiLine');
+		assertContainsAll(wifiLine, ['text.textContent = mainText', 'CYBERBRICK_WIFI_NOT_CONNECTED', 'CYBERBRICK_WIFI_UNKNOWN', 'formatCyberBrickRelativeTime'], 'Wi-Fi line');
+		assert(!/innerHTML\s*=\s*[^;]*ssid/i.test(wifiLine), 'the SSID comes from the board and must never be written as HTML');
+		assert(extractFunctionBody(script, 'renderCyberBrickPairedDevices').includes('createCyberBrickWifiLine('), 'every card shows its Wi-Fi line');
+		assertContainsAll(html, ['id="cyberbrickUsbWifiReadStatus"', 'role="status"'], 'USB Wi-Fi read status');
+	});
+
+	it('reads Wi-Fi over USB once per plug-in, only from the list view of an open dialog (spec 081 T034)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const read = extractFunctionBody(script, 'maybeReadCyberBrickUsbWifi');
+		assertContainsAll(
+			read,
+			[
+				'!dialog?.open',
+				'usbPort === cyberBrickUsbWifiReadPort',
+				'isCyberBrickProvisioningFormVisible()',
+				"otaProvisioningState.status === 'running'",
+				"command: 'cyberbrickUsbWifiReadRequest'",
+				"cyberBrickUsbWifiReadPort = ''",
+			],
+			'USB Wi-Fi read guard'
+		);
+		assert(extractFunctionBody(script, 'handleCyberBrickUsbPortsResult').includes('maybeReadCyberBrickUsbWifi()'), 'a detected USB board triggers the read');
+		assert(extractFunctionBody(script, 'requestCyberBrickWifiScan').includes('cyberBrickUsbWifiReadPort = usbPort'), 'the add form does not restart the board a second time');
+		assert(extractFunctionBody(script, 'getCyberBrickWifiNotFoundHint').includes('CYBERBRICK_WIFI_NOT_FOUND_HINT'), 'Wi-Fi upload failures name the last known Wi-Fi');
+	});
+
+	it('keeps watching USB while the dialog is open so an unplugged board disappears from the list', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const watch = extractFunctionBody(script, 'startCyberBrickUsbPortWatch');
+		assert(!/usbPorts\.length\s*>\s*0/.test(watch), 'finding a board must not stop the watch, or unplugging is never noticed');
+		assertContainsAll(watch, ["cleanupProgressStatus === 'running'", 'cyberBrickUsbWifiReadRequestId', 'requestCyberBrickUsbPorts({ silent: true })'], 'USB watch pauses only while the board is busy');
+		const result = extractFunctionBody(script, 'handleCyberBrickUsbPortsResult');
+		assertContainsAll(result, ['if (silent && !changed)', "cyberBrickUsbWifiReadPort = ''", 'renderCyberBrickUsbPorts()'], 'USB ports result');
+		assert(extractFunctionBody(script, 'maybeReadCyberBrickUsbWifi').includes('wasCyberBrickUsbRecentlyTouched(usbPort)'), 'a board that just restarted is not read again in a loop');
+	});
+
+	it('shows the CyberBrick connection on the main toolbar with dot, icon and text (Ray 2026-11-30, option A)', () => {
+		const html = readWorkspaceFile(htmlPath);
+		const primary = html.slice(html.indexOf('id="toolbarPrimaryActions"'), html.indexOf('id="toolbarActionsToggle"'));
+		assertContainsAll(
+			primary,
+			['id="cyberbrickUploadSettingsButton"', 'class="cyberbrick-status-chip-dot"', 'id="cyberbrickToolbarStatusText"', 'aria-live="polite"'],
+			'status chip stays visible when the toolbar is collapsed'
+		);
+		const script = readWorkspaceFile(scriptPath);
+		const status = extractFunctionBody(script, 'getCyberBrickToolbarStatus');
+		assertContainsAll(status, ["key = 'uploading'", "key = 'usb'", "key = 'none'", "'wifi'", "'lost'", "'checking'"], 'all toolbar states');
+		const render = extractFunctionBody(script, 'renderCyberBrickToolbarStatus');
+		assertContainsAll(render, ['textEl.textContent = text', "button.setAttribute('aria-label'", 'cyberBrickToolbarLastKey !== status.key'], 'text via textContent, announced only on state change');
+		const tick = extractFunctionBody(script, 'tickCyberBrickToolbarStatus');
+		assertContainsAll(
+			tick,
+			['isCyberBrickToolbarWatchActive()', 'uploadState.isUploading', 'monitorState.isRunning', "status.key === 'usb'", 'hasPendingCyberBrickWifiCheck', 'CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS'],
+			'background checks pause during upload/monitor and back off when the board is lost'
+		);
+		assertContainsAll(
+			extractFunctionBody(script, 'isCyberBrickToolbarWatchActive'),
+			["board === 'cyberbrick'", "document.visibilityState === 'visible'", '?.open'],
+			'only checks while CyberBrick is selected and the editor is visible, and leaves the dialog to its own faster watch'
+		);
+		assert(
+			!/document\.hasFocus\(\)\s*&&/.test(extractFunctionBody(script, 'isCyberBrickToolbarWatchActive')),
+			'plugging in USB is noticed even when focus is in the terminal or explorer, not only inside the editor'
+		);
+		assert(!/maybeReadCyberBrickUsbWifi/.test(extractFunctionBody(script, 'tickCyberBrickToolbarStatus')), 'the toolbar never reads Wi-Fi over USB because that restarts the board');
+	});
+
+	it('shows how each board is connected right now, separate from the last seen Wi-Fi (spec 081 T034)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const gone = extractFunctionBody(script, 'handleCyberBrickUsbPortsGone');
+		assertContainsAll(
+			gone,
+			['vanishedUnknown', "setCyberBrickLiveConnection(targetId, 'checking')", 'scheduleCyberBrickWifiRecheck(targetId, 0)'],
+			'unplugging an unknown USB port on the main screen stops trusting the old Wi-Fi state of the upload target'
+		);
+		assertContainsAll(gone, ["setCyberBrickLiveConnection(deviceId, 'usb')", "setCyberBrickLiveConnection(deviceId, 'checking')", 'scheduleCyberBrickWifiRecheck(deviceId, 0)', 'CYBERBRICK_USB_RESTART_GRACE_MS'], 'unplug switches to a Wi-Fi check');
+		const result = extractFunctionBody(script, 'handleCyberBrickWifiStatusCheckResult');
+		assertContainsAll(result, ["setCyberBrickLiveConnection(deviceId, 'wifi')", "setCyberBrickLiveConnection(deviceId, 'not-found')", 'scheduleCyberBrickWifiRecheck(deviceId, attempt + 1)'], 'Wi-Fi check retries before saying not found');
+		assert(extractFunctionBody(script, 'handleCyberBrickUsbPortsResult').indexOf('handleCyberBrickUsbPortsGone(ports)') < extractFunctionBody(script, 'handleCyberBrickUsbPortsResult').indexOf('if (silent && !changed)'), 'unplug is handled even when the port list did not change this tick');
+		assertContainsAll(extractFunctionBody(script, 'startCyberBrickLiveRefresh'), ['pollCyberBrickLiveConnections()', 'CYBERBRICK_LIVE_REFRESH_MS'], 'relative times and live state refresh while open');
+		assertContainsAll(extractFunctionBody(script, 'pollCyberBrickLiveConnections'), ['hasPendingCyberBrickWifiCheck(device.deviceId)', 'renderCyberBrickPairedDevices()'], 'polling never stacks requests for the same board');
+		assert(/const CYBERBRICK_LIVE_REFRESH_MS = 4000;/.test(script), 'boards are asked over Wi-Fi every 4 seconds while the dialog is open');
+		const wifiLine = extractFunctionBody(script, 'createCyberBrickWifiLine');
+		assertContainsAll(wifiLine, ["live === 'not-found'", "'is-stale'", 'CYBERBRICK_WIFI_LAST_SEEN'], 'a board that cannot be found shows its Wi-Fi only as last seen');
+		assert(wifiLine.indexOf("'is-stale'") < wifiLine.indexOf('getCyberBrickWifiSignalText'), 'last-seen line drops the signal strength');
+	});
 });

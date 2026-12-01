@@ -2,7 +2,8 @@
 
 Usage: python cyberbrickOtaAgentWifiHarness.py <agent.py> <scenario.json>
 scenario: {"config": {...}, "visible": [ssid...], "accepts": {ssid: password}, "scanFails": bool}
-Prints one JSON object: the IP C() returned, the SSIDs it tried in order and the hostname it set.
+Prints one JSON object: the IP C() returned, the SSIDs it tried in order, the hostname it set,
+and what the health answer's Wi-Fi fields (Q()) report before and after connecting (spec 081 T034).
 """
 import binascii, hashlib, json, sys, types
 
@@ -49,6 +50,16 @@ class WLAN:
     def disconnect(self):
         state['connected'] = None
 
+    def config(self, key):
+        if key == 'essid':
+            return state['connected'] or ''
+        raise ValueError(key)
+
+    def status(self, key=None):
+        if key == 'rssi':
+            return -57
+        return 0
+
 
 network = types.ModuleType('network')
 network.STA_IF = 0
@@ -69,5 +80,6 @@ agent = types.ModuleType('cyberbrick_ota_agent')
 with open(agent_path, encoding='utf-8') as source:
     exec(compile(source.read(), agent_path, 'exec'), agent.__dict__)
 
+before = list(agent.Q())
 ip = agent.C()
-print(json.dumps({'ip': ip, 'tried': tried, 'hostname': state['hostname'], 'connected': state['connected']}))
+print(json.dumps({'ip': ip, 'tried': tried, 'hostname': state['hostname'], 'connected': state['connected'], 'wifiBefore': before, 'wifiAfter': list(agent.Q())}))

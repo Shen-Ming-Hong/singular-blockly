@@ -118,11 +118,21 @@ OTA v1 使用區域網路 HTTP API：
 - **記住多組 Wi-Fi。** USB 設定 Wi-Fi 時，設定腳本先讀板上舊的 `/cyberbrick_ota_config.py`，把新網路放第一個、依 SSID 去重，最多保留 5 組寫進 `NETS`（`SSID`／`WIFI_PASSWORD` 仍是最新那組，舊版 agent 與 RC 產生碼照舊可用）。Agent 連線時先 `scan()`，依記住的順序只嘗試範圍內的網路，每組最多等 10 秒；掃描失敗就依序全部嘗試。學生在學校與家裡各用 USB 設定一次後，板子在哪裡開機就連哪裡。記住的網路沒有清單畫面，「清除 OTA」會一併清掉。
 - **mDNS 名稱。** Agent 與設定腳本連線前呼叫 `network.hostname('cyberbrick-<裝置 ID 英數字小寫末 8 碼>')`（`cyberBrickMdnsHostname()`），MicroPython 內建的 mDNS responder 會回應 `<名稱>.local`。擴充重新尋找時先查這個名稱（最多 1.5 秒、只接受私有 IPv4、同樣兩階段確認），查不到才掃描 /24。韌體沒有 `network.hostname()` 或網路擋多播時自動退回掃描。
 
+081 後續（agent 1.8.0、1.8.1）顯示板子連在哪個 Wi-Fi：
+
+- **Wi-Fi 回報。** `/api/v1/health` 多帶 `ssid` 與 `rssi`（`WLAN.config('essid')`、`WLAN.status('rssi')`，沒連上時是空字串與 0）。Extension Host 每次拿到同一塊板子的 health（含區網重新尋找找到時）就記下來。
+- **USB 讀取。** 設定對話框開著、停在清單畫面、偵測到 USB 板子時，送 `cyberbrickUsbWifiReadRequest` 讀一次（同一支只讀的 OTA 設定檢查腳本，多印 `connected`、`ssid`、`rssi`）。讀取要先中斷板上程式，所以讀完一律重新啟動板子；同一次插上只讀一次，上傳或序列埠監看進行中時不讀，新增表單已經碰過的連接埠也不再讀。USB 上傳與 USB 設定 Wi-Fi 成功時也順便記下。
+- **存放。** 只存在這台電腦的 `workspaceState`（`singular-blockly.cyberbrick.wifiStatus.<工作區雜湊>`），不寫進可能被分享的 `.vscode/settings.json`；SSID 去掉控制字元並限制 64 字，WebView 一律用 `textContent` 顯示。刪除板子時一併刪除。
+- **顯示。** 清單卡片寫「Wi-Fi：名稱 · 訊號強／普通／弱（Wi-Fi 回報或 USB 讀取，多久以前）」，USB 讀到沒連上時顯示「沒有連上任何 Wi-Fi」，狀態徽章改成「目前沒連上 Wi-Fi」。Wi-Fi 上傳因離線或逾時失敗時，訊息加上「板子上次連在『名稱』，請把電腦也連到『名稱』，或接上 USB 上傳」。擴充不讀電腦目前的 SSID（macOS 14 起需要定位權限），只靠網段判斷是否同一網路。
+- **目前連線方式。** 設定對話框開著時，卡片徽章顯示即時狀態：USB 接著時是「USB 已接上」；拔掉後（板子重啟的 10 秒內不算）先顯示「正在用 Wi-Fi 確認…」，再變成「Wi-Fi 已連線」或「Wi-Fi 上暫時找不到」。對話框開著時每 4 秒用 health 問一次每塊板子（同一塊板子不重疊送出；畫面確認用 1.5 秒逾時，問不到時 0.5 秒、1.5 秒後各再試一次；回到 VS Code 視窗時立刻再問）。
+- **工具列狀態膠囊。** 選 CyberBrick 時，上傳按鈕左邊顯示燈號＋圖示＋文字（USB 已接上、名稱 · Wi-Fi、確認中、找不到、設定無線上傳、上傳中 n%），點一下開設定。對話框關著時，只要 Blockly 分頁看得到就每 1 秒列一次 USB 連接埠、Wi-Fi 在線時每 4 秒問一次、找不到時前 1 分鐘每 2 秒、之後每 10 秒；上傳、序列埠監看與設定 Wi-Fi 時暫停，主畫面不用 USB 讀 Wi-Fi（會讓板子重開）。不知道是哪塊板子的 USB 消失時，上傳目標改成確認中並馬上用 Wi-Fi 問。找不到或確認中時，Wi-Fi 那行變灰、改寫「上次在 Wi-Fi：名稱」並拿掉訊號強度。只有「上次看到」時間變動時，設定檔最多每 10 分鐘寫一次，避免頻繁確認讓 `.vscode/settings.json` 一直變動。
+- **斷線重連（agent 1.8.1）。** Agent 的 `accept()` 每 5 秒逾時一次，發現 Wi-Fi 斷了就照記住的清單重新連線，不必重新開機；連線的 socket 設 30 秒逾時，避免卡住的連線擋住重連。
+
 #### OTA Agent 自動升級（061）
 
 > 來源：specs/061-cyberbrick-wifi-monitor-ota-upgrade（2026-05）；交付紀錄：[PR #84](https://github.com/Shen-Ming-Hong/singular-blockly/pull/84)
 
-OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.7.0`，支援無線自動升級的最低版本是 `1.4.0`：
+OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.8.1`，支援無線自動升級的最低版本是 `1.4.0`：
 
 - `1.4.0` 以上但低於目標版本：以 `POST /api/v1/upload-agent` 傳送新 agent，驗證 SHA-256（1.6.0 起同樣先寫暫存檔再換檔；從更舊版本升級的那一次由舊 agent 直接覆寫），等待重啟及 health readiness 後再上傳學生程式。
 - 等於或高於目標版本：直接上傳，不降級裝置上的較新 agent。
