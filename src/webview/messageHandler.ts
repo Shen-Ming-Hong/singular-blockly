@@ -2560,8 +2560,8 @@ export class WebViewMessageHandler {
 			return;
 		}
 		try {
-			// 區網裡 health 通常幾十毫秒就回；2.5 秒沒回就當這次沒找到，由畫面再重試
-			const readiness = await this.getCyberBrickOtaUploader().checkReadiness(deviceId, { healthTimeoutMs: 2500 });
+			// 區網裡 health 通常幾十毫秒就回；1.5 秒沒回就當這次沒找到，由畫面再重試
+			const readiness = await this.getCyberBrickOtaUploader().checkReadiness(deviceId, { healthTimeoutMs: 1500 });
 			if (!readiness.ready) {
 				const failed = readiness.checks.filter(check => !check.ok).map(check => check.code);
 				log('CyberBrick Wi-Fi status check could not reach the board', 'info', { deviceId, codes: failed });
@@ -2636,7 +2636,7 @@ export class WebViewMessageHandler {
 	private async handleCyberBrickUsbPortsRequest(message: any): Promise<void> {
 		try {
 			const service = this.getCyberBrickOtaProvisioningService();
-			const result = await service.listUsbPorts();
+			const result = await service.listUsbPorts({ quick: message?.payload?.quick === true });
 			this.postCyberBrickResponse('cyberbrickUsbPortsResult', message, true, result);
 		} catch (error) {
 			this.postCyberBrickResponse('cyberbrickUsbPortsResult', message, false, undefined, classifyCyberBrickUploadError(error));

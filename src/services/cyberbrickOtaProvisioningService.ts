@@ -5,6 +5,7 @@
  */
 
 import * as crypto from 'crypto';
+import * as fs from 'fs';
 import { log } from './logging';
 import { CyberBrickUploadSettingsService } from './cyberbrickUploadSettingsService';
 import { MicropythonUploader, ComPortInfo } from './micropythonUploader';
@@ -40,12 +41,36 @@ export interface CyberBrickUsbPortList {
 export interface CyberBrickOtaProvisioningServiceOptions {
 	now?: () => Date;
 	randomBytes?: (size: number) => Buffer;
+	/** 列出 /dev 底下的序列埠名稱（macOS／Linux）；不支援的平台回傳 undefined。測試時注入。 */
+	listSerialDeviceNames?: () => string[] | undefined;
+}
+
+/** 背景偵測：序列埠名稱沒變時直接沿用上次的清單，最多沿用這麼久。 */
+const USB_PORT_CACHE_MAX_AGE_MS = 30000;
+/** mpremote 可用性確認一次後，這段時間內不再重複確認（每次確認要啟動好幾個 Python 程序）。 */
+const MPREMOTE_CHECK_TTL_MS = 5 * 60 * 1000;
+
+function listPosixSerialDeviceNames(): string[] | undefined {
+	if (process.platform === 'win32') {
+		return undefined;
+	}
+	try {
+		return fs
+			.readdirSync('/dev')
+			.filter(name => /^(cu\.|tty\.usb|ttyACM|ttyUSB)/.test(name))
+			.sort();
+	} catch {
+		return undefined;
+	}
 }
 
 export class CyberBrickOtaProvisioningService {
 	private readonly now: () => Date;
 	private readonly randomBytes: (size: number) => Buffer;
 	private provisioningInFlight = false;
+	private readonly listSerialDeviceNames: () => string[] | undefined;
+	private usbPortCache?: { signature: string; result: CyberBrickUsbPortList; at: number };
+	private mpremoteCheckedAt = 0;
 
 	constructor(
 		private readonly settingsService: CyberBrickUploadSettingsService,
@@ -64,19 +89,39 @@ export class CyberBrickOtaProvisioningService {
 	) {
 		this.now = options.now ?? (() => new Date());
 		this.randomBytes = options.randomBytes ?? crypto.randomBytes;
+		this.listSerialDeviceNames = options.listSerialDeviceNames ?? listPosixSerialDeviceNames;
 	}
 
-	async listUsbPorts(): Promise<CyberBrickUsbPortList> {
-		const mpremoteReady = await this.uploader.ensureMpremoteAvailable();
-		if (!mpremoteReady.success) {
-			throw createCyberBrickUploadError('mpremote-unavailable', mpremoteReady.message, { details: mpremoteReady.details });
+	/**
+	 * 列出 CyberBrick USB 連接埠。quick（工具列與對話框的背景偵測，每秒一次）時，
+	 * 先看 /dev 底下的序列埠名稱有沒有變；沒變就沿用上次結果，不必每秒啟動 mpremote。
+	 */
+	async listUsbPorts(options: { quick?: boolean } = {}): Promise<CyberBrickUsbPortList> {
+		const nowMs = this.now().getTime();
+		const names = options.quick ? this.listSerialDeviceNames() : undefined;
+		const signature = names ? names.join('|') : undefined;
+		const cache = this.usbPortCache;
+		if (signature !== undefined && cache && cache.signature === signature && nowMs - cache.at < USB_PORT_CACHE_MAX_AGE_MS) {
+			return cache.result;
 		}
 
-		const result = await this.uploader.listPorts('cyberbrick');
-		return {
-			ports: result.ports.map(port => this.toPortSummary(port)),
-			autoDetected: result.autoDetected,
+		if (!options.quick || nowMs - this.mpremoteCheckedAt >= MPREMOTE_CHECK_TTL_MS) {
+			const mpremoteReady = await this.uploader.ensureMpremoteAvailable();
+			if (!mpremoteReady.success) {
+				this.mpremoteCheckedAt = 0;
+				throw createCyberBrickUploadError('mpremote-unavailable', mpremoteReady.message, { details: mpremoteReady.details });
+			}
+			this.mpremoteCheckedAt = nowMs;
+		}
+
+		const listed = await this.uploader.listPorts('cyberbrick');
+		const result: CyberBrickUsbPortList = {
+			ports: listed.ports.map(port => this.toPortSummary(port)),
+			autoDetected: listed.autoDetected,
 		};
+		const latestNames = this.listSerialDeviceNames();
+		this.usbPortCache = latestNames ? { signature: latestNames.join('|'), result, at: nowMs } : undefined;
+		return result;
 	}
 
 	async scanWifi(port: string): Promise<WifiScanSession> {

@@ -67,6 +67,26 @@ suite('CyberBrickOtaProvisioningService', () => {
 		assert.strictEqual(uploader.ensureMpremoteAvailable.calledOnce, true);
 	});
 
+	test('quick USB checks reuse the last list until the serial device names change', async () => {
+		uploader.listPorts.resolves({ ports: [{ path: '/dev/cu.usbmodem1', vendorId: '303A', productId: '1001', manufacturer: 'CyberBrick' }] });
+		let names = ['cu.usbmodem1'];
+		const service = new CyberBrickOtaProvisioningService(settingsService, uploader, { listSerialDeviceNames: () => names });
+
+		await service.listUsbPorts({ quick: true });
+		await service.listUsbPorts({ quick: true });
+		assert.strictEqual(uploader.listPorts.callCount, 1, 'same device names: no new mpremote run');
+		assert.strictEqual(uploader.ensureMpremoteAvailable.callCount, 1, 'mpremote availability is not re-checked every second');
+
+		names = [];
+		uploader.listPorts.resolves({ ports: [] });
+		const afterUnplug = await service.listUsbPorts({ quick: true });
+		assert.strictEqual(uploader.listPorts.callCount, 2, 'unplugging changes the names and lists again');
+		assert.strictEqual(afterUnplug.ports.length, 0);
+
+		await service.listUsbPorts();
+		assert.strictEqual(uploader.listPorts.callCount, 3, 'the refresh button always lists again');
+	});
+
 	test('returns auto-detected CyberBrick USB port for settings dropdown preselection', async () => {
 		uploader.listPorts.resolves({
 			ports: [{ path: '/dev/cu.usbmodem1', vendorId: '303A', productId: '1001', manufacturer: 'CyberBrick' }],

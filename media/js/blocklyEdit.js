@@ -6713,7 +6713,7 @@ function requestCyberBrickUploadSettingsLoad() {
 
 // 第一次設定時板子常常是打開對話框之後才插上 USB：新增表單開著、還沒找到 CyberBrick 時每 3 秒重新找一次，
 // 找到後自動選好並掃描 Wi-Fi（Arduino IDE 2、MakeCode 的自動偵測開發板做法）。
-const CYBERBRICK_USB_PORT_WATCH_MS = 3000;
+const CYBERBRICK_USB_PORT_WATCH_MS = 1000;
 // 第一次列出連接埠可能要等 mpremote 準備好；超過這個時間還沒回來就當成遺失，讓自動偵測可以再問。
 const CYBERBRICK_USB_PORTS_REQUEST_STALE_MS = 30000;
 let cyberBrickUsbPortsRequestInFlight = false;
@@ -6788,7 +6788,8 @@ function requestCyberBrickUsbPorts(options = {}) {
 	vscode.postMessage({
 		command: 'cyberbrickUsbPortsRequest',
 		requestId,
-		payload: { filter: 'cyberbrick' },
+		// 背景偵測用快速模式：擴充只在 /dev 的序列埠名稱變了才重新跑 mpremote
+		payload: { filter: 'cyberbrick', quick: options.silent === true },
 	});
 }
 
@@ -7194,10 +7195,10 @@ function updateCyberBrickUploadButtonTitle() {
 // ---- 主畫面工具列的 CyberBrick 連線狀態膠囊（Ray 2026-11-30 選方案 A） ----
 // 參考 Scratch 3 擴充狀態圖示、MakeCode 配對圖示、Arduino IDE 2 連接埠、ESPHome 線上／離線與 VS Code 狀態列：
 // 燈號＋圖示＋文字一起表達（WCAG 1.4.1），狀態改變用 aria-live 念出（WCAG 4.1.3），點一下開設定。
-const CYBERBRICK_TOOLBAR_TICK_MS = 3000;
-const CYBERBRICK_TOOLBAR_WIFI_ONLINE_MS = 15000;
-const CYBERBRICK_TOOLBAR_WIFI_LOST_FAST_MS = 5000;
-const CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS = 30000;
+const CYBERBRICK_TOOLBAR_TICK_MS = 1000;
+const CYBERBRICK_TOOLBAR_WIFI_ONLINE_MS = 4000;
+const CYBERBRICK_TOOLBAR_WIFI_LOST_FAST_MS = 2000;
+const CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS = 10000;
 const CYBERBRICK_TOOLBAR_LOST_FAST_WINDOW_MS = 60000;
 const CYBERBRICK_USB_ICON =
 	'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="1" /><circle cx="4" cy="20" r="1" /><path d="M4.7 19.3 19 5" /><path d="m21 3-3 1 2 2Z" /><path d="M9.26 7.68 5 12l2 5" /><path d="m10 14 5 2 3.5-3.5" /><path d="m18 12 1-1 1 1-1 1Z" /></svg>';
@@ -7311,7 +7312,8 @@ function isCyberBrickToolbarWatchActive() {
 }
 
 // 設定對話框關著時的背景確認：只在選 CyberBrick、編輯器分頁看得到時才問；上傳、序列埠監看與設定 Wi-Fi 時暫停。
-// USB 每 3 秒列一次連接埠（只讀系統清單，不開序列埠）；Wi-Fi 在線 15 秒一次，找不到時前 1 分鐘每 5 秒、之後每 30 秒。
+// USB 每 1 秒列一次連接埠（只讀系統清單，不開序列埠）；Wi-Fi 在線 4 秒一次，找不到時前 1 分鐘每 2 秒、之後每 10 秒。
+// health 只回幾十毫秒的小 JSON，板子端負擔很小（Ray 2026-12-01 要求狀態更即時）。
 function tickCyberBrickToolbarStatus(force = false) {
 	if (!isCyberBrickToolbarWatchActive()) {
 		return;
@@ -7963,9 +7965,9 @@ const CYBERBRICK_LIVE_MESSAGE_KEYS = {
 	'not-found': ['CYBERBRICK_LIVE_NOT_FOUND', 'Not found on Wi-Fi right now'],
 };
 // 板子剛重新啟動時 Wi-Fi 要幾秒才連上：拔掉 USB 後分幾次確認，都失敗才說找不到。
-const CYBERBRICK_WIFI_RECHECK_DELAYS_MS = [1000, 3000];
-// 設定視窗開著時每 5 秒用 Wi-Fi 問一次（健康檢查很輕；同一塊板子上一次還沒回來就不重送）
-const CYBERBRICK_LIVE_REFRESH_MS = 5000;
+const CYBERBRICK_WIFI_RECHECK_DELAYS_MS = [500, 1500];
+// 設定視窗開著時每 4 秒用 Wi-Fi 問一次（健康檢查很輕；同一塊板子上一次還沒回來就不重送）
+const CYBERBRICK_LIVE_REFRESH_MS = 4000;
 const cyberBrickLiveConnection = new Map();
 const cyberBrickUsbDeviceByPort = new Map();
 const cyberBrickWifiCheckRequests = new Map();
@@ -8053,7 +8055,7 @@ function handleCyberBrickWifiStatusCheckResult(message) {
 		setCyberBrickLiveConnection(deviceId, 'wifi');
 		return;
 	}
-	// 原本在線（或還沒確認過）卻第一次問不到：先顯示確認中，1 秒、3 秒後再問，避免 Wi-Fi 一時不穩就說找不到
+	// 原本在線（或還沒確認過）卻第一次問不到：先顯示確認中，0.5 秒、1.5 秒後再問，避免 Wi-Fi 一時不穩就說找不到
 	const previous = cyberBrickLiveConnection.get(deviceId) || '';
 	if ((previous === '' || previous === 'wifi') && scheduleCyberBrickWifiRecheck(deviceId, 0)) {
 		setCyberBrickLiveConnection(deviceId, 'checking');
