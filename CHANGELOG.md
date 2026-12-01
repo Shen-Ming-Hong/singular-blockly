@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 修復 Bug Fixes
 
-- CyberBrick 用 Wi-Fi 上傳時，傳到一半中斷不會再留下半截程式：板子先收完整份並核對內容，才換掉原本的程式（板上的無線上傳程式更新為 1.7.0；已是 1.4.0 以上的板子會在下次無線上傳時自動更新）
-  CyberBrick Wi-Fi uploads no longer leave a half-written program when the transfer is interrupted: the board receives the whole file and checks it before replacing the current program (the wireless upload helper on the board is updated to 1.7.0; boards already on 1.4.0 or later update automatically on the next wireless upload)
+- CyberBrick 用 Wi-Fi 上傳時，傳到一半中斷不會再留下半截程式：板子先收完整份並核對內容，才換掉原本的程式（板上的無線上傳程式更新為 1.8.1；已是 1.4.0 以上的板子會在下次無線上傳時自動更新）
+  CyberBrick Wi-Fi uploads no longer leave a half-written program when the transfer is interrupted: the board receives the whole file and checks it before replacing the current program (the wireless upload helper on the board is updated to 1.8.1; boards already on 1.4.0 or later update automatically on the next wireless upload)
 - CyberBrick Wi-Fi 上傳逾時時，只有確認板子上的程式真的是這次的內容才顯示「上傳完成」，不再誤報成功
   When a CyberBrick Wi-Fi upload times out, it reports success only after confirming the board really has the new program, instead of reporting success by mistake
 - CyberBrick 開機時路由器晚一點才配到網路，之後仍然可以用 Wi-Fi 上傳；連不到板子時會提示檢查電源與 Wi-Fi，不再只顯示「CyberBrick OTA upload failed.」
@@ -32,12 +32,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CyberBrick 可以記住最多 5 組 Wi-Fi，開機時自動連上範圍內最近設定的那一組
   CyberBrick boards remember up to 5 Wi-Fi networks and connect to the most recently set one in range when they start
 
+- CyberBrick 的 Wi-Fi 斷線後，板子會照記住的 Wi-Fi 自動重新連上，不必重新開機
+  When a CyberBrick loses Wi-Fi, the board reconnects to its remembered networks by itself without a restart
+- CyberBrick 連線設定的板子清單會顯示板子連在哪個 Wi-Fi 與訊號強弱，以及現在是 USB 已接上、Wi-Fi 已連線還是暫時找不到；找不到時改寫「上次在 Wi-Fi」。Wi-Fi 上傳失敗時，訊息也會說明板子上次連在哪個 Wi-Fi 與怎麼處理
+  The board list in the CyberBrick connection settings shows which Wi-Fi each board is on and its signal strength, and whether it is connected by USB, online over Wi-Fi, or not found right now; when it cannot be found it shows "Last seen on Wi-Fi" instead. When a Wi-Fi upload fails, the message also says which Wi-Fi the board was last on and what to do
+- 連線設定對話框開著時會持續偵測 USB，拔掉 USB 後不再顯示舊的連接埠
+  While the connection settings dialog is open, USB detection keeps running, so an unplugged board's old port no longer stays in the list
+
 ### 🎨 介面 UI
 
 - CyberBrick 無線上傳設定的進度卡改成六格分段進度條，顯示「第 N 步，共 6 步」、目前正在做什麼與經過時間，長步驟進行中也看得出在動；開啟「減少動態效果」時動畫會停止，文字與時間仍會更新
   The CyberBrick wireless upload setup progress card now shows a six-segment progress bar with "Step N of 6", what is happening now, and the elapsed time, so long steps no longer look stuck; with "reduce motion" turned on, the animation stops while the text and time keep updating
 - CyberBrick 無線上傳的連線設定重新整理：對話框不再超出視窗；第一次打開有說明卡片，標題旁的「?」可以再看一次；新增板子時會自動偵測 USB 連接的板子並掃描 Wi-Fi；設定完成後有「完成，去上傳」指出上傳按鈕；清單標示目前的「上傳目標」，其他板子可以按「改傳到這台」
   The CyberBrick wireless upload connection settings are reorganized: the dialog no longer goes past the window; a tip card appears the first time and the "?" next to the title shows it again; adding a board detects a board connected by USB and scans Wi-Fi automatically; after setup, "Done, go upload" points to the Upload button; the list marks the current "Upload target", and other boards offer "Upload to this one"
+- 選 CyberBrick 時，工具列上傳按鈕左邊的設定齒輪改成連線狀態按鈕，用燈號、圖示與文字顯示「USB 已接上」、「<板子> · Wi-Fi」、「確認中…」、「找不到 <板子>」或還沒設定時的「設定無線上傳」，點一下開啟連線設定；上傳按鈕的提示也會寫出這次走 USB 還是 Wi-Fi
+  With CyberBrick selected, the settings gear left of the Upload button becomes a connection status button that shows "USB connected", "<board> · Wi-Fi", "Checking…", "<board> not found", or "Set up Wi-Fi upload" before setup with a light, an icon, and text; click it to open the connection settings. The Upload button's tooltip also says whether this upload goes over USB or Wi-Fi
 
 ### 🧪 實驗性功能（預設關閉） Experimental (off by default)
 
