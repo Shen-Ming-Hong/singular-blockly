@@ -53,10 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 奇點學院 AI 灰字提示：編輯 Python（`.py`）檔時提供 AI 建議。預設關閉，在設定開啟 `singularBlockly.academyAi.enabled` 後，以奇點學院帳號在瀏覽器登入即可使用；只會送出游標前後的程式碼片段，詳見 PRIVACY.md
   Singular Academy AI grey-text suggestions: AI suggestions while editing Python (`.py`) files. Off by default; turn on `singularBlockly.academyAi.enabled` in Settings and sign in with a Singular Academy account in the browser. Only the code around the cursor is sent; see PRIVACY.md
 
-### 🔧 維護 Maintenance
+### 🔒 安全性 Security
 
-- 更新內建的 `tar` 至 7.5.24（用來解開 Singular Core 下載的套件）
-  Updated the bundled `tar` to 7.5.24 (used to extract packages downloaded by Singular Core)
+- 內建的 `tar`（用來解開 Singular Core 下載的套件）升級至 8.0.5，修補 GHSA-25mm-r35j-6hgm。這個漏洞只影響同步解壓，本擴充功能只用非同步解壓，實際不會碰到；開發用的 `ws`、`cross-spawn`、`terser` 也一併升級
+  Updated the bundled `tar` (used to extract packages downloaded by Singular Core) to 8.0.5 to fix GHSA-25mm-r35j-6hgm. The issue only affects synchronous extraction, which this extension does not use; the development dependencies `ws`, `cross-spawn`, and `terser` were updated as well
 
 ## [0.94.0] - 2026-11-27
 
