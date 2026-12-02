@@ -7,11 +7,13 @@
 //     --out /tmp/sb-visual [--board uno|esp32|cyberbrick] [--theme light|dark] [--repo <path>] [--size 900x700]
 //     [--main-json <file>] [--click "<selector>,<selector>"] [--skip-default] [--keep-tour]
 //     [--command "Singular Blockly: Provide Feedback" --ready "#feedbackForm"]
-//     [--frame-steps <file.json>] [--reduced-motion]
+//     [--frame-steps <file.json>] [--reduced-motion] [--workspace-settings <file.json>]
 //
 // --frame-steps 在點擊之後，於 webview frame 內依序執行 [{ "name": "running", "eval": "JS 運算式", "wait": 600 }]，
 // 每一步截圖為 NN-step-<name>.png，用來把元件推到特定狀態（例如進度卡的各個步驟）；
+// 每一步 eval 的回傳值記在 result.json 的 checks.frameSteps（例如回傳某個元件是否還開著）。
 // --reduced-motion 模擬作業系統的「減少動態效果」（prefers-reduced-motion: reduce）。
+// --workspace-settings 把 JSON 物件併進工作區 .vscode/settings.json（例如預先放好已加入的 CyberBrick）。
 //
 // --main-json 直接放入準備好的 blockly/main.json（不靠拖曳備資料）；--click 依序點擊指定元素，
 // 每一步截圖並自動檢查；--skip-default 略過工具箱、拖曳與右鍵選單；--command／--ready 開其他面板。
@@ -113,7 +115,12 @@ fs.writeFileSync(
 fs.mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
 fs.writeFileSync(
   path.join(workspace, ".vscode", "settings.json"),
-  JSON.stringify({ "singular-blockly.theme": theme }),
+  JSON.stringify({
+    ...(args["workspace-settings"]
+      ? JSON.parse(fs.readFileSync(path.resolve(args["workspace-settings"]), "utf8"))
+      : {}),
+    "singular-blockly.theme": theme,
+  }),
 );
 
 const app = await electron.launch({
@@ -318,8 +325,10 @@ try {
 
   if (args["frame-steps"]) {
     const steps = JSON.parse(fs.readFileSync(args["frame-steps"], "utf8"));
+    results.checks.frameSteps = [];
     for (const [index, step] of steps.entries()) {
-      await blocklyFrame.evaluate(step.eval);
+      const value = await blocklyFrame.evaluate(step.eval);
+      results.checks.frameSteps.push({ name: step.name, value: value ?? null });
       await window.waitForTimeout(step.wait ?? 600);
       await shot(window, `${String(20 + index).padStart(2, "0")}-step-${step.name}`);
     }
