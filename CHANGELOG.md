@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CyberBrick 上傳設定已經有板子時，按「新增 CyberBrick 無線上傳」不會再幾秒後自己跳回「我的 CyberBrick」清單，可以把新板子的 Wi-Fi 設定完
   When a CyberBrick is already in the upload settings, clicking "Add CyberBrick Wireless Upload" no longer jumps back to the "My CyberBricks" list after a few seconds, so a new board's Wi-Fi can be set up
+- CyberBrick 無線上傳設定不會再停在「第 6 步，共 6 步 正在儲存配對資料、密碼與金鑰」：設定其實已經存好，但畫面把完成結果丟掉了，現在會正常顯示完成畫面
+  CyberBrick wireless upload setup no longer stays on "Step 6 of 6: saving pairing data, password, and key": the setup was already saved, but the screen dropped the result; the done screen now appears as expected
 
 ### 🎨 介面 UI
 

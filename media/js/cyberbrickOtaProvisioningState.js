@@ -115,8 +115,37 @@
 		return Object.freeze({ ...value });
 	}
 
+	// 板子最近一次的 Wi-Fi 狀態只用來顯示（spec 081 T034）：逐筆照欄位白名單清理，格式不對的那筆直接略過，
+	// 不讓整個設定結果被丟掉（#319 讓 buildPanelState 多帶 wifiStatus 後，這裡沒跟上，設定完成會卡在第 6 步）。
+	function sanitizeWifiStatus(value) {
+		if (!isPlainObject(value)) {
+			return null;
+		}
+		const result = {};
+		for (const [deviceId, status] of Object.entries(value)) {
+			if (
+				!isPlainObject(status) ||
+				!hasOnlyKeys(status, ['connected', 'ssid', 'rssi', 'ipAddress', 'source', 'seenAt']) ||
+				typeof status.connected !== 'boolean' ||
+				(status.source !== 'wifi' && status.source !== 'usb') ||
+				typeof status.seenAt !== 'string' ||
+				(status.ssid !== undefined && typeof status.ssid !== 'string') ||
+				(status.ipAddress !== undefined && typeof status.ipAddress !== 'string') ||
+				(status.rssi !== undefined && (typeof status.rssi !== 'number' || !Number.isFinite(status.rssi)))
+			) {
+				continue;
+			}
+			result[deviceId] = Object.freeze({ ...status });
+		}
+		return Object.freeze(result);
+	}
+
 	function sanitizePanelState(value) {
-		if (!isPlainObject(value) || !hasOnlyKeys(value, ['settings', 'secretPresence']) || !isPlainObject(value.settings)) {
+		if (!isPlainObject(value) || !hasOnlyKeys(value, ['settings', 'secretPresence', 'wifiStatus']) || !isPlainObject(value.settings)) {
+			return null;
+		}
+		const wifiStatus = value.wifiStatus === undefined ? undefined : sanitizeWifiStatus(value.wifiStatus);
+		if (value.wifiStatus !== undefined && !wifiStatus) {
 			return null;
 		}
 		const settings = value.settings;
@@ -153,6 +182,7 @@
 				pairedDevices: Object.freeze(pairedDevices),
 			}),
 			secretPresence: Object.freeze(secretPresence),
+			...(wifiStatus ? { wifiStatus } : {}),
 		});
 	}
 

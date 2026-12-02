@@ -222,6 +222,30 @@ describe('CyberBrick OTA provisioning state helper', () => {
 			},
 		};
 		assert.strictEqual(api.parseResultMessage(success, 'active')?.type, 'result');
+
+		// Host 的 buildPanelState 在記過 Wi-Fi 狀態後會多帶 wifiStatus（#319）；不能因此丟掉整個成功結果
+		const withWifiStatus = {
+			...success,
+			payload: {
+				...success.payload,
+				panelState: {
+					...success.payload.panelState,
+					wifiStatus: {
+						'cyberbrick-acc0e089d08bb700': { connected: true, ssid: 'Singular_AI', ipAddress: '192.168.50.23', source: 'usb', seenAt: '2026-12-02T09:27:22.000Z' },
+						'cyberbrick-889bf9788197d519': { connected: false, source: 'wifi', seenAt: '2026-12-01T09:00:00.000Z' },
+						'cyberbrick-bad': { connected: true, source: 'wifi', seenAt: '2026-12-01T09:00:00.000Z', html: '<img>' },
+					},
+				},
+			},
+		};
+		const parsedWithWifi = api.parseResultMessage(withWifiStatus, 'active');
+		assert.strictEqual(parsedWithWifi?.success, true, 'a success with wifiStatus must reach the done screen');
+		assert.deepStrictEqual(Object.keys(parsedWithWifi.payload.panelState.wifiStatus).sort(), [
+			'cyberbrick-889bf9788197d519',
+			'cyberbrick-acc0e089d08bb700',
+		]);
+		assert.strictEqual(parsedWithWifi.payload.panelState.wifiStatus['cyberbrick-acc0e089d08bb700'].ssid, 'Singular_AI');
+
 		const failure = {
 			command: 'cyberbrickOtaProvisionResult',
 			requestId: 'active',
@@ -238,6 +262,8 @@ describe('CyberBrick OTA provisioning state helper', () => {
 			{ ...success, payload: { status: 'succeeded' } },
 			{ ...success, payload: { ...success.payload, status: 'unknown' } },
 			{ ...success, payload: { ...success.payload, wifiPassword: 'secret' } },
+			{ ...success, payload: { ...success.payload, panelState: { ...success.payload.panelState, wifiStatus: [] } } },
+			{ ...success, payload: { ...success.payload, panelState: { ...success.payload.panelState, unknownField: true } } },
 			{ ...failure, error: null },
 			{ ...failure, error: { code: 'unknown-new-code', message: 'x', nextActions: [] } },
 			{ ...failure, error: { code: 'wifi-auth-failed', message: {}, nextActions: [] } },
