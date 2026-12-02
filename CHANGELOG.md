@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CyberBrick 上傳設定已經有板子時，按「新增 CyberBrick 無線上傳」不會再幾秒後自己跳回「我的 CyberBrick」清單，可以把新板子的 Wi-Fi 設定完
   When a CyberBrick is already in the upload settings, clicking "Add CyberBrick Wireless Upload" no longer jumps back to the "My CyberBricks" list after a few seconds, so a new board's Wi-Fi can be set up
 
+### 🎨 介面 UI
+
+- CyberBrick 上傳設定會標出這次上傳實際會收到程式的板子：插著 USB 的那台標「這次上傳到這台（USB）」，原本的目標改稱「Wi-Fi 上傳目標」，插著 USB 時會說明它這次用不到；按鈕改為「設成 Wi-Fi 目標」
+  CyberBrick upload settings now mark the board that will actually receive the next upload: the board plugged in by USB shows "Uploading here (USB)", the remembered target is now called "Wi-Fi upload target" and explains that it is skipped while USB is plugged in, and the button is now "Use for Wi-Fi upload"
+
 ## [0.95.0] - 2026-11-29
 
 ### 🐛 修復 Bug Fixes

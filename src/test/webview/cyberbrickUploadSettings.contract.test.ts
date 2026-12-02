@@ -126,6 +126,39 @@ describe('CyberBrick upload settings WebView contract', () => {
 		);
 	});
 
+	it('marks the board that will actually receive the next upload: USB first, then the Wi-Fi target', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const routeOf = (state: Record<string, unknown>, usbMap: Map<string, string>) =>
+			new Function(
+				'cyberBrickUploadSettingsState',
+				'cyberBrickUsbDeviceByPort',
+				`${extractFunctionBody(script, 'getCyberBrickUploadRoute')}\nreturn getCyberBrickUploadRoute();`
+			)(state, usbMap) as { via: string; deviceId: string };
+		const settings = { primaryDeviceId: 'd519', pairedDevices: [{ deviceId: 'd519' }, { deviceId: 'b700' }] };
+		assert.deepStrictEqual(routeOf({ settings, usbPorts: [] }, new Map()), { via: 'wifi', deviceId: 'd519' }, 'no USB: Wi-Fi target');
+		assert.deepStrictEqual(
+			routeOf({ settings, usbPorts: [{ path: '/dev/a' }], autoDetectedUsbPort: '/dev/a' }, new Map([['/dev/a', 'b700']])),
+			{ via: 'usb', deviceId: 'b700' },
+			'USB plugged in: the USB board, not the remembered Wi-Fi target'
+		);
+		assert.deepStrictEqual(
+			routeOf({ settings, usbPorts: [{ path: '/dev/a' }], autoDetectedUsbPort: '/dev/a' }, new Map([['/dev/a', 'unknown']])),
+			{ via: 'usb', deviceId: '' },
+			'an unknown USB board still wins over Wi-Fi, but no card is marked'
+		);
+
+		const render = extractFunctionBody(script, 'renderCyberBrickPairedDevices');
+		assertContainsAll(
+			render,
+			['getCyberBrickUploadRoute()', "'CYBERBRICK_USB_TARGET'", "'CYBERBRICK_SELECTED_TARGET'", "'CYBERBRICK_WIFI_TARGET_USB_HINT'", "route.via === 'usb' ? isUsbTarget : isSelected"],
+			'cards label the USB board and the Wi-Fi target separately'
+		);
+		assert(
+			extractFunctionBody(script, 'getCyberBrickToolbarStatus').includes('getCyberBrickUploadRoute().deviceId'),
+			'the toolbar tooltip names the USB board while USB is plugged in'
+		);
+	});
+
 	it('keeps the add form open while live status polling re-renders the paired list', () => {
 		const script = readWorkspaceFile(scriptPath);
 		assert(

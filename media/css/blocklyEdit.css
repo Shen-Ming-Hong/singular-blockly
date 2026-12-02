@@ -1774,6 +1774,30 @@ body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.c
 	white-space: nowrap;
 }
 
+.cyberbrick-paired-device-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+	margin: 0 0 4px;
+}
+
+.cyberbrick-paired-device-tags .cyberbrick-selected-tag {
+	padding: 0;
+}
+
+/* 插著 USB 時 Wi-Fi 上傳目標這次用不到：保留文字，改成次要顏色，讓「這次上傳到這台（USB）」成為唯一的重點 */
+.cyberbrick-selected-tag.is-muted {
+	color: var(--editor-description-fg);
+	font-weight: 500;
+}
+
+.cyberbrick-paired-device-hint {
+	margin-top: 6px;
+	font-size: 0.8rem;
+	line-height: 1.45;
+	color: var(--editor-description-fg);
+}
+
 .cyberbrick-paired-device-actions {
 	display: flex;
 	gap: 6px;
