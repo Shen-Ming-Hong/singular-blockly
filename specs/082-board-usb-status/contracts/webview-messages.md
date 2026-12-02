@@ -7,7 +7,7 @@
 ```
 
 - `quick: true`：背景每秒偵測，可用快取；`false`：切換板子或回到前景時的完整偵測。
-- 沒有開啟工作區時照樣回應，`available` 為 true、`ports` 為空（列連接埠不需要工作區，但 Python 路徑由工作區的 uploader 決定；無工作區時回 `available: false`）。
+- 沒有開啟工作區時照樣回應：`success: true`、`available: false`、`ports` 為空（Python 路徑由工作區的 uploader 決定）。
 
 ## Extension → WebView：`boardUsbPortsResult`
 

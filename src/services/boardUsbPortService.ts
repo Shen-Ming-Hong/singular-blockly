@@ -20,6 +20,8 @@ export interface BoardUsbPort {
 
 export interface BoardUsbPortList {
 	ports: BoardUsbPort[];
+	/** 偵測工具有沒有成功執行；false 時不能說「沒接上板子」（spec 082 FR-006） */
+	available: boolean;
 	checkedAt: string;
 }
 
@@ -98,14 +100,16 @@ export class BoardUsbPortService {
 
 	private async listNow(): Promise<BoardUsbPortList> {
 		const signatureBefore = this.listSerialDeviceNames();
-		let ports: BoardUsbPort[] = [];
 		try {
-			ports = toBoardUsbPorts((await this.lister()).ports);
+			const ports = toBoardUsbPorts((await this.lister()).ports);
+			const result: BoardUsbPortList = { ports, available: true, checkedAt: new Date(this.now()).toISOString() };
+			this.cache = { signature: signatureBefore?.join('|'), result, at: this.now() };
+			return result;
 		} catch (error) {
 			log('[blockly] 列出 USB 開發板連接埠失敗', 'warn', { error: error instanceof Error ? error.message : String(error) });
+			// 失敗不寫入快取：Singular Core 裝好之後，下一次快速偵測就會重試
+			this.cache = undefined;
+			return { ports: [], available: false, checkedAt: new Date(this.now()).toISOString() };
 		}
-		const result: BoardUsbPortList = { ports, checkedAt: new Date(this.now()).toISOString() };
-		this.cache = { signature: signatureBefore?.join('|'), result, at: this.now() };
-		return result;
 	}
 }

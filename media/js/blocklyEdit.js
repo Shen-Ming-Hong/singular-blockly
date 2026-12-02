@@ -7371,6 +7371,7 @@ const BOARD_USB_TICK_MS = 1000;
 const BOARD_USB_REQUEST_STALE_MS = 15000;
 const boardUsbState = {
 	ports: null,
+	available: true,
 	requestInFlight: false,
 	requestedAt: 0,
 	uploadPercent: null,
@@ -7408,6 +7409,10 @@ function getBoardUsbStatusKey() {
 	if (!Array.isArray(boardUsbState.ports)) {
 		return 'checking';
 	}
+	// 偵測工具失敗（例如 Singular Core 還在安裝）時不能說「沒接上板子」（spec 082 FR-006）
+	if (!boardUsbState.available) {
+		return 'unavailable';
+	}
 	return boardUsbState.ports.length > 0 ? 'usb' : 'none';
 }
 
@@ -7425,6 +7430,8 @@ function getBoardUsbStatusText(key) {
 				: getCyberBrickMessage('BOARD_USB_STATUS_MULTIPLE', '{0} USB devices').replace('{0}', String(ports.length));
 		case 'none':
 			return getCyberBrickMessage('BOARD_USB_STATUS_NONE', 'No board connected');
+		case 'unavailable':
+			return getCyberBrickMessage('BOARD_USB_STATUS_UNAVAILABLE', "Can't check USB");
 		default:
 			return getCyberBrickMessage('BOARD_USB_STATUS_CHECKING', 'Checking USB…');
 	}
@@ -7445,11 +7452,20 @@ function renderBoardUsbStatus() {
 	}
 	const key = getBoardUsbStatusKey();
 	const text = getBoardUsbStatusText(key);
-	for (const k of ['uploading', 'usb', 'none', 'checking']) {
+	for (const k of ['uploading', 'usb', 'none', 'unavailable', 'checking']) {
 		button.classList.toggle(`is-${k}`, k === key);
 	}
+	// unavailable 沿用 none 的空心燈號樣式
+	button.classList.toggle('is-none', key === 'none' || key === 'unavailable');
 	if (icon.dataset.key !== key) {
-		icon.innerHTML = { uploading: CYBERBRICK_UPLOAD_ICON, usb: CYBERBRICK_USB_ICON, none: CYBERBRICK_USB_ICON, checking: CYBERBRICK_CHECKING_ICON }[key];
+		// 圖示是本檔的固定 SVG 常數，不含外部輸入
+		icon.innerHTML = {
+			uploading: CYBERBRICK_UPLOAD_ICON,
+			usb: CYBERBRICK_USB_ICON,
+			none: CYBERBRICK_USB_ICON,
+			unavailable: CYBERBRICK_USB_ICON,
+			checking: CYBERBRICK_CHECKING_ICON,
+		}[key];
 		icon.dataset.key = key;
 	}
 	textEl.textContent = text;
@@ -7497,14 +7513,16 @@ function renderBoardUsbPopover() {
 			return item;
 		})
 	);
+	const unavailable = Array.isArray(boardUsbState.ports) && !boardUsbState.available;
 	list.hidden = ports.length === 0;
-	empty.hidden = ports.length > 0 || !Array.isArray(boardUsbState.ports);
+	empty.hidden = ports.length > 0 || !Array.isArray(boardUsbState.ports) || unavailable;
 	document.getElementById('boardUsbEmptyLead').textContent = getCyberBrickMessage('BOARD_USB_EMPTY_LEAD', 'No USB board found. Try these:');
 	document.getElementById('boardUsbTipCable').textContent = getCyberBrickMessage('BOARD_USB_TIP_CABLE', 'Use a USB cable that carries data, not a charge-only cable.');
 	document.getElementById('boardUsbTipDriver').textContent = getCyberBrickMessage('BOARD_USB_TIP_DRIVER', 'Boards with a CH340 or CP210x chip may need a driver on Windows.');
 	document.getElementById('boardUsbTipReplug').textContent = getCyberBrickMessage('BOARD_USB_TIP_REPLUG', 'Unplug the board and plug it into another USB port.');
-	note.textContent =
-		ports.length > 1
+	note.textContent = unavailable
+		? getCyberBrickMessage('BOARD_USB_UNAVAILABLE_NOTE', "USB status shows up once the build tools are ready. Upload still works as usual.")
+		: ports.length > 1
 			? getCyberBrickMessage('BOARD_USB_MULTIPLE_NOTE', 'More than one USB device is connected. Upload uses the first board PlatformIO finds, so unplug the others if it picks the wrong one.')
 			: getCyberBrickMessage('BOARD_USB_POPOVER_NOTE', 'Upload finds the board automatically. Only the port list is read; the board is not touched.');
 }
@@ -7513,9 +7531,10 @@ function handleBoardUsbPortsResult(message) {
 	boardUsbState.requestInFlight = false;
 	const ports = message?.payload?.ports;
 	if (message?.success && Array.isArray(ports)) {
-		const before = JSON.stringify(boardUsbState.ports);
+		const before = JSON.stringify([boardUsbState.available, boardUsbState.ports]);
+		boardUsbState.available = message.payload.available !== false;
 		boardUsbState.ports = ports.filter(port => port && typeof port.path === 'string');
-		if (before === JSON.stringify(boardUsbState.ports)) {
+		if (before === JSON.stringify([boardUsbState.available, boardUsbState.ports])) {
 			return;
 		}
 	}

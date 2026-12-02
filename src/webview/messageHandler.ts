@@ -2652,13 +2652,18 @@ export class WebViewMessageHandler {
 	private async handleBoardUsbPortsRequest(message: any): Promise<void> {
 		const requestId = typeof message?.requestId === 'string' ? message.requestId : '';
 		const workspaceFolders = vscodeApi.workspace.workspaceFolders;
-		if (!workspaceFolders) {
-			this.panel.webview.postMessage({ command: 'boardUsbPortsResult', requestId, success: false, payload: { ports: [], checkedAt: new Date().toISOString() } });
+		if (!workspaceFolders?.length) {
+			this.panel.webview.postMessage({
+				command: 'boardUsbPortsResult',
+				requestId,
+				success: true,
+				payload: { ports: [], available: false, checkedAt: new Date().toISOString() },
+			});
 			return;
 		}
 		if (!this.boardUsbPortService) {
 			const uploader = this.createMicropythonUploader(workspaceFolders[0].uri.fsPath);
-			this.boardUsbPortService = new BoardUsbPortService(() => uploader.listSerialPorts('all'));
+			this.boardUsbPortService = new BoardUsbPortService(() => uploader.listSerialPorts('all', { strict: true }));
 		}
 		const payload = await this.boardUsbPortService.list({ quick: message?.payload?.quick === true });
 		this.panel.webview.postMessage({ command: 'boardUsbPortsResult', requestId, success: true, payload });

@@ -73,19 +73,30 @@ suite('BoardUsbPortService', () => {
 		assert.strictEqual(calls, 2);
 	});
 
-	test('shares one in-flight listing and reports no ports when listing fails', async () => {
+	test('shares one in-flight listing and reports unavailable when listing fails', async () => {
 		let calls = 0;
+		let fail = true;
 		const service = new BoardUsbPortService(
 			async () => {
 				calls += 1;
-				throw new Error('python missing');
+				if (fail) {
+					throw new Error('python missing');
+				}
+				return { ports: [ch340] };
 			},
-			() => undefined,
+			() => ['ttyUSB0'],
 			() => 0
 		);
 		const [a, b] = await Promise.all([service.list(), service.list()]);
 		assert.strictEqual(calls, 1);
 		assert.deepStrictEqual(a.ports, []);
+		assert.strictEqual(a.available, false, 'a failed listing must not read as "no board"');
 		assert.strictEqual(a, b);
+
+		fail = false;
+		const retried = await service.list({ quick: true });
+		assert.strictEqual(calls, 2, 'a failure is not cached, so the next quick check retries');
+		assert.strictEqual(retried.available, true);
+		assert.strictEqual(retried.ports.length, 1);
 	});
 });
