@@ -8,6 +8,56 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.95.0] - 2026-11-29
+
+### 🐛 修復 Bug Fixes
+
+- CyberBrick 用 Wi-Fi 上傳時，傳到一半中斷不會再留下半截程式：板子先收完整份並核對內容，才換掉原本的程式（板上的無線上傳程式更新為 1.8.1；已是 1.4.0 以上的板子會在下次無線上傳時自動更新）
+  CyberBrick Wi-Fi uploads no longer leave a half-written program when the transfer is interrupted: the board receives the whole file and checks it before replacing the current program (the wireless upload helper on the board is updated to 1.8.1; boards already on 1.4.0 or later update automatically on the next wireless upload)
+- CyberBrick Wi-Fi 上傳逾時時，只有確認板子上的程式真的是這次的內容才顯示「上傳完成」，不再誤報成功
+  When a CyberBrick Wi-Fi upload times out, it reports success only after confirming the board really has the new program, instead of reporting success by mistake
+- CyberBrick 開機時路由器晚一點才配到網路，之後仍然可以用 Wi-Fi 上傳；連不到板子時會提示檢查電源與 Wi-Fi，不再只顯示「CyberBrick OTA upload failed.」
+  CyberBrick boards that join Wi-Fi a little late after power-on can still receive wireless uploads; when the board cannot be reached, the message now asks you to check power and Wi-Fi instead of only showing "CyberBrick OTA upload failed."
+- 按下上傳後在編譯期間繼續改積木，之後再上傳不會再燒進另一份程式：上傳期間的修改會在上傳結束後才存檔，編譯途中檔案被改過時也不會沿用這次的韌體
+  Editing blocks while an upload is compiling no longer causes a later upload to flash a different program: changes made during an upload are saved when it finishes, and firmware is not reused if the files changed during the build
+- 積木欄位（例如 LED 顏色的數值）可以用右鍵選單複製、剪下、貼上
+  Values in block fields (for example LED color numbers) can be copied, cut, and pasted from the right-click menu
+- 積木欄位裡的文字可以用 Cmd／Ctrl+C、X、V 複製、剪下、貼上
+  Text in block fields can be copied, cut, and pasted with Cmd/Ctrl+C, X, and V
+
+### ✨ 新功能 Features
+
+- CyberBrick 換了 Wi-Fi、IP 改變後，Wi-Fi 上傳會自動找回板子並更新位址：先用板子的網路名稱（`cyberbrick-<8 碼>.local`），找不到再掃描目前網段；用 USB 上傳時也會順便記下板子目前的 IP
+  When a CyberBrick moves to another Wi-Fi network and its IP changes, Wi-Fi upload finds the board again and updates its address: first by the board's network name (`cyberbrick-<8 characters>.local`), then by scanning the current network; USB uploads also record the board's current IP
+- CyberBrick 可以記住最多 5 組 Wi-Fi，開機時自動連上範圍內最近設定的那一組
+  CyberBrick boards remember up to 5 Wi-Fi networks and connect to the most recently set one in range when they start
+
+- CyberBrick 的 Wi-Fi 斷線後，板子會照記住的 Wi-Fi 自動重新連上，不必重新開機
+  When a CyberBrick loses Wi-Fi, the board reconnects to its remembered networks by itself without a restart
+- CyberBrick 連線設定的板子清單會顯示板子連在哪個 Wi-Fi 與訊號強弱，以及現在是 USB 已接上、Wi-Fi 已連線還是暫時找不到；找不到時改寫「上次在 Wi-Fi」。Wi-Fi 上傳失敗時，訊息也會說明板子上次連在哪個 Wi-Fi 與怎麼處理
+  The board list in the CyberBrick connection settings shows which Wi-Fi each board is on and its signal strength, and whether it is connected by USB, online over Wi-Fi, or not found right now; when it cannot be found it shows "Last seen on Wi-Fi" instead. When a Wi-Fi upload fails, the message also says which Wi-Fi the board was last on and what to do
+- 連線設定對話框開著時會持續偵測 USB，拔掉 USB 後不再顯示舊的連接埠
+  While the connection settings dialog is open, USB detection keeps running, so an unplugged board's old port no longer stays in the list
+
+### 🎨 介面 UI
+
+- CyberBrick 無線上傳設定的進度卡改成六格分段進度條，顯示「第 N 步，共 6 步」、目前正在做什麼與經過時間，長步驟進行中也看得出在動；開啟「減少動態效果」時動畫會停止，文字與時間仍會更新
+  The CyberBrick wireless upload setup progress card now shows a six-segment progress bar with "Step N of 6", what is happening now, and the elapsed time, so long steps no longer look stuck; with "reduce motion" turned on, the animation stops while the text and time keep updating
+- CyberBrick 無線上傳的連線設定重新整理：對話框不再超出視窗；第一次打開有說明卡片，標題旁的「?」可以再看一次；新增板子時會自動偵測 USB 連接的板子並掃描 Wi-Fi；設定完成後有「完成，去上傳」指出上傳按鈕；清單標示目前的「上傳目標」，其他板子可以按「改傳到這台」
+  The CyberBrick wireless upload connection settings are reorganized: the dialog no longer goes past the window; a tip card appears the first time and the "?" next to the title shows it again; adding a board detects a board connected by USB and scans Wi-Fi automatically; after setup, "Done, go upload" points to the Upload button; the list marks the current "Upload target", and other boards offer "Upload to this one"
+- 選 CyberBrick 時，工具列上傳按鈕左邊的設定齒輪改成連線狀態按鈕，用燈號、圖示與文字顯示「USB 已接上」、「<板子> · Wi-Fi」、「確認中…」、「找不到 <板子>」或還沒設定時的「設定無線上傳」，點一下開啟連線設定；上傳按鈕的提示也會寫出這次走 USB 還是 Wi-Fi
+  With CyberBrick selected, the settings gear left of the Upload button becomes a connection status button that shows "USB connected", "<board> · Wi-Fi", "Checking…", "<board> not found", or "Set up Wi-Fi upload" before setup with a light, an icon, and text; click it to open the connection settings. The Upload button's tooltip also says whether this upload goes over USB or Wi-Fi
+
+### 🧪 實驗性功能（預設關閉） Experimental (off by default)
+
+- 奇點學院 AI 灰字提示：編輯 Python（`.py`）檔時提供 AI 建議。預設關閉，在設定開啟 `singularBlockly.academyAi.enabled` 後，以奇點學院帳號在瀏覽器登入即可使用；只會送出游標前後的程式碼片段，詳見 PRIVACY.md
+  Singular Academy AI grey-text suggestions: AI suggestions while editing Python (`.py`) files. Off by default; turn on `singularBlockly.academyAi.enabled` in Settings and sign in with a Singular Academy account in the browser. Only the code around the cursor is sent; see PRIVACY.md
+
+### 🔒 安全性 Security
+
+- 內建的 `tar`（用來解開 Singular Core 下載的套件）升級至 8.0.5，修補 GHSA-25mm-r35j-6hgm。這個漏洞只影響同步解壓，本擴充功能只用非同步解壓，實際不會碰到；開發用的 `ws`、`cross-spawn`、`terser` 也一併升級
+  Updated the bundled `tar` (used to extract packages downloaded by Singular Core) to 8.0.5 to fix GHSA-25mm-r35j-6hgm. The issue only affects synchronous extraction, which this extension does not use; the development dependencies `ws`, `cross-spawn`, and `terser` were updated as well
+
 ## [0.94.0] - 2026-11-27
 
 ### 🐛 修復 Bug Fixes
