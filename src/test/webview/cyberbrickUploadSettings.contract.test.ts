@@ -116,13 +116,52 @@ describe('CyberBrick upload settings WebView contract', () => {
 		const pairedDevicesBody = extractFunctionBody(script, 'renderCyberBrickPairedDevices');
 		assertContainsAll(
 			pairedDevicesBody,
-			["otaProvisioningState.status === 'idle'", 'closeCyberBrickProvisioningAccordion();', 'openCyberBrickProvisioningAccordion();'],
+			["applyCyberBrickProvisioningAutoView('empty')", "otaProvisioningState.status === 'idle' ? 'list' : 'provisioning'"],
 			'CyberBrick terminal progress visibility'
 		);
-		assert(
-			pairedDevicesBody.indexOf("otaProvisioningState.status === 'idle'") < pairedDevicesBody.indexOf('closeCyberBrickProvisioningAccordion();'),
-			'paired devices should collapse provisioning only in the idle state'
+		assertDoesNotContainAny(
+			pairedDevicesBody,
+			['closeCyberBrickProvisioningAccordion();', 'openCyberBrickProvisioningAccordion();'],
+			're-rendering the list must not force the add form open or closed'
 		);
+	});
+
+	it('keeps the add form open while live status polling re-renders the paired list', () => {
+		const script = readWorkspaceFile(scriptPath);
+		assert(
+			extractFunctionBody(script, 'openCyberBrickUploadSettingsModal').includes('resetCyberBrickProvisioningAutoView();'),
+			'opening the dialog decides the default view again'
+		);
+		const calls: string[] = [];
+		const harness = new Function(
+			'closeCyberBrickProvisioningAccordion',
+			'openCyberBrickProvisioningAccordion',
+			[
+				"let cyberBrickProvisioningAutoView = '';",
+				extractFunctionBody(script, 'resetCyberBrickProvisioningAutoView'),
+				extractFunctionBody(script, 'applyCyberBrickProvisioningAutoView'),
+				'return { reset: resetCyberBrickProvisioningAutoView, apply: applyCyberBrickProvisioningAutoView };',
+			].join('\n')
+		)(
+			() => calls.push('close'),
+			() => calls.push('open')
+		) as { reset: () => void; apply: (view: string) => void };
+
+		harness.reset();
+		harness.apply('list');
+		assert.deepStrictEqual(calls, ['close'], 'a dialog with saved boards starts on the list');
+		// 使用者按「新增 CyberBrick 無線上傳」後，即時狀態輪詢每幾秒重畫一次清單
+		for (let tick = 0; tick < 5; tick++) {
+			harness.apply('list');
+		}
+		assert.deepStrictEqual(calls, ['close'], 'polling must not send the user back to the list');
+		harness.apply('provisioning');
+		harness.apply('provisioning');
+		assert.deepStrictEqual(calls, ['close', 'open'], 'starting setup shows the form once');
+		harness.apply('list');
+		harness.reset();
+		harness.apply('list');
+		assert.deepStrictEqual(calls, ['close', 'open', 'close', 'close'], 'reopening the dialog starts on the list again');
 	});
 
 	it('parses Host messages before reducing and clears the Wi-Fi password only after valid success', () => {

@@ -6686,6 +6686,7 @@ let cyberBrickConnectionTourPending = false;
 
 function openCyberBrickUploadSettingsModal() {
 	hideCyberBrickProvisioningDone();
+	resetCyberBrickProvisioningAutoView();
 	showModalDialog(document.getElementById('cyberbrickUploadSettingsModal'));
 	renderCyberBrickUploadSettings();
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
@@ -7689,6 +7690,27 @@ function createCyberBrickWifiLine(wifiStatus, live) {
 	return line;
 }
 
+// 清單會被即時狀態輪詢與 Wi-Fi 重新確認一直重畫（每幾秒一次）。新增表單要不要自動展開，
+// 只在情況改變時（打開對話框、清單從空變成有、開始或結束設定）決定一次；
+// 否則使用者按了「新增 CyberBrick 無線上傳」，下一次重畫又把它收回清單。
+let cyberBrickProvisioningAutoView = '';
+
+function resetCyberBrickProvisioningAutoView() {
+	cyberBrickProvisioningAutoView = '';
+}
+
+function applyCyberBrickProvisioningAutoView(view) {
+	if (view === cyberBrickProvisioningAutoView) {
+		return;
+	}
+	cyberBrickProvisioningAutoView = view;
+	if (view === 'list') {
+		closeCyberBrickProvisioningAccordion();
+	} else {
+		openCyberBrickProvisioningAccordion();
+	}
+}
+
 function renderCyberBrickPairedDevices() {
 	const list = document.getElementById('cyberbrickPairedDevicesList');
 	if (!list) {
@@ -7703,16 +7725,12 @@ function renderCyberBrickPairedDevices() {
 			window.languageManager?.getMessage('CYBERBRICK_PAIRED_DEVICES_EMPTY', 'No CyberBrick added yet. Expand \'Add CyberBrick Wireless Upload\' below to get started.') ||
 			"No CyberBrick added yet. Expand 'Add CyberBrick Wireless Upload' below to get started.";
 		list.appendChild(empty);
-		openCyberBrickProvisioningAccordion();
+		applyCyberBrickProvisioningAutoView('empty');
 		updateCyberBrickUploadButtonTitle();
 		return;
 	}
 
-	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'idle') {
-		closeCyberBrickProvisioningAccordion();
-	} else {
-		openCyberBrickProvisioningAccordion();
-	}
+	applyCyberBrickProvisioningAutoView(cyberBrickUploadSettingsState.otaProvisioningState.status === 'idle' ? 'list' : 'provisioning');
 	for (const device of devices) {
 		const card = document.createElement('div');
 		card.className = 'cyberbrick-paired-device-card';
