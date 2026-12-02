@@ -312,7 +312,7 @@ if SCENARIO != 'fresh':
     def C(): return 'reconnected'
     agent.C = C
     sys.modules['cyberbrick_ota_agent'] = agent
-exec(compile(open(sys.argv[1]).read(), 'helper', 'exec'), {'__name__': '__main__'})
+exec(compile(open(sys.argv[1], encoding='utf-8').read(), 'helper', 'exec'), {'__name__': '__main__'})
 restored = SCENARIO == 'fresh' or sys.modules['cyberbrick_ota_agent'].C() == 'reconnected'
 print('CALLS ' + json.dumps({'calls': calls, 'restored': restored}))
 `;
@@ -323,7 +323,8 @@ print('CALLS ' + json.dumps({'calls': calls, 'restored': restored}))
 			const run = (scenario: string) => {
 				fs.writeFileSync(harnessFile, harness(scenario));
 				const result = spawnSync(python, [harnessFile, scriptFile], { encoding: 'utf8' });
-				const lines = result.stdout.trim().split(/\r?\n/);
+				const lines = (result.stdout || '').trim().split(/\r?\n/);
+				assert.ok(lines.some(line => line.startsWith('{')), `${scenario} run printed no result: ${result.stderr || result.error}`);
 				return {
 					output: JSON.parse(lines.find(line => line.startsWith('{')) || '{}'),
 					trace: JSON.parse((lines.find(line => line.startsWith('CALLS ')) || 'CALLS {}').slice(6)),
