@@ -8,6 +8,13 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### ✨ 新功能 Features
+
+- Arduino Uno、Nano、Mega、ESP32 與 Super Mini 的工具列會即時顯示 USB 連線狀態（「USB · COM5」、「沒接上板子」、「n 個 USB 裝置」、「上傳中 n%」），按一下可以看到偵測到的連接埠與晶片名稱；沒接上時會列出換線、安裝驅動、換插孔等排除方法。只讀取連接埠清單，不會動到板子
+  The toolbar for Arduino Uno, Nano, Mega, ESP32, and Super Mini now shows the live USB connection status ("USB · COM5", "No board connected", "n USB devices", "Uploading n%"); click it to see the detected ports and chip names, or tips to try a data cable, install a driver, or use another USB port when no board is found. Only the port list is read; the board is not touched
+
 ## [0.95.0] - 2026-11-29
 
 ### 🐛 修復 Bug Fixes
