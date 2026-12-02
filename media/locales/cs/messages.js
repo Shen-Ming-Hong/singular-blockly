@@ -80,6 +80,7 @@ window.languageManager.loadMessages('cs', {
 	CYBERBRICK_SELECTED_TARGET: "Cíl nahrávání přes Wi-Fi",
 	CYBERBRICK_USB_TARGET: "Nahrává se sem (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "Dokud je CyberBrick připojený přes USB, nahrává se přes USB. Odpoj ho a nahraješ do tohoto přes Wi-Fi.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} teď není na Wi-Fi, takže cílem nahrávání přes Wi-Fi je teď {1}, který je online.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "neznámý název",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: zatím neznámé (připojte USB nebo jednou nahrajte program)",

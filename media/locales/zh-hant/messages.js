@@ -80,6 +80,7 @@ window.languageManager.loadMessages('zh-hant', {
 	CYBERBRICK_SELECTED_TARGET: "Wi-Fi 上傳目標",
 	CYBERBRICK_USB_TARGET: "這次上傳到這台（USB）",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "插著 USB 時會先用 USB 上傳；拔掉 USB 才會用 Wi-Fi 傳到這台。",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "Wi-Fi 上找不到 {0}，已把 Wi-Fi 上傳目標改成在線的 {1}。",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi：{0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "名稱不明",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi：還不知道（接上 USB 或上傳一次後顯示）",

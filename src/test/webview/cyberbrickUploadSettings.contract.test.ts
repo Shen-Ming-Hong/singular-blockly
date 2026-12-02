@@ -210,6 +210,54 @@ describe('CyberBrick upload settings WebView contract', () => {
 		assert.deepStrictEqual(calls, ['close', 'open', 'close', 'close'], 'reopening the dialog starts on the list again');
 	});
 
+	it('switches the Wi-Fi target only when exactly one other board is online (Ray 2026-12-02, option A)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		assert(extractFunctionBody(script, 'setCyberBrickLiveConnection').includes('maybeAutoSwitchCyberBrickWifiTarget();'));
+		const switchBody = extractFunctionBody(script, 'maybeAutoSwitchCyberBrickWifiTarget');
+		assertContainsAll(
+			switchBody,
+			['saveCyberBrickPrimaryDevice(next.deviceId, cyberBrickAutoSwitchSave.requestId)', "'CYBERBRICK_AUTO_SWITCHED_TARGET'", 'uploadState.isUploading'],
+			'auto switch saves and tells the user'
+		);
+		const savedBody = extractFunctionBody(script, 'handleCyberBrickUploadSettingsSaved');
+		const autoBranch = savedBody.indexOf('message.requestId === cyberBrickAutoSwitchSave.requestId');
+		assert(
+			autoBranch >= 0 && savedBody.indexOf('return;', autoBranch) < savedBody.indexOf('closeCyberBrickUploadSettingsModal();'),
+			'an automatic switch shows its own notice and keeps the dialog open'
+		);
+		assert(extractFunctionBody(script, 'tickCyberBrickToolbarStatus').includes("if (status.key === 'lost')"), 'a lost target makes the toolbar check the other boards');
+		const pick = new Function(
+			'CYBERBRICK_AUTO_SWITCH_FRESH_MS',
+			`${extractFunctionBody(script, 'pickCyberBrickAutoSwitchTarget')}\nreturn pickCyberBrickAutoSwitchTarget;`
+		)(15000) as (settings: unknown, usbPorts: unknown[], live: Map<string, string>, checkedAt: Map<string, number>, now: number) => { deviceId: string } | null;
+		const settings = {
+			primaryDeviceId: 'd519',
+			pairedDevices: [
+				{ deviceId: 'd519', lastKnownIp: '192.0.2.1' },
+				{ deviceId: 'b700', lastKnownIp: '192.0.2.2' },
+				{ deviceId: 'c300', lastKnownIp: '192.0.2.3' },
+			],
+		};
+		const now = 100000;
+		const fresh = new Map([['d519', now - 1000], ['b700', now - 1000], ['c300', now - 1000]]);
+		const live = (b700: string, c300: string, d519 = 'not-found') => new Map([['d519', d519], ['b700', b700], ['c300', c300]]);
+		assert.strictEqual(pick(settings, [], live('wifi', 'not-found'), fresh, now)?.deviceId, 'b700', 'the one online board becomes the target');
+		assert.strictEqual(pick(settings, [], live('wifi', 'wifi'), fresh, now), null, 'two online boards: do not guess');
+		assert.strictEqual(pick(settings, [], live('wifi', 'checking'), fresh, now), null, 'wait until every board is checked');
+		assert.strictEqual(pick(settings, [], live('wifi', ''), fresh, now), null, 'an unchecked board could also be online');
+		assert.strictEqual(pick(settings, [], live('wifi', 'not-found', 'checking'), fresh, now), null, 'the target is not confirmed lost yet');
+		assert.strictEqual(pick(settings, [], live('wifi', 'not-found', 'wifi'), fresh, now), null, 'an online target stays');
+		assert.strictEqual(pick(settings, [{ path: '/dev/cu.usbmodem1' }], live('wifi', 'not-found'), fresh, now), null, 'USB uploads ignore the Wi-Fi target');
+		const stale = new Map(fresh);
+		stale.set('c300', now - 60000);
+		assert.strictEqual(pick(settings, [], live('wifi', 'not-found'), stale, now), null, 'an old answer from another board does not count');
+		assert.strictEqual(
+			pick({ ...settings, pairedDevices: settings.pairedDevices.slice(0, 1) }, [], live('wifi', 'not-found'), fresh, now),
+			null,
+			'a single board has nothing to switch to'
+		);
+	});
+
 	it('returns to the board list when the dialog reopens after a successful setup (Ray 2026-12-02)', () => {
 		const script = readWorkspaceFile(scriptPath);
 		const openBody = extractFunctionBody(script, 'openCyberBrickUploadSettingsModal');

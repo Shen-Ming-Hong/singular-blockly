@@ -80,6 +80,7 @@ window.languageManager.loadMessages('en', {
 	CYBERBRICK_SELECTED_TARGET: "Wi-Fi upload target",
 	CYBERBRICK_USB_TARGET: "Uploading here (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "While a CyberBrick is plugged in by USB, uploads go over USB. Unplug it to upload to this one over Wi-Fi.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} isn't on Wi-Fi right now, so the Wi-Fi upload target is now {1}, which is online.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "unknown name",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: not known yet (plug in USB or upload once)",

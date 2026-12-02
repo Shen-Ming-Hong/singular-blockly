@@ -80,6 +80,7 @@ window.languageManager.loadMessages('ru', {
 	CYBERBRICK_SELECTED_TARGET: "Цель загрузки по Wi-Fi",
 	CYBERBRICK_USB_TARGET: "Загрузка сюда (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "Пока CyberBrick подключён по USB, загрузка идёт по USB. Отключи его, чтобы загрузить на этот по Wi-Fi.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} сейчас не в сети Wi-Fi, поэтому целью загрузки по Wi-Fi теперь стал {1}, который в сети.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "имя неизвестно",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: пока неизвестно (подключите USB или загрузите программу один раз)",

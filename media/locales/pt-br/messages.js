@@ -80,6 +80,7 @@ window.languageManager.loadMessages('pt-br', {
 	CYBERBRICK_SELECTED_TARGET: "Destino do envio por Wi-Fi",
 	CYBERBRICK_USB_TARGET: "Enviando para esta (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "Enquanto um CyberBrick estiver conectado por USB, o envio vai por USB. Desconecte-o para enviar para esta por Wi-Fi.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} não está no Wi-Fi agora, então o destino de envio por Wi-Fi agora é {1}, que está online.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "nome desconhecido",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: ainda não conhecido (conecte o USB ou envie uma vez)",

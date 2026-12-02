@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CyberBrick 上傳設定會標出這次上傳實際會收到程式的板子：插著 USB 的那台標「這次上傳到這台（USB）」，原本的目標改稱「Wi-Fi 上傳目標」，插著 USB 時會說明它這次用不到；按鈕改為「設成 Wi-Fi 目標」
   CyberBrick upload settings now mark the board that will actually receive the next upload: the board plugged in by USB shows "Uploading here (USB)", the remembered target is now called "Wi-Fi upload target" and explains that it is skipped while USB is plugged in, and the button is now "Use for Wi-Fi upload"
+- 沒插 USB 時，如果 Wi-Fi 上傳目標在 Wi-Fi 上找不到，而其他已加入的 CyberBrick 剛好只有一台在線，會自動把 Wi-Fi 上傳目標換成那台並提示；同時有兩台以上在線時不會自動換，請在清單中自己選，避免傳到別台
+  Without USB, if the Wi-Fi upload target can't be found on Wi-Fi and exactly one other added CyberBrick is online, the Wi-Fi upload target now switches to that board with a notice; when two or more are online it does not switch, so you choose in the list and never upload to the wrong board
 
 ## [0.96.0] - 2026-12-02
 

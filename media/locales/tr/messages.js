@@ -80,6 +80,7 @@ window.languageManager.loadMessages('tr', {
 	CYBERBRICK_SELECTED_TARGET: "Wi-Fi yükleme hedefi",
 	CYBERBRICK_USB_TARGET: "Buraya yükleniyor (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "USB ile bağlı bir CyberBrick varken yükleme USB üzerinden yapılır. Bu karta Wi-Fi ile yüklemek için USB'yi çıkar.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} şu anda Wi-Fi'da değil, bu yüzden Wi-Fi yükleme hedefi artık çevrimiçi olan {1}.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "ad bilinmiyor",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: henüz bilinmiyor (USB'yi bağlayın veya bir kez yükleyin)",

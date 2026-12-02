@@ -80,6 +80,7 @@ window.languageManager.loadMessages('ko', {
 	CYBERBRICK_SELECTED_TARGET: "Wi-Fi 업로드 대상",
 	CYBERBRICK_USB_TARGET: "이번엔 이 보드로 (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "USB가 연결되어 있으면 USB로 업로드해요. USB를 빼면 이 보드로 Wi-Fi 업로드해요.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "Wi-Fi에서 {0}을(를) 찾을 수 없어 Wi-Fi 업로드 대상을 온라인인 {1}(으)로 바꿨어요.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "이름 알 수 없음",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: 아직 알 수 없어요 (USB를 연결하거나 한 번 업로드하면 표시돼요)",

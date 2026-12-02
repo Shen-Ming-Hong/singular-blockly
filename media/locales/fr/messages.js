@@ -80,6 +80,7 @@ window.languageManager.loadMessages('fr', {
 	CYBERBRICK_SELECTED_TARGET: "Cible du téléversement Wi-Fi",
 	CYBERBRICK_USB_TARGET: "Téléversement ici (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "Tant qu’un CyberBrick est branché en USB, le téléversement passe par l’USB. Débranche-le pour téléverser vers celui-ci par Wi-Fi.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} n’est pas sur le Wi-Fi pour le moment, la cible de téléversement Wi-Fi est donc maintenant {1}, qui est en ligne.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi : {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "nom inconnu",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi : encore inconnu (branchez l’USB ou téléversez une fois)",

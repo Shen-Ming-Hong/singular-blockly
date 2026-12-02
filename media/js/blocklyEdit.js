@@ -7408,6 +7408,14 @@ function tickCyberBrickToolbarStatus(force = false) {
 	if (force || now - cyberBrickToolbarLastWifiCheckAt >= interval) {
 		cyberBrickToolbarLastWifiCheckAt = now;
 		requestCyberBrickWifiStatusCheck(status.target.deviceId, CYBERBRICK_WIFI_RECHECK_DELAYS_MS.length);
+		// 目標找不到時也問其他板子，才知道是不是剛好只有一台在線可以自動換過去
+		if (status.key === 'lost') {
+			for (const device of cyberBrickUploadSettingsState.settings.pairedDevices || []) {
+				if (device.deviceId !== status.target.deviceId && device.lastKnownIp && !hasPendingCyberBrickWifiCheck(device.deviceId) && cyberBrickLiveConnection.get(device.deviceId) !== 'usb') {
+					requestCyberBrickWifiStatusCheck(device.deviceId, CYBERBRICK_WIFI_RECHECK_DELAYS_MS.length);
+				}
+			}
+		}
 	}
 }
 
@@ -8123,10 +8131,10 @@ function getCyberBrickPrimaryDevice() {
 	return devices.find(device => device.deviceId === primaryId) || null;
 }
 
-function saveCyberBrickPrimaryDevice(deviceId) {
+function saveCyberBrickPrimaryDevice(deviceId, requestId = createCyberBrickUploadRequestId('cyberbrick-primary-save')) {
 	vscode.postMessage({
 		command: 'cyberbrickUploadSettingsSave',
-		requestId: createCyberBrickUploadRequestId('cyberbrick-primary-save'),
+		requestId,
 		payload: {
 			primaryDeviceId: deviceId,
 		},
@@ -8205,11 +8213,18 @@ function handleCyberBrickUploadSettingsLoaded(message) {
 function handleCyberBrickUploadSettingsSaved(message) {
 	cyberBrickUploadSettingsState.saving = false;
 	if (!message.success) {
+		cyberBrickAutoSwitchSave = null;
 		const errorMessage = message.error?.message || window.languageManager?.getMessage('CYBERBRICK_UPLOAD_SETTINGS_SAVE_FAILED', 'Could not save CyberBrick upload settings.');
 		toast.show(errorMessage, 'error', 5000);
 		return;
 	}
 	applyCyberBrickUploadPanelState(message.payload);
+	if (cyberBrickAutoSwitchSave && message.requestId === cyberBrickAutoSwitchSave.requestId) {
+		// 自動換目標：只說換成哪台，不關掉使用者正在看的對話框
+		toast.show(cyberBrickAutoSwitchSave.notice, 'info', 8000);
+		cyberBrickAutoSwitchSave = null;
+		return;
+	}
 	toast.show(window.languageManager?.getMessage('CYBERBRICK_UPLOAD_SETTINGS_SAVED', 'CyberBrick upload settings saved.'), 'success');
 	closeCyberBrickUploadSettingsModal();
 }
@@ -8303,6 +8318,7 @@ function setCyberBrickLiveConnection(deviceId, live) {
 	if (live === 'not-found' && cyberBrickLiveConnection.get(deviceId) !== 'not-found') {
 		cyberBrickLostSince.set(deviceId, Date.now());
 	}
+	cyberBrickLiveCheckedAt.set(deviceId, Date.now());
 	if (live) {
 		cyberBrickLiveConnection.set(deviceId, live);
 	} else {
@@ -8310,6 +8326,69 @@ function setCyberBrickLiveConnection(deviceId, live) {
 	}
 	renderCyberBrickPairedDevices();
 	updateCyberBrickUploadButtonTitle();
+	maybeAutoSwitchCyberBrickWifiTarget();
+}
+
+// Ray 2026-12-02 選定：沒插 USB、Wi-Fi 上傳目標確定找不到，而其他板子都確認過、剛好只有一台在線時，
+// 自動把 Wi-Fi 上傳目標換成那台並提示；兩台以上在線時不猜（教室裡可能傳到別人的車），留給使用者在清單選。
+// 參考 Arduino IDE 2 的連接埠選擇（選了就記住）與 AirPlay（多台裝置時由使用者挑目標）。
+const CYBERBRICK_AUTO_SWITCH_SETTLE_MS = 10000;
+// 只信最近確認過的狀態：對話框關著時其他板子很久沒問，舊的「在線」不算
+const CYBERBRICK_AUTO_SWITCH_FRESH_MS = 15000;
+const cyberBrickLiveCheckedAt = new Map();
+let cyberBrickAutoSwitchAt = 0;
+let cyberBrickAutoSwitchSave = null;
+
+function pickCyberBrickAutoSwitchTarget(settings, usbPorts, liveConnection, checkedAt, now) {
+	const devices = settings?.pairedDevices || [];
+	const primaryId = settings?.primaryDeviceId || '';
+	if (devices.length < 2 || !primaryId || (usbPorts || []).length > 0) {
+		return null;
+	}
+	const isFresh = deviceId => now - (checkedAt.get(deviceId) || 0) < CYBERBRICK_AUTO_SWITCH_FRESH_MS;
+	if (!devices.some(device => device.deviceId === primaryId) || liveConnection.get(primaryId) !== 'not-found' || !isFresh(primaryId)) {
+		return null;
+	}
+	const others = devices.filter(device => device.deviceId !== primaryId);
+	// 還有板子在確認中或沒問過，就先不換，免得其實有兩台在線
+	const unsettled = others.some(device => {
+		const live = liveConnection.get(device.deviceId) || '';
+		return device.lastKnownIp && ((live !== 'wifi' && live !== 'not-found') || !isFresh(device.deviceId));
+	});
+	if (unsettled) {
+		return null;
+	}
+	const online = others.filter(device => liveConnection.get(device.deviceId) === 'wifi' && isFresh(device.deviceId));
+	return online.length === 1 ? online[0] : null;
+}
+
+function maybeAutoSwitchCyberBrickWifiTarget() {
+	if (Date.now() - cyberBrickAutoSwitchAt < CYBERBRICK_AUTO_SWITCH_SETTLE_MS) {
+		return;
+	}
+	if (uploadState.isUploading || cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
+		return;
+	}
+	const settings = cyberBrickUploadSettingsState.settings || {};
+	const next = pickCyberBrickAutoSwitchTarget(
+		settings,
+		cyberBrickUploadSettingsState.usbPorts,
+		cyberBrickLiveConnection,
+		cyberBrickLiveCheckedAt,
+		Date.now()
+	);
+	if (!next) {
+		return;
+	}
+	const previous = getCyberBrickPrimaryDevice();
+	cyberBrickAutoSwitchAt = Date.now();
+	cyberBrickAutoSwitchSave = {
+		requestId: createCyberBrickUploadRequestId('cyberbrick-primary-auto'),
+		notice: getCyberBrickMessage('CYBERBRICK_AUTO_SWITCHED_TARGET', "{0} isn't on Wi-Fi right now, so the Wi-Fi upload target is now {1}, which is online.")
+			.replace('{0}', previous?.friendlyName || previous?.deviceId || '')
+			.replace('{1}', next.friendlyName || next.deviceId),
+	};
+	saveCyberBrickPrimaryDevice(next.deviceId, cyberBrickAutoSwitchSave.requestId);
 }
 
 // 回到 VS Code 視窗時立刻問一次，不等下一輪

@@ -80,6 +80,7 @@ window.languageManager.loadMessages('de', {
 	CYBERBRICK_SELECTED_TARGET: "WLAN-Upload-Ziel",
 	CYBERBRICK_USB_TARGET: "Upload geht hierhin (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "Solange ein CyberBrick per USB angeschlossen ist, wird per USB hochgeladen. Zieh ihn ab, um über WLAN auf diesen hochzuladen.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} ist gerade nicht im WLAN, daher ist das WLAN-Upload-Ziel jetzt {1}, der online ist.",
 	CYBERBRICK_WIFI_CONNECTED: "WLAN: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "Name unbekannt",
 	CYBERBRICK_WIFI_UNKNOWN: "WLAN: noch unbekannt (USB anschließen oder einmal hochladen)",

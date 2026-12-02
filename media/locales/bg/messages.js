@@ -80,6 +80,7 @@ window.languageManager.loadMessages('bg', {
 	CYBERBRICK_SELECTED_TARGET: "Цел на качването по Wi-Fi",
 	CYBERBRICK_USB_TARGET: "Качва се тук (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "Докато CyberBrick е свързан с USB, качването е по USB. Изключи го, за да качиш на този по Wi-Fi.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} в момента не е в Wi-Fi мрежата, затова целта за качване по Wi-Fi вече е {1}, който е онлайн.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "неизвестно име",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: още не е известно (свържете USB или качете програмата веднъж)",

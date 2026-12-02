@@ -80,6 +80,7 @@ window.languageManager.loadMessages('ja', {
 	CYBERBRICK_SELECTED_TARGET: "Wi-Fi の送信先",
 	CYBERBRICK_USB_TARGET: "今回はここに送る（USB）",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "USB でつながっている間は USB で送ります。USB を外すと、このボードに Wi-Fi で送ります。",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} が Wi-Fi 上に見つからないため、Wi-Fi のアップロード先をオンラインの {1} に切り替えました。",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi：{0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "名前不明",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi：まだ不明（USB をつなぐか、一度アップロードすると表示）",

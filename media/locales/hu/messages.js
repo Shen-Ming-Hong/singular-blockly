@@ -80,6 +80,7 @@ window.languageManager.loadMessages('hu', {
 	CYBERBRICK_SELECTED_TARGET: "Wi-Fi feltöltési cél",
 	CYBERBRICK_USB_TARGET: "Ide tölt fel (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "Amíg egy CyberBrick USB-n csatlakozik, a feltöltés USB-n megy. Húzd ki, hogy Wi-Fi-n erre tölts fel.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} most nincs a Wi-Fi-n, ezért a Wi-Fi-s feltöltési cél mostantól {1}, amely elérhető.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "ismeretlen név",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: még nem ismert (csatlakoztasd az USB-t, vagy tölts fel egyszer)",

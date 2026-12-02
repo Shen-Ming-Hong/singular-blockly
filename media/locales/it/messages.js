@@ -80,6 +80,7 @@ window.languageManager.loadMessages('it', {
 	CYBERBRICK_SELECTED_TARGET: "Destinazione Wi-Fi",
 	CYBERBRICK_USB_TARGET: "Si carica qui (USB)",
 	CYBERBRICK_WIFI_TARGET_USB_HINT: "Finché un CyberBrick è collegato via USB, il caricamento passa da USB. Scollegalo per caricare su questa via Wi-Fi.",
+	CYBERBRICK_AUTO_SWITCHED_TARGET: "{0} non è sul Wi-Fi in questo momento, quindi la destinazione di caricamento Wi-Fi ora è {1}, che è online.",
 	CYBERBRICK_WIFI_CONNECTED: "Wi-Fi: {0}",
 	CYBERBRICK_WIFI_NAME_UNKNOWN: "nome sconosciuto",
 	CYBERBRICK_WIFI_UNKNOWN: "Wi-Fi: non ancora noto (collega l’USB o carica una volta)",
