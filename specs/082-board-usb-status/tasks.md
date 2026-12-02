@@ -26,4 +26,4 @@
 - [x] T011 更新 `docs/specifications/03-hardware-support/cyberbrick-micropython.md` 工具列狀態膠囊段落，補上其他 USB 板子。
 - [x] T012 `npm run ci:static`、`npm audit --audit-level=high`、型別檢查、完整單元測試、`npm run compile` 通過；記錄於 PR。
 - [x] T013 cloud-local-verification：ESP32 亮色／深色、Uno 900 寬，注入五種狀態並開小框；uiAudit 除已知基準外皆為 0（SC-004）。
-- [ ] T014 Ray 在 F5 確認外觀並實際插拔 ESP32 或 Arduino（SC-005）；結果記入 PR 描述與本檔。
+- [x] T014 Ray 在 F5 確認外觀並實際插拔 ESP32 或 Arduino（SC-005）：2026-12-02 14:42（台北）Ray 在本機 `local/integration`（含 #322）按 F5 試過，回覆「ok」「f5試過了」。
