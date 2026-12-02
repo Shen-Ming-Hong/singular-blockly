@@ -103,6 +103,7 @@ window.languageManager.loadMessages('zh-hant', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: '確定要移除這個 CyberBrick 嗎？',
 	CYBERBRICK_USB_PORTS_FAILED: '無法列出 CyberBrick USB 連接埠。',
 	CYBERBRICK_WIFI_SCAN_RUNNING: '正在由 CyberBrick 掃描 Wi-Fi...',
+	CYBERBRICK_WIFI_SCAN_FAILED: "掃描附近的 Wi-Fi 失敗。請稍等一下再按「重新掃描」。",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: '已選擇 CyberBrick USB 連接埠。',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: '已找到裝置識別碼。',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: '正在建立裝置識別碼。',

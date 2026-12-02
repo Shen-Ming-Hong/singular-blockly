@@ -103,6 +103,7 @@ window.languageManager.loadMessages('ja', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'このCyberBrickを削除しますか？',
 	CYBERBRICK_USB_PORTS_FAILED: "CyberBrick の USB ポートを一覧表示できませんでした。",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "CyberBrick から Wi-Fi をスキャンしています...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "近くの Wi-Fi をスキャンできませんでした。少し待ってから「再スキャン」をクリックしてください。",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'CyberBrick USB ポートを選択しました。',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'デバイス識別子が見つかりました。',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'デバイス識別子を作成しています。',

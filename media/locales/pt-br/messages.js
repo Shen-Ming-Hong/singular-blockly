@@ -103,6 +103,7 @@ window.languageManager.loadMessages('pt-br', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'Remover este CyberBrick?',
 	CYBERBRICK_USB_PORTS_FAILED: "Não foi possível listar as portas USB do CyberBrick.",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "Procurando Wi-Fi pelo CyberBrick...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "Não foi possível procurar redes Wi-Fi próximas. Aguarde um pouco e clique em Procurar novamente.",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'Porta USB do CyberBrick selecionada.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'Identidade do dispositivo encontrada.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Criando identidade do dispositivo.',

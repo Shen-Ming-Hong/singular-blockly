@@ -103,6 +103,7 @@ window.languageManager.loadMessages('tr', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'Bu CyberBrick kaldırılsın mı?',
 	CYBERBRICK_USB_PORTS_FAILED: "CyberBrick USB bağlantı noktaları listelenemedi.",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "CyberBrick üzerinden Wi-Fi taranıyor...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "Yakındaki Wi-Fi ağları taranamadı. Biraz bekle, sonra Yeniden tara'ya tıkla.",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'CyberBrick USB bağlantı noktası seçildi.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'Cihaz kimliği bulundu.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Cihaz kimliği oluşturuluyor.',

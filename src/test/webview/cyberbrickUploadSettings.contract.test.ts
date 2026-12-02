@@ -159,6 +159,19 @@ describe('CyberBrick upload settings WebView contract', () => {
 		);
 	});
 
+	it('runs one Wi-Fi scan at a time and shows a translated failure', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const request = extractFunctionBody(script, 'requestCyberBrickWifiScan');
+		assertContainsAll(
+			request,
+			['cyberBrickWifiScanRequestId && Date.now() - cyberBrickWifiScanStartedAt < CYBERBRICK_WIFI_SCAN_STALE_MS', 'setCyberBrickWifiScanBusy(true)'],
+			'a second scan is not sent while one is running'
+		);
+		const result = extractFunctionBody(script, 'handleCyberBrickWifiScanResult');
+		assertContainsAll(result, ["cyberBrickWifiScanRequestId = ''", 'setCyberBrickWifiScanBusy(false)', "'CYBERBRICK_WIFI_SCAN_FAILED'"], 'scan result releases the lock');
+		assert(!result.includes('toast.show(message.error.message'), 'the untranslated Host error text is not shown');
+	});
+
 	it('keeps the add form open while live status polling re-renders the paired list', () => {
 		const script = readWorkspaceFile(scriptPath);
 		assert(

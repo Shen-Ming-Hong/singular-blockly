@@ -6805,8 +6805,26 @@ function getSelectedCyberBrickUsbPort() {
 	return portSelect && typeof portSelect.value === 'string' ? portSelect.value : '';
 }
 
+// 同一時間只掃一次：每次掃描都會先送 Ctrl-C 給板子，重疊的掃描會把前一個打斷或拿不到序列埠
+// （Ray 2026-12-02 的 log：連按重新掃描後一連串 KeyboardInterrupt 與 port busy）。
+// 板子沒回應時 40 秒後當作遺失，讓使用者可以再掃。
+const CYBERBRICK_WIFI_SCAN_STALE_MS = 40000;
+let cyberBrickWifiScanRequestId = '';
+let cyberBrickWifiScanStartedAt = 0;
+
+function setCyberBrickWifiScanBusy(busy) {
+	const button = document.getElementById('cyberbrickWifiScanButton');
+	if (button) {
+		button.disabled = busy;
+		button.setAttribute('aria-busy', busy ? 'true' : 'false');
+	}
+}
+
 function requestCyberBrickWifiScan() {
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
+		return;
+	}
+	if (cyberBrickWifiScanRequestId && Date.now() - cyberBrickWifiScanStartedAt < CYBERBRICK_WIFI_SCAN_STALE_MS) {
 		return;
 	}
 	const usbPort = getSelectedCyberBrickUsbPort();
@@ -6817,9 +6835,12 @@ function requestCyberBrickWifiScan() {
 	// 新增表單已經用這個連接埠跟板子溝通，設定完成後不必再為了讀 Wi-Fi 重新啟動一次
 	cyberBrickUsbWifiReadPort = usbPort;
 	markCyberBrickUsbTouched(usbPort);
+	cyberBrickWifiScanRequestId = createCyberBrickUploadRequestId('cyberbrick-wifi-scan');
+	cyberBrickWifiScanStartedAt = Date.now();
+	setCyberBrickWifiScanBusy(true);
 	vscode.postMessage({
 		command: 'cyberbrickWifiScanRequest',
-		requestId: createCyberBrickUploadRequestId('cyberbrick-wifi-scan'),
+		requestId: cyberBrickWifiScanRequestId,
 		payload: { usbPort },
 	});
 }
@@ -8498,8 +8519,18 @@ function handleCyberBrickWifiScanProgress(message) {
 }
 
 function handleCyberBrickWifiScanResult(message) {
+	if (cyberBrickWifiScanRequestId && message?.requestId && message.requestId !== cyberBrickWifiScanRequestId) {
+		// 已經被當成遺失、又重新掃描過：舊的結果不要蓋掉新的
+		return;
+	}
+	cyberBrickWifiScanRequestId = '';
+	setCyberBrickWifiScanBusy(false);
 	if (!message.success && message.error) {
-		toast.show(message.error.message, 'warning', 6000);
+		toast.show(
+			getCyberBrickMessage('CYBERBRICK_WIFI_SCAN_FAILED', 'Could not scan nearby Wi-Fi. Wait a moment, then click Rescan.'),
+			'warning',
+			6000
+		);
 	}
 	cyberBrickUploadSettingsState.wifiNetworks = Array.isArray(message.payload?.networks) ? message.payload.networks : [];
 	renderCyberBrickWifiNetworks();

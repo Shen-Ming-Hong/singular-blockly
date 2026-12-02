@@ -103,6 +103,7 @@ window.languageManager.loadMessages('ru', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'Удалить этот CyberBrick?',
 	CYBERBRICK_USB_PORTS_FAILED: "Не удалось получить список USB-портов CyberBrick.",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "Поиск Wi-Fi с CyberBrick...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "Не удалось найти ближайшие сети Wi-Fi. Подожди немного и нажми «Повторить поиск».",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'USB-порт CyberBrick выбран.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'Идентификатор устройства найден.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Создание идентификатора устройства.',

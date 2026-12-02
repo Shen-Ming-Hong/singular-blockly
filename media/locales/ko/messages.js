@@ -103,6 +103,7 @@ window.languageManager.loadMessages('ko', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: '이 CyberBrick을 제거할까요?',
 	CYBERBRICK_USB_PORTS_FAILED: "CyberBrick USB 포트 목록을 가져올 수 없어요.",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "CyberBrick에서 Wi-Fi를 검색하는 중...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "주변 Wi-Fi를 검색하지 못했어요. 잠시 후 다시 검색을 클릭하세요.",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'CyberBrick USB 포트가 선택되었어요.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: '장치 식별자를 찾았어요.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: '장치 식별자를 만드는 중이에요.',

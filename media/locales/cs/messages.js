@@ -103,6 +103,7 @@ window.languageManager.loadMessages('cs', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'Odebrat tento CyberBrick?',
 	CYBERBRICK_USB_PORTS_FAILED: "USB porty CyberBricku se nepodařilo vypsat.",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "Vyhledávání Wi-Fi z CyberBricku...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "Okolní Wi-Fi se nepodařilo vyhledat. Chvíli počkej a klikni na Znovu vyhledat.",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'Vybrán USB port CyberBrick.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'Identita zařízení nalezena.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Vytváří se identita zařízení.',

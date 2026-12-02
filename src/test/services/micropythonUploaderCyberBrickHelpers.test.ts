@@ -2,6 +2,7 @@ import assert = require('assert');
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { spawnSync } from 'child_process';
 import { suite, test } from 'mocha';
 import {
 	buildCyberBrickOtaAgentSource,
@@ -260,7 +261,7 @@ suite('MicropythonUploader CyberBrick helper commands', () => {
 		assert.strictEqual(commands[1].includes(' exec '), false);
 	});
 
-	test('resets CyberBrick STA Wi-Fi before scanning networks', async () => {
+	test('scans Wi-Fi without fighting the background OTA agent on boards already on Wi-Fi', async () => {
 		let helperScript = '';
 		const uploader = createUploader({
 			exec: async command => {
@@ -277,11 +278,73 @@ suite('MicropythonUploader CyberBrick helper commands', () => {
 		await uploader.scanCyberBrickWifi('/dev/cu.usbmodem1201');
 
 		assert.strictEqual(helperScript.includes('\t'), false, 'scan helper script should use spaces only');
-		assert.ok(helperScript.startsWith('import json\nimport time\ntry:\n'), 'scan helper should use a stable top-level layout');
-		assert.ok(helperScript.includes('import time'), 'scan helper should wait for STA hardware to settle');
-		assert.ok(helperScript.includes('wlan.active(False)'), 'scan helper should reset stale STA state before scanning');
 		assert.ok(helperScript.includes('time.sleep(1.5)'), 'scan helper should wait before wlan.scan() (Windows USB-Serial compatibility)');
-		assert.ok(helperScript.indexOf('wlan.active(False)') < helperScript.indexOf('wlan.scan()'));
+		assert.ok(helperScript.indexOf("agent.C = lambda: ''") < helperScript.indexOf('wlan.scan()'), 'pause the agent reconnect before scanning');
+		assert.ok(helperScript.indexOf('agent.C = reconnect') > helperScript.indexOf('finally:'), 'always restore the agent reconnect');
+
+		// 用 CPython 加上假的 network／agent 模組實際跑一次掃描腳本（MicroPython 語法是 Python 子集）
+		const python = ['python3', 'python'].find(cmd => spawnSync(cmd, ['--version']).status === 0);
+		if (!python) {
+			return;
+		}
+		const harness = (scenario: string) => `
+import sys, types, json
+calls = []
+class WLAN:
+    def __init__(self, _): pass
+    def isconnected(self): return SCENARIO == 'connected'
+    def active(self, value=None):
+        if value is not None: calls.append('active:' + str(value))
+        return True
+    def disconnect(self): calls.append('disconnect')
+    def scan(self):
+        calls.append('scan')
+        if SCENARIO == 'reconnecting' and calls.count('scan') == 1:
+            raise OSError('Wi-Fi Internal State Error')
+        return [(b'Classroom', b'', 6, -42, 3, False)]
+network = types.ModuleType('network'); network.STA_IF = 0; network.WLAN = WLAN
+sys.modules['network'] = network
+time_mod = types.ModuleType('time'); time_mod.sleep = lambda s: None
+sys.modules['time'] = time_mod
+SCENARIO = ${JSON.stringify(scenario)}
+if SCENARIO != 'fresh':
+    agent = types.ModuleType('cyberbrick_ota_agent')
+    def C(): return 'reconnected'
+    agent.C = C
+    sys.modules['cyberbrick_ota_agent'] = agent
+exec(compile(open(sys.argv[1]).read(), 'helper', 'exec'), {'__name__': '__main__'})
+restored = SCENARIO == 'fresh' or sys.modules['cyberbrick_ota_agent'].C() == 'reconnected'
+print('CALLS ' + json.dumps({'calls': calls, 'restored': restored}))
+`;
+		const scriptFile = path.join(os.tmpdir(), `sb-scan-helper-${process.pid}.py`);
+		const harnessFile = path.join(os.tmpdir(), `sb-scan-harness-${process.pid}.py`);
+		fs.writeFileSync(scriptFile, helperScript);
+		try {
+			const run = (scenario: string) => {
+				fs.writeFileSync(harnessFile, harness(scenario));
+				const result = spawnSync(python, [harnessFile, scriptFile], { encoding: 'utf8' });
+				const lines = result.stdout.trim().split(/\r?\n/);
+				return {
+					output: JSON.parse(lines.find(line => line.startsWith('{')) || '{}'),
+					trace: JSON.parse((lines.find(line => line.startsWith('CALLS ')) || 'CALLS {}').slice(6)),
+				};
+			};
+			const connected = run('connected');
+			assert.deepStrictEqual(connected.output.networks.map((n: { ssid: string }) => n.ssid), ['Classroom']);
+			assert.ok(!connected.trace.calls.includes('active:False'), 'a board on Wi-Fi keeps its interface up while scanning');
+			assert.ok(connected.trace.restored, 'agent reconnect is restored');
+
+			const reconnecting = run('reconnecting');
+			assert.deepStrictEqual(reconnecting.output.networks.map((n: { ssid: string }) => n.ssid), ['Classroom'], 'retries after a busy-radio error');
+			assert.ok(reconnecting.trace.calls.includes('disconnect'), 'stops a half-finished connect before retrying');
+
+			const fresh = run('fresh');
+			assert.deepStrictEqual(fresh.output.networks.map((n: { ssid: string }) => n.ssid), ['Classroom']);
+			assert.ok(fresh.trace.calls.includes('active:False'), 'a fresh board still resets stale STA state first');
+		} finally {
+			fs.rmSync(scriptFile, { force: true });
+			fs.rmSync(harnessFile, { force: true });
+		}
 	});
 
 	test('surfaces mpremote stderr when helper execution fails', async () => {

@@ -103,6 +103,7 @@ window.languageManager.loadMessages('hu', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'Eltávolítja ezt a CyberBrick-et?',
 	CYBERBRICK_USB_PORTS_FAILED: "Nem sikerült listázni a CyberBrick USB portjait.",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "Wi-Fi keresése a CyberBrickről...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "Nem sikerült megkeresni a közeli Wi-Fi-hálózatokat. Várj egy kicsit, majd kattints az Újrakeresés gombra.",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'CyberBrick USB-port kiválasztva.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'Az eszközazonosító megtalálva.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Eszközazonosító létrehozása.',

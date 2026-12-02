@@ -103,6 +103,7 @@ window.languageManager.loadMessages('bg', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'Премахване на този CyberBrick?',
 	CYBERBRICK_USB_PORTS_FAILED: "USB портовете на CyberBrick не могат да бъдат изброени.",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "Сканиране за Wi-Fi от CyberBrick...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "Не успяхме да намерим Wi-Fi мрежите наблизо. Изчакай малко и щракни „Сканирай отново“.",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'Избран е USB портът на CyberBrick.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'Идентичността на устройството е намерена.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Създаване на идентичност на устройството.',

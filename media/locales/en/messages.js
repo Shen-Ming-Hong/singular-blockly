@@ -103,6 +103,7 @@ window.languageManager.loadMessages('en', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'Remove this CyberBrick?',
 	CYBERBRICK_USB_PORTS_FAILED: 'Could not list CyberBrick USB ports.',
 	CYBERBRICK_WIFI_SCAN_RUNNING: 'Scanning Wi-Fi from CyberBrick...',
+	CYBERBRICK_WIFI_SCAN_FAILED: "Could not scan nearby Wi-Fi. Wait a moment, then click Rescan.",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'CyberBrick USB port selected.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'Device identity found.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Creating device identity.',

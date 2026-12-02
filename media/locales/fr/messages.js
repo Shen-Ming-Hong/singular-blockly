@@ -103,6 +103,7 @@ window.languageManager.loadMessages('fr', {
 	CYBERBRICK_DELETE_DEVICE_CONFIRM: 'Supprimer ce CyberBrick ?',
 	CYBERBRICK_USB_PORTS_FAILED: "Impossible de lister les ports USB CyberBrick.",
 	CYBERBRICK_WIFI_SCAN_RUNNING: "Recherche des réseaux Wi-Fi depuis le CyberBrick...",
+	CYBERBRICK_WIFI_SCAN_FAILED: "Impossible de rechercher les réseaux Wi-Fi à proximité. Attends un instant, puis clique sur Relancer la recherche.",
 	CYBERBRICK_PROVISION_STEP_DETECT_USB: 'Port USB CyberBrick sélectionné.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_FOUND: 'Identité de l’appareil trouvée.',
 	CYBERBRICK_PROVISION_STEP_READ_DEVICE_ID_CREATING: 'Création de l’identité de l’appareil.',
