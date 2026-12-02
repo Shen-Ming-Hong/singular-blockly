@@ -208,7 +208,7 @@
 
 	const CYBERBRICK_FALLBACK_BODIES = {
 		CYBERBRICK_PAIRED:
-			'These are the CyberBricks you have set up. The one marked Upload target gets your program over Wi-Fi. Click Upload to this one to change it.',
+			'These are the CyberBricks you have set up. A board plugged in by USB gets your program over USB. Otherwise the Wi-Fi upload target gets it over Wi-Fi. Click Use for Wi-Fi upload to change the target.',
 		CYBERBRICK_ADD: 'To use another CyberBrick, click here and set it up once with a USB cable.',
 		CYBERBRICK_USB: 'Plug the CyberBrick into this computer with a USB cable. When it is found, its port is chosen here for you.',
 		CYBERBRICK_WIFI: 'Pick the Wi-Fi network this computer uses and type its password. The CyberBrick remembers each network you set up.',

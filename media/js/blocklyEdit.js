@@ -6686,6 +6686,7 @@ let cyberBrickConnectionTourPending = false;
 
 function openCyberBrickUploadSettingsModal() {
 	hideCyberBrickProvisioningDone();
+	clearFinishedCyberBrickProvisioning();
 	resetCyberBrickProvisioningAutoView();
 	showModalDialog(document.getElementById('cyberbrickUploadSettingsModal'));
 	renderCyberBrickUploadSettings();
@@ -6805,8 +6806,26 @@ function getSelectedCyberBrickUsbPort() {
 	return portSelect && typeof portSelect.value === 'string' ? portSelect.value : '';
 }
 
+// 同一時間只掃一次：每次掃描都會先送 Ctrl-C 給板子，重疊的掃描會把前一個打斷或拿不到序列埠
+// （Ray 2026-12-02 的 log：連按重新掃描後一連串 KeyboardInterrupt 與 port busy）。
+// 板子沒回應時 40 秒後當作遺失，讓使用者可以再掃。
+const CYBERBRICK_WIFI_SCAN_STALE_MS = 40000;
+let cyberBrickWifiScanRequestId = '';
+let cyberBrickWifiScanStartedAt = 0;
+
+function setCyberBrickWifiScanBusy(busy) {
+	const button = document.getElementById('cyberbrickWifiScanButton');
+	if (button) {
+		button.disabled = busy;
+		button.setAttribute('aria-busy', busy ? 'true' : 'false');
+	}
+}
+
 function requestCyberBrickWifiScan() {
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
+		return;
+	}
+	if (cyberBrickWifiScanRequestId && Date.now() - cyberBrickWifiScanStartedAt < CYBERBRICK_WIFI_SCAN_STALE_MS) {
 		return;
 	}
 	const usbPort = getSelectedCyberBrickUsbPort();
@@ -6817,9 +6836,12 @@ function requestCyberBrickWifiScan() {
 	// 新增表單已經用這個連接埠跟板子溝通，設定完成後不必再為了讀 Wi-Fi 重新啟動一次
 	cyberBrickUsbWifiReadPort = usbPort;
 	markCyberBrickUsbTouched(usbPort);
+	cyberBrickWifiScanRequestId = createCyberBrickUploadRequestId('cyberbrick-wifi-scan');
+	cyberBrickWifiScanStartedAt = Date.now();
+	setCyberBrickWifiScanBusy(true);
 	vscode.postMessage({
 		command: 'cyberbrickWifiScanRequest',
-		requestId: createCyberBrickUploadRequestId('cyberbrick-wifi-scan'),
+		requestId: cyberBrickWifiScanRequestId,
 		payload: { usbPort },
 	});
 }
@@ -6866,7 +6888,7 @@ function showCyberBrickProvisioningDone() {
 		'cyberbrickProvisioningDoneSummary',
 		(isSelected
 			? getCyberBrickMessage('CYBERBRICK_DONE_SELECTED', 'It remembers the Wi-Fi "{0}" and is the board Wi-Fi upload sends to.')
-			: getCyberBrickMessage('CYBERBRICK_DONE_NOT_SELECTED', 'It remembers the Wi-Fi "{0}". To upload to it over Wi-Fi, click Upload to this one next to it in My CyberBricks.')
+			: getCyberBrickMessage('CYBERBRICK_DONE_NOT_SELECTED', 'It remembers the Wi-Fi "{0}". To upload to it over Wi-Fi, click Use for Wi-Fi upload next to it in My CyberBricks.')
 		).replace('{0}', ssid)
 	);
 	setText('cyberbrickProvisioningDoneStepUnplug', getCyberBrickMessage('CYBERBRICK_DONE_STEP_UNPLUG', 'Unplug the USB cable. While USB is plugged in, upload uses USB.'));
@@ -6884,9 +6906,19 @@ function hideCyberBrickProvisioningDone() {
 	document.querySelector('#cyberbrickUploadSettingsModal .modal-body')?.classList.remove('is-provisioning-done');
 }
 
+// 設定成功後，下一次看到的應該是裝置清單，而不是留著上一輪「設定好了」的進度與新增表單
+function clearFinishedCyberBrickProvisioning() {
+	if (cyberBrickUploadSettingsState.otaProvisioningState.status !== 'succeeded') {
+		return;
+	}
+	cyberBrickUploadSettingsState.otaProvisioningState = window.cyberbrickOtaProvisioningState.createInitialState();
+	renderCyberBrickProvisioningProgress();
+}
+
 function finishCyberBrickProvisioningAndUpload() {
 	const name = document.querySelector('#cyberbrickUploadSettingsModal .modal-body')?.dataset.provisionedName || '';
 	hideCyberBrickProvisioningDone();
+	clearFinishedCyberBrickProvisioning();
 	closeCyberBrickProvisioningAccordion();
 	closeCyberBrickUploadSettingsModal();
 	window.guidedTour?.showCyberBrickUploadHint?.(name);
@@ -6894,6 +6926,7 @@ function finishCyberBrickProvisioningAndUpload() {
 
 function backToCyberBrickListFromDone() {
 	hideCyberBrickProvisioningDone();
+	clearFinishedCyberBrickProvisioning();
 	closeCyberBrickProvisioningAccordion();
 	document.getElementById('cyberbrickProvisioningToggle')?.focus();
 }
@@ -7221,22 +7254,49 @@ let cyberBrickToolbarLastKey = '';
 let cyberBrickUploadPercent = null;
 const cyberBrickLostSince = new Map();
 
+// 上傳實際會走哪條路：插著 CyberBrick 的 USB 就一定用 USB 傳到那塊板子（Host 取第一個偵測到的連接埠），
+// 沒插才用 Wi-Fi 傳到 Wi-Fi 上傳目標。畫面要標出「這次會收到的那台」，而不是只標記住的 Wi-Fi 目標
+// （Arduino IDE 2、MakeCode 都把目前接著、下一次會收到程式的裝置放在最明顯的位置）。
+function getCyberBrickUploadRoute() {
+	const ports = cyberBrickUploadSettingsState.usbPorts || [];
+	if (ports.length > 0) {
+		const port = cyberBrickUploadSettingsState.autoDetectedUsbPort || ports[0]?.path || '';
+		const deviceId = (port && cyberBrickUsbDeviceByPort.get(port)) || '';
+		const known = (cyberBrickUploadSettingsState.settings.pairedDevices || []).some(device => device.deviceId === deviceId);
+		return { via: 'usb', deviceId: known ? deviceId : '' };
+	}
+	return { via: 'wifi', deviceId: cyberBrickUploadSettingsState.settings.primaryDeviceId || '' };
+}
+
+function createCyberBrickTargetTag(text, muted) {
+	const tag = document.createElement('span');
+	tag.className = muted ? 'cyberbrick-selected-tag is-muted' : 'cyberbrick-selected-tag';
+	tag.innerHTML =
+		'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>';
+	const tagText = document.createElement('span');
+	tagText.textContent = text;
+	tag.appendChild(tagText);
+	return tag;
+}
+
 function getCyberBrickToolbarStatus() {
 	const settings = cyberBrickUploadSettingsState.settings || {};
 	const devices = settings.pairedDevices || [];
-	const target = devices.find(device => device.deviceId === settings.primaryDeviceId) || null;
-	const name = target ? target.friendlyName || getCyberBrickShortDeviceLabel(target.deviceId) : '';
+	let target = devices.find(device => device.deviceId === settings.primaryDeviceId) || null;
 	let key;
 	if (uploadState.isUploading) {
 		key = 'uploading';
 	} else if ((cyberBrickUploadSettingsState.usbPorts || []).length > 0) {
 		key = 'usb';
+		// 插著 USB 時程式送到 USB 那塊板子：提示只寫它的名字（認不出是哪台就不寫），不寫記住的 Wi-Fi 目標
+		target = devices.find(device => device.deviceId === getCyberBrickUploadRoute().deviceId) || null;
 	} else if (!target) {
 		key = 'none';
 	} else {
 		const live = cyberBrickLiveConnection.get(target.deviceId) || '';
 		key = live === 'wifi' ? 'wifi' : live === 'not-found' ? 'lost' : 'checking';
 	}
+	const name = target ? target.friendlyName || getCyberBrickShortDeviceLabel(target.deviceId) : '';
 	return { key, target, name };
 }
 
@@ -7348,6 +7408,14 @@ function tickCyberBrickToolbarStatus(force = false) {
 	if (force || now - cyberBrickToolbarLastWifiCheckAt >= interval) {
 		cyberBrickToolbarLastWifiCheckAt = now;
 		requestCyberBrickWifiStatusCheck(status.target.deviceId, CYBERBRICK_WIFI_RECHECK_DELAYS_MS.length);
+		// 目標找不到時也問其他板子，才知道是不是剛好只有一台在線可以自動換過去
+		if (status.key === 'lost') {
+			for (const device of cyberBrickUploadSettingsState.settings.pairedDevices || []) {
+				if (device.deviceId !== status.target.deviceId && device.lastKnownIp && !hasPendingCyberBrickWifiCheck(device.deviceId) && cyberBrickLiveConnection.get(device.deviceId) !== 'usb') {
+					requestCyberBrickWifiStatusCheck(device.deviceId, CYBERBRICK_WIFI_RECHECK_DELAYS_MS.length);
+				}
+			}
+		}
 	}
 }
 
@@ -7730,12 +7798,17 @@ function renderCyberBrickPairedDevices() {
 		return;
 	}
 
-	applyCyberBrickProvisioningAutoView(cyberBrickUploadSettingsState.otaProvisioningState.status === 'idle' ? 'list' : 'provisioning');
+	// 只有設定進行中或失敗（要重試）才自動停在新增表單；成功或閒置都回到清單
+	const provisioningStatus = cyberBrickUploadSettingsState.otaProvisioningState.status;
+	applyCyberBrickProvisioningAutoView(provisioningStatus === 'running' || provisioningStatus === 'failed' ? 'provisioning' : 'list');
+	const route = getCyberBrickUploadRoute();
 	for (const device of devices) {
 		const card = document.createElement('div');
 		card.className = 'cyberbrick-paired-device-card';
 		const isSelected = device.deviceId === cyberBrickUploadSettingsState.settings.primaryDeviceId;
-		if (isSelected) {
+		const isUsbTarget = route.via === 'usb' && device.deviceId === route.deviceId;
+		// 框線與 aria-current 跟著「這次上傳會收到的那台」：插著 USB 是 USB 那台，沒插才是 Wi-Fi 上傳目標
+		if (route.via === 'usb' ? isUsbTarget : isSelected) {
 			card.classList.add('primary');
 			card.setAttribute('aria-current', 'true');
 		}
@@ -7774,27 +7847,41 @@ function renderCyberBrickPairedDevices() {
 				: getCyberBrickStatusText(device);
 		}
 		body.appendChild(title);
+		// 用文字標出「這次上傳到這台（USB）」與「Wi-Fi 上傳目標」（不只靠框線顏色，WCAG 2.2 SC 1.4.1）；
+		// 插著 USB 時 Wi-Fi 目標這次用不到，標籤改成次要顏色。
+		if (isUsbTarget || isSelected) {
+			const tags = document.createElement('div');
+			tags.className = 'cyberbrick-paired-device-tags';
+			if (isUsbTarget) {
+				tags.appendChild(createCyberBrickTargetTag(getCyberBrickMessage('CYBERBRICK_USB_TARGET', 'Uploading here (USB)'), false));
+			}
+			if (isSelected) {
+				tags.appendChild(createCyberBrickTargetTag(getCyberBrickMessage('CYBERBRICK_SELECTED_TARGET', 'Wi-Fi upload target'), route.via === 'usb'));
+			}
+			body.appendChild(tags);
+		}
 		body.appendChild(meta);
 		body.appendChild(createCyberBrickWifiLine(cyberBrickUploadSettingsState.wifiStatus?.[device.deviceId], live));
 		body.appendChild(status);
+		if (isSelected && route.via === 'usb' && !isUsbTarget) {
+			const usbHint = document.createElement('div');
+			usbHint.className = 'cyberbrick-paired-device-hint';
+			usbHint.textContent = getCyberBrickMessage(
+				'CYBERBRICK_WIFI_TARGET_USB_HINT',
+				'While a CyberBrick is plugged in by USB, uploads go over USB. Unplug it to upload to this one over Wi-Fi.'
+			);
+			body.appendChild(usbHint);
+		}
 
 		const actions = document.createElement('div');
 		actions.className = 'cyberbrick-paired-device-actions';
-		// 目前的上傳目標用「✓ 上傳目標」文字標示（不只靠框線顏色，WCAG 2.2 SC 1.4.1）；其他板子才有切換按鈕。
-		let selectButton;
-		if (isSelected) {
-			selectButton = document.createElement('span');
-			selectButton.className = 'cyberbrick-selected-tag';
-			selectButton.innerHTML =
-				'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>';
-			const tagText = document.createElement('span');
-			tagText.textContent = getCyberBrickMessage('CYBERBRICK_SELECTED_TARGET', 'Upload target');
-			selectButton.appendChild(tagText);
-		} else {
+		// 不是 Wi-Fi 上傳目標的板子才有切換按鈕；標籤放在名稱下方，按鈕欄只放按鈕，窄視窗也不會擠掉板子資訊。
+		let selectButton = null;
+		if (!isSelected) {
 			selectButton = document.createElement('button');
 			selectButton.type = 'button';
 			selectButton.className = 'secondary-btn';
-			selectButton.textContent = getCyberBrickMessage('CYBERBRICK_USE_THIS_BUTTON', 'Upload to this one');
+			selectButton.textContent = getCyberBrickMessage('CYBERBRICK_USE_THIS_BUTTON', 'Use for Wi-Fi upload');
 			selectButton.addEventListener('click', event => {
 				event.preventDefault();
 				event.stopPropagation();
@@ -7810,7 +7897,9 @@ function renderCyberBrickPairedDevices() {
 			event.stopPropagation();
 			void confirmCyberBrickDeviceDelete(device);
 		});
-		actions.appendChild(selectButton);
+		if (selectButton) {
+			actions.appendChild(selectButton);
+		}
 		actions.appendChild(deleteButton);
 
 		card.appendChild(body);
@@ -8042,10 +8131,10 @@ function getCyberBrickPrimaryDevice() {
 	return devices.find(device => device.deviceId === primaryId) || null;
 }
 
-function saveCyberBrickPrimaryDevice(deviceId) {
+function saveCyberBrickPrimaryDevice(deviceId, requestId = createCyberBrickUploadRequestId('cyberbrick-primary-save')) {
 	vscode.postMessage({
 		command: 'cyberbrickUploadSettingsSave',
-		requestId: createCyberBrickUploadRequestId('cyberbrick-primary-save'),
+		requestId,
 		payload: {
 			primaryDeviceId: deviceId,
 		},
@@ -8124,11 +8213,18 @@ function handleCyberBrickUploadSettingsLoaded(message) {
 function handleCyberBrickUploadSettingsSaved(message) {
 	cyberBrickUploadSettingsState.saving = false;
 	if (!message.success) {
+		cyberBrickAutoSwitchSave = null;
 		const errorMessage = message.error?.message || window.languageManager?.getMessage('CYBERBRICK_UPLOAD_SETTINGS_SAVE_FAILED', 'Could not save CyberBrick upload settings.');
 		toast.show(errorMessage, 'error', 5000);
 		return;
 	}
 	applyCyberBrickUploadPanelState(message.payload);
+	if (cyberBrickAutoSwitchSave && message.requestId === cyberBrickAutoSwitchSave.requestId) {
+		// 自動換目標：只說換成哪台，不關掉使用者正在看的對話框
+		toast.show(cyberBrickAutoSwitchSave.notice, 'info', 8000);
+		cyberBrickAutoSwitchSave = null;
+		return;
+	}
 	toast.show(window.languageManager?.getMessage('CYBERBRICK_UPLOAD_SETTINGS_SAVED', 'CyberBrick upload settings saved.'), 'success');
 	closeCyberBrickUploadSettingsModal();
 }
@@ -8222,6 +8318,7 @@ function setCyberBrickLiveConnection(deviceId, live) {
 	if (live === 'not-found' && cyberBrickLiveConnection.get(deviceId) !== 'not-found') {
 		cyberBrickLostSince.set(deviceId, Date.now());
 	}
+	cyberBrickLiveCheckedAt.set(deviceId, Date.now());
 	if (live) {
 		cyberBrickLiveConnection.set(deviceId, live);
 	} else {
@@ -8229,6 +8326,69 @@ function setCyberBrickLiveConnection(deviceId, live) {
 	}
 	renderCyberBrickPairedDevices();
 	updateCyberBrickUploadButtonTitle();
+	maybeAutoSwitchCyberBrickWifiTarget();
+}
+
+// Ray 2026-12-02 選定：沒插 USB、Wi-Fi 上傳目標確定找不到，而其他板子都確認過、剛好只有一台在線時，
+// 自動把 Wi-Fi 上傳目標換成那台並提示；兩台以上在線時不猜（教室裡可能傳到別人的車），留給使用者在清單選。
+// 參考 Arduino IDE 2 的連接埠選擇（選了就記住）與 AirPlay（多台裝置時由使用者挑目標）。
+const CYBERBRICK_AUTO_SWITCH_SETTLE_MS = 10000;
+// 只信最近確認過的狀態：對話框關著時其他板子很久沒問，舊的「在線」不算
+const CYBERBRICK_AUTO_SWITCH_FRESH_MS = 15000;
+const cyberBrickLiveCheckedAt = new Map();
+let cyberBrickAutoSwitchAt = 0;
+let cyberBrickAutoSwitchSave = null;
+
+function pickCyberBrickAutoSwitchTarget(settings, usbPorts, liveConnection, checkedAt, now) {
+	const devices = settings?.pairedDevices || [];
+	const primaryId = settings?.primaryDeviceId || '';
+	if (devices.length < 2 || !primaryId || (usbPorts || []).length > 0) {
+		return null;
+	}
+	const isFresh = deviceId => now - (checkedAt.get(deviceId) || 0) < CYBERBRICK_AUTO_SWITCH_FRESH_MS;
+	if (!devices.some(device => device.deviceId === primaryId) || liveConnection.get(primaryId) !== 'not-found' || !isFresh(primaryId)) {
+		return null;
+	}
+	const others = devices.filter(device => device.deviceId !== primaryId);
+	// 還有板子在確認中或沒問過，就先不換，免得其實有兩台在線
+	const unsettled = others.some(device => {
+		const live = liveConnection.get(device.deviceId) || '';
+		return device.lastKnownIp && ((live !== 'wifi' && live !== 'not-found') || !isFresh(device.deviceId));
+	});
+	if (unsettled) {
+		return null;
+	}
+	const online = others.filter(device => liveConnection.get(device.deviceId) === 'wifi' && isFresh(device.deviceId));
+	return online.length === 1 ? online[0] : null;
+}
+
+function maybeAutoSwitchCyberBrickWifiTarget() {
+	if (Date.now() - cyberBrickAutoSwitchAt < CYBERBRICK_AUTO_SWITCH_SETTLE_MS) {
+		return;
+	}
+	if (uploadState.isUploading || cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
+		return;
+	}
+	const settings = cyberBrickUploadSettingsState.settings || {};
+	const next = pickCyberBrickAutoSwitchTarget(
+		settings,
+		cyberBrickUploadSettingsState.usbPorts,
+		cyberBrickLiveConnection,
+		cyberBrickLiveCheckedAt,
+		Date.now()
+	);
+	if (!next) {
+		return;
+	}
+	const previous = getCyberBrickPrimaryDevice();
+	cyberBrickAutoSwitchAt = Date.now();
+	cyberBrickAutoSwitchSave = {
+		requestId: createCyberBrickUploadRequestId('cyberbrick-primary-auto'),
+		notice: getCyberBrickMessage('CYBERBRICK_AUTO_SWITCHED_TARGET', "{0} isn't on Wi-Fi right now, so the Wi-Fi upload target is now {1}, which is online.")
+			.replace('{0}', previous?.friendlyName || previous?.deviceId || '')
+			.replace('{1}', next.friendlyName || next.deviceId),
+	};
+	saveCyberBrickPrimaryDevice(next.deviceId, cyberBrickAutoSwitchSave.requestId);
 }
 
 // 回到 VS Code 視窗時立刻問一次，不等下一輪
@@ -8452,8 +8612,18 @@ function handleCyberBrickWifiScanProgress(message) {
 }
 
 function handleCyberBrickWifiScanResult(message) {
+	if (cyberBrickWifiScanRequestId && message?.requestId && message.requestId !== cyberBrickWifiScanRequestId) {
+		// 已經被當成遺失、又重新掃描過：舊的結果不要蓋掉新的
+		return;
+	}
+	cyberBrickWifiScanRequestId = '';
+	setCyberBrickWifiScanBusy(false);
 	if (!message.success && message.error) {
-		toast.show(message.error.message, 'warning', 6000);
+		toast.show(
+			getCyberBrickMessage('CYBERBRICK_WIFI_SCAN_FAILED', 'Could not scan nearby Wi-Fi. Wait a moment, then click Rescan.'),
+			'warning',
+			6000
+		);
 	}
 	cyberBrickUploadSettingsState.wifiNetworks = Array.isArray(message.payload?.networks) ? message.payload.networks : [];
 	renderCyberBrickWifiNetworks();

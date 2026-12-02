@@ -727,21 +727,49 @@ print('OK')
 	}
 
 	async scanCyberBrickWifi(port: string): Promise<WifiNetworkSuggestion[]> {
+		// 已裝無線上傳程式的板子：Ctrl-C 只停得了主程式，背景執行緒的 agent 還在跑，
+		// 發現沒連上 Wi-Fi 就自己 scan／connect（#319 的斷線自動重連），跟這裡的掃描搶 Wi-Fi 介面，
+		// 結果常是空的或丟例外。所以掃描期間暫時把 agent 的重連函式換掉、掃完還原；
+		// 已連上 Wi-Fi 時不關掉介面（ESP32 連線中也能掃描），掃到空的或剛好在連線中就稍等再試。
 		const script = [
 			'import json',
+			'import sys',
 			'import time',
+			"agent = sys.modules.get('cyberbrick_ota_agent')",
+			'reconnect = None',
+			"if agent is not None and hasattr(agent, 'C'):",
+			'    reconnect = agent.C',
+			"    agent.C = lambda: ''",
 			'try:',
 			'    import network',
 			'    wlan = network.WLAN(network.STA_IF)',
-			'    try:',
-			'        wlan.active(False)',
-			'        time.sleep(0.3)',
-			'    except Exception:',
-			'        pass',
+			'    if agent is None and not wlan.isconnected():',
+			'        try:',
+			'            wlan.active(False)',
+			'            time.sleep(0.3)',
+			'        except Exception:',
+			'            pass',
 			'    wlan.active(True)',
 			'    # Windows USB-Serial 延遲較高，增加初始化等待時間',
 			'    time.sleep(1.5)',
-			'    rows = wlan.scan()',
+			'    rows = []',
+			'    last_error = None',
+			'    for attempt in range(4):',
+			'        try:',
+			'            if not wlan.isconnected():',
+			'                try:',
+			'                    wlan.disconnect()',
+			'                except Exception:',
+			'                    pass',
+			'            rows = wlan.scan()',
+			'            last_error = None',
+			'            if rows:',
+			'                break',
+			'        except Exception as exc:',
+			'            last_error = exc',
+			'        time.sleep(1)',
+			'    if last_error is not None and not rows:',
+			'        raise last_error',
 			'    networks = []',
 			'    for row in rows:',
 			"        ssid = row[0].decode() if isinstance(row[0], bytes) else str(row[0])",
@@ -749,9 +777,12 @@ print('OK')
 			"    print(json.dumps({'networks': networks}))",
 			'except Exception as exc:',
 			"    print(json.dumps({'error': str(exc), 'networks': []}))",
+			'finally:',
+			'    if reconnect is not None:',
+			'        agent.C = reconnect',
 			'',
 		].join('\n');
-		const result = await this.runCyberBrickPython(port, script, 20000);
+		const result = await this.runCyberBrickPython(port, script, 30000);
 		const payload = this.parseJsonLine<{ networks?: WifiNetworkSuggestion[]; error?: string }>(result.stdout);
 		if (!payload) {
 			throw new Error('Unable to parse CyberBrick Wi-Fi scan result');

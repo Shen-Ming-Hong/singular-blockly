@@ -8,6 +8,24 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### 🐛 修復 Bug Fixes
+
+- CyberBrick 無線上傳設定不會再停在「第 6 步，共 6 步 正在儲存配對資料、密碼與金鑰」：設定其實已經存好，但畫面把完成結果丟掉了，現在會正常顯示完成畫面
+  CyberBrick wireless upload setup no longer stays on "Step 6 of 6: saving pairing data, password, and key": the setup was already saved, but the screen dropped the result; the done screen now appears as expected
+- 已經設定過無線上傳、正連著 Wi-Fi 的 CyberBrick，用 USB 重新設定時可以正常掃描附近的 Wi-Fi：掃描期間板上程式不再同時自動重連來搶 Wi-Fi，連按「重新掃描」也不會互相打斷；掃描失敗的提示會依介面語言顯示
+  A CyberBrick that already has wireless upload set up and is on Wi-Fi can now scan nearby Wi-Fi again when set up over USB: the board no longer tries to reconnect during the scan, repeated Rescan clicks no longer interrupt each other, and the scan failure message follows the interface language
+- 設定好一台 CyberBrick 後再打開上傳設定，會回到「我的 CyberBrick」清單，不會一直停在上一次「設定好了」的新增畫面
+  After setting up a CyberBrick, reopening upload settings now returns to the "My CyberBricks" list instead of staying on the previous "setup done" add screen
+
+### 🎨 介面 UI
+
+- CyberBrick 上傳設定會標出這次上傳實際會收到程式的板子：插著 USB 的那台標「這次上傳到這台（USB）」，原本的目標改稱「Wi-Fi 上傳目標」，插著 USB 時會說明它這次用不到；按鈕改為「設成 Wi-Fi 目標」
+  CyberBrick upload settings now mark the board that will actually receive the next upload: the board plugged in by USB shows "Uploading here (USB)", the remembered target is now called "Wi-Fi upload target" and explains that it is skipped while USB is plugged in, and the button is now "Use for Wi-Fi upload"
+- 沒插 USB 時，如果 Wi-Fi 上傳目標在 Wi-Fi 上找不到，而其他已加入的 CyberBrick 剛好只有一台在線，會自動把 Wi-Fi 上傳目標換成那台並提示；同時有兩台以上在線時不會自動換，請在清單中自己選，避免傳到別台
+  Without USB, if the Wi-Fi upload target can't be found on Wi-Fi and exactly one other added CyberBrick is online, the Wi-Fi upload target now switches to that board with a notice; when two or more are online it does not switch, so you choose in the list and never upload to the wrong board
+
 ## [0.96.0] - 2026-12-02
 
 ### ✨ 新功能 Features
