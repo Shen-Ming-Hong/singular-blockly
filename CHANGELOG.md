@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CyberBrick wireless upload setup no longer stays on "Step 6 of 6: saving pairing data, password, and key": the setup was already saved, but the screen dropped the result; the done screen now appears as expected
 - 已經設定過無線上傳、正連著 Wi-Fi 的 CyberBrick，用 USB 重新設定時可以正常掃描附近的 Wi-Fi：掃描期間板上程式不再同時自動重連來搶 Wi-Fi，連按「重新掃描」也不會互相打斷；掃描失敗的提示會依介面語言顯示
   A CyberBrick that already has wireless upload set up and is on Wi-Fi can now scan nearby Wi-Fi again when set up over USB: the board no longer tries to reconnect during the scan, repeated Rescan clicks no longer interrupt each other, and the scan failure message follows the interface language
+- 設定好一台 CyberBrick 後再打開上傳設定，會回到「我的 CyberBrick」清單，不會一直停在上一次「設定好了」的新增畫面
+  After setting up a CyberBrick, reopening upload settings now returns to the "My CyberBricks" list instead of staying on the previous "setup done" add screen
 
 ### 🎨 介面 UI
 

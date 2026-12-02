@@ -6686,6 +6686,7 @@ let cyberBrickConnectionTourPending = false;
 
 function openCyberBrickUploadSettingsModal() {
 	hideCyberBrickProvisioningDone();
+	clearFinishedCyberBrickProvisioning();
 	resetCyberBrickProvisioningAutoView();
 	showModalDialog(document.getElementById('cyberbrickUploadSettingsModal'));
 	renderCyberBrickUploadSettings();
@@ -6905,9 +6906,19 @@ function hideCyberBrickProvisioningDone() {
 	document.querySelector('#cyberbrickUploadSettingsModal .modal-body')?.classList.remove('is-provisioning-done');
 }
 
+// 設定成功後，下一次看到的應該是裝置清單，而不是留著上一輪「設定好了」的進度與新增表單
+function clearFinishedCyberBrickProvisioning() {
+	if (cyberBrickUploadSettingsState.otaProvisioningState.status !== 'succeeded') {
+		return;
+	}
+	cyberBrickUploadSettingsState.otaProvisioningState = window.cyberbrickOtaProvisioningState.createInitialState();
+	renderCyberBrickProvisioningProgress();
+}
+
 function finishCyberBrickProvisioningAndUpload() {
 	const name = document.querySelector('#cyberbrickUploadSettingsModal .modal-body')?.dataset.provisionedName || '';
 	hideCyberBrickProvisioningDone();
+	clearFinishedCyberBrickProvisioning();
 	closeCyberBrickProvisioningAccordion();
 	closeCyberBrickUploadSettingsModal();
 	window.guidedTour?.showCyberBrickUploadHint?.(name);
@@ -6915,6 +6926,7 @@ function finishCyberBrickProvisioningAndUpload() {
 
 function backToCyberBrickListFromDone() {
 	hideCyberBrickProvisioningDone();
+	clearFinishedCyberBrickProvisioning();
 	closeCyberBrickProvisioningAccordion();
 	document.getElementById('cyberbrickProvisioningToggle')?.focus();
 }
@@ -7778,7 +7790,9 @@ function renderCyberBrickPairedDevices() {
 		return;
 	}
 
-	applyCyberBrickProvisioningAutoView(cyberBrickUploadSettingsState.otaProvisioningState.status === 'idle' ? 'list' : 'provisioning');
+	// 只有設定進行中或失敗（要重試）才自動停在新增表單；成功或閒置都回到清單
+	const provisioningStatus = cyberBrickUploadSettingsState.otaProvisioningState.status;
+	applyCyberBrickProvisioningAutoView(provisioningStatus === 'running' || provisioningStatus === 'failed' ? 'provisioning' : 'list');
 	const route = getCyberBrickUploadRoute();
 	for (const device of devices) {
 		const card = document.createElement('div');

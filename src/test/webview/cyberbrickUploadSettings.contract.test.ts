@@ -116,7 +116,7 @@ describe('CyberBrick upload settings WebView contract', () => {
 		const pairedDevicesBody = extractFunctionBody(script, 'renderCyberBrickPairedDevices');
 		assertContainsAll(
 			pairedDevicesBody,
-			["applyCyberBrickProvisioningAutoView('empty')", "otaProvisioningState.status === 'idle' ? 'list' : 'provisioning'"],
+			["applyCyberBrickProvisioningAutoView('empty')", "provisioningStatus === 'running' || provisioningStatus === 'failed' ? 'provisioning' : 'list'"],
 			'CyberBrick terminal progress visibility'
 		);
 		assertDoesNotContainAny(
@@ -208,6 +208,34 @@ describe('CyberBrick upload settings WebView contract', () => {
 		harness.reset();
 		harness.apply('list');
 		assert.deepStrictEqual(calls, ['close', 'open', 'close', 'close'], 'reopening the dialog starts on the list again');
+	});
+
+	it('returns to the board list when the dialog reopens after a successful setup (Ray 2026-12-02)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const openBody = extractFunctionBody(script, 'openCyberBrickUploadSettingsModal');
+		assert(
+			openBody.indexOf('clearFinishedCyberBrickProvisioning();') >= 0 &&
+				openBody.indexOf('clearFinishedCyberBrickProvisioning();') < openBody.indexOf('renderCyberBrickUploadSettings();'),
+			'opening the dialog clears a finished setup before rendering'
+		);
+		assert(extractFunctionBody(script, 'backToCyberBrickListFromDone').includes('clearFinishedCyberBrickProvisioning();'));
+		assert(extractFunctionBody(script, 'finishCyberBrickProvisioningAndUpload').includes('clearFinishedCyberBrickProvisioning();'));
+		const state = { otaProvisioningState: { status: 'succeeded' } as { status: string } };
+		let renders = 0;
+		const clear = new Function(
+			'cyberBrickUploadSettingsState',
+			'window',
+			'renderCyberBrickProvisioningProgress',
+			`${extractFunctionBody(script, 'clearFinishedCyberBrickProvisioning')}\nreturn clearFinishedCyberBrickProvisioning;`
+		)(state, { cyberbrickOtaProvisioningState: { createInitialState: () => ({ status: 'idle' }) } }, () => renders++) as () => void;
+		clear();
+		assert.strictEqual(state.otaProvisioningState.status, 'idle', 'a finished setup goes back to idle');
+		assert.strictEqual(renders, 1, 'the old success progress card is cleared');
+		for (const status of ['running', 'failed']) {
+			state.otaProvisioningState = { status };
+			clear();
+			assert.strictEqual(state.otaProvisioningState.status, status, `${status} setup is kept`);
+		}
 	});
 
 	it('parses Host messages before reducing and clears the Wi-Fi password only after valid success', () => {
