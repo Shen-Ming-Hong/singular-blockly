@@ -585,7 +585,10 @@ export class MicropythonUploader {
 	 * 使用 PlatformIO Python + pyserial 列出本機序列埠。
 	 * 供 USB monitor 偵測使用，避免把 Wi‑Fi fallback 綁死在 mpremote 狀態上。
 	 */
-	async listSerialPorts(filter?: 'all' | 'cyberbrick'): Promise<{ ports: ComPortInfo[]; autoDetected?: string }> {
+	async listSerialPorts(
+		filter?: 'all' | 'cyberbrick',
+		options: { strict?: boolean } = {}
+	): Promise<{ ports: ComPortInfo[]; autoDetected?: string }> {
 		const pythonPath = this.getPythonPath();
 		const script = [
 			'import json',
@@ -607,8 +610,11 @@ export class MicropythonUploader {
 		try {
 			const result = await this.execExecutable(pythonPath, [scriptFile], 10000);
 			const payload = this.parseJsonLine<{ ports?: Array<Partial<ComPortInfo>>; error?: string }>(result.stdout);
-			if (payload?.error) {
-				log('[blockly] 列出本機序列埠失敗', 'warn', { error: payload.error });
+			if (payload?.error || (options.strict && !payload)) {
+				log('[blockly] 列出本機序列埠失敗', 'warn', { error: payload?.error ?? 'no output' });
+				if (options.strict) {
+					throw new Error('serial port listing unavailable');
+				}
 				return { ports: [] };
 			}
 
@@ -627,7 +633,10 @@ export class MicropythonUploader {
 			log('[blockly] 已列出本機序列埠', 'info', { count: filteredPorts.length, autoDetected });
 			return { ports: filteredPorts, autoDetected };
 		} catch (error) {
-			log('[blockly] 本機序列埠偵測失敗', 'error', { code: this.getCommandErrorCode(error) });
+			log('[blockly] 本機序列埠偵測失敗', options.strict ? 'warn' : 'error', { code: this.getCommandErrorCode(error) });
+			if (options.strict) {
+				throw error;
+			}
 			return { ports: [] };
 		} finally {
 			cleanup();

@@ -335,6 +335,29 @@
             </div>
             </div>
             <div id="toolbarPrimaryActions" class="toolbar-action-group toolbar-primary-actions">
+                <!-- USB 開發板（Arduino、ESP32）連線狀態膠囊：沿用 CyberBrick 膠囊的外觀；點一下看偵測到的連接埠 -->
+                <div class="board-usb-status-switch" id="boardUsbStatusContainer" style="display: none;">
+                    <button id="boardUsbStatusButton" type="button" class="cyberbrick-status-chip is-checking" title=""
+                        popovertarget="boardUsbStatusPopover" aria-controls="boardUsbStatusPopover" data-testid="board-usb-status">
+                        <span class="cyberbrick-status-chip-dot" aria-hidden="true"></span>
+                        <span class="cyberbrick-status-chip-icon" id="boardUsbStatusIcon" aria-hidden="true"></span>
+                        <span class="cyberbrick-status-chip-text" id="boardUsbStatusText"></span>
+                    </button>
+                    <span id="boardUsbStatusLive" class="cyberbrick-visually-hidden" role="status" aria-live="polite"></span>
+                    <div id="boardUsbStatusPopover" class="board-usb-popover" popover="auto" aria-labelledby="boardUsbPopoverTitle" data-testid="board-usb-popover">
+                        <div class="board-usb-popover-title" id="boardUsbPopoverTitle"></div>
+                        <ul class="board-usb-port-list" id="boardUsbPortList"></ul>
+                        <div class="board-usb-popover-empty" id="boardUsbPopoverEmpty">
+                            <p id="boardUsbEmptyLead"></p>
+                            <ul>
+                                <li id="boardUsbTipCable"></li>
+                                <li id="boardUsbTipDriver"></li>
+                                <li id="boardUsbTipReplug"></li>
+                            </ul>
+                        </div>
+                        <p class="board-usb-popover-note" id="boardUsbPopoverNote"></p>
+                    </div>
+                </div>
                 <!-- CyberBrick 連線狀態膠囊（僅在選擇 CyberBrick 時顯示；點一下開設定。Ray 2026-11-30 選方案 A） -->
                 <div class="cyberbrick-upload-settings-switch" id="cyberbrickUploadSettingsContainer"
                     style="display: none;">

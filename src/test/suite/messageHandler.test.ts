@@ -567,3 +567,72 @@ suite('MessageHandler – CyberBrick Wi-Fi status over USB', () => {
 	});
 });
 
+
+// ---------------------------------------------------------------------------
+// Suite: USB board connection status (spec 082)
+// ---------------------------------------------------------------------------
+
+suite('MessageHandler – USB board connection status', () => {
+	let sandbox: sinon.SinonSandbox;
+
+	setup(() => {
+		sandbox = sinon.createSandbox();
+	});
+
+	teardown(() => {
+		sandbox.restore();
+		_reset();
+	});
+
+	function harness(workspaceFolders: unknown[]) {
+		const vscodeMock = { window: { showWarningMessage: sandbox.stub() }, workspace: { workspaceFolders } };
+		_setVSCodeApi(vscodeMock as any);
+		return makeHandlerHarness(sandbox, vscodeMock);
+	}
+
+	test('answers boardUsbPortsRequest with USB ports only, read in strict mode', async () => {
+		const list = sandbox.stub(MicropythonUploader.prototype, 'listSerialPorts').resolves({
+			ports: [
+				{ path: '/dev/cu.Bluetooth-Incoming-Port', vendorId: '', productId: '' },
+				{ path: 'COM5', vendorId: '1A86', productId: '7523' },
+			],
+		});
+		const { handler, webviewPostMessage } = harness([{ uri: { fsPath: '/mock/workspace' } }]);
+
+		await handler.handleMessage({ command: 'boardUsbPortsRequest', requestId: 'board-usb-1', payload: { quick: false } });
+
+		assert.ok(list.calledOnceWith('all', { strict: true }));
+		const reply = webviewPostMessage.args.map(args => args[0]).find(m => m.command === 'boardUsbPortsResult');
+		assert.ok(reply, 'expected a boardUsbPortsResult message');
+		assert.strictEqual(reply.requestId, 'board-usb-1');
+		assert.strictEqual(reply.success, true);
+		assert.strictEqual(reply.payload.available, true);
+		assert.deepStrictEqual(
+			reply.payload.ports.map((port: { path: string; chip?: string }) => [port.path, port.chip]),
+			[['COM5', 'CH340']]
+		);
+	});
+
+	test('reports unavailable instead of "no board" when the listing tool fails', async () => {
+		sandbox.stub(MicropythonUploader.prototype, 'listSerialPorts').rejects(new Error('python missing'));
+		const { handler, webviewPostMessage } = harness([{ uri: { fsPath: '/mock/workspace' } }]);
+
+		await handler.handleMessage({ command: 'boardUsbPortsRequest', requestId: 'board-usb-2', payload: { quick: true } });
+
+		const reply = webviewPostMessage.args.map(args => args[0]).find(m => m.command === 'boardUsbPortsResult');
+		assert.strictEqual(reply.payload.available, false);
+		assert.deepStrictEqual(reply.payload.ports, []);
+	});
+
+	test('reports unavailable without a workspace and does not list ports', async () => {
+		const list = sandbox.stub(MicropythonUploader.prototype, 'listSerialPorts').resolves({ ports: [] });
+		const { handler, webviewPostMessage } = harness([]);
+
+		await handler.handleMessage({ command: 'boardUsbPortsRequest', requestId: 'board-usb-3', payload: { quick: true } });
+
+		assert.ok(list.notCalled);
+		const reply = webviewPostMessage.args.map(args => args[0]).find(m => m.command === 'boardUsbPortsResult');
+		assert.strictEqual(reply.requestId, 'board-usb-3');
+		assert.strictEqual(reply.payload.available, false);
+	});
+});

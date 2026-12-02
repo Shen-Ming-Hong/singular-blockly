@@ -1191,7 +1191,7 @@ body.preview-mode .txt-preview-readonly-splitter.open {
 
 /* 主畫面的 CyberBrick 連線狀態膠囊：燈號＋圖示＋文字（WCAG 1.4.1 不只靠顏色），點一下開設定。
    參考 Scratch 3 擴充狀態、MakeCode 配對圖示、Arduino IDE 2 連接埠、VS Code 狀態列項目。 */
-body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip:not(#ui-none) {
+body .controls-container .toolbar-action-group :is(#cyberbrickUploadSettingsButton, #boardUsbStatusButton).cyberbrick-status-chip:not(#ui-none) {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -1209,7 +1209,7 @@ body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.c
 	white-space: nowrap;
 }
 
-body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip:not(#ui-none):hover {
+body .controls-container .toolbar-action-group :is(#cyberbrickUploadSettingsButton, #boardUsbStatusButton).cyberbrick-status-chip:not(#ui-none):hover {
 	background-color: var(--ui-hover);
 }
 
@@ -1278,9 +1278,88 @@ body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.c
 		display: none;
 	}
 
-	body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip:not(#ui-none) {
+	body .controls-container .toolbar-action-group :is(#cyberbrickUploadSettingsButton, #boardUsbStatusButton).cyberbrick-status-chip:not(#ui-none) {
 		padding: 0 9px;
 	}
+}
+
+/* USB 開發板連線狀態的說明框：Popover API（top layer、點外面或 Esc 關閉），
+   支援 CSS anchor positioning 時貼在膠囊下方，不支援時維持瀏覽器預設的置中位置。 */
+.board-usb-status-switch {
+	display: flex;
+	align-items: center;
+}
+
+.board-usb-popover {
+	width: min(320px, calc(100vw - 24px));
+	padding: 12px 14px;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background: var(--ui-surface);
+	color: var(--ui-text);
+	box-shadow: var(--ui-dialog-shadow);
+	font-size: 13px;
+	line-height: 1.45;
+}
+
+#boardUsbStatusButton {
+	anchor-name: --board-usb-status;
+}
+
+@supports (position-area: block-end) {
+	.board-usb-popover {
+		position-anchor: --board-usb-status;
+		inset: auto;
+		margin: 6px 0 0;
+		position-area: block-end span-inline-start;
+		position-try-fallbacks: flip-inline, flip-block;
+	}
+}
+
+.board-usb-popover-title {
+	margin-bottom: 8px;
+	font-weight: 600;
+}
+
+.board-usb-port-list {
+	display: grid;
+	gap: 6px;
+	margin: 0 0 8px;
+	padding: 0;
+	list-style: none;
+}
+
+.board-usb-port-list li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px;
+	border-radius: 6px;
+	background: var(--ui-surface-subtle);
+}
+
+.board-usb-port-path {
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-weight: 600;
+}
+
+.board-usb-port-chip {
+	color: var(--ui-muted);
+}
+
+.board-usb-popover-empty p {
+	margin: 0 0 6px;
+}
+
+.board-usb-popover-empty ul {
+	margin: 0 0 8px;
+	padding-inline-start: 18px;
+}
+
+.board-usb-popover-note {
+	margin: 0;
+	color: var(--ui-muted);
+	font-size: 12px;
 }
 
 @media (forced-colors: active) {

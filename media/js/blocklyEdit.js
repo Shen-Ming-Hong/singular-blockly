@@ -5625,6 +5625,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 				handleCyberBrickUploadSettingsSaved(message);
 				break;
 
+			case 'boardUsbPortsResult':
+				handleBoardUsbPortsResult(message);
+				break;
+
 			case 'cyberbrickUsbPortsResult':
 				handleCyberBrickUsbPortsResult(message);
 				break;
@@ -6404,6 +6408,7 @@ function updateUIForBoard(boardId, isCyberBrick, isTxt = false) {
 		sampleContainer.style.display = isCyberBrick ? 'flex' : 'none';
 	}
 	updateCyberBrickUploadSettingsVisibility(boardId);
+	updateBoardUsbStatusVisibility(boardId);
 	blockPackManager.updateVisibility(boardId);
 	if (isCyberBrick) {
 		requestCyberBrickUploadSettingsLoad();
@@ -6612,6 +6617,7 @@ function initCyberBrickUploadSettingsPanel() {
 		button.addEventListener('click', openCyberBrickUploadSettingsModal);
 	}
 	startCyberBrickToolbarStatusWatch();
+	startBoardUsbStatusWatch();
 	if (closeBtn) {
 		closeBtn.addEventListener('click', closeCyberBrickUploadSettingsModal);
 	}
@@ -7353,6 +7359,223 @@ function startCyberBrickToolbarStatusWatch() {
 	window.addEventListener('focus', () => tickCyberBrickToolbarStatus(true));
 	document.addEventListener('visibilitychange', () => tickCyberBrickToolbarStatus(true));
 	renderCyberBrickToolbarStatus();
+}
+
+/**
+ * USB 開發板（Arduino Uno／Nano／Mega、ESP32、Super Mini）的即時連線狀態（沿用 CyberBrick 狀態膠囊）。
+ * 只看系統的 USB 序列埠清單，不開啟序列埠；上傳仍由 PlatformIO 自動偵測。
+ * 參考 Arduino IDE 2 的板子與連接埠選擇器、MakeCode 的 WebUSB 配對狀態、VS Code 狀態列項目。
+ */
+const BOARD_USB_STATUS_BOARDS = new Set(['uno', 'nano', 'mega', 'esp32', 'supermini']);
+const BOARD_USB_TICK_MS = 1000;
+const BOARD_USB_REQUEST_STALE_MS = 15000;
+const boardUsbState = {
+	ports: null,
+	available: true,
+	requestInFlight: false,
+	requestedAt: 0,
+	uploadPercent: null,
+	lastKey: '',
+	timer: null,
+};
+
+function isBoardUsbStatusBoard(boardId) {
+	return BOARD_USB_STATUS_BOARDS.has(boardId);
+}
+
+function getCurrentBoardId() {
+	return typeof window.getCurrentBoard === 'function' ? window.getCurrentBoard() : window.currentBoard;
+}
+
+function updateBoardUsbStatusVisibility(boardId) {
+	const container = document.getElementById('boardUsbStatusContainer');
+	if (!container) {
+		return;
+	}
+	const visible = isBoardUsbStatusBoard(boardId);
+	container.style.display = visible ? 'flex' : 'none';
+	if (visible) {
+		renderBoardUsbStatus();
+		tickBoardUsbStatus(true);
+	} else {
+		document.getElementById('boardUsbStatusPopover')?.hidePopover?.();
+	}
+}
+
+function getBoardUsbStatusKey() {
+	if (uploadState.isUploading) {
+		return 'uploading';
+	}
+	if (!Array.isArray(boardUsbState.ports)) {
+		return 'checking';
+	}
+	// 偵測工具失敗（例如 Singular Core 還在安裝）時不能說「沒接上板子」（spec 082 FR-006）
+	if (!boardUsbState.available) {
+		return 'unavailable';
+	}
+	return boardUsbState.ports.length > 0 ? 'usb' : 'none';
+}
+
+function getBoardUsbStatusText(key) {
+	const ports = boardUsbState.ports || [];
+	switch (key) {
+		case 'uploading':
+			return (
+				getCyberBrickMessage('CYBERBRICK_TOOLBAR_UPLOADING', 'Uploading') +
+				(typeof boardUsbState.uploadPercent === 'number' ? ` ${boardUsbState.uploadPercent}%` : '…')
+			);
+		case 'usb':
+			return ports.length === 1
+				? getCyberBrickMessage('BOARD_USB_STATUS_CONNECTED', 'USB · {0}').replace('{0}', getBoardUsbShortPortName(ports[0].path))
+				: getCyberBrickMessage('BOARD_USB_STATUS_MULTIPLE', '{0} USB devices').replace('{0}', String(ports.length));
+		case 'none':
+			return getCyberBrickMessage('BOARD_USB_STATUS_NONE', 'No board connected');
+		case 'unavailable':
+			return getCyberBrickMessage('BOARD_USB_STATUS_UNAVAILABLE', "Can't check USB");
+		default:
+			return getCyberBrickMessage('BOARD_USB_STATUS_CHECKING', 'Checking USB…');
+	}
+}
+
+// /dev/cu.usbserial-0001 → cu.usbserial-0001，COM5 保持原樣
+function getBoardUsbShortPortName(path) {
+	const text = String(path || '');
+	return text.startsWith('/dev/') ? text.slice(5) : text;
+}
+
+function renderBoardUsbStatus() {
+	const button = document.getElementById('boardUsbStatusButton');
+	const icon = document.getElementById('boardUsbStatusIcon');
+	const textEl = document.getElementById('boardUsbStatusText');
+	if (!button || !icon || !textEl) {
+		return;
+	}
+	const key = getBoardUsbStatusKey();
+	const text = getBoardUsbStatusText(key);
+	for (const k of ['uploading', 'usb', 'none', 'unavailable', 'checking']) {
+		button.classList.toggle(`is-${k}`, k === key);
+	}
+	// unavailable 沿用 none 的空心燈號樣式
+	button.classList.toggle('is-none', key === 'none' || key === 'unavailable');
+	if (icon.dataset.key !== key) {
+		// 圖示是本檔的固定 SVG 常數，不含外部輸入
+		icon.innerHTML = {
+			uploading: CYBERBRICK_UPLOAD_ICON,
+			usb: CYBERBRICK_USB_ICON,
+			none: CYBERBRICK_USB_ICON,
+			unavailable: CYBERBRICK_USB_ICON,
+			checking: CYBERBRICK_CHECKING_ICON,
+		}[key];
+		icon.dataset.key = key;
+	}
+	textEl.textContent = text;
+	const hint = getCyberBrickMessage('BOARD_USB_STATUS_OPEN_HINT', 'Click to see the detected USB ports');
+	const lines = [text, ...(boardUsbState.ports || []).map(port => (port.chip ? `${port.path} · ${port.chip}` : port.path)), hint];
+	button.title = lines.join('\n');
+	button.setAttribute('aria-label', `${text}. ${hint}`);
+	const liveRegion = document.getElementById('boardUsbStatusLive');
+	if (liveRegion && boardUsbState.lastKey !== key) {
+		if (boardUsbState.lastKey && key !== 'checking') {
+			liveRegion.textContent = text;
+		}
+		boardUsbState.lastKey = key;
+	}
+	renderBoardUsbPopover();
+}
+
+function renderBoardUsbPopover() {
+	const title = document.getElementById('boardUsbPopoverTitle');
+	const list = document.getElementById('boardUsbPortList');
+	const empty = document.getElementById('boardUsbPopoverEmpty');
+	const note = document.getElementById('boardUsbPopoverNote');
+	if (!title || !list || !empty || !note) {
+		return;
+	}
+	title.textContent = getCyberBrickMessage('BOARD_USB_POPOVER_TITLE', 'USB connection');
+	const ports = boardUsbState.ports || [];
+	list.replaceChildren(
+		...ports.map(port => {
+			const item = document.createElement('li');
+			const dot = document.createElement('span');
+			dot.className = 'cyberbrick-status-chip-dot';
+			dot.style.setProperty('--cyberbrick-chip-dot', 'var(--ui-success)');
+			dot.setAttribute('aria-hidden', 'true');
+			const path = document.createElement('span');
+			path.className = 'board-usb-port-path';
+			path.textContent = port.path;
+			item.append(dot, path);
+			if (port.chip) {
+				const chip = document.createElement('span');
+				chip.className = 'board-usb-port-chip';
+				chip.textContent = port.chip;
+				item.append(chip);
+			}
+			return item;
+		})
+	);
+	const unavailable = Array.isArray(boardUsbState.ports) && !boardUsbState.available;
+	list.hidden = ports.length === 0;
+	empty.hidden = ports.length > 0 || !Array.isArray(boardUsbState.ports) || unavailable;
+	document.getElementById('boardUsbEmptyLead').textContent = getCyberBrickMessage('BOARD_USB_EMPTY_LEAD', 'No USB board found. Try these:');
+	document.getElementById('boardUsbTipCable').textContent = getCyberBrickMessage('BOARD_USB_TIP_CABLE', 'Use a USB cable that carries data, not a charge-only cable.');
+	document.getElementById('boardUsbTipDriver').textContent = getCyberBrickMessage('BOARD_USB_TIP_DRIVER', 'Boards with a CH340 or CP210x chip may need a driver on Windows.');
+	document.getElementById('boardUsbTipReplug').textContent = getCyberBrickMessage('BOARD_USB_TIP_REPLUG', 'Unplug the board and plug it into another USB port.');
+	note.textContent = unavailable
+		? getCyberBrickMessage('BOARD_USB_UNAVAILABLE_NOTE', "USB status shows up once the build tools are ready. Upload still works as usual.")
+		: ports.length > 1
+			? getCyberBrickMessage('BOARD_USB_MULTIPLE_NOTE', 'More than one USB device is connected. Upload uses the first board PlatformIO finds, so unplug the others if it picks the wrong one.')
+			: getCyberBrickMessage('BOARD_USB_POPOVER_NOTE', 'Upload finds the board automatically. Only the port list is read; the board is not touched.');
+}
+
+function handleBoardUsbPortsResult(message) {
+	boardUsbState.requestInFlight = false;
+	const ports = message?.payload?.ports;
+	if (message?.success && Array.isArray(ports)) {
+		const before = JSON.stringify([boardUsbState.available, boardUsbState.ports]);
+		boardUsbState.available = message.payload.available !== false;
+		boardUsbState.ports = ports.filter(port => port && typeof port.path === 'string');
+		if (before === JSON.stringify([boardUsbState.available, boardUsbState.ports])) {
+			return;
+		}
+	}
+	renderBoardUsbStatus();
+}
+
+// 選了 USB 板子、編輯器分頁看得到時每秒問一次；上傳與序列埠監看時暫停（連接埠被占用，清單也不會變）
+function tickBoardUsbStatus(force = false) {
+	if (!isBoardUsbStatusBoard(getCurrentBoardId()) || document.visibilityState !== 'visible') {
+		return;
+	}
+	if (!uploadState.isUploading) {
+		boardUsbState.uploadPercent = null;
+	}
+	// 每次都重畫：切換語言或上傳結束後文字馬上更新（只改 textContent，成本很小）
+	renderBoardUsbStatus();
+	if (uploadState.isUploading || monitorState.isRunning) {
+		return;
+	}
+	const pending = boardUsbState.requestInFlight && Date.now() - boardUsbState.requestedAt < BOARD_USB_REQUEST_STALE_MS;
+	if (pending && !force) {
+		return;
+	}
+	boardUsbState.requestInFlight = true;
+	boardUsbState.requestedAt = Date.now();
+	vscode.postMessage({ command: 'boardUsbPortsRequest', requestId: `board-usb-${boardUsbState.requestedAt}`, payload: { quick: !force } });
+}
+
+function startBoardUsbStatusWatch() {
+	if (boardUsbState.timer) {
+		return;
+	}
+	boardUsbState.timer = setInterval(() => tickBoardUsbStatus(), BOARD_USB_TICK_MS);
+	window.addEventListener('focus', () => tickBoardUsbStatus());
+	document.addEventListener('visibilitychange', () => tickBoardUsbStatus());
+	document.getElementById('boardUsbStatusPopover')?.addEventListener('toggle', event => {
+		if (event.newState === 'open') {
+			renderBoardUsbPopover();
+		}
+	});
+	renderBoardUsbStatus();
 }
 
 const CYBERBRICK_STATUS_MESSAGE_KEYS = {
@@ -8690,6 +8913,9 @@ function handleUploadProgress(message) {
 	if (boardKey === 'cyberbrick') {
 		cyberBrickUploadPercent = typeof view.value === 'number' ? view.value : cyberBrickUploadPercent;
 		renderCyberBrickToolbarStatus();
+	} else if (isBoardUsbStatusBoard(boardKey)) {
+		boardUsbState.uploadPercent = typeof view.value === 'number' ? view.value : boardUsbState.uploadPercent;
+		renderBoardUsbStatus();
 	}
 }
 
