@@ -49,6 +49,7 @@ import { TxtUploader } from '../services/txtUploader';
 import { TxtTestService } from '../services/txtTestService';
 import { CyberBrickUploadSettingsService } from '../services/cyberbrickUploadSettingsService';
 import { CyberBrickOtaProvisioningService } from '../services/cyberbrickOtaProvisioningService';
+import { BoardUsbPortService } from '../services/boardUsbPortService';
 import { CyberBrickOtaUploader } from '../services/cyberbrickOtaUploader';
 import { CyberBrickOtaLanDiscovery } from '../services/cyberbrickOtaLanDiscovery';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from '../services/cyberbrickUploadErrors';
@@ -340,6 +341,7 @@ export class WebViewMessageHandler {
 	private txtExecutionOperationSeq = 0;
 	private cyberBrickUploadSettingsService: CyberBrickUploadSettingsService | null = null;
 	private cyberBrickOtaProvisioningService: CyberBrickOtaProvisioningService | null = null;
+	private boardUsbPortService: BoardUsbPortService | null = null;
 	private cyberBrickOtaUploader: CyberBrickOtaUploader | null = null;
 	private activeTxtExecutionOperationId: string | null = null;
 	private stoppingTxtExecutionOperationIds = new Set<string>();
@@ -595,6 +597,9 @@ export class WebViewMessageHandler {
 					break;
 				case 'cyberbrickUsbPortsRequest':
 					await this.handleCyberBrickUsbPortsRequest(message);
+					break;
+				case 'boardUsbPortsRequest':
+					await this.handleBoardUsbPortsRequest(message);
 					break;
 				case 'cyberbrickWifiScanRequest':
 					await this.handleCyberBrickWifiScanRequest(message);
@@ -2641,6 +2646,22 @@ export class WebViewMessageHandler {
 		} catch (error) {
 			this.postCyberBrickResponse('cyberbrickUsbPortsResult', message, false, undefined, classifyCyberBrickUploadError(error));
 		}
+	}
+
+	/** 工具列的 USB 連線狀態（Arduino、ESP32 等非 CyberBrick 板子）：只列系統的 USB 序列埠，不開啟它們。 */
+	private async handleBoardUsbPortsRequest(message: any): Promise<void> {
+		const requestId = typeof message?.requestId === 'string' ? message.requestId : '';
+		const workspaceFolders = vscodeApi.workspace.workspaceFolders;
+		if (!workspaceFolders) {
+			this.panel.webview.postMessage({ command: 'boardUsbPortsResult', requestId, success: false, payload: { ports: [], checkedAt: new Date().toISOString() } });
+			return;
+		}
+		if (!this.boardUsbPortService) {
+			const uploader = this.createMicropythonUploader(workspaceFolders[0].uri.fsPath);
+			this.boardUsbPortService = new BoardUsbPortService(() => uploader.listSerialPorts('all'));
+		}
+		const payload = await this.boardUsbPortService.list({ quick: message?.payload?.quick === true });
+		this.panel.webview.postMessage({ command: 'boardUsbPortsResult', requestId, success: true, payload });
 	}
 
 	private async handleCyberBrickWifiScanRequest(message: any): Promise<void> {

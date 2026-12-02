@@ -50,7 +50,7 @@ const USB_PORT_CACHE_MAX_AGE_MS = 30000;
 /** mpremote 可用性確認一次後，這段時間內不再重複確認（每次確認要啟動好幾個 Python 程序）。 */
 const MPREMOTE_CHECK_TTL_MS = 5 * 60 * 1000;
 
-function listPosixSerialDeviceNames(): string[] | undefined {
+export function listPosixSerialDeviceNames(): string[] | undefined {
 	if (process.platform === 'win32') {
 		return undefined;
 	}
