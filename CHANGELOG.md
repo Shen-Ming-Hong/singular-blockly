@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 編輯器裡需要確認的地方（切換開發板、刪除或還原備份、刪除 TXT 虛擬按鈕與 CyberBrick 裝置、移除無線上傳檔案、積木設計器捨棄變更）統一改用編輯器內的確認對話框：按鈕寫出動作（例如「切換並清空」、「刪除」），破壞性動作預設停在「取消」，按 Esc 等於取消；刪除與還原備份不再跳出 VS Code 右下角通知。工作區只有一個空的主程式積木時切換開發板不再詢問
   Confirmations in the editor (switching boards, deleting or restoring backups, deleting TXT virtual buttons and CyberBrick devices, removing wireless upload files, discarding Block Designer changes) now use one in-editor dialog: buttons name the action (for example "Switch and clear", "Delete"), destructive actions focus "Cancel" first, and Esc cancels; deleting and restoring backups no longer shows a VS Code notification. Switching boards no longer asks when the workspace holds only an empty main program block
+- 刪除多個積木、刪除使用中的變數、工作區有內容時載入範例，以及移除或更新積木包，也改在編輯器內確認，不再跳出 VS Code 對話框或通知；按鈕寫出動作（「刪除」、「載入並取代」、「移除」、「更新」），載入範例前會說明系統會先自動備份目前的工作
+  Deleting several blocks, deleting a variable that is in use, loading a sample over existing work, and removing or updating a block pack now also confirm inside the editor instead of a VS Code dialog or notification; buttons name the action ("Delete", "Load and replace", "Remove", "Update"), and loading a sample explains that the current work is backed up first
 
 ## [0.96.0] - 2026-12-02
 
