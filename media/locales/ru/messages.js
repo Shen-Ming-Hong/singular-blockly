@@ -1548,6 +1548,8 @@ window.languageManager.loadMessages('ru', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Вызвать функцию: {0} (возвращает {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Введите имя резервной копии",
 	BACKUP_ERROR_NAME_INVALID: "Имя резервной копии содержит недопустимые символы. Не используйте \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Резервная копия с именем «{0}» уже существует. Заменить её?',
+	BACKUP_OVERWRITE_REPLACE: 'Заменить',
 	VSCODE_FAILED_OPEN_EDITOR: "Не удалось открыть редактор Blockly: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Файл резервной копии не найден: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "Файл резервной копии пуст",

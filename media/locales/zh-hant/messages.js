@@ -1530,6 +1530,8 @@ window.languageManager.loadMessages('zh-hant', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "呼叫函式：{0}（回傳型別：{1}）",
 	BACKUP_ERROR_NAME_REQUIRED: "請輸入備份名稱",
 	BACKUP_ERROR_NAME_INVALID: "備份名稱裡有不能使用的字元，請不要使用 \\ / : * ? \" < > | 這些特殊字元",
+	BACKUP_OVERWRITE_CONFIRM: '已經有名為「{0}」的備份。要取代它嗎？',
+	BACKUP_OVERWRITE_REPLACE: '取代',
 	VSCODE_FAILED_OPEN_EDITOR: "無法開啟 Blockly 編輯器：{0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "備份檔案不存在：{0}",
 	BACKUP_ERROR_FILE_EMPTY: "備份檔案是空的",

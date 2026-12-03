@@ -3192,6 +3192,48 @@ body.theme-dark .txt-input-sensor-select {
 	color: var(--editor-status-error-fg);
 }
 
+/* 同名備份：在表單內確認是否取代（對照 VS Code 檔案總管與 macOS 的「已經有同名項目，要取代嗎？」） */
+.backup-overwrite-confirm {
+	flex-basis: 100%;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	padding: 10px 12px;
+	border: 1px solid var(--ui-warn-border, #f2d47c);
+	border-radius: 6px;
+	background-color: var(--ui-warn-bg, #fff4ce);
+	color: var(--ui-warn-fg, #6b4e00);
+}
+
+.backup-overwrite-confirm[hidden] {
+	display: none;
+}
+
+.backup-overwrite-message {
+	flex: 1 1 220px;
+	margin: 0;
+	font-size: 0.95rem;
+	overflow-wrap: anywhere;
+}
+
+.backup-overwrite-actions {
+	display: flex;
+	gap: 8px;
+}
+
+#backupModal .backup-overwrite-confirm .backup-overwrite-replace {
+	background-color: var(--ui-danger, #c42b1c);
+}
+
+#backupModal .backup-overwrite-confirm .backup-overwrite-replace:hover:not(:disabled) {
+	background-color: var(--ui-danger-hover, #a52417);
+}
+
+body.theme-dark #backupModal .backup-overwrite-confirm .backup-overwrite-replace {
+	color: #1b1d20;
+}
+
 #backupName[aria-invalid='true'] {
 	border-color: var(--editor-status-error-fg);
 }

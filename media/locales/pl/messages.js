@@ -1552,6 +1552,8 @@ window.languageManager.loadMessages('pl', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Wywołaj funkcję: {0} (zwraca {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Wpisz nazwę kopii zapasowej",
 	BACKUP_ERROR_NAME_INVALID: "Nazwa kopii zapasowej zawiera niedozwolone znaki. Unikaj \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Kopia zapasowa o nazwie „{0}” już istnieje. Czy chcesz ją zastąpić?',
+	BACKUP_OVERWRITE_REPLACE: 'Zastąp',
 	VSCODE_FAILED_OPEN_EDITOR: "Nie udało się otworzyć edytora Blockly: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Nie znaleziono pliku kopii zapasowej: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "Plik kopii zapasowej jest pusty",

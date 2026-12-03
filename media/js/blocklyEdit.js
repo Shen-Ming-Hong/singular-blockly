@@ -2727,6 +2727,8 @@ function updateBackupModalTexts() {
 	setPlaceholder('backupName', languageManager.getMessage('BACKUP_NAME_PLACEHOLDER', '輸入備份名稱'));
 	setText('confirmBackupBtn', languageManager.getMessage('BACKUP_CONFIRM', '確認'));
 	setText('cancelBackupBtn', languageManager.getMessage('BACKUP_CANCEL', '取消'));
+	setText('backupOverwriteReplaceBtn', languageManager.getMessage('BACKUP_OVERWRITE_REPLACE', '取代'));
+	setText('backupOverwriteCancelBtn', languageManager.getMessage('BACKUP_CANCEL', '取消'));
 	setText('backupListTitle', languageManager.getMessage('BACKUP_LIST_TITLE', '備份列表'));
 	setText('emptyBackupMessage', languageManager.getMessage('BACKUP_LIST_EMPTY', '尚無備份'));
 
@@ -3038,7 +3040,20 @@ const backupManager = {
 		document.getElementById('createBackupBtn').addEventListener('click', this.showBackupForm.bind(this));
 		document.getElementById('confirmBackupBtn').addEventListener('click', this.createBackup.bind(this));
 		document.getElementById('cancelBackupBtn').addEventListener('click', this.hideBackupForm.bind(this));
-		document.getElementById('backupName').addEventListener('input', this.clearBackupError.bind(this));
+		document.getElementById('backupName').addEventListener('input', () => {
+			this.clearBackupError();
+			this.hideOverwriteConfirm();
+		});
+		document.getElementById('backupOverwriteReplaceBtn').addEventListener('click', () => this.createBackup({ allowOverwrite: true }));
+		document.getElementById('backupOverwriteCancelBtn').addEventListener('click', this.cancelOverwrite.bind(this));
+		document.getElementById('backupOverwriteConfirm').addEventListener('keydown', event => {
+			// Esc 只收起取代確認，回到名稱欄位；不關掉整個備份管理對話框。
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				event.stopPropagation();
+				this.cancelOverwrite();
+			}
+		});
 		document.getElementById('saveAutoBackupBtn').addEventListener('click', this.saveAutoBackupSettings.bind(this));
 
 		// 更新多國語言文字
@@ -3107,9 +3122,49 @@ const backupManager = {
 		document.getElementById('backupName')?.removeAttribute('aria-invalid');
 	},
 
+	// 找出名稱相同的既有備份。Windows 與 macOS 的檔案系統預設不分大小寫，所以比對時忽略大小寫。
+	findExistingBackup: function (backupName) {
+		const target = backupName.toLowerCase();
+		return (this.backupList || []).find(backup => typeof backup?.name === 'string' && backup.name.toLowerCase() === target);
+	},
+
+	// 名稱重複時，在表單內詢問是否取代（webview 沙箱擋掉 confirm()，不能用瀏覽器對話框）。
+	showOverwriteConfirm: function (existingName) {
+		const panel = document.getElementById('backupOverwriteConfirm');
+		const messageEl = document.getElementById('backupOverwriteMessage');
+		if (!panel || !messageEl) {
+			return;
+		}
+		const template = window.languageManager
+			? window.languageManager.getMessage('BACKUP_OVERWRITE_CONFIRM', '已經有名為「{0}」的備份。要取代它嗎？')
+			: '已經有名為「{0}」的備份。要取代它嗎？';
+		messageEl.textContent = template.replace('{0}', existingName);
+		panel.hidden = false;
+		document.getElementById('confirmBackupBtn')?.setAttribute('disabled', '');
+		// 焦點先放在不會破壞資料的「取消」，取代要明確再按一次。
+		document.getElementById('backupOverwriteCancelBtn')?.focus();
+	},
+
+	hideOverwriteConfirm: function () {
+		const panel = document.getElementById('backupOverwriteConfirm');
+		if (panel) {
+			panel.hidden = true;
+		}
+		document.getElementById('confirmBackupBtn')?.removeAttribute('disabled');
+	},
+
+	// 取消取代：留在表單，選取名稱方便直接改成別的名字。
+	cancelOverwrite: function () {
+		this.hideOverwriteConfirm();
+		const input = document.getElementById('backupName');
+		input?.focus();
+		input?.select();
+	},
+
 	// 隱藏建立備份表單
 	hideBackupForm: function () {
 		this.clearBackupError();
+		this.hideOverwriteConfirm();
 		// 顯示控制欄
 		document.querySelector('.backup-control-bar:not(.backup-create-form .backup-control-bar)').style.display = 'flex';
 		// 隱藏表單
@@ -3117,8 +3172,9 @@ const backupManager = {
 	},
 
 	// 建立備份
-	createBackup: function () {
-		const backupName = document.getElementById('backupName').value.trim();
+	createBackup: function (options) {
+		const allowOverwrite = Boolean(options && options.allowOverwrite);
+		let backupName = document.getElementById('backupName').value.trim();
 		if (!backupName) {
 			this.showBackupError(window.languageManager.getMessage('BACKUP_ERROR_NAME_REQUIRED', 'Enter a backup name'));
 			return;
@@ -3132,6 +3188,16 @@ const backupManager = {
 				)
 			);
 			return;
+		}
+
+		const existingBackup = this.findExistingBackup(backupName);
+		if (existingBackup && !allowOverwrite) {
+			this.showOverwriteConfirm(existingBackup.name);
+			return;
+		}
+		if (existingBackup) {
+			// 取代時沿用既有檔名的大小寫，避免在不分大小寫的檔案系統上看起來像兩個備份。
+			backupName = existingBackup.name;
 		}
 
 		// 獲取工作區狀態
@@ -3182,6 +3248,7 @@ const backupManager = {
 		const backupListEl = document.getElementById('backupList');
 		// 清空列表
 		backupListEl.replaceChildren();
+		this.backupList = Array.isArray(backups) ? backups : [];
 
 		// 如果沒有備份，顯示空白訊息
 		if (!backups || backups.length === 0) {

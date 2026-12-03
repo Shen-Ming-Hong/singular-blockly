@@ -53,4 +53,20 @@ suite('WebView sandbox modal contract', () => {
 		assert.ok(createBackup.length > 0, 'createBackup not found');
 		assert.strictEqual((createBackup.match(/this\.showBackupError\(/g) || []).length, 3);
 	});
+
+	test('a duplicate backup name asks to replace inside the dialog before overwriting', () => {
+		const html = fs.readFileSync(path.join(mediaRoot, 'html', 'blocklyEdit.html'), 'utf8');
+		assert.match(html, /<div id="backupOverwriteConfirm"[^>]*role="alertdialog"[^>]*aria-labelledby="backupOverwriteMessage"[^>]*hidden/);
+		assert.match(html, /id="backupOverwriteReplaceBtn"/);
+		assert.match(html, /id="backupOverwriteCancelBtn"/);
+
+		const script = fs.readFileSync(path.join(mediaRoot, 'js', 'blocklyEdit.js'), 'utf8');
+		const createBackup = script.slice(script.indexOf('createBackup: function'), script.indexOf('isValidFilename: function'));
+		const confirmIndex = createBackup.indexOf('if (existingBackup && !allowOverwrite) {');
+		const postIndex = createBackup.indexOf("command: 'createBackup'");
+		assert.ok(confirmIndex >= 0 && postIndex > confirmIndex, 'duplicate check must run before the backup is sent');
+		assert.match(script, /backupOverwriteReplaceBtn'\)\.addEventListener\('click', \(\) => this\.createBackup\(\{ allowOverwrite: true \}\)\)/);
+		// 檔案系統不分大小寫時，Test 與 test 是同一個檔案。
+		assert.match(script, /backup\.name\.toLowerCase\(\) === target/);
+	});
 });

@@ -1554,6 +1554,8 @@ window.languageManager.loadMessages('bg', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Извикай функция: {0} (връща {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Въведете име на резервното копие",
 	BACKUP_ERROR_NAME_INVALID: "Името на резервното копие съдържа невалидни знаци. Избягвайте \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Вече има резервно копие с име „{0}“. Да го заменя ли?',
+	BACKUP_OVERWRITE_REPLACE: 'Замяна',
 	VSCODE_FAILED_OPEN_EDITOR: "Неуспешно отваряне на редактора Blockly: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Файлът с резервно копие не е намерен: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "Файлът с резервно копие е празен",

@@ -1552,6 +1552,8 @@ window.languageManager.loadMessages('tr', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Fonksiyonu çağır: {0} ({1} döndürür)",
 	BACKUP_ERROR_NAME_REQUIRED: "Bir yedek adı girin",
 	BACKUP_ERROR_NAME_INVALID: "Yedek adı geçersiz karakterler içeriyor. \\ / : * ? \" < > | kullanmayın",
+	BACKUP_OVERWRITE_CONFIRM: '"{0}" adlı bir yedek zaten var. Değiştirmek istiyor musunuz?',
+	BACKUP_OVERWRITE_REPLACE: 'Değiştir',
 	VSCODE_FAILED_OPEN_EDITOR: "Blockly düzenleyicisi açılamadı: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Yedek dosyası bulunamadı: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "Yedek dosyası boş",

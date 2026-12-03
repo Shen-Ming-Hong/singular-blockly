@@ -1539,6 +1539,8 @@ window.languageManager.loadMessages('fr', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Appeler la fonction : {0} (renvoie {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Saisissez un nom de sauvegarde",
 	BACKUP_ERROR_NAME_INVALID: "Le nom de sauvegarde contient des caractères non valides. Évitez \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Une sauvegarde nommée « {0} » existe déjà. Voulez-vous la remplacer ?',
+	BACKUP_OVERWRITE_REPLACE: 'Remplacer',
 	VSCODE_FAILED_OPEN_EDITOR: "Impossible d'ouvrir l'éditeur Blockly : {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Fichier de sauvegarde introuvable : {0}",
 	BACKUP_ERROR_FILE_EMPTY: "Le fichier de sauvegarde est vide",

@@ -1551,6 +1551,8 @@ window.languageManager.loadMessages('de', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Funktion aufrufen: {0} (gibt {1} zurück)",
 	BACKUP_ERROR_NAME_REQUIRED: "Gib einen Namen für die Sicherung ein",
 	BACKUP_ERROR_NAME_INVALID: "Der Sicherungsname enthält ungültige Zeichen. Vermeide \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Eine Sicherung namens „{0}“ ist bereits vorhanden. Möchtest du sie ersetzen?',
+	BACKUP_OVERWRITE_REPLACE: 'Ersetzen',
 	VSCODE_FAILED_OPEN_EDITOR: "Blockly-Editor konnte nicht geöffnet werden: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Sicherungsdatei nicht gefunden: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "Die Sicherungsdatei ist leer",

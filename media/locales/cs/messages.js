@@ -1549,6 +1549,8 @@ window.languageManager.loadMessages('cs', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Zavolat funkci: {0} (vrací {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Zadejte název zálohy",
 	BACKUP_ERROR_NAME_INVALID: "Název zálohy obsahuje neplatné znaky. Nepoužívejte \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Záloha s názvem „{0}“ už existuje. Chcete ji nahradit?',
+	BACKUP_OVERWRITE_REPLACE: 'Nahradit',
 	VSCODE_FAILED_OPEN_EDITOR: "Editor Blockly se nepodařilo otevřít: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Soubor zálohy nebyl nalezen: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "Soubor zálohy je prázdný",

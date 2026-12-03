@@ -1549,6 +1549,8 @@ window.languageManager.loadMessages('es', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Llamar a la función: {0} (devuelve {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Escribe un nombre para la copia de seguridad",
 	BACKUP_ERROR_NAME_INVALID: "El nombre de la copia contiene caracteres no válidos. Evita \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Ya existe una copia de seguridad llamada "{0}". ¿Quieres reemplazarla?',
+	BACKUP_OVERWRITE_REPLACE: 'Reemplazar',
 	VSCODE_FAILED_OPEN_EDITOR: "No se pudo abrir el editor de Blockly: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "No se encontró el archivo de copia de seguridad: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "El archivo de copia de seguridad está vacío",
