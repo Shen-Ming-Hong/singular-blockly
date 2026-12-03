@@ -560,6 +560,7 @@ window.languageManager.loadMessages('cs', {
 	DELETE_X_BLOCKS: 'Smazat %1 bloků',
 	DELETE_ALL_BLOCKS: 'Smazat všech %1 bloků?',
 	CLEAN_UP: 'Uklidit bloky',
+	CLEAN_UP_HORIZONTAL: 'Uklidit bloky vodorovně',
 	COLLAPSE_ALL: 'Sbalit bloky',
 	EXPAND_ALL: 'Rozbalit bloky',
 	DISABLE_BLOCK: 'Zakázat blok',

@@ -660,6 +660,7 @@ export class WebViewManager {
 			const txtVirtualControlsContrastPath = vscode.Uri.file(
 				path.join(this.context.extensionPath, 'media/js/txtVirtualControlsContrast.js')
 			);
+			const workspaceArrangePath = vscode.Uri.file(path.join(this.context.extensionPath, 'media/js/workspaceArrange.js'));
 			const boardConfigsPath = vscode.Uri.file(path.join(this.context.extensionPath, 'media/blockly/blocks/board_configs.js'));
 
 			// 轉換為 WebView 可用的 URI
@@ -672,6 +673,7 @@ export class WebViewManager {
 			const cyberbrickOtaProvisioningStateUri = webview.asWebviewUri(cyberbrickOtaProvisioningStatePath);
 			const txtMOutputValidationUri = webview.asWebviewUri(txtMOutputValidationPath);
 			const txtVirtualControlsContrastUri = webview.asWebviewUri(txtVirtualControlsContrastPath);
+			const workspaceArrangeUri = webview.asWebviewUri(workspaceArrangePath);
 			const boardConfigsUri = webview.asWebviewUri(boardConfigsPath);
 
 			// Blockly 核心庫
@@ -863,6 +865,7 @@ export class WebViewManager {
 			htmlContent = htmlContent.replace('{txtMOutputValidationUri}', txtMOutputValidationUri.toString());
 			htmlContent = htmlContent.replace('{txtVirtualControlsContrastUri}', txtVirtualControlsContrastUri.toString());
 			htmlContent = htmlContent.replace('{cyberbrickNameValidationUri}', cyberbrickNameValidationUri.toString());
+			htmlContent = htmlContent.replace('{workspaceArrangeUri}', workspaceArrangeUri.toString());
 			htmlContent = htmlContent.replace('{cyberbrickOtaProvisioningStateUri}', cyberbrickOtaProvisioningStateUri.toString());
 			htmlContent = htmlContent.replace('{jsUri}', jsUri.toString());
 			htmlContent = htmlContent.replace(

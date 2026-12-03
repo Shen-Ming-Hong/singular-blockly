@@ -560,6 +560,7 @@ window.languageManager.loadMessages('es', {
 	DELETE_X_BLOCKS: 'Eliminar %1 Bloques',
 	DELETE_ALL_BLOCKS: '¿Eliminar todos los %1 bloques?',
 	CLEAN_UP: 'Ordenar Bloques',
+	CLEAN_UP_HORIZONTAL: 'Ordenar Bloques en Horizontal',
 	COLLAPSE_ALL: 'Colapsar Bloques',
 	EXPAND_ALL: 'Expandir Bloques',
 	DISABLE_BLOCK: 'Deshabilitar Bloque',

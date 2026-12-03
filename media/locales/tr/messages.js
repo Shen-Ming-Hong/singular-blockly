@@ -561,6 +561,7 @@ window.languageManager.loadMessages('tr', {
 	DELETE_X_BLOCKS: '%1 Bloğu Sil',
 	DELETE_ALL_BLOCKS: 'Tüm %1 bloklar silinsin mi?',
 	CLEAN_UP: 'Blokları Temizle',
+	CLEAN_UP_HORIZONTAL: 'Blokları Yatay Düzenle',
 	COLLAPSE_ALL: 'Blokları Daralt',
 	EXPAND_ALL: 'Blokları Genişlet',
 	DISABLE_BLOCK: 'Bloğu Devre Dışı Bırak',

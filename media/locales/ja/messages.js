@@ -559,6 +559,7 @@ window.languageManager.loadMessages('ja', {
 	DELETE_X_BLOCKS: '%1個のブロックを削除',
 	DELETE_ALL_BLOCKS: '%1 個のブロックをすべて削除しますか？',
 	CLEAN_UP: 'ブロックを整理',
+	CLEAN_UP_HORIZONTAL: 'ブロックを横に並べて整理',
 	COLLAPSE_ALL: 'すべてのブロックを折りたたむ',
 	EXPAND_ALL: 'すべてのブロックを展開',
 	DISABLE_BLOCK: 'ブロックを無効化',

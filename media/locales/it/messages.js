@@ -562,6 +562,7 @@ window.languageManager.loadMessages('it', {
 	DELETE_X_BLOCKS: 'Elimina %1 Blocchi',
 	DELETE_ALL_BLOCKS: 'Eliminare tutti i %1 blocchi?',
 	CLEAN_UP: 'Riordina Blocchi',
+	CLEAN_UP_HORIZONTAL: 'Riordina Blocchi in orizzontale',
 	COLLAPSE_ALL: 'Compatta Blocchi',
 	EXPAND_ALL: 'Espandi Blocchi',
 	DISABLE_BLOCK: 'Disabilita Blocco',

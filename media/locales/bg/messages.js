@@ -561,6 +561,7 @@ window.languageManager.loadMessages('bg', {
 	DELETE_X_BLOCKS: 'Изтрий %1 блока',
 	DELETE_ALL_BLOCKS: 'Изтрий всички %1 блока?',
 	CLEAN_UP: 'Подреди блоковете',
+	CLEAN_UP_HORIZONTAL: 'Подреди блоковете хоризонтално',
 	COLLAPSE_ALL: 'Свий блоковете',
 	EXPAND_ALL: 'Разгъни блоковете',
 	DISABLE_BLOCK: 'Деактивирай блок',

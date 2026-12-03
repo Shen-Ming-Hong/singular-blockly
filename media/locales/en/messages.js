@@ -560,6 +560,7 @@ window.languageManager.loadMessages('en', {
 	DELETE_X_BLOCKS: 'Delete %1 Blocks',
 	DELETE_ALL_BLOCKS: 'Delete all %1 blocks?',
 	CLEAN_UP: 'Clean up Blocks',
+	CLEAN_UP_HORIZONTAL: 'Clean up Blocks Horizontally',
 	COLLAPSE_ALL: 'Collapse Blocks',
 	EXPAND_ALL: 'Expand Blocks',
 	DISABLE_BLOCK: 'Disable Block',

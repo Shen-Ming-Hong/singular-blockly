@@ -5027,6 +5027,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 	};
 
 	/**
+	 * 浮動工具列蓋住可見區上方的部分（像素，相對於可見區頂端）。
+	 */
+	const getToolbarTopInset = workspace => {
+		let topInset = 0;
+		const toolbar = document.querySelector('.controls-container');
+		const svgRect = workspace.getParentSvg().getBoundingClientRect();
+		const barRect = toolbar?.getBoundingClientRect();
+		if (barRect && barRect.width > 0 && barRect.height > 0) {
+			topInset = Math.max(0, barRect.bottom - svgRect.top - workspace.getMetricsManager().getAbsoluteMetrics().top);
+		}
+		return { topInset, svgRect, barRect };
+	};
+
+	/**
 	 * 開啟編輯器（含 Ctrl+R 重新載入）或還原備份後，把主程式積木移到可見區正中間。
 	 * - 水平置中於工具箱右側的可見區；垂直置中，但積木頂端不躲到浮動工具列下面。
 	 * - 主程式積木比可見區高時改成頂端對齊，讓使用者先看到開頭。
@@ -5059,14 +5073,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		const blockWidth = size.width * scale;
 		const blockHeight = size.height * scale;
 
-		// 浮動工具列蓋住可見區上方的部分（像素，相對於可見區頂端）。
-		let topInset = 0;
-		const toolbar = document.querySelector('.controls-container');
-		const svgRect = workspace.getParentSvg().getBoundingClientRect();
-		const barRect = toolbar?.getBoundingClientRect();
-		if (barRect && barRect.width > 0 && barRect.height > 0) {
-			topInset = Math.max(0, barRect.bottom - svgRect.top - workspace.getMetricsManager().getAbsoluteMetrics().top);
-		}
+		const { topInset, svgRect, barRect } = getToolbarTopInset(workspace);
 
 		const viewLeft = blockLeft + blockWidth / 2 - view.width / 2;
 		let viewTop;
@@ -5090,6 +5097,100 @@ document.addEventListener('DOMContentLoaded', async () => {
 	const scheduleMainBlockCentering = workspace => {
 		requestAnimationFrame(() => requestAnimationFrame(() => centerMainBlockInView(workspace || window.getBlocklyWorkspace())));
 	};
+
+	/**
+	 * 右鍵選單「橫向整理積木」：在目前可見區內由左而右排成數欄，規則見 media/js/workspaceArrange.js。
+	 * 與 Blockly 內建的「整理積木」（單欄直排）並列，一次整理只佔一個復原步驟。
+	 */
+	const HORIZONTAL_CLEANUP_MENU_ID = 'singularCleanUpHorizontal';
+	const HORIZONTAL_CLEANUP_COLUMN_GAP = 48;
+	const HORIZONTAL_CLEANUP_BAND_GAP = 96;
+	const HORIZONTAL_CLEANUP_MARGIN_PX = 16;
+
+	const cleanUpWorkspaceHorizontally = workspace => {
+		const arrange = window.workspaceArrange;
+		if (!workspace || !arrange || workspace.isDragging?.()) {
+			return false;
+		}
+		const movable = workspace.getTopBlocks(false).filter(block => block.isMovable() && !block.isInFlyout);
+		if (movable.length === 0) {
+			return false;
+		}
+		const boardId = window.getCurrentBoard?.() || boardSelect?.value;
+		const mainType = getMainBlockType(boardId);
+		const main = movable.find(block => block.type === mainType);
+
+		const rects = new Map(movable.map(block => [block.id, block.getBoundingRectangle()]));
+		const ordered = arrange.orderItems(
+			movable.map(block => {
+				const rect = rects.get(block.id);
+				return { id: block.id, left: rect.left, top: rect.top, bottom: rect.bottom };
+			}),
+			main ? main.id : null,
+			HORIZONTAL_CLEANUP_BAND_GAP / 2
+		);
+
+		const scale = workspace.scale;
+		const view = workspace.getMetricsManager().getViewMetrics(true);
+		const margin = HORIZONTAL_CLEANUP_MARGIN_PX / scale;
+		const topInset = getToolbarTopInset(workspace).topInset / scale;
+		const rowGap = Math.max(workspace.getRenderer().getConstants().MIN_BLOCK_HEIGHT || 0, 24);
+		const plan = arrange.planColumns(
+			ordered.map(item => {
+				const rect = rects.get(item.id);
+				return { id: item.id, width: rect.right - rect.left, height: rect.bottom - rect.top };
+			}),
+			{
+				availableWidth: Math.max(0, view.width - margin * 2),
+				availableHeight: Math.max(0, view.height - topInset - margin * 2),
+				columnGap: HORIZONTAL_CLEANUP_COLUMN_GAP,
+				rowGap,
+				bandGap: HORIZONTAL_CLEANUP_BAND_GAP,
+			}
+		);
+
+		const originX = view.left + margin;
+		const originY = view.top + topInset + margin;
+		const blocksById = new Map(movable.map(block => [block.id, block]));
+		const existingGroup = Blockly.Events.getGroup();
+		if (!existingGroup) {
+			Blockly.Events.setGroup(true);
+		}
+		workspace.setResizesEnabled(false);
+		try {
+			for (const position of plan.positions) {
+				const block = blocksById.get(position.id);
+				const rect = rects.get(position.id);
+				block.moveBy(originX + position.x - rect.left, originY + position.y - rect.top, ['cleanup']);
+			}
+		} finally {
+			workspace.setResizesEnabled(true);
+			Blockly.Events.setGroup(existingGroup);
+		}
+		return true;
+	};
+
+	const registerHorizontalCleanUpMenu = () => {
+		const registry = Blockly.ContextMenuRegistry?.registry;
+		if (!registry || registry.getItem(HORIZONTAL_CLEANUP_MENU_ID)) {
+			return;
+		}
+		registry.register({
+			id: HORIZONTAL_CLEANUP_MENU_ID,
+			scopeType: Blockly.ContextMenuRegistry.ScopeType.WORKSPACE,
+			// 內建「整理積木」的 weight 是 3，排在它正下方。
+			weight: 3.5,
+			displayText: () => Blockly.Msg.CLEAN_UP_HORIZONTAL || 'Clean up Blocks Horizontally',
+			preconditionFn: scope =>
+				scope.workspace && !scope.workspace.isFlyout && scope.workspace.getTopBlocks(false).length > 1
+					? 'enabled'
+					: 'disabled',
+			callback: scope => {
+				cleanUpWorkspaceHorizontally(scope.workspace);
+			},
+		});
+	};
+	registerHorizontalCleanUpMenu();
 
 	const handleWorkspaceLoadMessage = async message => {
 		const workspace = window.getBlocklyWorkspace();
