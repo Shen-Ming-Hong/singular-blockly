@@ -854,32 +854,16 @@ describe('WebView Message Handler', () => {
 		}
 	});
 
-	it('should handle confirm delete variable message', async () => {
-		// 準備測試 - 設置本地化消息
-		localeServiceStub.getLocalizedMessage.withArgs('VSCODE_CONFIRM_DELETE_VARIABLE', 'testVar').resolves('確認刪除變數 testVar?');
-		localeServiceStub.getLocalizedMessage.withArgs('VSCODE_OK').resolves('OK');
-		localeServiceStub.getLocalizedMessage.withArgs('VSCODE_CANCEL').resolves('Cancel');
+	it('no longer opens VS Code prompts for retired confirmation messages', async () => {
+		for (const command of ['confirmDialog', 'confirmDeleteVariable', 'confirmBlockPackChange']) {
+			await messageHandler.handleMessage({ command, message: 'Delete?', variableName: 'v', requestId: 'r1', kind: 'remove', packName: 'p', affectedBlocks: 1 });
+		}
+		assert(vscodeMock.window.showWarningMessage.notCalled);
+	});
 
-		vscodeMock.window.showWarningMessage.resolves('OK');
-
-		// 建立確認刪除變數訊息
-		const confirmMessage = {
-			command: 'confirmDeleteVariable',
-			variableName: 'testVar',
-		};
-
-		// 執行測試
-		await messageHandler.handleMessage(confirmMessage);
-
-		// 驗證警告對話框顯示
-		assert(vscodeMock.window.showWarningMessage.calledOnce);
-
-		// 驗證回應
-		assert(webviewMock.postMessage.calledOnce);
-		const messageArg = webviewMock.postMessage.getCall(0).args[0];
-		assert.strictEqual(messageArg.command, 'deleteVariable');
-		assert.strictEqual(messageArg.confirmed, true);
-		assert.strictEqual(messageArg.name, 'testVar');
+	it('loads a sample without a VS Code prompt once the editor confirmed in the page', async () => {
+		await messageHandler.handleMessage({ command: 'loadSelectedSampleRequest', filename: 'missing.json', hasBlocks: true, confirmed: true });
+		assert(!vscodeMock.window.showWarningMessage.calledWithMatch(sinon.match.string, sinon.match.any, sinon.match.any));
 	});
 
 	it('should handle update theme message', async () => {
@@ -1415,26 +1399,6 @@ describe('WebView Message Handler', () => {
 		assert.strictEqual(messageArg.command, 'backupCreated');
 		assert.strictEqual(messageArg.success, false);
 		assert(messageArg.error.includes('Test error'));
-	});
-
-	it('should handle confirm dialog', async () => {
-		vscodeMock.window.showWarningMessage.resolves('OK');
-
-		const confirmMessage = {
-			command: 'confirmDialog',
-			message: 'Delete?',
-			confirmId: '123',
-		};
-
-		await messageHandler.handleMessage(confirmMessage);
-
-		assert(vscodeMock.window.showWarningMessage.calledWith('Delete?', 'OK', 'Cancel'));
-		assert(webviewMock.postMessage.calledOnce);
-		const arg = webviewMock.postMessage.getCall(0).args[0];
-		assert.strictEqual(arg.command, 'confirmDialogResult');
-		assert.strictEqual(arg.confirmed, true);
-		assert.strictEqual(arg.originalMessage, 'Delete?');
-		assert.strictEqual(arg.confirmId, '123');
 	});
 
 	it('should handle restore backup message', async () => {
@@ -2039,31 +2003,6 @@ describe('WebView Message Handler', () => {
 
 			// Error should be caught and handled
 			assert(vscodeMock.window.showInputBox.called);
-		});
-
-		it('should handle confirmDeleteVariable catch block', async () => {
-			vscodeMock.window.showWarningMessage.rejects(new Error('Dialog error'));
-
-			const confirmMessage = { command: 'confirmDeleteVariable', variableName: 'test' };
-			await messageHandler.handleMessage(confirmMessage);
-
-			// Error should be caught
-			assert(vscodeMock.window.showWarningMessage.called);
-		});
-
-		it('should handle confirmDialog catch block', async () => {
-			vscodeMock.window.showWarningMessage.rejects(new Error('Dialog error'));
-
-			const confirmMessage = {
-				command: 'confirmDialog',
-				messageId: 'test',
-				title: 'Confirm',
-				message: 'Are you sure?',
-			};
-			await messageHandler.handleMessage(confirmMessage);
-
-			// Error should be caught
-			assert(vscodeMock.window.showWarningMessage.called);
 		});
 
 		it('should handle updateTheme with default theme', async () => {

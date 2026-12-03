@@ -1290,6 +1290,8 @@ window.languageManager.loadMessages('tr', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Yükle',
 	SAMPLE_BROWSER_EMPTY: 'Kullanılabilir örnek yok',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'Bu, mevcut çalışma alanını değiştirecektir. Devam edilsin mi?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Mevcut çalışmanız önce otomatik olarak yedeklenir.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Yükle ve değiştir',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Örnek yükle',
 	SAMPLE_BROWSER_CONFIRM_NO: 'İptal',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Geçersiz örnek biçimi, yüklenemiyor',

@@ -1290,6 +1290,8 @@ window.languageManager.loadMessages('pl', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Załaduj',
 	SAMPLE_BROWSER_EMPTY: 'Brak dostępnych przykładów',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'Spowoduje to zastąpienie bieżącego obszaru roboczego. Kontynuować?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Bieżąca praca zostanie najpierw automatycznie zapisana w kopii zapasowej.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Wczytaj i zastąp',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Załaduj przykład',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Anuluj',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Nieprawidłowy format przykładu, nie można załadować',

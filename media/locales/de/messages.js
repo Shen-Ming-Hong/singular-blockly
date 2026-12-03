@@ -1289,6 +1289,8 @@ window.languageManager.loadMessages('de', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Laden',
 	SAMPLE_BROWSER_EMPTY: 'Keine Beispiele verfügbar',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'Der aktuelle Arbeitsbereich wird überschrieben. Fortfahren?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Deine aktuelle Arbeit wird vorher automatisch gesichert.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Laden und ersetzen',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Beispiel laden',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Abbrechen',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Ungültiges Beispielformat, kann nicht geladen werden',

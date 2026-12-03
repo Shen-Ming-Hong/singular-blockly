@@ -1280,6 +1280,8 @@ window.languageManager.loadMessages('ko', {
 	SAMPLE_BROWSER_LOAD_BUTTON: '불러오기',
 	SAMPLE_BROWSER_EMPTY: '사용 가능한 샘플이 없어요',
 	SAMPLE_BROWSER_CONFIRM_LOAD: '현재 작업공간을 덮어써요. 계속할까요?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: '현재 작업은 먼저 자동으로 백업됩니다.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: '불러와서 바꾸기',
 	SAMPLE_BROWSER_CONFIRM_YES: '샘플 불러오기',
 	SAMPLE_BROWSER_CONFIRM_NO: '취소',
 	SAMPLE_BROWSER_ERROR_INVALID: '잘못된 샘플 형식으로 불러올 수 없어요',
