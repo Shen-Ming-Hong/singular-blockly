@@ -694,30 +694,6 @@ describe('WebView Message Handler', () => {
 		assert.strictEqual(staleUploadResult, undefined, 'stopped upload completion should remain ignored after stop failure cleanup');
 	});
 
-	it('should handle prompt new variable message', async () => {
-		// 準備測試
-		vscodeMock.window.showInputBox.resolves('myVariable');
-
-		// 建立提示新變數訊息
-		const promptMessage = {
-			command: 'promptNewVariable',
-			isRename: false,
-		};
-
-		// 執行測試
-		await messageHandler.handleMessage(promptMessage);
-
-		// 驗證 input box 顯示
-		assert(vscodeMock.window.showInputBox.calledOnce);
-
-		// 驗證回應
-		assert(webviewMock.postMessage.calledOnce);
-		const messageArg = webviewMock.postMessage.getCall(0).args[0];
-		assert.strictEqual(messageArg.command, 'createVariable');
-		assert.strictEqual(messageArg.name, 'myVariable');
-		assert.strictEqual(messageArg.isRename, false);
-	});
-
 	it('handles Blockly prompt request IDs and cancellation', async () => {
 		vscodeMock.window.showInputBox.resolves(undefined);
 
@@ -792,73 +768,17 @@ describe('WebView Message Handler', () => {
 		});
 	});
 
-	it('validates and trims CyberBrick variable names with explicit Error severity', async () => {
-		(vscodeMock as any).InputBoxValidationSeverity = { Info: 1, Warning: 2, Error: 3 };
-		vscodeMock.window.showInputBox.callsFake(async (options: any) => {
-			const invalid = await options.validateInput('1motor');
-			assert.deepStrictEqual(invalid, {
-				message: 'A name cannot start with a number.',
-				severity: 3,
-			});
-			return '  馬達2  ';
-		});
-
-		await messageHandler.handleMessage({ command: 'promptNewVariable', board: 'cyberbrick', isRename: false });
-
-		const response = webviewMock.postMessage.lastCall.args[0];
-		assert.strictEqual(response.command, 'createVariable');
-		assert.strictEqual(response.name, '馬達2');
-	});
-
-	it('uses non-blocking Warning severity for CyberBrick runtime and builtin names', async () => {
-		(vscodeMock as any).InputBoxValidationSeverity = { Info: 1, Warning: 2, Error: 3 };
-		vscodeMock.window.showInputBox.callsFake(async (options: any) => {
-			const warning = await options.validateInput('print');
-			assert.deepStrictEqual(warning, {
-				message: 'This name may hide a built-in Python function.',
-				severity: 2,
-			});
-			return 'print';
-		});
-
-		await messageHandler.handleMessage({ command: 'promptNewVariable', board: 'cyberbrick', isRename: false });
-
-		assert.strictEqual(webviewMock.postMessage.lastCall.args[0].name, 'print');
-	});
-
-	it('does not post a CyberBrick variable change when InputBox rejects an Error', async () => {
-		(vscodeMock as any).InputBoxValidationSeverity = { Info: 1, Warning: 2, Error: 3 };
-		vscodeMock.window.showInputBox.callsFake(async (options: any) => {
-			const validation = await options.validateInput('motor speed');
-			assert.strictEqual(validation.severity, 3);
-			return undefined;
-		});
-
-		await messageHandler.handleMessage({ command: 'promptNewVariable', board: 'cyberbrick', isRename: false });
-
-		assert.strictEqual(webviewMock.postMessage.called, false);
-	});
-
-	it('preserves existing Arduino and TXT variable validation behavior', async () => {
-		for (const board of ['uno', 'txt']) {
-			vscodeMock.window.showInputBox.reset();
-			webviewMock.postMessage.reset();
-			vscodeMock.window.showInputBox.callsFake(async (options: any) => {
-				assert.strictEqual(await options.validateInput('for'), null, board);
-				return 'for';
-			});
-
-			await messageHandler.handleMessage({ command: 'promptNewVariable', board, isRename: false });
-
-			assert.strictEqual(webviewMock.postMessage.lastCall.args[0].name, 'for', board);
-		}
-	});
-
 	it('no longer opens VS Code prompts for retired confirmation messages', async () => {
 		for (const command of ['confirmDialog', 'confirmDeleteVariable', 'confirmBlockPackChange']) {
 			await messageHandler.handleMessage({ command, message: 'Delete?', variableName: 'v', requestId: 'r1', kind: 'remove', packName: 'p', affectedBlocks: 1 });
 		}
 		assert(vscodeMock.window.showWarningMessage.notCalled);
+	});
+
+	it('ignores a sample load over existing blocks that the editor did not confirm', async () => {
+		await messageHandler.handleMessage({ command: 'loadSelectedSampleRequest', filename: 'missing.json', hasBlocks: true });
+		assert(vscodeMock.window.showWarningMessage.notCalled);
+		assert(webviewMock.postMessage.notCalled);
 	});
 
 	it('loads a sample without a VS Code prompt once the editor confirmed in the page', async () => {
@@ -1312,31 +1232,16 @@ describe('WebView Message Handler', () => {
 		assert.strictEqual(new Date(messageArg.backups[0].date).toISOString(), '2023-01-03T00:00:00.000Z');
 	});
 
-	it('should handle delete backup message', async () => {
-		// 準備測試
+	it('refuses a backup delete that the editor did not confirm', async () => {
 		fileServiceStub.fileExists.returns(true);
-		vscodeMock.window.showWarningMessage.resolves('Delete');
-		fileServiceStub.deleteFile.resolves();
 
-		// 建立刪除備份訊息
-		const deleteMessage = {
-			command: 'deleteBackup',
-			name: 'old-backup',
-		};
+		await messageHandler.handleMessage({ command: 'deleteBackup', name: 'old-backup' });
 
-		// 執行測試
-		await messageHandler.handleMessage(deleteMessage);
-
-		// 驗證刪除操作
-		assert(vscodeMock.window.showWarningMessage.calledOnce);
-		assert(fileServiceStub.deleteFile.calledOnce);
-
-		// 驗證回應
-		assert(webviewMock.postMessage.calledOnce);
+		assert(vscodeMock.window.showWarningMessage.notCalled);
+		assert(fileServiceStub.deleteFile.notCalled);
 		const messageArg = webviewMock.postMessage.getCall(0).args[0];
 		assert.strictEqual(messageArg.command, 'backupDeleted');
-		assert.strictEqual(messageArg.name, 'old-backup');
-		assert.strictEqual(messageArg.success, true);
+		assert.strictEqual(messageArg.cancelled, true);
 	});
 
 	it('deletes without a VS Code prompt once the editor confirmed in the page', async () => {
@@ -1412,11 +1317,11 @@ describe('WebView Message Handler', () => {
 		fileServiceStub.fileExists.withArgs(mainJsonPath).returns(true);
 		fileServiceStub.copyFile.resolves();
 		fileServiceStub.readJsonFile.resolves({ workspace: {}, board: 'uno' });
-		vscodeMock.window.showWarningMessage.resolves('Restore');
 
 		const restoreMessage = {
 			command: 'restoreBackup',
 			name: 'my',
+			confirmed: true,
 		};
 
 		try {
@@ -1454,21 +1359,18 @@ describe('WebView Message Handler', () => {
 		assert.strictEqual(resultMsg.success, true);
 	});
 
-	it('should handle restore backup cancel', async () => {
+	it('refuses a restore that the editor did not confirm', async () => {
 		const backupPath = path.join('blockly', 'backup', 'my.json');
 		fileServiceStub.fileExists.withArgs(backupPath).returns(true);
-		vscodeMock.window.showWarningMessage.resolves('Cancel');
 
-		const restoreMessage = { command: 'restoreBackup', name: 'my' };
+		await messageHandler.handleMessage({ command: 'restoreBackup', name: 'my' });
 
-		await messageHandler.handleMessage(restoreMessage);
-
+		assert(vscodeMock.window.showWarningMessage.notCalled);
+		assert(fileServiceStub.copyFile.notCalled);
 		const resultMsg = webviewMock.postMessage.getCall(0).args[0];
 		assert.strictEqual(resultMsg.command, 'backupRestored');
-		assert.strictEqual(resultMsg.success, false);
 		assert.strictEqual(resultMsg.cancelled, true);
 	});
-
 	it('should handle preview backup message', async () => {
 		const backupPath = path.join('blockly', 'backup', 'pre.json');
 		fileServiceStub.fileExists.withArgs(backupPath).returns(true);
@@ -1874,17 +1776,6 @@ describe('WebView Message Handler', () => {
 			assert.strictEqual(messageArg.success, false);
 		});
 
-		it('should handle deleteBackup when user cancels', async () => {
-			fileServiceStub.fileExists.returns(true);
-			vscodeMock.window.showWarningMessage.resolves('Cancel');
-
-			const deleteMessage = { command: 'deleteBackup', name: 'old-backup' };
-			await messageHandler.handleMessage(deleteMessage);
-
-			const messageArg = webviewMock.postMessage.getCall(0).args[0];
-			assert.strictEqual(messageArg.cancelled, true);
-		});
-
 		it('should handle deleteBackup when backup does not exist', async () => {
 			fileServiceStub.fileExists.returns(false);
 
@@ -1970,39 +1861,6 @@ describe('WebView Message Handler', () => {
 
 			// Should catch and show error
 			assert(vscodeMock.window.showErrorMessage.called);
-		});
-
-		it('should handle promptNewVariable validation errors', async () => {
-			const validateInput = (vscodeMock.window.showInputBox as sinon.SinonStub).firstCall?.args[0]?.validateInput;
-
-			if (validateInput) {
-				// Test empty input
-				const emptyResult = validateInput('');
-				assert.ok(emptyResult, 'Should return error for empty input');
-
-				// Test invalid format (starts with number)
-				const invalidResult = validateInput('123invalid');
-				assert.ok(invalidResult, 'Should return error for invalid format');
-
-				// Test valid input
-				const validResult = validateInput('validName');
-				assert.strictEqual(validResult, null, 'Should return null for valid input');
-			}
-
-			const promptMessage = { command: 'promptNewVariable', currentName: 'test' };
-			await messageHandler.handleMessage(promptMessage);
-
-			assert(vscodeMock.window.showInputBox.called);
-		});
-
-		it('should handle promptNewVariable catch block', async () => {
-			vscodeMock.window.showInputBox.rejects(new Error('Input box error'));
-
-			const promptMessage = { command: 'promptNewVariable', currentName: 'test' };
-			await messageHandler.handleMessage(promptMessage);
-
-			// Error should be caught and handled
-			assert(vscodeMock.window.showInputBox.called);
 		});
 
 		it('should handle updateTheme with default theme', async () => {
@@ -2224,55 +2082,6 @@ describe('WebView Message Handler', () => {
 				[mainJsonPath, `${mainJsonPath}.bak`]
 			);
 			assert.strictEqual(vscodeMock.window.showErrorMessage.called, false);
-		});
-
-		it('should handle promptNewVariable with empty input validation', async () => {
-			// Call promptNewVariable to register validator
-			const message = { command: 'promptNewVariable', currentName: 'test' };
-			await messageHandler.handleMessage(message);
-
-			// Test validator function directly
-			const inputOptions = (vscodeMock.window.showInputBox as sinon.SinonStub).lastCall?.args[0];
-			const validator = inputOptions?.validateInput;
-
-			if (validator) {
-				const result = validator('');
-				assert.ok(result, 'Should return error message for empty input');
-			}
-
-			assert(true, 'Validator tested');
-		});
-
-		it('should handle promptNewVariable with invalid format validation', async () => {
-			const message = { command: 'promptNewVariable', currentName: 'test' };
-			await messageHandler.handleMessage(message);
-
-			// Test validator function for invalid format
-			const inputOptions = (vscodeMock.window.showInputBox as sinon.SinonStub).lastCall?.args[0];
-			const validator = inputOptions?.validateInput;
-
-			if (validator) {
-				const result = validator('9invalid');
-				assert.ok(result, 'Should return error message for name starting with number');
-			}
-
-			assert(true, 'Validator tested for invalid format');
-		});
-
-		it('should handle promptNewVariable with valid input returning null', async () => {
-			const message = { command: 'promptNewVariable', currentName: 'test' };
-			await messageHandler.handleMessage(message);
-
-			// Test validator function for valid input
-			const inputOptions = (vscodeMock.window.showInputBox as sinon.SinonStub).lastCall?.args[0];
-			const validator = inputOptions?.validateInput;
-
-			if (validator) {
-				const result = validator('validName123');
-				assert.strictEqual(result, null, 'Should return null for valid input');
-			}
-
-			assert(true, 'Validator tested for valid input');
 		});
 	});
 });

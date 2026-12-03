@@ -536,9 +536,6 @@ export class WebViewMessageHandler {
 						await this.handleWorkspaceInitialLoadResult(message);
 					}
 					break;
-				case 'promptNewVariable':
-					await this.handlePromptNewVariable(message);
-					break;
 				case 'blocklyDialogPrompt':
 					await this.handleBlocklyDialogPrompt(message);
 					break;
@@ -1423,112 +1420,6 @@ export class WebViewMessageHandler {
 		}
 	}
 
-	/**
-	 * 提示使用者輸入新變數名稱
-	 * @param message 提示訊息物件
-	 */
-	private async handlePromptNewVariable(message: any): Promise<void> {
-		try {
-			const isRename = Boolean(message?.isRename);
-			const currentName = typeof message?.currentName === 'string' ? message.currentName : '';
-			const isCyberBrick = message?.board === 'cyberbrick';
-			const boardLanguage = getBoardLanguage(message?.board ?? '');
-			const isMicroPython = boardLanguage === 'micropython';
-
-			const prompt =
-				isRename && currentName
-					? await this.localeService.getLocalizedMessage(
-							'VSCODE_ENTER_NEW_VARIABLE_NAME',
-							'Enter new variable name (current: {0})',
-							currentName
-						)
-					: await this.localeService.getLocalizedMessage('VSCODE_ENTER_VARIABLE_NAME', 'Enter variable name');
-
-			const emptyError = await this.localeService.getLocalizedMessage('VSCODE_VARIABLE_NAME_EMPTY', 'Variable name cannot be empty');
-			const invalidError = isMicroPython
-				? await this.localeService.getLocalizedMessage(
-						'VSCODE_VARIABLE_NAME_INVALID_MICROPYTHON',
-						'Variable name can only contain Chinese characters, letters, numbers, and underscores, and cannot start with a number'
-					)
-				: await this.localeService.getLocalizedMessage(
-						'VSCODE_VARIABLE_NAME_INVALID',
-						'Variable name can only contain letters, numbers, and underscores, and cannot start with a number'
-					);
-
-			// MicroPython (Python 3) supports Unicode identifiers (PEP 3131),
-			// so allow Chinese characters in variable names for MicroPython boards.
-			const variableNamePattern = isMicroPython
-				? /^[A-Za-z_\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff][A-Za-z0-9_\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]*$/
-				: /^[A-Za-z_][A-Za-z0-9_]*$/;
-			const cyberBrickValidationMessages = new Map<CyberBrickNameValidationCode, string>();
-			if (isCyberBrick) {
-				await Promise.all(
-					(Object.keys(CYBERBRICK_NAME_MESSAGE_KEYS) as CyberBrickNameValidationCode[])
-						.filter(code => code !== 'valid')
-						.map(async code => {
-							cyberBrickValidationMessages.set(
-								code,
-								await this.localeService.getLocalizedMessage(
-									CYBERBRICK_NAME_MESSAGE_KEYS[code],
-									CYBERBRICK_NAME_FALLBACK_MESSAGES[code]
-								)
-							);
-						})
-				);
-			}
-
-			const input = await vscodeApi.window.showInputBox({
-				prompt: prompt,
-				value: isRename ? currentName : undefined,
-				validateInput: (value: string) => {
-					if (isCyberBrick) {
-						const result = validateCyberBrickName({ name: value, kind: 'variable' });
-						if (result.severity === 'valid') {
-							return null;
-						}
-						const localizedMessage = cyberBrickValidationMessages.get(result.code) || CYBERBRICK_NAME_FALLBACK_MESSAGES[result.code];
-						return {
-							message: localizedMessage,
-							severity:
-								result.severity === 'warning'
-									? vscodeApi.InputBoxValidationSeverity.Warning
-									: vscodeApi.InputBoxValidationSeverity.Error,
-						};
-					}
-
-					const trimmed = value.trim();
-					if (!trimmed) {
-						return emptyError;
-					}
-
-					if (!variableNamePattern.test(trimmed)) {
-						return invalidError;
-					}
-
-					return null;
-				},
-			});
-
-			if (input === undefined) {
-				return; // 使用者取消
-			}
-
-			const name = input.trim();
-			if (!name) {
-				return;
-			}
-
-			this.panel.webview.postMessage({
-				command: 'createVariable',
-				name: name,
-				isRename: isRename,
-				oldName: currentName || undefined,
-			});
-		} catch (error) {
-			log('Failed to prompt new variable name', 'error', error);
-		}
-	}
-
 	private async handleBlocklyDialogPrompt(message: unknown): Promise<void> {
 		const request = parseBlocklyDialogPromptRequest(message);
 		if (!request) {
@@ -2104,26 +1995,15 @@ export class WebViewMessageHandler {
 		}
 
 		try {
-			// 編輯器已在頁面內確認過（confirmed: true）就不再跳通知；沒帶這個旗標時照舊詢問。
+			// 編輯器已在頁面內確認過才會帶 confirmed: true；沒帶的請求不處理，也不再跳 VS Code 通知。
 			if (message?.confirmed !== true) {
-				const confirmMessage = await this.localeService.getLocalizedMessage(
-					'BACKUP_CONFIRM_DELETE',
-					'Are you sure you want to delete "{0}"?',
-					backupName
-				);
-				const deleteBtn = await this.localeService.getLocalizedMessage('BUTTON_DELETE', 'Delete');
-				const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
-
-				const selection = await vscodeApi.window.showWarningMessage(confirmMessage, deleteBtn, cancelBtn);
-				if (selection !== deleteBtn) {
-					this.panel.webview.postMessage({
-						command: 'backupDeleted',
-						name: backupName,
-						success: false,
-						cancelled: true,
-					});
-					return;
-				}
+				this.panel.webview.postMessage({
+					command: 'backupDeleted',
+					name: backupName,
+					success: false,
+					cancelled: true,
+				});
+				return;
 			}
 
 			await this.fileService.deleteFile(backupPath);
@@ -2222,26 +2102,15 @@ export class WebViewMessageHandler {
 		}
 
 		try {
-			// 編輯器已在頁面內確認過（confirmed: true）就不再跳通知；沒帶這個旗標時照舊詢問。
+			// 編輯器已在頁面內確認過才會帶 confirmed: true；沒帶的請求不處理，也不再跳 VS Code 通知。
 			if (message?.confirmed !== true) {
-				const confirmMessage = await this.localeService.getLocalizedMessage(
-					'BACKUP_CONFIRM_RESTORE',
-					'Are you sure you want to restore "{0}"?',
-					backupName
-				);
-				const restoreBtn = await this.localeService.getLocalizedMessage('BUTTON_RESTORE', 'Restore');
-				const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
-
-				const selection = await vscodeApi.window.showWarningMessage(confirmMessage, restoreBtn, cancelBtn);
-				if (selection !== restoreBtn) {
-					this.panel.webview.postMessage({
-						command: 'backupRestored',
-						name: backupName,
-						success: false,
-						cancelled: true,
-					});
-					return;
-				}
+				this.panel.webview.postMessage({
+					command: 'backupRestored',
+					name: backupName,
+					success: false,
+					cancelled: true,
+				});
+				return;
 			}
 
 			let autoBackupName: string | undefined;
@@ -3206,19 +3075,11 @@ export class WebViewMessageHandler {
 	private async handleLoadSelectedSample(message: any): Promise<void> {
 		const extensionPath = this.context.extensionPath;
 
-		// 若工作區已有積木，先確認；編輯器已在頁面內確認過（confirmed: true）就不再跳通知。
+		// 工作區已有積木時，編輯器會先在頁面內確認並帶 confirmed: true；沒確認的請求不處理。
 		if (message.hasBlocks) {
 			if (message.confirmed !== true) {
-				const confirmMsg = await this.localeService.getLocalizedMessage(
-					'SAMPLE_BROWSER_CONFIRM_LOAD',
-					'Loading this sample will replace the current workspace. Continue?'
-				);
-				const yesLabel = await this.localeService.getLocalizedMessage('SAMPLE_BROWSER_CONFIRM_YES', 'Yes');
-				const noLabel = await this.localeService.getLocalizedMessage('SAMPLE_BROWSER_CONFIRM_NO', 'No');
-				const answer = await vscodeApi.window.showWarningMessage(confirmMsg, yesLabel, noLabel);
-				if (answer !== yesLabel) {
-					return;
-				}
+				log('Ignored sample load that was not confirmed in the editor', 'warn');
+				return;
 			}
 
 			// 使用者確認後，自動備份目前工作區再覆蓋

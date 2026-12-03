@@ -12,6 +12,15 @@ window.blocklyRuntime.installDialogAdapter(vscode, () => window.getCurrentBoard?
 			confirmLabel: window.languageManager?.getMessage('CONFIRM_DIALOG_DELETE', 'Delete') || 'Delete',
 			destructive: true,
 		}),
+	// 新增／重新命名變數：頁面內輸入框，邊打邊檢查名稱。
+	prompt: (message, defaultValue) => {
+		const boardId = window.getCurrentBoard?.() || window.currentBoard || 'none';
+		return showPromptDialog({
+			message,
+			defaultValue,
+			validate: value => validateVariableNameForBoard(value, boardId),
+		});
+	},
 });
 
 const TOOLBAR_EXPANDED_STATE_KEY = 'toolbarActionsExpanded';
@@ -3056,6 +3065,127 @@ function showConfirmDialog(options) {
 	const result = confirmDialogQueue.then(run, run);
 	confirmDialogQueue = result.catch(() => false);
 	return result;
+}
+
+/**
+ * 頁面內的輸入對話框（Blockly 新增／重新命名變數）。Enter 送出、Esc 取消；
+ * validate 回傳 { severity: 'error' | 'warning', message } 或 null，錯誤時不能送出，警告只提示。
+ * @param {{message: string, defaultValue?: string, confirmLabel?: string, cancelLabel?: string, validate?: (value: string) => ({severity: string, message: string} | null)}} options
+ * @returns {Promise<string | null>} 輸入的文字，取消時為 null
+ */
+function showPromptDialog(options) {
+	const run = () => new Promise(resolve => {
+		const dialog = document.getElementById('promptDialog');
+		if (!dialog) {
+			resolve(null);
+			return;
+		}
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const form = document.getElementById('promptDialogForm');
+		const messageEl = document.getElementById('promptDialogMessage');
+		const input = document.getElementById('promptDialogInput');
+		const hint = document.getElementById('promptDialogHint');
+		const confirmBtn = document.getElementById('promptDialogConfirm');
+		const cancelBtn = document.getElementById('promptDialogCancel');
+
+		messageEl.textContent = options.message || '';
+		input.value = options.defaultValue || '';
+		confirmBtn.textContent = options.confirmLabel || t('VSCODE_OK', 'OK');
+		cancelBtn.textContent = options.cancelLabel || t('CONFIRM_DIALOG_CANCEL', 'Cancel');
+
+		// 剛打開、還沒輸入時不顯示「不能空白」，只讓確定按鈕不能按。
+		let touched = false;
+		const check = () => {
+			const issue = typeof options.validate === 'function' ? options.validate(input.value) : null;
+			const isError = issue?.severity === 'error';
+			const showIssue = issue && (touched || !isError);
+			hint.textContent = showIssue ? issue.message : '';
+			hint.classList.toggle('is-warning', Boolean(showIssue) && !isError);
+			input.setAttribute('aria-invalid', showIssue && isError ? 'true' : 'false');
+			confirmBtn.disabled = isError;
+			return !isError;
+		};
+
+		const opener = document.activeElement;
+		let settled = false;
+		const finish = value => {
+			if (settled) {
+				return;
+			}
+			settled = true;
+			form.removeEventListener('submit', onSubmit);
+			input.removeEventListener('input', onInput);
+			cancelBtn.removeEventListener('click', onCancel);
+			dialog.removeEventListener('cancel', onCancel);
+			if (dialog.open) {
+				dialog.close();
+			}
+			if (opener && opener !== document.body && opener.isConnected) {
+				opener.focus?.();
+			}
+			resolve(value);
+		};
+		const onSubmit = event => {
+			event.preventDefault();
+			touched = true;
+			if (check()) {
+				// 和原本 VS Code 輸入框一樣，前後空白不算名稱的一部分。
+				finish(input.value.trim());
+			}
+		};
+		const onInput = () => {
+			touched = true;
+			check();
+		};
+		const onCancel = event => {
+			event?.preventDefault?.();
+			finish(null);
+		};
+		form.addEventListener('submit', onSubmit);
+		input.addEventListener('input', onInput);
+		cancelBtn.addEventListener('click', onCancel);
+		dialog.addEventListener('cancel', onCancel);
+		check();
+		dialog.showModal();
+		input.focus();
+		input.select();
+	});
+	const result = confirmDialogQueue.then(run, run);
+	confirmDialogQueue = result.catch(() => null);
+	return result;
+}
+
+/**
+ * 變數名稱規則，與擴充功能原本的輸入框一致：Arduino 用 C 識別字；MicroPython 允許中文；
+ * CyberBrick 用 cyberbrickNameValidation 的完整規則（Python 關鍵字、內建名稱警告等）。
+ */
+function validateVariableNameForBoard(value, boardId) {
+	const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+	if (value.length > 1000) {
+		return { severity: 'error', message: t('VSCODE_VARIABLE_NAME_INVALID', 'Variable name can only contain letters, numbers, and underscores, and cannot start with a number') };
+	}
+	const api = window.cyberbrickNameValidation;
+	if (boardId === 'cyberbrick' && api?.validateName) {
+		const result = api.validateName({ name: value, kind: 'variable' });
+		if (result.severity === 'valid') {
+			return null;
+		}
+		return { severity: result.severity === 'warning' ? 'warning' : 'error', message: t(result.messageKey, result.messageKey) };
+	}
+	const trimmed = value.trim();
+	if (!trimmed) {
+		return { severity: 'error', message: t('VSCODE_VARIABLE_NAME_EMPTY', 'Variable name cannot be empty') };
+	}
+	const isMicroPython = window.BOARD_CONFIGS?.[boardId]?.language === 'micropython';
+	const pattern = isMicroPython
+		? /^[A-Za-z_一-鿿㐀-䶿豈-﫿][A-Za-z0-9_一-鿿㐀-䶿豈-﫿]*$/
+		: /^[A-Za-z_][A-Za-z0-9_]*$/;
+	if (pattern.test(trimmed)) {
+		return null;
+	}
+	return isMicroPython
+		? { severity: 'error', message: t('VSCODE_VARIABLE_NAME_INVALID_MICROPYTHON', 'Variable name can only contain Chinese characters, letters, numbers, and underscores, and cannot start with a number') }
+		: { severity: 'error', message: t('VSCODE_VARIABLE_NAME_INVALID', 'Variable name can only contain letters, numbers, and underscores, and cannot start with a number') };
 }
 
 /**

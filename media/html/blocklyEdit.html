@@ -527,6 +527,18 @@
             </div>
         </aside>
     </div> <!-- 備份管理對話框 -->
+    <!-- 共用輸入對話框：Blockly 的新增／重新命名變數，取代 VS Code 上方輸入框 -->
+    <dialog id="promptDialog" class="modal prompt-dialog" aria-labelledby="promptDialogMessage">
+        <form method="dialog" id="promptDialogForm" class="modal-content confirm-dialog-content">
+            <label id="promptDialogMessage" class="confirm-dialog-message" for="promptDialogInput"></label>
+            <input id="promptDialogInput" class="prompt-dialog-input" type="text" autocomplete="off" spellcheck="false" maxlength="1000" aria-describedby="promptDialogHint">
+            <p id="promptDialogHint" class="prompt-dialog-hint" aria-live="polite"></p>
+            <div class="confirm-dialog-actions">
+                <button id="promptDialogConfirm" class="primary-btn" type="submit"></button>
+                <button id="promptDialogCancel" class="secondary-btn" type="button"></button>
+            </div>
+        </form>
+    </dialog>
     <!-- 共用確認對話框：編輯器內所有「確定要…嗎？」都用這一個，取代右下角的 VS Code 通知 -->
     <dialog id="confirmDialog" class="modal confirm-dialog" role="alertdialog" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogMessage">
         <div class="modal-content confirm-dialog-content">

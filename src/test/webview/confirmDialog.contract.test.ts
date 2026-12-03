@@ -7,6 +7,7 @@
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as vm from 'vm';
 
 // 共用確認對話框（issue #331）：webview 內需要使用者確認的地方都走 showConfirmDialog，
 // 按鈕寫出動作、破壞性動作預設聚焦在取消；切換開發板清空後要補一個主程式積木。
@@ -126,6 +127,40 @@ suite('Shared confirm dialog contract', () => {
 		const pack = script.slice(script.indexOf('async confirmThen(kind, pack, affectedBlocks, onConfirmed) {'), script.indexOf('confirmPreview() {'));
 		assert.match(pack, /await showConfirmDialog\(/);
 		assert.ok(!pack.includes('postMessage'), 'block pack confirmation no longer asks the extension');
+	});
+
+	test('variable names are prompted in the page with the same rules as before', () => {
+		const html = read('html', 'blocklyEdit.html');
+		assert.match(html, /<dialog id="promptDialog"[^>]*aria-labelledby="promptDialogMessage"/);
+		assert.match(html, /<form method="dialog" id="promptDialogForm"/);
+		assert.match(html, /<input id="promptDialogInput"[^>]*aria-describedby="promptDialogHint"/);
+		assert.match(html, /id="promptDialogHint"[^>]*aria-live="polite"/);
+
+		const script = read('js', 'blocklyEdit.js');
+		const install = script.slice(script.indexOf('window.blocklyRuntime.installDialogAdapter('), script.indexOf('\n});', script.indexOf('window.blocklyRuntime.installDialogAdapter(')));
+		assert.match(install, /prompt: \(message, defaultValue\) =>/);
+		assert.match(install, /validateVariableNameForBoard\(value, boardId\)/);
+
+		const start = script.indexOf('function validateVariableNameForBoard(');
+		const source = script.slice(start, script.indexOf('\n}\n', start) + 2);
+		const context: any = { window: { BOARD_CONFIGS: { esp32_mpy: { language: 'micropython' }, uno: { language: 'arduino' } } } };
+		vm.createContext(context);
+		vm.runInContext(fs.readFileSync(path.join(mediaRoot, 'js', 'cyberbrickNameValidation.js'), 'utf8'), context);
+		context.window.cyberbrickNameValidation = context.cyberbrickNameValidation;
+		vm.runInContext(source, context);
+		const check = (value: string, board: string) => context.validateVariableNameForBoard(value, board);
+
+		assert.strictEqual(check('speed_1', 'uno'), null);
+		assert.strictEqual(check('', 'uno')?.severity, 'error');
+		assert.strictEqual(check('9speed', 'uno')?.severity, 'error');
+		assert.strictEqual(check('速度', 'uno')?.severity, 'error', 'Arduino names stay C identifiers');
+		assert.strictEqual(check('for', 'uno'), null, 'Arduino keeps its old rules');
+		assert.strictEqual(check('速度', 'esp32_mpy'), null, 'MicroPython allows Chinese names');
+		assert.strictEqual(check('1motor', 'cyberbrick')?.severity, 'error');
+		assert.strictEqual(check('motor speed', 'cyberbrick')?.severity, 'error');
+		assert.strictEqual(check('print', 'cyberbrick')?.severity, 'warning', 'shadowing a builtin only warns');
+		assert.strictEqual(check('馬達2', 'cyberbrick'), null);
+		assert.strictEqual(check('x'.repeat(1001), 'uno')?.severity, 'error');
 	});
 
 	test('new strings exist in every locale', () => {
