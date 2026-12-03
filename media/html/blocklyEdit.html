@@ -527,6 +527,18 @@
             </div>
         </aside>
     </div> <!-- 備份管理對話框 -->
+    <!-- 共用確認對話框：編輯器內所有「確定要…嗎？」都用這一個，取代右下角的 VS Code 通知 -->
+    <dialog id="confirmDialog" class="modal confirm-dialog" role="alertdialog" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogMessage">
+        <div class="modal-content confirm-dialog-content">
+            <h2 id="confirmDialogTitle" class="confirm-dialog-title"></h2>
+            <p id="confirmDialogMessage" class="confirm-dialog-message"></p>
+            <p id="confirmDialogDetail" class="confirm-dialog-detail" hidden></p>
+            <div class="confirm-dialog-actions">
+                <button id="confirmDialogConfirm" class="primary-btn" type="button"></button>
+                <button id="confirmDialogCancel" class="secondary-btn" type="button"></button>
+            </div>
+        </div>
+    </dialog>
     <dialog id="backupModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
@@ -570,6 +582,15 @@
                 </div>
                 <div class="backup-list-container">
                     <h3 id="backupListTitle"></h3>
+                    <div id="backupSelectionBar" class="backup-selection-bar" hidden>
+                        <label class="backup-select-all">
+                            <input type="checkbox" id="backupSelectAll">
+                            <span id="backupSelectAllLabel"></span>
+                        </label>
+                        <button type="button" id="backupSelectAuto" class="backup-selection-link"></button>
+                        <span id="backupSelectedCount" class="backup-selected-count" aria-live="polite"></span>
+                        <button type="button" id="backupDeleteSelected" class="backup-delete-selected" disabled></button>
+                    </div>
                     <div id="backupList" class="backup-list">
                         <!-- 備份項目將在這裡動態添加 -->
                         <div class="empty-backup-list" id="emptyBackupMessage"></div>

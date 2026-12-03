@@ -1120,6 +1120,15 @@ window.languageManager.loadMessages('bg', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Сигурни ли сте, че искате да изтриете резервното копие "{0}"?',
+	BACKUP_SELECT_ALL: 'Избери всички',
+	BACKUP_SELECT_AUTO: 'Избери автоматичните копия',
+	BACKUP_SELECT_ITEM: 'Избери {0}',
+	BACKUP_SELECTED_COUNT: 'Избрани: {0}',
+	BACKUP_DELETE_SELECTED: 'Изтрий избраните ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Изтрий избраните',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Да се изтрият ли избраните резервни копия ({0})? Това не може да бъде отменено.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Изтрий ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Някои резервни копия не можаха да бъдат изтрити ({0}).',
 	BACKUP_CONFIRM_RESTORE:
 		'Сигурни ли сте, че искате да възстановите резервното копие "{0}"? Това ще презапише текущото работно пространство.',
 	BACKUP_ERROR_NOT_FOUND: 'Резервното копие "{0}" не е намерено',
@@ -1615,6 +1624,12 @@ window.languageManager.loadMessages('bg', {
 	BLOCK_DESIGNER_DEFAULT_TEXT: "прочети сензора",
 	BLOCK_DESIGNER_DELETE_BLOCK: "Изтрий този блок",
 	BLOCK_DESIGNER_DISCARD: "Да затворя ли дизайнера, без да запиша промените?",
+	CONFIRM_DIALOG_CONTINUE: 'Продължи',
+	CONFIRM_DIALOG_CANCEL: 'Отказ',
+	CONFIRM_DIALOG_DELETE: 'Изтрий',
+	BOARD_SWITCH_CONFIRM: 'Смени и изчисти',
+	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'Премахни OTA файловете',
+	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Отхвърли промените',
 	BLOCK_DESIGNER_EDIT: "Редактирай",
 	BLOCK_DESIGNER_EXPORT: "Експортирай пакет блокове…",
 	BLOCK_DESIGNER_GLOBALS: "Общи променливи и обекти",

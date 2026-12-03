@@ -502,7 +502,7 @@ describe('CyberBrick upload settings WebView contract', () => {
 		);
 		assertContainsAll(
 			extractFunctionBody(script, 'confirmCyberBrickDeviceDelete'),
-			['await showAsyncConfirm', "command: 'cyberbrickPairedDeviceDeleteRequest'"],
+			['await showConfirmDialog', "command: 'cyberbrickPairedDeviceDeleteRequest'"],
 			'paired-device deletion should use a non-Blockly confirmation flow'
 		);
 		assertDoesNotContainAny(
@@ -513,7 +513,7 @@ describe('CyberBrick upload settings WebView contract', () => {
 		const cleanupRequestBody = extractFunctionBody(script, 'requestCyberBrickOtaCleanup');
 		assertContainsAll(
 			cleanupRequestBody,
-			['await showAsyncConfirm', "command: 'cyberbrickOtaCleanupRequest'", 'payload: { usbPort }'],
+			['await showConfirmDialog', "command: 'cyberbrickOtaCleanupRequest'", 'payload: { usbPort }'],
 			'OTA cleanup should require confirmation and send only the USB port (USB physical connection is the trust anchor, not settings primary device)'
 		);
 		assertContainsAll(

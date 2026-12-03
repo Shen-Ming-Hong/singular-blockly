@@ -1647,7 +1647,11 @@ function deleteSelectedTxtVirtualControl() {
 			selectedControl.displayName
 		);
 
-	showAsyncConfirm(confirmMessage).then(confirmed => {
+	showConfirmDialog({
+		message: confirmMessage,
+		confirmLabel: window.languageManager?.getMessage('CONFIRM_DIALOG_DELETE', 'Delete') || 'Delete',
+		destructive: true,
+	}).then(confirmed => {
 		if (!confirmed) {
 			return;
 		}
@@ -2731,6 +2735,9 @@ function updateBackupModalTexts() {
 	setText('backupOverwriteCancelBtn', languageManager.getMessage('BACKUP_CANCEL', '取消'));
 	setText('backupListTitle', languageManager.getMessage('BACKUP_LIST_TITLE', '備份列表'));
 	setText('emptyBackupMessage', languageManager.getMessage('BACKUP_LIST_EMPTY', '尚無備份'));
+	setText('backupSelectAllLabel', languageManager.getMessage('BACKUP_SELECT_ALL', '全選'));
+	setText('backupSelectAuto', languageManager.getMessage('BACKUP_SELECT_AUTO', '選取自動備份'));
+	backupManager.updateSelectionUI?.();
 
 	// 更新自動備份區塊文字
 	setText('autoBackupIntervalLabel', languageManager.getMessage('AUTO_BACKUP_INTERVAL_LABEL', '備份間隔時間：'));
@@ -2981,21 +2988,82 @@ const pendingConfirmCallbacks = new Map();
 let confirmCounter = 0;
 
 /**
- * 非同步確認對話框（使用 VSCode 原生 API）
- * @param {string} message - 確認訊息
- * @returns {Promise<boolean>} - 用戶是否確認
+ * 編輯器內的確認對話框（取代右下角的 VS Code 通知）。
+ * 對照 WAI-ARIA APG Alert Dialog：開啟時焦點移進來，破壞性動作預設停在「取消」；Esc 等於取消；
+ * 關閉後焦點回到開啟前的位置。按鈕寫出動作（例如「刪除」），不用「確定」。
+ * @param {{title?: string, message: string, detail?: string, confirmLabel?: string, cancelLabel?: string, destructive?: boolean}} options
+ * @returns {Promise<boolean>} 使用者是否按了確認按鈕
  */
-async function showAsyncConfirm(message) {
-	const confirmId = confirmCounter++;
+let confirmDialogQueue = Promise.resolve();
+function showConfirmDialog(options) {
+	// 同時有兩個確認時依序顯示，不疊在一起。
+	const run = () => new Promise(resolve => {
+		const dialog = document.getElementById('confirmDialog');
+		if (!dialog) {
+			resolve(false);
+			return;
+		}
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const titleEl = document.getElementById('confirmDialogTitle');
+		const messageEl = document.getElementById('confirmDialogMessage');
+		const detailEl = document.getElementById('confirmDialogDetail');
+		const confirmBtn = document.getElementById('confirmDialogConfirm');
+		const cancelBtn = document.getElementById('confirmDialogCancel');
 
-	return new Promise(resolve => {
-		pendingConfirmCallbacks.set(confirmId, resolve);
-		vscode.postMessage({
-			command: 'confirmDialog',
-			message: message,
-			confirmId: confirmId,
-		});
+		titleEl.textContent = options.title || '';
+		titleEl.hidden = !options.title;
+		messageEl.textContent = options.message || '';
+		detailEl.textContent = options.detail || '';
+		detailEl.hidden = !options.detail;
+		confirmBtn.textContent = options.confirmLabel || t('CONFIRM_DIALOG_CONTINUE', 'Continue');
+		cancelBtn.textContent = options.cancelLabel || t('CONFIRM_DIALOG_CANCEL', 'Cancel');
+		dialog.classList.toggle('is-destructive', Boolean(options.destructive));
+		dialog.setAttribute('aria-labelledby', options.title ? 'confirmDialogTitle' : 'confirmDialogMessage');
+
+		const opener = document.activeElement;
+		let settled = false;
+		const finish = confirmed => {
+			if (settled) {
+				return;
+			}
+			settled = true;
+			confirmBtn.removeEventListener('click', onConfirm);
+			cancelBtn.removeEventListener('click', onCancel);
+			dialog.removeEventListener('cancel', onCancel);
+			if (dialog.open) {
+				dialog.close();
+			}
+			if (opener && opener !== document.body && opener.isConnected) {
+				opener.focus?.();
+			}
+			resolve(confirmed);
+		};
+		const onConfirm = () => finish(true);
+		const onCancel = event => {
+			event?.preventDefault?.();
+			finish(false);
+		};
+		confirmBtn.addEventListener('click', onConfirm);
+		cancelBtn.addEventListener('click', onCancel);
+		dialog.addEventListener('cancel', onCancel);
+		dialog.showModal();
+		(options.destructive ? cancelBtn : confirmBtn).focus();
 	});
+	const result = confirmDialogQueue.then(run, run);
+	confirmDialogQueue = result.catch(() => false);
+	return result;
+}
+
+/**
+ * 舊的確認文字最後一行常是「確定要繼續嗎？」；對話框已用按鈕寫出動作，這行就拿掉。
+ * 只有多行時才拿，避免整段訊息被清空。
+ */
+function dropTrailingQuestion(text) {
+	const lines = String(text ?? '').trim().split('\n');
+	if (lines.length > 1 && /[?？;]\s*$/.test(lines[lines.length - 1])) {
+		lines.pop();
+	}
+	return lines.join('\n').trim();
 }
 
 // 覆蓋 window.confirm 方法，改用 VSCode API 顯示通知
@@ -3031,6 +3099,10 @@ const backupManager = {
 	autoBackupTimer: null,
 	// 自動備份間隔（分鐘）
 	autoBackupInterval: 30,
+	// 勾選要一次刪除的備份名稱
+	selectedBackups: new Set(),
+	// Shift 點選範圍用的上一個勾選位置
+	lastSelectedIndex: -1,
 
 	// 初始化備份管理器
 	init: function () {
@@ -3055,6 +3127,9 @@ const backupManager = {
 			}
 		});
 		document.getElementById('saveAutoBackupBtn').addEventListener('click', this.saveAutoBackupSettings.bind(this));
+		document.getElementById('backupSelectAll').addEventListener('change', event => this.setAllSelected(event.target.checked));
+		document.getElementById('backupSelectAuto').addEventListener('click', () => this.selectAutoBackups());
+		document.getElementById('backupDeleteSelected').addEventListener('click', () => this.deleteSelectedBackups());
 
 		// 更新多國語言文字
 		updateBackupModalTexts();
@@ -3249,20 +3324,37 @@ const backupManager = {
 		// 清空列表
 		backupListEl.replaceChildren();
 		this.backupList = Array.isArray(backups) ? backups : [];
+		// 清單更新後只保留仍然存在的勾選
+		const names = new Set(this.backupList.map(backup => backup.name));
+		this.selectedBackups = new Set([...this.selectedBackups].filter(name => names.has(name)));
+		this.lastSelectedIndex = -1;
 
 		// 如果沒有備份，顯示空白訊息
 		if (!backups || backups.length === 0) {
 			const emptyMessage = window.languageManager ? window.languageManager.getMessage('BACKUP_LIST_EMPTY', '尚無備份') : '尚無備份';
 			backupListEl.innerHTML = `<div class="empty-backup-list">${emptyMessage}</div>`;
+			this.updateSelectionUI();
 			return;
 		}
 
 		// 更新列表
 		this.backupList = backups;
-		backups.forEach(backup => {
+		const selectLabel = window.languageManager?.getMessage('BACKUP_SELECT_ITEM', 'Select {0}') || 'Select {0}';
+		backups.forEach((backup, index) => {
 			// 創建備份項目
 			const backupItem = document.createElement('div');
 			backupItem.className = 'backup-item';
+			backupItem.dataset.name = backup.name;
+
+			// 勾選框：一次刪除多筆；Shift 點選可選一段範圍。
+			const checkbox = document.createElement('input');
+			checkbox.type = 'checkbox';
+			checkbox.className = 'backup-item-select';
+			checkbox.checked = this.selectedBackups.has(backup.name);
+			checkbox.setAttribute('aria-label', selectLabel.replace('{0}', backup.name));
+			checkbox.addEventListener('click', event => this.toggleBackupSelection(index, checkbox.checked, event.shiftKey));
+			backupItem.classList.toggle('is-selected', checkbox.checked);
+			backupItem.appendChild(checkbox);
 
 			// 備份信息
 			const backupInfo = document.createElement('div');
@@ -3310,20 +3402,143 @@ const backupManager = {
 			// 添加到列表
 			backupListEl.appendChild(backupItem);
 		});
+		this.updateSelectionUI();
+	},
+
+	// 勾選或取消一筆；按著 Shift 時把上一筆到這一筆之間都設成同樣狀態。
+	toggleBackupSelection: function (index, checked, extendRange) {
+		const from = extendRange && this.lastSelectedIndex >= 0 ? Math.min(this.lastSelectedIndex, index) : index;
+		const to = extendRange && this.lastSelectedIndex >= 0 ? Math.max(this.lastSelectedIndex, index) : index;
+		for (let i = from; i <= to; i++) {
+			const name = this.backupList[i]?.name;
+			if (!name) {
+				continue;
+			}
+			if (checked) {
+				this.selectedBackups.add(name);
+			} else {
+				this.selectedBackups.delete(name);
+			}
+		}
+		this.lastSelectedIndex = index;
+		this.updateSelectionUI();
+	},
+
+	setAllSelected: function (checked) {
+		this.selectedBackups = checked ? new Set(this.backupList.map(backup => backup.name)) : new Set();
+		this.lastSelectedIndex = -1;
+		this.updateSelectionUI();
+	},
+
+	// 自動備份（auto_ 開頭，含還原前自動留的 auto_restore_）通常累積最多，一鍵選起來。
+	selectAutoBackups: function () {
+		this.selectedBackups = new Set(this.backupList.map(backup => backup.name).filter(name => name.startsWith('auto_')));
+		this.lastSelectedIndex = -1;
+		this.updateSelectionUI();
+	},
+
+	// 依目前勾選同步勾選框、全選框（含部分選取）、已選數量與「刪除所選」按鈕。
+	updateSelectionUI: function () {
+		const bar = document.getElementById('backupSelectionBar');
+		if (!bar) {
+			return;
+		}
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const total = this.backupList.length;
+		const count = this.selectedBackups.size;
+		bar.hidden = total === 0;
+		document.querySelectorAll('#backupList .backup-item').forEach(item => {
+			const selected = this.selectedBackups.has(item.dataset.name);
+			item.classList.toggle('is-selected', selected);
+			const checkbox = item.querySelector('.backup-item-select');
+			if (checkbox) {
+				checkbox.checked = selected;
+			}
+		});
+		const selectAll = document.getElementById('backupSelectAll');
+		selectAll.checked = total > 0 && count === total;
+		selectAll.indeterminate = count > 0 && count < total;
+		document.getElementById('backupSelectAuto').hidden = !this.backupList.some(backup => backup.name.startsWith('auto_'));
+		document.getElementById('backupSelectedCount').textContent = count > 0 ? t('BACKUP_SELECTED_COUNT', '{0} selected').replace('{0}', count) : '';
+		const deleteBtn = document.getElementById('backupDeleteSelected');
+		deleteBtn.disabled = count === 0;
+		deleteBtn.textContent = count > 0
+			? t('BACKUP_DELETE_SELECTED', 'Delete selected ({0})').replace('{0}', count)
+			: t('BACKUP_DELETE_SELECTED_NONE', 'Delete selected');
+	},
+
+	// 一次刪除勾選的備份：頁面內確認一次，擴充功能逐一刪除後回報一次結果。
+	deleteSelectedBackups: async function () {
+		const names = this.backupList.map(backup => backup.name).filter(name => this.selectedBackups.has(name));
+		if (names.length === 0) {
+			return;
+		}
+		if (names.length === 1) {
+			await this.deleteBackup(names[0]);
+			return;
+		}
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const preview = names.slice(0, 5).join('\n') + (names.length > 5 ? '\n…' : '');
+		const confirmed = await showConfirmDialog({
+			message: t('BACKUP_CONFIRM_DELETE_MULTIPLE', 'Delete {0} backups? This cannot be undone.').replace('{0}', names.length),
+			detail: preview,
+			confirmLabel: t('BACKUP_DELETE_MULTIPLE_BUTTON', 'Delete {0}').replace('{0}', names.length),
+			destructive: true,
+		});
+		if (!confirmed) {
+			return;
+		}
+		vscode.postMessage({
+			command: 'deleteBackups',
+			names,
+			confirmed: true,
+		});
+	},
+
+	// 一次刪除的結果：清掉已刪的勾選，有失敗就提示。
+	handleBackupsDeleted: function (message) {
+		const deleted = Array.isArray(message.deleted) ? message.deleted : [];
+		deleted.forEach(name => this.selectedBackups.delete(name));
+		const failedCount = Array.isArray(message.failed) ? message.failed.length : 0;
+		if (failedCount > 0) {
+			const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+			toast.show(t('BACKUP_DELETE_MULTIPLE_FAILED', '{0} backups could not be deleted.').replace('{0}', failedCount), 'error');
+		}
+		this.refreshBackupList();
 	}, // 刪除備份
-	deleteBackup: function (backupName) {
-		// 直接發送命令到 VSCode 擴展，讓後端處理確認
+	deleteBackup: async function (backupName) {
+		// 在頁面內確認（Ray，2026-12-03）；確認後才請擴充功能刪除，擴充功能不再跳通知。
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const confirmed = await showConfirmDialog({
+			message: t('BACKUP_CONFIRM_DELETE', 'Are you sure you want to delete backup "{0}"?').replace('{0}', backupName),
+			confirmLabel: t('BUTTON_DELETE', 'Delete'),
+			destructive: true,
+		});
+		if (!confirmed) {
+			return;
+		}
 		vscode.postMessage({
 			command: 'deleteBackup',
 			name: backupName,
+			confirmed: true,
 		});
 	},
 	// 還原備份
-	restoreBackup: function (backupName) {
-		// 發送還原命令到 VSCode 擴展，讓後端處理確認
+	restoreBackup: async function (backupName) {
+		// 還原會覆蓋目前的工作區，在頁面內確認後才送出。
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const confirmed = await showConfirmDialog({
+			message: t('BACKUP_CONFIRM_RESTORE', 'Are you sure you want to restore backup "{0}"? This will overwrite the current workspace.').replace('{0}', backupName),
+			confirmLabel: t('BUTTON_RESTORE', 'Restore'),
+			destructive: true,
+		});
+		if (!confirmed) {
+			return;
+		}
 		vscode.postMessage({
 			command: 'restoreBackup',
 			name: backupName,
+			confirmed: true,
 		});
 	},
 	// 預覽備份
@@ -4255,6 +4470,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	};
 
+	/**
+	 * 工作區完全沒有積木時，放一個該板子的主程式積木並回傳該積木（沒放就回傳 null）。
+	 * 只在空白時加，已經有積木（包含別的板子留下的）就不動。
+	 */
+	const ensureMainBlockForBoard = (workspace, boardId) => {
+		if (!workspace || workspace.getTopBlocks(false).length > 0) {
+			return null;
+		}
+		const blockType = getMainBlockType(boardId);
+		if (!Blockly.Blocks[blockType]) {
+			return null;
+		}
+		try {
+			return Blockly.serialization.blocks.append({ type: blockType, x: 0, y: 0 }, workspace);
+		} catch (error) {
+			log.warn('[blockly] 建立主程式積木失敗', error);
+			return null;
+		}
+	};
+
+	/**
+	 * 工作區是否只有一個什麼都沒接的主程式積木。
+	 */
+	const isOnlyEmptyMainBlock = workspace => {
+		const topBlocks = workspace?.getTopBlocks(false) || [];
+		if (topBlocks.length !== 1) {
+			return false;
+		}
+		const [block] = topBlocks;
+		return ['arduino_setup_loop', 'micropython_main', 'txt_setup'].includes(block.type) && block.getChildren(false).length === 0;
+	};
+
 	const protectMainBlockState = workspace => {
 		if (!workspace) {
 			return false;
@@ -4910,7 +5157,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 			// 檢查工作區是否為空
 			const workspaceState = Blockly.serialization.workspaces.save(workspace);
 			const hasBlocks = workspaceState?.blocks?.blocks && workspaceState.blocks.blocks.length > 0;
-			const hasWorkspaceContent = Boolean(hasBlocks || (isTxtVirtualBoard(previousBoard) && hasTxtVirtualControlsData()));
+			// 只有一個空的主程式積木（例如剛開的新專案或剛切過板子）不算內容，換語言時不必確認也不必備份。
+			const onlyEmptyMainBlock = isOnlyEmptyMainBlock(workspace);
+			const hasWorkspaceContent = Boolean(
+				(hasBlocks && !onlyEmptyMainBlock) || (isTxtVirtualBoard(previousBoard) && hasTxtVirtualControlsData())
+			);
 
 			// 標記是否需要強制儲存（當工作區被清空後）
 			let forceEmptySave = false;
@@ -4930,8 +5181,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 						)
 					: '切換到不同類型的開發板將清空目前的工作區。\n系統會先自動備份您的工作。\n\n確定要繼續嗎？';
 
-				// 使用非同步確認對話框（VSCode 原生 API）
-				const confirmed = await showAsyncConfirm(`${warningTitle}\n\n${warningMessage}`);
+				// 用頁面內的共用確認對話框（webview 沙箱擋掉 confirm()）
+				const confirmed = await showConfirmDialog({
+					title: warningTitle,
+					message: dropTrailingQuestion(warningMessage),
+					confirmLabel: window.languageManager?.getMessage('BOARD_SWITCH_CONFIRM', 'Switch and clear') || 'Switch and clear',
+					destructive: true,
+				});
 
 				if (!confirmed) {
 					// 用戶取消，恢復原來的板子選擇
@@ -4970,14 +5226,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 				forceEmptySave = true;
 			} else if (isLanguageChanging && !hasWorkspaceContent) {
 				log.info(`[blockly] 偵測到語言變更 (${previousLanguage} → ${newLanguage})，工作區為空，跳過確認對話框`);
+				if (onlyEmptyMainBlock) {
+					// 舊語言的空主程式積木換成新板子的（下面 ensureMainBlockForBoard 會補上）。
+					workspace.clear();
+					forceEmptySave = true;
+				}
 			}
 
 			// 更新全局的currentBoard
 			window.setCurrentBoard(selectedBoard);
 			// 根據開發板更新 toolbox (顯示/隱藏 ESP32 專屬積木)
 			await updateToolboxForBoard(workspace, selectedBoard);
+			// 清空後（或本來就是空的）放一個新板子的主程式積木，不留一片空白畫布（Ray，2026-12-03）。
+			const addedMainBlock = ensureMainBlockForBoard(workspace, selectedBoard);
 			protectMainBlockState(workspace);
 			refreshCyberBrickNamingIssues(workspace);
+			if (addedMainBlock) {
+				scheduleNewMainBlockPlacement(workspace, addedMainBlock);
+			}
 			// 觸發工作區更新以重新整理積木
 			workspace.getAllBlocks().forEach(block => {
 				if (block.type.startsWith('arduino_')) {
@@ -5163,6 +5429,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	const scheduleMainBlockCentering = workspace => {
 		requestAnimationFrame(() => requestAnimationFrame(() => centerMainBlockInView(workspace || window.getBlocklyWorkspace())));
+	};
+
+	/**
+	 * 切換開發板後新放的主程式積木：直接把積木移到可見區正中間（不捲動畫布）。
+	 * 工作區只剩一個小積木時，Blockly 的捲動範圍不夠把它捲到中間，所以改移積木本身。
+	 * 積木頂端不躲到浮動工具列下面；這次移動不進復原紀錄，移完再存一次位置。
+	 */
+	const scheduleNewMainBlockPlacement = (workspace, block) => {
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			if (!workspace || block.isDisposed?.() || workspace !== window.getBlocklyWorkspace()) {
+				return;
+			}
+			Blockly.svgResize(workspace);
+			const margin = 16;
+			const scale = workspace.scale;
+			const view = workspace.getMetricsManager().getViewMetrics(true);
+			const size = block.getHeightWidth();
+			const xy = block.getRelativeToSurfaceXY();
+			const { topInset } = getToolbarTopInset(workspace);
+			const targetX = view.left + (view.width - size.width) / 2 + (workspace.RTL ? size.width : 0);
+			const targetY = view.top + Math.max((topInset + margin) / scale, (view.height - size.height) / 2);
+			Blockly.Events.disable();
+			try {
+				block.moveBy(targetX - xy.x, targetY - xy.y);
+			} finally {
+				Blockly.Events.enable();
+			}
+			saveWorkspaceState();
+		}));
 	};
 
 	/**
@@ -5753,8 +6048,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 				}
 				await handleWorkspaceLoadMessage(message);
 				await applyLanguageUpdate(message.languagePreference || 'auto', message.resolvedLanguage || currentResolvedLanguage);
-				// 語言切換可能重建工作區，所以等語言套用完才置中主程式積木。
-				scheduleMainBlockCentering();
+				// 還沒有 main.json 的新專案：放一個主程式積木，不留空白畫布（Ray，2026-12-03）。
+				// 只認擴充功能明確標示的新專案；main.json 讀不到或格式壞掉時不加，避免蓋掉使用者的檔案。
+				{
+					const liveWorkspace = window.getBlocklyWorkspace();
+					const newMainBlock = message.newProject === true ? ensureMainBlockForBoard(liveWorkspace, window.getCurrentBoard()) : null;
+					if (newMainBlock) {
+						protectMainBlockState(liveWorkspace);
+						scheduleNewMainBlockPlacement(liveWorkspace, newMainBlock);
+					} else {
+						// 語言切換可能重建工作區，所以等語言套用完才置中主程式積木。
+						scheduleMainBlockCentering();
+					}
+				}
 				break;
 			case 'languageUpdated':
 				await applyLanguageUpdate(message.languagePreference || 'auto', message.resolvedLanguage || currentResolvedLanguage);
@@ -5784,6 +6090,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 				break; // 處理備份刪除回應
 			case 'backupDeleted':
 				backupManager.refreshBackupList();
+				break;
+			case 'backupsDeleted':
+				backupManager.handleBackupsDeleted(message);
 				break;
 
 			// 處理備份還原回應
@@ -8337,7 +8646,12 @@ async function confirmCyberBrickDeviceDelete(device) {
 		'CYBERBRICK_DELETE_DEVICE_CONFIRM',
 		'Delete this paired CyberBrick and its local secrets?'
 	) || 'Delete this paired CyberBrick and its local secrets?';
-	const confirmed = await showAsyncConfirm(`${message}\n${device.friendlyName || device.deviceId}`);
+	const confirmed = await showConfirmDialog({
+		message,
+		detail: device.friendlyName || device.deviceId,
+		confirmLabel: window.languageManager?.getMessage('CONFIRM_DIALOG_DELETE', 'Delete') || 'Delete',
+		destructive: true,
+	});
 	if (!confirmed) {
 		return;
 	}
@@ -8367,7 +8681,13 @@ async function requestCyberBrickOtaCleanup() {
 			'This will remove Singular Blockly OTA files from the USB-connected CyberBrick, strip the OTA startup block from /app/rc_main.py, delete matching local pairing secrets if found, and switch this project back to USB. It will not touch /boot.py or factory files. Continue?'
 		) ||
 		'This will remove Singular Blockly OTA files from the USB-connected CyberBrick, strip the OTA startup block from /app/rc_main.py, delete matching local pairing secrets if found, and switch this project back to USB. It will not touch /boot.py or factory files. Continue?';
-	const confirmed = await showAsyncConfirm(`${confirmMessage}\n${usbPort}`);
+	const confirmed = await showConfirmDialog({
+		message: dropTrailingQuestion(confirmMessage) || confirmMessage,
+		detail: usbPort,
+		confirmLabel:
+			window.languageManager?.getMessage('CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON', 'Remove OTA files') || 'Remove OTA files',
+		destructive: true,
+	});
 	if (!confirmed) {
 		return;
 	}

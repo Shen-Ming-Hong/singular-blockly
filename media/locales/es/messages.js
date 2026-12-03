@@ -1117,6 +1117,15 @@ window.languageManager.loadMessages('es', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: '¿Seguro que quieres eliminar la copia de seguridad "{0}"?',
+	BACKUP_SELECT_ALL: 'Seleccionar todo',
+	BACKUP_SELECT_AUTO: 'Seleccionar copias automáticas',
+	BACKUP_SELECT_ITEM: 'Seleccionar {0}',
+	BACKUP_SELECTED_COUNT: 'Seleccionadas: {0}',
+	BACKUP_DELETE_SELECTED: 'Eliminar selección ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Eliminar selección',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: '¿Eliminar las copias de seguridad seleccionadas ({0})? No se puede deshacer.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Eliminar ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'No se pudieron eliminar algunas copias de seguridad ({0}).',
 	BACKUP_CONFIRM_RESTORE:
 		'¿Seguro que quieres restaurar la copia de seguridad "{0}"? Esto reemplazará el espacio de trabajo actual.',
 	BACKUP_ERROR_NOT_FOUND: 'Copia de seguridad "{0}" no encontrada',
@@ -1610,6 +1619,12 @@ window.languageManager.loadMessages('es', {
 	BLOCK_DESIGNER_DEFAULT_TEXT: "leer sensor",
 	BLOCK_DESIGNER_DELETE_BLOCK: "Eliminar este bloque",
 	BLOCK_DESIGNER_DISCARD: "¿Cerrar el diseñador sin guardar tus cambios?",
+	CONFIRM_DIALOG_CONTINUE: 'Continuar',
+	CONFIRM_DIALOG_CANCEL: 'Cancelar',
+	CONFIRM_DIALOG_DELETE: 'Eliminar',
+	BOARD_SWITCH_CONFIRM: 'Cambiar y vaciar',
+	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'Quitar archivos OTA',
+	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Descartar cambios',
 	BLOCK_DESIGNER_EDIT: "Editar",
 	BLOCK_DESIGNER_EXPORT: "Exportar paquete de bloques…",
 	BLOCK_DESIGNER_GLOBALS: "Variables y objetos compartidos",

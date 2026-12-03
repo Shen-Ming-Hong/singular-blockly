@@ -87,6 +87,8 @@ const UI_MESSAGE_DELAY_MS = 100;
 const UI_REVEAL_DELAY_MS = 200;
 const BOARD_CONFIG_REQUEST_TIMEOUT_MS = 10000;
 const MAX_BACKUP_NAME_LENGTH = 200;
+// 一次刪除備份的上限，避免一則訊息帶進過多檔名。
+const MAX_BULK_BACKUP_DELETE = 5000;
 // 與 WebView 的 isValidFilename 一致，另外排除控制字元，讓備份名稱只能指向 blockly/backup 內的檔案
 const UNSAFE_BACKUP_NAME_CHARS = /[\\/:*?"<>|\u0000-\u001f\u007f]/;
 
@@ -563,6 +565,9 @@ export class WebViewMessageHandler {
 					break;
 				case 'deleteBackup':
 					await this.handleDeleteBackup(message);
+					break;
+				case 'deleteBackups':
+					await this.handleDeleteBackups(message);
 					break;
 				case 'restoreBackup':
 					await this.handleRestoreBackup(message);
@@ -1823,7 +1828,9 @@ export class WebViewMessageHandler {
 				log('Failed to read theme setting, using default', 'warn', error);
 			}
 
-			if (this.fileService.fileExists(mainJsonPath)) {
+			// 還沒有 main.json 就是新專案，編輯器會放一個主程式積木；檔案存在但讀不到時不算。
+			const newProject = !this.fileService.fileExists(mainJsonPath);
+			if (!newProject) {
 				try {
 					sourceBytes = await this.fileService.readBuffer(mainJsonPath);
 					const existingData = JSON.parse(sourceBytes.toString('utf8')) as unknown;
@@ -1895,6 +1902,7 @@ export class WebViewMessageHandler {
 				resolvedLanguage: resolvedLanguage,
 				toolbarActionsExpanded:
 					this.context.workspaceState?.get<boolean>(TOOLBAR_ACTIONS_EXPANDED_WORKSPACE_STATE_KEY) ?? false,
+				...(newProject ? { newProject: true } : {}),
 			});
 
 			// 發送自動備份設定
@@ -2204,23 +2212,26 @@ export class WebViewMessageHandler {
 		}
 
 		try {
-			const confirmMessage = await this.localeService.getLocalizedMessage(
-				'BACKUP_CONFIRM_DELETE',
-				'Are you sure you want to delete "{0}"?',
-				backupName
-			);
-			const deleteBtn = await this.localeService.getLocalizedMessage('BUTTON_DELETE', 'Delete');
-			const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
+			// 編輯器已在頁面內確認過（confirmed: true）就不再跳通知；沒帶這個旗標時照舊詢問。
+			if (message?.confirmed !== true) {
+				const confirmMessage = await this.localeService.getLocalizedMessage(
+					'BACKUP_CONFIRM_DELETE',
+					'Are you sure you want to delete "{0}"?',
+					backupName
+				);
+				const deleteBtn = await this.localeService.getLocalizedMessage('BUTTON_DELETE', 'Delete');
+				const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
 
-			const selection = await vscodeApi.window.showWarningMessage(confirmMessage, deleteBtn, cancelBtn);
-			if (selection !== deleteBtn) {
-				this.panel.webview.postMessage({
-					command: 'backupDeleted',
-					name: backupName,
-					success: false,
-					cancelled: true,
-				});
-				return;
+				const selection = await vscodeApi.window.showWarningMessage(confirmMessage, deleteBtn, cancelBtn);
+				if (selection !== deleteBtn) {
+					this.panel.webview.postMessage({
+						command: 'backupDeleted',
+						name: backupName,
+						success: false,
+						cancelled: true,
+					});
+					return;
+				}
 			}
 
 			await this.fileService.deleteFile(backupPath);
@@ -2242,6 +2253,41 @@ export class WebViewMessageHandler {
 				error: errorMsg,
 			});
 		}
+	}
+
+	/**
+	 * 一次刪除多個備份（備份清單勾選後「刪除所選」）。編輯器已在頁面內確認過，
+	 * 沒帶 confirmed: true 的請求一律不處理；每個名稱都照單筆刪除的規則檢查。
+	 * @param message 含 names 陣列的訊息
+	 */
+	private async handleDeleteBackups(message: any): Promise<void> {
+		const names: unknown[] = Array.isArray(message?.names) ? message.names.slice(0, MAX_BULK_BACKUP_DELETE) : [];
+		const deleted: string[] = [];
+		const failed: { name: string; error: string }[] = [];
+		if (message?.confirmed !== true || names.length === 0) {
+			this.panel.webview.postMessage({ command: 'backupsDeleted', deleted, failed, success: false });
+			return;
+		}
+		for (const name of names) {
+			if (!isSafeBackupName(name)) {
+				log('Rejected unsafe backup name from WebView', 'warn');
+				failed.push({ name: String(name), error: 'invalid name' });
+				continue;
+			}
+			const backupPath = path.join('blockly', 'backup', `${name}.json`);
+			try {
+				if (!this.fileService.fileExists(backupPath)) {
+					failed.push({ name, error: 'not found' });
+					continue;
+				}
+				await this.fileService.deleteFile(backupPath);
+				deleted.push(name);
+			} catch (error) {
+				failed.push({ name, error: error instanceof Error ? error.message : String(error) });
+			}
+		}
+		log(`Bulk backup delete: ${deleted.length} deleted, ${failed.length} failed`, 'info');
+		this.panel.webview.postMessage({ command: 'backupsDeleted', deleted, failed, success: failed.length === 0 });
 	}
 
 	/**
@@ -2284,23 +2330,26 @@ export class WebViewMessageHandler {
 		}
 
 		try {
-			const confirmMessage = await this.localeService.getLocalizedMessage(
-				'BACKUP_CONFIRM_RESTORE',
-				'Are you sure you want to restore "{0}"?',
-				backupName
-			);
-			const restoreBtn = await this.localeService.getLocalizedMessage('BUTTON_RESTORE', 'Restore');
-			const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
+			// 編輯器已在頁面內確認過（confirmed: true）就不再跳通知；沒帶這個旗標時照舊詢問。
+			if (message?.confirmed !== true) {
+				const confirmMessage = await this.localeService.getLocalizedMessage(
+					'BACKUP_CONFIRM_RESTORE',
+					'Are you sure you want to restore "{0}"?',
+					backupName
+				);
+				const restoreBtn = await this.localeService.getLocalizedMessage('BUTTON_RESTORE', 'Restore');
+				const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
 
-			const selection = await vscodeApi.window.showWarningMessage(confirmMessage, restoreBtn, cancelBtn);
-			if (selection !== restoreBtn) {
-				this.panel.webview.postMessage({
-					command: 'backupRestored',
-					name: backupName,
-					success: false,
-					cancelled: true,
-				});
-				return;
+				const selection = await vscodeApi.window.showWarningMessage(confirmMessage, restoreBtn, cancelBtn);
+				if (selection !== restoreBtn) {
+					this.panel.webview.postMessage({
+						command: 'backupRestored',
+						name: backupName,
+						success: false,
+						cancelled: true,
+					});
+					return;
+				}
 			}
 
 			let autoBackupName: string | undefined;

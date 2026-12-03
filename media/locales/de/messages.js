@@ -1119,6 +1119,15 @@ window.languageManager.loadMessages('de', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Möchtest du die Sicherung „{0}“ wirklich löschen?',
+	BACKUP_SELECT_ALL: 'Alle auswählen',
+	BACKUP_SELECT_AUTO: 'Automatische Sicherungen auswählen',
+	BACKUP_SELECT_ITEM: '{0} auswählen',
+	BACKUP_SELECTED_COUNT: '{0} ausgewählt',
+	BACKUP_DELETE_SELECTED: 'Auswahl löschen ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Auswahl löschen',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Ausgewählte Sicherungen ({0}) löschen? Das kann nicht rückgängig gemacht werden.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: '{0} löschen',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Einige Sicherungen konnten nicht gelöscht werden ({0}).',
 	BACKUP_CONFIRM_RESTORE:
 		'Möchtest du die Sicherung „{0}“ wirklich wiederherstellen? Dadurch wird der aktuelle Arbeitsbereich überschrieben.',
 	BACKUP_ERROR_NOT_FOUND: 'Backup "{0}" nicht gefunden',
@@ -1612,6 +1621,12 @@ window.languageManager.loadMessages('de', {
 	BLOCK_DESIGNER_DEFAULT_TEXT: "Sensor lesen",
 	BLOCK_DESIGNER_DELETE_BLOCK: "Diesen Block löschen",
 	BLOCK_DESIGNER_DISCARD: "Designer schließen, ohne deine Änderungen zu speichern?",
+	CONFIRM_DIALOG_CONTINUE: 'Fortfahren',
+	CONFIRM_DIALOG_CANCEL: 'Abbrechen',
+	CONFIRM_DIALOG_DELETE: 'Löschen',
+	BOARD_SWITCH_CONFIRM: 'Wechseln und leeren',
+	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'OTA-Dateien entfernen',
+	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Änderungen verwerfen',
 	BLOCK_DESIGNER_EDIT: "Bearbeiten",
 	BLOCK_DESIGNER_EXPORT: "Blockpaket exportieren…",
 	BLOCK_DESIGNER_GLOBALS: "Gemeinsame Variablen und Objekte",
