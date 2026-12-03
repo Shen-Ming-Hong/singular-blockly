@@ -66,6 +66,10 @@ Ray 於 2026-10-20 授權：patch 與 minor 發布由協調者依「何時發布
 - 仍先問 Ray：major 候選、`NEEDS_USER_DECISION` finding、repository／帳號／secrets／ruleset 設定變更，以及必須由 Ray 在本機操作的步驟。
 - 發布後回報 Ray：版本、CHANGELOG 重點、PR、publish run、GitHub Release 與兩個市集的結果。
 - 執行發布的工作階段自己推進到底，不等 Ray 或協調者提醒（Ray 2026-10-20）：發布 PR 合併後，`master` push 的 CI 不會喚醒工作階段，要自行用背景監看每 30–60 秒查一次（見 `maintain-singular-blockly`「驗證與交付」的背景監看規則，不用約 10 分鐘的 `send_later`，Ray 2026-11-27 指出這樣每次都等過頭）；綠燈、tag 不存在且沒有其他 PR 持有 `merge-lease` 時，立即依 Phase 5 觸發發布（雲端用 `create-release-tag.yml`），再同樣用背景監看追蹤 tag 與 publish run，結束立刻做三端驗證。期間 `master` 若又前進，只要新 commit 的 CI 也綠且未改動版本檔與 CHANGELOG，就在最新 `master` 發布。
+- **準備發布時有進 VSIX 的 PR 合併**（#313 等了約 3 天、吸收 #316–#320；0.97.0 的 #334 與 #335；0.96.0 的 #324 與 #325）：
+  - 發布 PR 還沒合併：發布 PR 先讓出 `merge-lease`，等那個 PR 合併後同步 `master`，把它補進 CHANGELOG 與發布門檻表，重驗後再合併。
+  - 發布 PR 已合併、tag 還沒推：另開小 PR 把 `[Unreleased]` 併進該版本區段，合併後再觸發 tag，不要漏發也不要把它留給下一版。
+  - 合併那個 PR 的工作階段要通知發布的討論串或協調者，不能假設對方會看到。
 
 ## 非發布 PR 的自主合併
 

@@ -44,6 +44,7 @@ PR 描述要寫明本地驗證的命令、結果與截圖位置，並註明依�
 - **分支已有 merge commit，或曾有他人推送：** `git merge origin/master`，不改寫歷史。
 - **他人與 Dependabot 分支：** 只用 GitHub「Update branch」（merge）同步；不推 commit，任何情況都不得對他人分支 `--force` 或 `--force-with-lease`。需要相容性修正時，依 `manage-dependabot-prs` 開人工替代 PR。
 - **疊加 PR：** 必須建立在未合併 PR 上的分支，從那個分支切出，PR 描述寫「依賴 #N，請先合併」。#N squash 合併後，在自己的分支 `git rebase --onto origin/master <#N 的 head> <自己的分支>` 丟掉已合併的 commit，再 `--force-with-lease` 推送。
+- **改開新 PR 取代舊 PR 時，自己關掉舊的：** 舊 PR 開在非指定分支或落後太多、改從指定分支重新套用時，新 PR 合併後（或確定取代時）用 `gh api -X PATCH repos/Shen-Ming-Hong/singular-blockly/pulls/<N> -f state=closed` 關閉，並留言「由 #新編號 取代」與原因；不要說做不到或請 Ray 關（#328 → #329）。只關自己開的 PR，Dependabot 的依 `manage-dependabot-prs`。
 - 每個 PR 分支同時只推送一個待驗證的 head。修正集中在本機完成後一次推送，等 CI 結束再推下一次；不要用空 commit、關閉再開啟 PR 來重跑 CI。
 
 ## 衝突處理

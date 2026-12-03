@@ -90,3 +90,27 @@
 - **問題：** #290 把 Notify Claude 改回每日掃描安全警示，合併後手動觸發一次，才發現 `GITHUB_TOKEN` 讀不到 Dependabot alerts 時，錯誤 JSON 被當成一筆新警示。
 - **規則：** 新增或修改排程、只在特定事件觸發的 workflow，合併後用 `workflow_dispatch` 實跑一次並看輸出，確認沒有誤觸發也沒有漏接，再當成完成。
 - **證據：** PR #290、修正 PR #291、`.github/workflows/notify-claude.yml`。
+
+## [WebView] 訊息加欄位要一起改接收端的白名單
+
+- **問題：** #319 在 `panelState` 加了 `wifiStatus`，但 webview 的 `sanitizePanelState` 只放行既有欄位，整包被丟掉；0.95.0 的 CyberBrick 設定畫面因此卡在第 6 步，單元測試用的是手寫假資料所以沒抓到。
+- **規則：** Extension Host 送出的訊息新增或改名欄位時，同一個 PR 更新 webview 端的 sanitizer／白名單，並加一個用真實產生端輸出餵給接收端的契約測試。
+- **證據：** 修正 PR #325、`media/js/cyberbrickOtaProvisioningState.js`。
+
+## [WebView] 輪詢重繪不能重設使用者正在操作的畫面
+
+- **問題：** #319 每 4 秒輪詢後整個重繪，把使用者打開的新增表單關掉；#325 又有舊的「設定成功」狀態讓完成畫面一直重開。
+- **規則：** 自動展開、跳頁只在狀態真的改變時判斷一次，不在每次重繪時重算；互動測試至少等過一個輪詢週期再檢查畫面。
+- **證據：** PR #323、#325。
+
+## [平台] Mac 才有的輸入問題要先問清楚、由 Ray 驗
+
+- **問題：** #311 的複製貼上問題只在 Mac 出現：VS Code 在 webview 裡攔截 Cmd+C／V／X，Linux 雲端重現不了。
+- **規則：** 修輸入問題前先問作業系統與確切操作（快捷鍵或右鍵）；Mac 限定的修正由 Ray 在 Mac 實測，雲端截圖不算驗證。
+- **證據：** PR #312（在 webview 欄位自行處理複製、剪下、貼上）。
+
+## [網路] 雲端連得到不代表對外公開
+
+- **問題：** #310 從容器連得到 academy.singular-ai.org，是因為代理自動注入了 Cloudflare Access 憑證；一般使用者其實會被擋。
+- **規則：** 判斷外部服務對使用者是否可用時，不以雲端容器的結果為準；透過 Remote Control 在 Ray 的 Mac 用 `curl` 確認。
+- **證據：** PR #310 討論串。
