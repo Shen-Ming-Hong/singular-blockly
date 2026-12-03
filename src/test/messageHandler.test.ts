@@ -1309,6 +1309,25 @@ describe('WebView Message Handler', () => {
 		assert.strictEqual(messageArg.backups[1].name, 'backup1');
 	});
 
+	it('lists a replaced backup by its modification time, not its creation time', async () => {
+		fileServiceStub.listFiles.resolves(['old.json', 'replaced.json']);
+		fileServiceStub.readJsonFile.resolves({});
+		fileServiceStub.getFileStats
+			.onFirstCall()
+			.resolves({ birthtime: new Date('2023-01-02T00:00:00Z'), mtime: new Date('2023-01-02T00:00:00Z'), size: 100 } as any)
+			.onSecondCall()
+			.resolves({ birthtime: new Date('2023-01-01T00:00:00Z'), mtime: new Date('2023-01-03T00:00:00Z'), size: 200 } as any);
+
+		await messageHandler.handleMessage({ command: 'getBackupList' });
+
+		const messageArg = webviewMock.postMessage.getCall(0).args[0];
+		assert.deepStrictEqual(
+			messageArg.backups.map((backup: any) => backup.name),
+			['replaced', 'old']
+		);
+		assert.strictEqual(new Date(messageArg.backups[0].date).toISOString(), '2023-01-03T00:00:00.000Z');
+	});
+
 	it('should handle delete backup message', async () => {
 		// 準備測試
 		fileServiceStub.fileExists.returns(true);

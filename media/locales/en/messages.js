@@ -1551,6 +1551,8 @@ window.languageManager.loadMessages('en', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Call function: {0} (returns {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Enter a backup name",
 	BACKUP_ERROR_NAME_INVALID: "The backup name contains invalid characters. Avoid \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'A backup named "{0}" already exists. Do you want to replace it?',
+	BACKUP_OVERWRITE_REPLACE: 'Replace',
 	VSCODE_FAILED_OPEN_EDITOR: "Failed to open Blockly editor: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Backup file not found: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "The backup file is empty",

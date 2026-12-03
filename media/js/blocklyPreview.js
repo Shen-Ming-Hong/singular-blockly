@@ -823,6 +823,71 @@ function updateTheme(theme, notifyExtension = true) {
 	}
 }
 
+// 各開發板的主程式積木；預覽不必知道板子，找到哪一個就置中哪一個。
+const PREVIEW_MAIN_BLOCK_TYPES = ['arduino_setup_loop', 'micropython_main', 'txt_setup'];
+
+/**
+ * 開啟預覽時把主程式積木移到可見區正中間，規則與編輯器的 centerMainBlockInView 相同：
+ * - 水平置中；垂直置中，但積木頂端不躲到左上角的預覽標題卡下面。
+ * - 主程式積木比可見區高時改成頂端對齊，先看到開頭。
+ * - 沒有主程式積木時置中全部積木。
+ */
+function centerPreviewMainBlock() {
+	if (!workspace) {
+		return;
+	}
+	Blockly.svgResize(workspace);
+	const block = workspace.getTopBlocks(false).find(candidate => PREVIEW_MAIN_BLOCK_TYPES.includes(candidate.type));
+	if (!block) {
+		if (workspace.getTopBlocks(false).length > 0) {
+			workspace.scrollCenter();
+		}
+		return;
+	}
+
+	const margin = 16;
+	const scale = workspace.scale;
+	const metrics = workspace.getMetricsManager();
+	const view = metrics.getViewMetrics();
+	const xy = block.getRelativeToSurfaceXY();
+	const size = block.getHeightWidth();
+	const blockLeft = (workspace.RTL ? xy.x - size.width : xy.x) * scale;
+	const blockTop = xy.y * scale;
+	const blockWidth = size.width * scale;
+	const blockHeight = size.height * scale;
+
+	// 預覽標題卡浮在可見區左上角，量出它蓋住可見區上方多少。
+	const svgRect = workspace.getParentSvg().getBoundingClientRect();
+	const cardRect = document.querySelector('.preview-info')?.getBoundingClientRect();
+	let topInset = 0;
+	if (cardRect && cardRect.width > 0 && cardRect.height > 0) {
+		topInset = Math.max(0, cardRect.bottom - svgRect.top - metrics.getAbsoluteMetrics().top);
+	}
+
+	const viewLeft = blockLeft + blockWidth / 2 - view.width / 2;
+	let viewTop;
+	if (blockHeight + margin * 2 > view.height - topInset) {
+		viewTop = blockTop - topInset - margin;
+	} else {
+		viewTop = blockTop + blockHeight / 2 - view.height / 2;
+		// 只有標題卡真的擋到積木（水平上有重疊）時才往下讓。
+		const absLeft = metrics.getAbsoluteMetrics().left;
+		const blockScreenLeft = svgRect.left + absLeft + (view.width - blockWidth) / 2;
+		const overlapsCard = cardRect && blockScreenLeft + blockWidth > cardRect.left && blockScreenLeft < cardRect.right;
+		const minViewTop = blockTop - topInset - margin;
+		if (overlapsCard && viewTop > minViewTop) {
+			viewTop = minViewTop;
+		}
+	}
+	// Workspace.scroll 的座標是內容原點相對於可見區左上角的偏移（取負值）。
+	workspace.scroll(-viewLeft, -viewTop);
+}
+
+// 等積木算繪與版面（含 TXT 虛擬控制面板）穩定兩個畫格後再置中。
+function schedulePreviewMainBlockCentering() {
+	requestAnimationFrame(() => requestAnimationFrame(centerPreviewMainBlock));
+}
+
 /**
  * 從工作區狀態 (JSON格式) 載入工作區
  * @param {Object} workspaceState - Blockly 序列化後的工作區狀態
@@ -841,6 +906,7 @@ function loadWorkspaceFromState(workspaceState) {
 
 		// 使用 Blockly 的反序列化功能載入工作區狀態
 		window.blocklyRuntime.loadWorkspaceState(workspaceState, workspace);
+		schedulePreviewMainBlockCentering();
 
 		log.info('成功載入 workspace 狀態');
 	} catch (error) {

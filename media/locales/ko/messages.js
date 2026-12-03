@@ -1542,6 +1542,8 @@ window.languageManager.loadMessages('ko', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "함수 호출: {0} (반환 형식: {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "백업 이름을 입력하세요",
 	BACKUP_ERROR_NAME_INVALID: "백업 이름에 사용할 수 없는 문자가 있어요. \\ / : * ? \" < > | 는 사용하지 마세요",
+	BACKUP_OVERWRITE_CONFIRM: '"{0}" 이름의 백업이 이미 있어요. 바꿀까요?',
+	BACKUP_OVERWRITE_REPLACE: '바꾸기',
 	VSCODE_FAILED_OPEN_EDITOR: "Blockly 편집기를 열 수 없어요: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "백업 파일을 찾을 수 없어요: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "백업 파일이 비어 있어요",

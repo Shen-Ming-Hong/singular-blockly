@@ -2126,8 +2126,10 @@ export class WebViewMessageHandler {
 
 					try {
 						const stats = await this.fileService.getFileStats(backupPath);
-						if (!date && stats?.birthtime) {
-							date = stats.birthtime;
+						// 取代同名備份後要顯示取代的時間，所以先用修改時間；建立時間只當備援。
+						const fileDate = stats?.mtime ?? stats?.birthtime;
+						if (!date && fileDate) {
+							date = fileDate;
 						}
 						if (stats?.size !== undefined) {
 							size = stats.size;

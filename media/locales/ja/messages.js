@@ -1542,6 +1542,8 @@ window.languageManager.loadMessages('ja', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "関数を呼び出す：{0}（戻り値の型：{1}）",
 	BACKUP_ERROR_NAME_REQUIRED: "バックアップ名を入力してください",
 	BACKUP_ERROR_NAME_INVALID: "バックアップ名に使えない文字が含まれています。\\ / : * ? \" < > | は使わないでください",
+	BACKUP_OVERWRITE_CONFIRM: '「{0}」という名前のバックアップはすでにあります。置き換えますか？',
+	BACKUP_OVERWRITE_REPLACE: '置き換え',
 	VSCODE_FAILED_OPEN_EDITOR: "Blockly エディターを開けませんでした：{0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "バックアップファイルが見つかりません：{0}",
 	BACKUP_ERROR_FILE_EMPTY: "バックアップファイルが空です",

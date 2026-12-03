@@ -1554,6 +1554,8 @@ window.languageManager.loadMessages('hu', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Függvény meghívása: {0} (visszatérési típus: {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Add meg a biztonsági mentés nevét",
 	BACKUP_ERROR_NAME_INVALID: "A mentés neve érvénytelen karaktereket tartalmaz. Kerüld ezeket: \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Már van „{0}” nevű biztonsági mentés. Lecseréled?',
+	BACKUP_OVERWRITE_REPLACE: 'Csere',
 	VSCODE_FAILED_OPEN_EDITOR: "Nem sikerült megnyitni a Blockly szerkesztőt: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "A mentésfájl nem található: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "A mentésfájl üres",

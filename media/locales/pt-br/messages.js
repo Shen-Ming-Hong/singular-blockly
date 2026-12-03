@@ -1546,6 +1546,8 @@ window.languageManager.loadMessages('pt-br', {
 	FUNCTION_CALL_TOOLTIP_RETURNS: "Chamar função: {0} (retorna {1})",
 	BACKUP_ERROR_NAME_REQUIRED: "Digite um nome para o backup",
 	BACKUP_ERROR_NAME_INVALID: "O nome do backup contém caracteres inválidos. Evite \\ / : * ? \" < > |",
+	BACKUP_OVERWRITE_CONFIRM: 'Já existe um backup chamado "{0}". Deseja substituí-lo?',
+	BACKUP_OVERWRITE_REPLACE: 'Substituir',
 	VSCODE_FAILED_OPEN_EDITOR: "Não foi possível abrir o editor Blockly: {0}",
 	BACKUP_ERROR_FILE_NOT_FOUND: "Arquivo de backup não encontrado: {0}",
 	BACKUP_ERROR_FILE_EMPTY: "O arquivo de backup está vazio",
