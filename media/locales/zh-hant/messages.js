@@ -1268,6 +1268,8 @@ window.languageManager.loadMessages('zh-hant', {
 	SAMPLE_BROWSER_LOAD_BUTTON: '載入',
 	SAMPLE_BROWSER_EMPTY: '目前沒有可用範例',
 	SAMPLE_BROWSER_CONFIRM_LOAD: '載入範例會覆蓋目前的工作區，要繼續嗎？',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: '系統會先自動備份目前的工作。',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: '載入並取代',
 	SAMPLE_BROWSER_CONFIRM_YES: '載入範例',
 	SAMPLE_BROWSER_CONFIRM_NO: '取消',
 	SAMPLE_BROWSER_ERROR_INVALID: '範例格式不正確，無法載入',

@@ -162,6 +162,23 @@ suite('Blockly dialog adapter contract', () => {
 		assert.deepStrictEqual(results, [false]);
 	});
 
+	test('confirm 有頁面內對話框時直接用它，不送給 Extension Host', async () => {
+		const harness = createRuntimeHarness();
+		const asked: string[] = [];
+		harness.windowStub.blocklyRuntime.installDialogAdapter(
+			{ postMessage: (message: unknown) => harness.postedMessages.push(message) },
+			() => 'uno',
+			{ confirm: (message: string) => { asked.push(message); return Promise.resolve(true); } }
+		);
+		const results: boolean[] = [];
+		harness.confirm('Delete 3 blocks?', confirmed => results.push(confirmed));
+		await new Promise(resolve => setImmediate(resolve));
+
+		assert.deepStrictEqual(asked, ['Delete 3 blocks?']);
+		assert.deepStrictEqual(results, [true]);
+		assert.strictEqual(harness.postedMessages.length, 0);
+	});
+
 	test('dispose 會取消所有 pending callbacks', () => {
 		const harness = createRuntimeHarness();
 		const promptResults: Array<string | null> = [];

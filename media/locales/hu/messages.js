@@ -1292,6 +1292,8 @@ window.languageManager.loadMessages('hu', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Betöltés',
 	SAMPLE_BROWSER_EMPTY: 'Nincs elérhető példa',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'Ez felülírja a jelenlegi munkaterületet. Folytatja?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'A jelenlegi munkáról előbb automatikus biztonsági mentés készül.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Betöltés és csere',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Példa betöltése',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Mégse',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Érvénytelen példaformátum, nem tölthető be',

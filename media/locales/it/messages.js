@@ -1285,6 +1285,8 @@ window.languageManager.loadMessages('it', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Carica',
 	SAMPLE_BROWSER_EMPTY: 'Nessun esempio disponibile',
 	SAMPLE_BROWSER_CONFIRM_LOAD: "Questo sostituirà l'area di lavoro corrente. Continuare?",
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Il lavoro attuale viene prima salvato automaticamente in un backup.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Carica e sostituisci',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Carica esempio',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Annulla',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Formato esempio non valido, impossibile caricare',

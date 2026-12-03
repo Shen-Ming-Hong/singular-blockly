@@ -1282,6 +1282,8 @@ window.languageManager.loadMessages('en', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Load',
 	SAMPLE_BROWSER_EMPTY: 'No samples available',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'This will replace your current workspace. Continue?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Your current work is backed up automatically first.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Load and replace',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Load Sample',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Cancel',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Invalid sample format, cannot load',

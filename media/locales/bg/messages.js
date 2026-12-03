@@ -1292,6 +1292,8 @@ window.languageManager.loadMessages('bg', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Зареди',
 	SAMPLE_BROWSER_EMPTY: 'Няма налични примери',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'Това ще замени текущото работно пространство. Продължи?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Текущата работа първо се архивира автоматично.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Зареди и замени',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Зареди пример',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Отказ',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Невалиден формат на примера, не може да се зареди',

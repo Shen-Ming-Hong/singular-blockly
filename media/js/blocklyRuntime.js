@@ -574,10 +574,15 @@
 		dialogHostApi.postMessage(request);
 	}
 
-	function installDialogAdapter(hostApi, boardProvider) {
+	/**
+	 * @param {{ confirm?: (message: string) => Promise<boolean> }} [options]
+	 *   confirm：頁面內的確認對話框；沒給時照舊請 Extension Host 詢問。
+	 */
+	function installDialogAdapter(hostApi, boardProvider, options) {
 		ensureBlockly();
 		dialogHostApi = hostApi;
 		dialogBoardProvider = typeof boardProvider === 'function' ? boardProvider : null;
+		const pageConfirm = options && typeof options.confirm === 'function' ? options.confirm : null;
 		if (!dialogListenerInstalled) {
 			window.addEventListener('message', handleDialogResult);
 			dialogListenerInstalled = true;
@@ -586,6 +591,13 @@
 			requestDialog('prompt', message, defaultValue, callback);
 		});
 		Blockly.dialog.setConfirm((message, callback) => {
+			if (pageConfirm) {
+				Promise.resolve(pageConfirm(String(message || ''))).then(
+					confirmed => callback(confirmed === true),
+					() => callback(false)
+				);
+				return;
+			}
 			requestDialog('confirm', message, '', callback);
 		});
 	}
