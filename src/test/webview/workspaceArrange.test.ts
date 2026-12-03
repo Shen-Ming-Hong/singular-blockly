@@ -212,6 +212,14 @@ describe('Horizontal workspace clean-up wiring', () => {
 		assert.match(editorJs, /Blockly\.Msg\.CLEAN_UP_HORIZONTAL/);
 	});
 
+	it('binds Shift+C as the keyboard shortcut and shows it in the menu', () => {
+		assert.match(
+			editorJs,
+			/createSerializedKey\(Blockly\.utils\.KeyCodes\.C, \[Blockly\.utils\.KeyCodes\.SHIFT\]\)/
+		);
+		assert.match(editorJs, /associatedKeyboardShortcut: HORIZONTAL_CLEANUP_MENU_ID/);
+	});
+
 	it('groups the moves into a single undo step', () => {
 		const start = editorJs.indexOf('const cleanUpWorkspaceHorizontally');
 		const body = editorJs.slice(start, editorJs.indexOf('const registerHorizontalCleanUpMenu'));

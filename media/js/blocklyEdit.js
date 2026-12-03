@@ -5099,8 +5099,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 	};
 
 	/**
-	 * 右鍵選單「橫向整理積木」：在目前可見區內由左而右排成數欄，規則見 media/js/workspaceArrange.js。
-	 * 與 Blockly 內建的「整理積木」（單欄直排）並列，一次整理只佔一個復原步驟。
+	 * 右鍵選單「橫向整理積木」（快捷鍵 Shift+C）：在目前可見區內由左而右排成數欄，規則見
+	 * media/js/workspaceArrange.js。與 Blockly 內建的「整理積木」（單欄直排、快捷鍵 C）並列，
+	 * 一次整理只佔一個復原步驟。
 	 */
 	const HORIZONTAL_CLEANUP_MENU_ID = 'singularCleanUpHorizontal';
 	const HORIZONTAL_CLEANUP_COLUMN_GAP = 48;
@@ -5170,13 +5171,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 		return true;
 	};
 
+	/**
+	 * 快捷鍵 Shift+C：和內建「整理積木」的 C 成對，焦點在工作區時可用。
+	 */
+	const registerHorizontalCleanUpShortcut = () => {
+		const shortcuts = Blockly.ShortcutRegistry?.registry;
+		if (!shortcuts || shortcuts.getRegistry()[HORIZONTAL_CLEANUP_MENU_ID]) {
+			return false;
+		}
+		shortcuts.register({
+			name: HORIZONTAL_CLEANUP_MENU_ID,
+			preconditionFn: workspace => !workspace.isDragging() && !workspace.isReadOnly() && !workspace.isFlyout,
+			callback: workspace => cleanUpWorkspaceHorizontally(workspace),
+			keyCodes: [
+				Blockly.ShortcutRegistry.registry.createSerializedKey(Blockly.utils.KeyCodes.C, [Blockly.utils.KeyCodes.SHIFT]),
+			],
+			displayText: () => Blockly.Msg.CLEAN_UP_HORIZONTAL || 'Clean up Blocks Horizontally',
+		});
+		return true;
+	};
+
 	const registerHorizontalCleanUpMenu = () => {
 		const registry = Blockly.ContextMenuRegistry?.registry;
 		if (!registry || registry.getItem(HORIZONTAL_CLEANUP_MENU_ID)) {
 			return;
 		}
+		const hasShortcut = registerHorizontalCleanUpShortcut();
 		registry.register({
 			id: HORIZONTAL_CLEANUP_MENU_ID,
+			...(hasShortcut ? { associatedKeyboardShortcut: HORIZONTAL_CLEANUP_MENU_ID } : {}),
 			scopeType: Blockly.ContextMenuRegistry.ScopeType.WORKSPACE,
 			// 內建「整理積木」的 weight 是 3，排在它正下方。
 			weight: 3.5,
