@@ -5881,3 +5881,94 @@ body.theme-dark #guidedTourButton:hover {
 		outline-color: Highlight;
 	}
 }
+
+/* 共用確認對話框（對照 VS Code 對話框、Apple HIG Alerts、WAI-ARIA APG Alert Dialog） */
+#confirmDialog .confirm-dialog-content {
+	width: min(440px, calc(100vw - 32px));
+	margin: 18vh auto 0;
+	padding: 20px 20px 16px;
+	border: 1px solid var(--ui-border);
+	border-radius: 10px;
+	background-color: var(--ui-surface);
+	color: var(--ui-text);
+	box-shadow: var(--ui-dialog-shadow);
+	animation: none;
+}
+
+#confirmDialog .confirm-dialog-title {
+	margin: 0 0 8px;
+	font-size: 1.05rem;
+	font-weight: 600;
+	color: var(--ui-text);
+}
+
+#confirmDialog .confirm-dialog-message {
+	margin: 0;
+	font-size: 0.95rem;
+	line-height: 1.5;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+#confirmDialog .confirm-dialog-detail {
+	margin: 10px 0 0;
+	padding: 6px 10px;
+	border-radius: 6px;
+	background-color: var(--ui-surface-subtle);
+	color: var(--ui-muted);
+	font-size: 0.9rem;
+	overflow-wrap: anywhere;
+}
+
+#confirmDialog .confirm-dialog-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 18px;
+}
+
+#confirmDialog :is(.primary-btn, .secondary-btn) {
+	min-height: 32px;
+	padding: 0 14px;
+	border-radius: 6px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+#confirmDialog .primary-btn {
+	border: 0;
+	background-color: var(--ui-primary);
+	color: var(--ui-on-primary);
+}
+
+#confirmDialog .primary-btn:hover {
+	background-color: var(--ui-primary-hover);
+}
+
+#confirmDialog.is-destructive .primary-btn {
+	background-color: var(--ui-danger);
+}
+
+#confirmDialog.is-destructive .primary-btn:hover {
+	background-color: var(--ui-danger-hover);
+}
+
+body.theme-dark #confirmDialog.is-destructive .primary-btn {
+	color: #1b1d20;
+}
+
+#confirmDialog .secondary-btn {
+	border: 1px solid var(--ui-border);
+	background-color: transparent;
+	color: var(--ui-text);
+	font-weight: 400;
+}
+
+#confirmDialog .secondary-btn:hover {
+	background-color: var(--ui-hover);
+}
+
+#confirmDialog :is(.primary-btn, .secondary-btn):focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}

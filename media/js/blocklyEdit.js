@@ -1647,7 +1647,11 @@ function deleteSelectedTxtVirtualControl() {
 			selectedControl.displayName
 		);
 
-	showAsyncConfirm(confirmMessage).then(confirmed => {
+	showConfirmDialog({
+		message: confirmMessage,
+		confirmLabel: window.languageManager?.getMessage('CONFIRM_DIALOG_DELETE', 'Delete') || 'Delete',
+		destructive: true,
+	}).then(confirmed => {
 		if (!confirmed) {
 			return;
 		}
@@ -2981,21 +2985,82 @@ const pendingConfirmCallbacks = new Map();
 let confirmCounter = 0;
 
 /**
- * 非同步確認對話框（使用 VSCode 原生 API）
- * @param {string} message - 確認訊息
- * @returns {Promise<boolean>} - 用戶是否確認
+ * 編輯器內的確認對話框（取代右下角的 VS Code 通知）。
+ * 對照 WAI-ARIA APG Alert Dialog：開啟時焦點移進來，破壞性動作預設停在「取消」；Esc 等於取消；
+ * 關閉後焦點回到開啟前的位置。按鈕寫出動作（例如「刪除」），不用「確定」。
+ * @param {{title?: string, message: string, detail?: string, confirmLabel?: string, cancelLabel?: string, destructive?: boolean}} options
+ * @returns {Promise<boolean>} 使用者是否按了確認按鈕
  */
-async function showAsyncConfirm(message) {
-	const confirmId = confirmCounter++;
+let confirmDialogQueue = Promise.resolve();
+function showConfirmDialog(options) {
+	// 同時有兩個確認時依序顯示，不疊在一起。
+	const run = () => new Promise(resolve => {
+		const dialog = document.getElementById('confirmDialog');
+		if (!dialog) {
+			resolve(false);
+			return;
+		}
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const titleEl = document.getElementById('confirmDialogTitle');
+		const messageEl = document.getElementById('confirmDialogMessage');
+		const detailEl = document.getElementById('confirmDialogDetail');
+		const confirmBtn = document.getElementById('confirmDialogConfirm');
+		const cancelBtn = document.getElementById('confirmDialogCancel');
 
-	return new Promise(resolve => {
-		pendingConfirmCallbacks.set(confirmId, resolve);
-		vscode.postMessage({
-			command: 'confirmDialog',
-			message: message,
-			confirmId: confirmId,
-		});
+		titleEl.textContent = options.title || '';
+		titleEl.hidden = !options.title;
+		messageEl.textContent = options.message || '';
+		detailEl.textContent = options.detail || '';
+		detailEl.hidden = !options.detail;
+		confirmBtn.textContent = options.confirmLabel || t('CONFIRM_DIALOG_CONTINUE', 'Continue');
+		cancelBtn.textContent = options.cancelLabel || t('CONFIRM_DIALOG_CANCEL', 'Cancel');
+		dialog.classList.toggle('is-destructive', Boolean(options.destructive));
+		dialog.setAttribute('aria-labelledby', options.title ? 'confirmDialogTitle' : 'confirmDialogMessage');
+
+		const opener = document.activeElement;
+		let settled = false;
+		const finish = confirmed => {
+			if (settled) {
+				return;
+			}
+			settled = true;
+			confirmBtn.removeEventListener('click', onConfirm);
+			cancelBtn.removeEventListener('click', onCancel);
+			dialog.removeEventListener('cancel', onCancel);
+			if (dialog.open) {
+				dialog.close();
+			}
+			if (opener && opener !== document.body && opener.isConnected) {
+				opener.focus?.();
+			}
+			resolve(confirmed);
+		};
+		const onConfirm = () => finish(true);
+		const onCancel = event => {
+			event?.preventDefault?.();
+			finish(false);
+		};
+		confirmBtn.addEventListener('click', onConfirm);
+		cancelBtn.addEventListener('click', onCancel);
+		dialog.addEventListener('cancel', onCancel);
+		dialog.showModal();
+		(options.destructive ? cancelBtn : confirmBtn).focus();
 	});
+	const result = confirmDialogQueue.then(run, run);
+	confirmDialogQueue = result.catch(() => false);
+	return result;
+}
+
+/**
+ * 舊的確認文字最後一行常是「確定要繼續嗎？」；對話框已用按鈕寫出動作，這行就拿掉。
+ * 只有多行時才拿，避免整段訊息被清空。
+ */
+function dropTrailingQuestion(text) {
+	const lines = String(text ?? '').trim().split('\n');
+	if (lines.length > 1 && /[?？;]\s*$/.test(lines[lines.length - 1])) {
+		lines.pop();
+	}
+	return lines.join('\n').trim();
 }
 
 // 覆蓋 window.confirm 方法，改用 VSCode API 顯示通知
@@ -4255,6 +4320,26 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	};
 
+	/**
+	 * 工作區完全沒有積木時，放一個該板子的主程式積木並回傳該積木（沒放就回傳 null）。
+	 * 只在空白時加，已經有積木（包含別的板子留下的）就不動。
+	 */
+	const ensureMainBlockForBoard = (workspace, boardId) => {
+		if (!workspace || workspace.getTopBlocks(false).length > 0) {
+			return null;
+		}
+		const blockType = getMainBlockType(boardId);
+		if (!Blockly.Blocks[blockType]) {
+			return null;
+		}
+		try {
+			return Blockly.serialization.blocks.append({ type: blockType, x: 0, y: 0 }, workspace);
+		} catch (error) {
+			log.warn('[blockly] 建立主程式積木失敗', error);
+			return null;
+		}
+	};
+
 	const protectMainBlockState = workspace => {
 		if (!workspace) {
 			return false;
@@ -4930,8 +5015,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 						)
 					: '切換到不同類型的開發板將清空目前的工作區。\n系統會先自動備份您的工作。\n\n確定要繼續嗎？';
 
-				// 使用非同步確認對話框（VSCode 原生 API）
-				const confirmed = await showAsyncConfirm(`${warningTitle}\n\n${warningMessage}`);
+				// 用頁面內的共用確認對話框（webview 沙箱擋掉 confirm()）
+				const confirmed = await showConfirmDialog({
+					title: warningTitle,
+					message: dropTrailingQuestion(warningMessage),
+					confirmLabel: window.languageManager?.getMessage('BOARD_SWITCH_CONFIRM', 'Switch and clear') || 'Switch and clear',
+					destructive: true,
+				});
 
 				if (!confirmed) {
 					// 用戶取消，恢復原來的板子選擇
@@ -4976,8 +5066,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 			window.setCurrentBoard(selectedBoard);
 			// 根據開發板更新 toolbox (顯示/隱藏 ESP32 專屬積木)
 			await updateToolboxForBoard(workspace, selectedBoard);
+			// 清空後（或本來就是空的）放一個新板子的主程式積木，不留一片空白畫布（Ray，2026-12-03）。
+			const addedMainBlock = ensureMainBlockForBoard(workspace, selectedBoard);
 			protectMainBlockState(workspace);
 			refreshCyberBrickNamingIssues(workspace);
+			if (addedMainBlock) {
+				scheduleNewMainBlockPlacement(workspace, addedMainBlock);
+			}
 			// 觸發工作區更新以重新整理積木
 			workspace.getAllBlocks().forEach(block => {
 				if (block.type.startsWith('arduino_')) {
@@ -5163,6 +5258,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	const scheduleMainBlockCentering = workspace => {
 		requestAnimationFrame(() => requestAnimationFrame(() => centerMainBlockInView(workspace || window.getBlocklyWorkspace())));
+	};
+
+	/**
+	 * 切換開發板後新放的主程式積木：直接把積木移到可見區正中間（不捲動畫布）。
+	 * 工作區只剩一個小積木時，Blockly 的捲動範圍不夠把它捲到中間，所以改移積木本身。
+	 * 積木頂端不躲到浮動工具列下面；這次移動不進復原紀錄，移完再存一次位置。
+	 */
+	const scheduleNewMainBlockPlacement = (workspace, block) => {
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			if (!workspace || block.isDisposed?.() || workspace !== window.getBlocklyWorkspace()) {
+				return;
+			}
+			Blockly.svgResize(workspace);
+			const margin = 16;
+			const scale = workspace.scale;
+			const view = workspace.getMetricsManager().getViewMetrics(true);
+			const size = block.getHeightWidth();
+			const xy = block.getRelativeToSurfaceXY();
+			const { topInset } = getToolbarTopInset(workspace);
+			const targetX = view.left + (view.width - size.width) / 2 + (workspace.RTL ? size.width : 0);
+			const targetY = view.top + Math.max((topInset + margin) / scale, (view.height - size.height) / 2);
+			Blockly.Events.disable();
+			try {
+				block.moveBy(targetX - xy.x, targetY - xy.y);
+			} finally {
+				Blockly.Events.enable();
+			}
+			saveWorkspaceState();
+		}));
 	};
 
 	/**
@@ -8337,7 +8461,12 @@ async function confirmCyberBrickDeviceDelete(device) {
 		'CYBERBRICK_DELETE_DEVICE_CONFIRM',
 		'Delete this paired CyberBrick and its local secrets?'
 	) || 'Delete this paired CyberBrick and its local secrets?';
-	const confirmed = await showAsyncConfirm(`${message}\n${device.friendlyName || device.deviceId}`);
+	const confirmed = await showConfirmDialog({
+		message,
+		detail: device.friendlyName || device.deviceId,
+		confirmLabel: window.languageManager?.getMessage('CONFIRM_DIALOG_DELETE', 'Delete') || 'Delete',
+		destructive: true,
+	});
 	if (!confirmed) {
 		return;
 	}
@@ -8367,7 +8496,13 @@ async function requestCyberBrickOtaCleanup() {
 			'This will remove Singular Blockly OTA files from the USB-connected CyberBrick, strip the OTA startup block from /app/rc_main.py, delete matching local pairing secrets if found, and switch this project back to USB. It will not touch /boot.py or factory files. Continue?'
 		) ||
 		'This will remove Singular Blockly OTA files from the USB-connected CyberBrick, strip the OTA startup block from /app/rc_main.py, delete matching local pairing secrets if found, and switch this project back to USB. It will not touch /boot.py or factory files. Continue?';
-	const confirmed = await showAsyncConfirm(`${confirmMessage}\n${usbPort}`);
+	const confirmed = await showConfirmDialog({
+		message: dropTrailingQuestion(confirmMessage) || confirmMessage,
+		detail: usbPort,
+		confirmLabel:
+			window.languageManager?.getMessage('CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON', 'Remove OTA files') || 'Remove OTA files',
+		destructive: true,
+	});
 	if (!confirmed) {
 		return;
 	}

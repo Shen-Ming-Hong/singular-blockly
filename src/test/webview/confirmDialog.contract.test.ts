@@ -1,0 +1,81 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as assert from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
+
+// 共用確認對話框（issue #331）：webview 內需要使用者確認的地方都走 showConfirmDialog，
+// 按鈕寫出動作、破壞性動作預設聚焦在取消；切換開發板清空後要補一個主程式積木。
+
+const mediaRoot = path.join(__dirname, '..', '..', '..', 'media');
+const read = (...parts: string[]) => fs.readFileSync(path.join(mediaRoot, ...parts), 'utf8');
+
+function callsOf(script: string, name: string): string[] {
+	const calls: string[] = [];
+	let index = script.indexOf(`${name}({`);
+	while (index >= 0) {
+		const end = script.indexOf('});', index);
+		calls.push(script.slice(index, end));
+		index = script.indexOf(`${name}({`, end);
+	}
+	return calls;
+}
+
+suite('Shared confirm dialog contract', () => {
+	test('the dialog is a labelled native <dialog> with action and cancel buttons', () => {
+		const html = read('html', 'blocklyEdit.html');
+		assert.match(html, /<dialog id="confirmDialog"[^>]*role="alertdialog"[^>]*aria-labelledby="confirmDialogTitle"[^>]*aria-describedby="confirmDialogMessage"/);
+		for (const id of ['confirmDialogTitle', 'confirmDialogMessage', 'confirmDialogDetail', 'confirmDialogConfirm', 'confirmDialogCancel']) {
+			assert.ok(html.includes(`id="${id}"`), `${id} missing`);
+		}
+	});
+
+	test('destructive confirmations focus Cancel and Esc resolves as cancel', () => {
+		const script = read('js', 'blocklyEdit.js');
+		const body = script.slice(script.indexOf('function showConfirmDialog('), script.indexOf('function dropTrailingQuestion('));
+		assert.ok(body.length > 0, 'showConfirmDialog not found');
+		assert.match(body, /dialog\.showModal\(\)/);
+		assert.match(body, /\(options\.destructive \? cancelBtn : confirmBtn\)\.focus\(\)/);
+		assert.match(body, /dialog\.addEventListener\('cancel', onCancel\)/);
+		assert.match(body, /opener\.focus/);
+	});
+
+	test('every caller names its action and destructive ones say so', () => {
+		const scripts = [read('js', 'blocklyEdit.js'), read('js', 'blockDesigner.js')];
+		const calls = scripts.flatMap(script => callsOf(script, 'showConfirmDialog'));
+		assert.ok(calls.length >= 5, `expected at least 5 callers, found ${calls.length}`);
+		for (const call of calls) {
+			assert.match(call, /confirmLabel:/, `caller without an action label: ${call.slice(0, 120)}`);
+			assert.match(call, /destructive: true/, `caller without destructive flag: ${call.slice(0, 120)}`);
+		}
+		assert.ok(!scripts.some(script => script.includes('showAsyncConfirm')), 'old showAsyncConfirm is still used');
+	});
+
+	test('board switch adds the new board main block after the toolbox updates', () => {
+		const script = read('js', 'blocklyEdit.js');
+		const helper = script.slice(script.indexOf('const ensureMainBlockForBoard'), script.indexOf('const protectMainBlockState'));
+		assert.match(helper, /getTopBlocks\(false\)\.length > 0\)/);
+		assert.match(helper, /getMainBlockType\(boardId\)/);
+
+		const toolboxIndex = script.indexOf('await updateToolboxForBoard(workspace, selectedBoard);');
+		const ensureIndex = script.indexOf('ensureMainBlockForBoard(workspace, selectedBoard)');
+		assert.ok(toolboxIndex >= 0 && ensureIndex > toolboxIndex, 'main block must be added after the toolbox switches boards');
+		assert.ok(ensureIndex - toolboxIndex < 400, 'main block should be added right after the toolbox update');
+	});
+
+	test('new strings exist in every locale', () => {
+		const keys = ['CONFIRM_DIALOG_CONTINUE', 'CONFIRM_DIALOG_CANCEL', 'CONFIRM_DIALOG_DELETE', 'BOARD_SWITCH_CONFIRM', 'CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON', 'BLOCK_DESIGNER_DISCARD_CONFIRM'];
+		const locales = fs.readdirSync(path.join(mediaRoot, 'locales'), { withFileTypes: true }).filter(entry => entry.isDirectory());
+		assert.strictEqual(locales.length, 15);
+		for (const locale of locales) {
+			const messages = read('locales', locale.name, 'messages.js');
+			for (const key of keys) {
+				assert.match(messages, new RegExp(`\\b${key}:`), `${locale.name} missing ${key}`);
+			}
+		}
+	});
+});

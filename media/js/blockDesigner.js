@@ -8,7 +8,7 @@
  * 圖形化積木設計器（073）：用設計積木拼出積木外觀，自動產生 C++ 函式框架，
  * 使用者只填函式本體；結果存成專案內的積木包，沿用 072 的載入、產生器與佔位機制。
  *
- * 依賴 blocklyEdit.js 的全域：blockPackManager、formatBlockPackMessage、currentTheme、toast、showAsyncConfirm。
+ * 依賴 blocklyEdit.js 的全域：blockPackManager、formatBlockPackMessage、currentTheme、toast、showConfirmDialog。
  */
 (function () {
 	const Blockly = window.Blockly;
@@ -1142,7 +1142,11 @@
 
 		async requestClose() {
 			if (this.dirty) {
-				const leave = await showAsyncConfirm(t('BLOCK_DESIGNER_DISCARD', 'Close the designer without saving your changes?'));
+				const leave = await showConfirmDialog({
+					message: t('BLOCK_DESIGNER_DISCARD', 'Close the designer without saving your changes?'),
+					confirmLabel: t('BLOCK_DESIGNER_DISCARD_CONFIRM', 'Discard changes'),
+					destructive: true,
+				});
 				if (!leave) return;
 			}
 			this.close();

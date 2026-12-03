@@ -527,6 +527,18 @@
             </div>
         </aside>
     </div> <!-- 備份管理對話框 -->
+    <!-- 共用確認對話框：編輯器內所有「確定要…嗎？」都用這一個，取代右下角的 VS Code 通知 -->
+    <dialog id="confirmDialog" class="modal confirm-dialog" role="alertdialog" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogMessage">
+        <div class="modal-content confirm-dialog-content">
+            <h2 id="confirmDialogTitle" class="confirm-dialog-title"></h2>
+            <p id="confirmDialogMessage" class="confirm-dialog-message"></p>
+            <p id="confirmDialogDetail" class="confirm-dialog-detail" hidden></p>
+            <div class="confirm-dialog-actions">
+                <button id="confirmDialogConfirm" class="primary-btn" type="button"></button>
+                <button id="confirmDialogCancel" class="secondary-btn" type="button"></button>
+            </div>
+        </div>
+    </dialog>
     <dialog id="backupModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
