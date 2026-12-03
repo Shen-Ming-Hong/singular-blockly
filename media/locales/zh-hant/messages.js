@@ -550,6 +550,7 @@ window.languageManager.loadMessages('zh-hant', {
 	DELETE_X_BLOCKS: '刪除 %1 個積木',
 	DELETE_ALL_BLOCKS: '要刪除全部 %1 個積木嗎？',
 	CLEAN_UP: '整理積木',
+	CLEAN_UP_HORIZONTAL: '橫向整理積木',
 	COLLAPSE_ALL: '摺疊所有積木',
 	EXPAND_ALL: '展開所有積木',
 	DISABLE_BLOCK: '停用積木',

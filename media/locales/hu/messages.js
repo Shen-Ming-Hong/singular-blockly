@@ -561,6 +561,7 @@ window.languageManager.loadMessages('hu', {
 	DELETE_X_BLOCKS: '%1 blokk törlése',
 	DELETE_ALL_BLOCKS: 'Töröljük mind a %1 blokkot?',
 	CLEAN_UP: 'Blokkok rendezése',
+	CLEAN_UP_HORIZONTAL: 'Blokkok rendezése vízszintesen',
 	COLLAPSE_ALL: 'Blokkok összecsukása',
 	EXPAND_ALL: 'Blokkok kibontása',
 	DISABLE_BLOCK: 'Blokk letiltása',

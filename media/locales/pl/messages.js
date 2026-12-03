@@ -561,6 +561,7 @@ window.languageManager.loadMessages('pl', {
 	DELETE_X_BLOCKS: 'Usuń %1 bloków',
 	DELETE_ALL_BLOCKS: 'Usunąć wszystkie %1 bloków?',
 	CLEAN_UP: 'Uporządkuj bloki',
+	CLEAN_UP_HORIZONTAL: 'Uporządkuj bloki poziomo',
 	COLLAPSE_ALL: 'Zwiń bloki',
 	EXPAND_ALL: 'Rozwiń bloki',
 	DISABLE_BLOCK: 'Wyłącz blok',

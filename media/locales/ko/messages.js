@@ -560,6 +560,7 @@ window.languageManager.loadMessages('ko', {
 	DELETE_X_BLOCKS: '%1 블록 삭제',
 	DELETE_ALL_BLOCKS: '모든 %1 블록을 삭제할까요?',
 	CLEAN_UP: '블록 정리',
+	CLEAN_UP_HORIZONTAL: '블록 가로로 정리',
 	COLLAPSE_ALL: '블록 모두 접기',
 	EXPAND_ALL: '블록 모두 펼치기',
 	DISABLE_BLOCK: '블록 비활성화',

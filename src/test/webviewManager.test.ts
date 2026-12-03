@@ -78,6 +78,7 @@ describe('WebView Manager', () => {
             <div id="blocklyDiv"></div>
 			<script src="{txtVirtualControlsContrastUri}"></script>
             <script src="{cyberbrickOtaProvisioningStateUri}"></script>
+            <script src="{workspaceArrangeUri}"></script>
             <script src="{jsUri}"></script>
         </body>
         </html>
@@ -424,6 +425,8 @@ describe('WebView Manager', () => {
 			.map((call: sinon.SinonSpyCall) => call.args[0].fsPath.replace(/\\/g, '/'));
 		assert(convertedPaths.some((resourcePath: string) => resourcePath.endsWith('/media/js/cyberbrickNameValidation.js')));
 		assert(convertedPaths.some((resourcePath: string) => resourcePath.endsWith('/media/js/cyberbrickOtaProvisioningState.js')));
+		assert(htmlContent.includes('https://mock-webview//mock/extension/media/js/workspaceArrange.js'));
+		assert(!htmlContent.includes('{workspaceArrangeUri}'), 'Horizontal clean-up layout helper URI should be replaced');
 	});
 
 	(skipInCoverage ? it.skip : it)('should inject stored editor theme into initial theme and body class', async () => {

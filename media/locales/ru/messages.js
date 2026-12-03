@@ -562,6 +562,7 @@ window.languageManager.loadMessages('ru', {
 	DELETE_X_BLOCKS: 'Удалить блоков: %1',
 	DELETE_ALL_BLOCKS: 'Удалить все блоки (%1)?',
 	CLEAN_UP: 'Навести порядок в блоках',
+	CLEAN_UP_HORIZONTAL: 'Навести порядок в блоках по горизонтали',
 	COLLAPSE_ALL: 'Свернуть блоки',
 	EXPAND_ALL: 'Развернуть блоки',
 	DISABLE_BLOCK: 'Отключить блок',

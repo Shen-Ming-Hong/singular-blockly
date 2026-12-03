@@ -561,6 +561,7 @@ window.languageManager.loadMessages('de', {
 	DELETE_X_BLOCKS: '%1 Blöcke löschen',
 	DELETE_ALL_BLOCKS: 'Alle %1 Blöcke löschen?',
 	CLEAN_UP: 'Blöcke aufräumen',
+	CLEAN_UP_HORIZONTAL: 'Blöcke waagerecht aufräumen',
 	COLLAPSE_ALL: 'Blöcke einklappen',
 	EXPAND_ALL: 'Blöcke ausklappen',
 	DISABLE_BLOCK: 'Block deaktivieren',
