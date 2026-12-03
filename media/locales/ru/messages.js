@@ -1116,6 +1116,15 @@ window.languageManager.loadMessages('ru', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Вы уверены, что хотите удалить резервную копию "{0}"?',
+	BACKUP_SELECT_ALL: 'Выбрать все',
+	BACKUP_SELECT_AUTO: 'Выбрать автокопии',
+	BACKUP_SELECT_ITEM: 'Выбрать {0}',
+	BACKUP_SELECTED_COUNT: 'Выбрано: {0}',
+	BACKUP_DELETE_SELECTED: 'Удалить выбранные ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Удалить выбранные',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Удалить выбранные резервные копии ({0})? Это действие нельзя отменить.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Удалить ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Не удалось удалить некоторые резервные копии ({0}).',
 	BACKUP_CONFIRM_RESTORE: 'Вы уверены, что хотите восстановить резервную копию "{0}"? Это перезапишет текущую рабочую область.',
 	BACKUP_ERROR_NOT_FOUND: 'Резервная копия "{0}" не найдена',
 	BACKUP_ERROR_CREATE_FAILED: 'Не удалось создать резервную копию: {0}',

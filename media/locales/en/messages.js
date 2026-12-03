@@ -1124,6 +1124,15 @@ window.languageManager.loadMessages('en', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Are you sure you want to delete backup "{0}"?',
+	BACKUP_SELECT_ALL: 'Select all',
+	BACKUP_SELECT_AUTO: 'Select auto backups',
+	BACKUP_SELECT_ITEM: 'Select {0}',
+	BACKUP_SELECTED_COUNT: '{0} selected',
+	BACKUP_DELETE_SELECTED: 'Delete selected ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Delete selected',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Delete the selected backups ({0})? This cannot be undone.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Delete {0}',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Some backups could not be deleted ({0}).',
 	BACKUP_CONFIRM_RESTORE: 'Are you sure you want to restore backup "{0}"? This will overwrite the current workspace.',
 	BACKUP_ERROR_NOT_FOUND: 'Backup "{0}" not found',
 	BACKUP_ERROR_CREATE_FAILED: 'Failed to create backup: {0}',

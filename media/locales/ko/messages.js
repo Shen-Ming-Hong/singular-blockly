@@ -1112,6 +1112,15 @@ window.languageManager.loadMessages('ko', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: '백업 "{0}"을(를) 삭제할까요?',
+	BACKUP_SELECT_ALL: '모두 선택',
+	BACKUP_SELECT_AUTO: '자동 백업 선택',
+	BACKUP_SELECT_ITEM: '{0} 선택',
+	BACKUP_SELECTED_COUNT: '{0}개 선택됨',
+	BACKUP_DELETE_SELECTED: '선택 항목 삭제({0})',
+	BACKUP_DELETE_SELECTED_NONE: '선택 항목 삭제',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: '선택한 백업 {0}개를 삭제할까요? 되돌릴 수 없습니다.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: '{0}개 삭제',
+	BACKUP_DELETE_MULTIPLE_FAILED: '백업 {0}개를 삭제하지 못했습니다.',
 	BACKUP_CONFIRM_RESTORE: '백업 "{0}"을(를) 복원할까요? 현재 작업 공간이 덮어씌워져요.',
 	BACKUP_ERROR_NOT_FOUND: '백업 "{0}"을(를) 찾을 수 없어요',
 	BACKUP_ERROR_CREATE_FAILED: '백업 생성 실패: {0}',

@@ -1119,6 +1119,15 @@ window.languageManager.loadMessages('de', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Möchtest du die Sicherung „{0}“ wirklich löschen?',
+	BACKUP_SELECT_ALL: 'Alle auswählen',
+	BACKUP_SELECT_AUTO: 'Automatische Sicherungen auswählen',
+	BACKUP_SELECT_ITEM: '{0} auswählen',
+	BACKUP_SELECTED_COUNT: '{0} ausgewählt',
+	BACKUP_DELETE_SELECTED: 'Auswahl löschen ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Auswahl löschen',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Ausgewählte Sicherungen ({0}) löschen? Das kann nicht rückgängig gemacht werden.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: '{0} löschen',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Einige Sicherungen konnten nicht gelöscht werden ({0}).',
 	BACKUP_CONFIRM_RESTORE:
 		'Möchtest du die Sicherung „{0}“ wirklich wiederherstellen? Dadurch wird der aktuelle Arbeitsbereich überschrieben.',
 	BACKUP_ERROR_NOT_FOUND: 'Backup "{0}" nicht gefunden',

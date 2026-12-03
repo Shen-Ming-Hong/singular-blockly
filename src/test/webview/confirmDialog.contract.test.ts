@@ -97,8 +97,24 @@ suite('Shared confirm dialog contract', () => {
 		assert.match(script, /\(hasBlocks && !onlyEmptyMainBlock\)/);
 	});
 
+	test('the backup list lets people tick several backups and delete them with one confirmation', () => {
+		const html = read('html', 'blocklyEdit.html');
+		assert.match(html, /<input type="checkbox" id="backupSelectAll">/);
+		assert.match(html, /id="backupSelectedCount"[^>]*aria-live="polite"/);
+		assert.match(html, /id="backupDeleteSelected"[^>]*disabled/);
+
+		const script = read('js', 'blocklyEdit.js');
+		const bulk = script.slice(script.indexOf('deleteSelectedBackups: async function'), script.indexOf('handleBackupsDeleted: function'));
+		const confirmIndex = bulk.indexOf('await showConfirmDialog(');
+		const postIndex = bulk.indexOf("command: 'deleteBackups'");
+		assert.ok(confirmIndex >= 0 && postIndex > confirmIndex, 'bulk delete must confirm before posting');
+		assert.match(bulk.slice(postIndex), /confirmed: true/);
+		assert.match(script, /checkbox\.setAttribute\('aria-label'/);
+		assert.match(script, /selectAll\.indeterminate = count > 0 && count < total;/);
+	});
+
 	test('new strings exist in every locale', () => {
-		const keys = ['CONFIRM_DIALOG_CONTINUE', 'CONFIRM_DIALOG_CANCEL', 'CONFIRM_DIALOG_DELETE', 'BOARD_SWITCH_CONFIRM', 'CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON', 'BLOCK_DESIGNER_DISCARD_CONFIRM'];
+		const keys = ['BACKUP_SELECT_ALL', 'BACKUP_SELECT_AUTO', 'BACKUP_SELECT_ITEM', 'BACKUP_SELECTED_COUNT', 'BACKUP_DELETE_SELECTED', 'BACKUP_DELETE_SELECTED_NONE', 'BACKUP_CONFIRM_DELETE_MULTIPLE', 'BACKUP_DELETE_MULTIPLE_BUTTON', 'BACKUP_DELETE_MULTIPLE_FAILED', 'CONFIRM_DIALOG_CONTINUE', 'CONFIRM_DIALOG_CANCEL', 'CONFIRM_DIALOG_DELETE', 'BOARD_SWITCH_CONFIRM', 'CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON', 'BLOCK_DESIGNER_DISCARD_CONFIRM'];
 		const locales = fs.readdirSync(path.join(mediaRoot, 'locales'), { withFileTypes: true }).filter(entry => entry.isDirectory());
 		assert.strictEqual(locales.length, 15);
 		for (const locale of locales) {

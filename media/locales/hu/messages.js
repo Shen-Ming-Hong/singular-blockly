@@ -1122,6 +1122,15 @@ window.languageManager.loadMessages('hu', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Biztosan törölni szeretné a(z) "{0}" biztonsági mentést?',
+	BACKUP_SELECT_ALL: 'Összes kijelölése',
+	BACKUP_SELECT_AUTO: 'Automatikus mentések kijelölése',
+	BACKUP_SELECT_ITEM: '{0} kijelölése',
+	BACKUP_SELECTED_COUNT: 'Kijelölve: {0}',
+	BACKUP_DELETE_SELECTED: 'Kijelöltek törlése ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Kijelöltek törlése',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Törli a kijelölt biztonsági mentéseket ({0})? Ez nem vonható vissza.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Törlés ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Néhány biztonsági mentést nem sikerült törölni ({0}).',
 	BACKUP_CONFIRM_RESTORE: 'Biztosan visszaállítja a(z) "{0}" biztonsági mentést? Ez felülírja az aktuális munkaterületet.',
 	BACKUP_ERROR_NOT_FOUND: 'A(z) "{0}" biztonsági mentés nem található',
 	BACKUP_ERROR_CREATE_FAILED: 'Nem sikerült létrehozni a biztonsági mentést: {0}',

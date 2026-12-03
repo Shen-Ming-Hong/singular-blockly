@@ -1368,6 +1368,34 @@ describe('WebView Message Handler', () => {
 		assert.strictEqual(messageArg.success, true);
 	});
 
+	it('deletes several backups at once after the editor confirmed, skipping unsafe names', async () => {
+		fileServiceStub.fileExists.callsFake((p: string) => !p.includes('missing'));
+		fileServiceStub.deleteFile.resolves();
+
+		await messageHandler.handleMessage({ command: 'deleteBackups', names: ['a', 'auto_1', '../evil', 'missing'], confirmed: true });
+
+		assert(vscodeMock.window.showWarningMessage.notCalled);
+		assert.deepStrictEqual(
+			fileServiceStub.deleteFile.getCalls().map((call: any) => call.args[0]),
+			[path.join('blockly', 'backup', 'a.json'), path.join('blockly', 'backup', 'auto_1.json')]
+		);
+		const result = webviewMock.postMessage.getCall(0).args[0];
+		assert.strictEqual(result.command, 'backupsDeleted');
+		assert.deepStrictEqual(result.deleted, ['a', 'auto_1']);
+		assert.deepStrictEqual(result.failed.map((item: any) => item.name), ['../evil', 'missing']);
+	});
+
+	it('refuses a bulk backup delete the editor did not confirm', async () => {
+		fileServiceStub.fileExists.returns(true);
+
+		await messageHandler.handleMessage({ command: 'deleteBackups', names: ['a', 'b'] });
+
+		assert(fileServiceStub.deleteFile.notCalled);
+		const result = webviewMock.postMessage.getCall(0).args[0];
+		assert.strictEqual(result.command, 'backupsDeleted');
+		assert.strictEqual(result.success, false);
+	});
+
 	it('should handle errors gracefully', async () => {
 		// 準備測試 - 製造錯誤情境
 		fileServiceStub.createDirectory.rejects(new Error('Test error'));

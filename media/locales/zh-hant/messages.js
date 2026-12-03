@@ -1110,6 +1110,15 @@ window.languageManager.loadMessages('zh-hant', {
 
 	// 備份訊息
 	BACKUP_CONFIRM_DELETE: '確定要刪除備份「{0}」嗎？',
+	BACKUP_SELECT_ALL: '全選',
+	BACKUP_SELECT_AUTO: '選取自動備份',
+	BACKUP_SELECT_ITEM: '選取 {0}',
+	BACKUP_SELECTED_COUNT: '已選 {0} 個',
+	BACKUP_DELETE_SELECTED: '刪除所選（{0}）',
+	BACKUP_DELETE_SELECTED_NONE: '刪除所選',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: '要刪除所選的 {0} 個備份嗎？刪除後無法復原。',
+	BACKUP_DELETE_MULTIPLE_BUTTON: '刪除 {0} 個',
+	BACKUP_DELETE_MULTIPLE_FAILED: '有 {0} 個備份無法刪除。',
 	BACKUP_CONFIRM_RESTORE: '確定要還原備份「{0}」嗎？這會覆蓋目前的工作區。',
 	BACKUP_ERROR_NOT_FOUND: '備份「{0}」不存在',
 	BACKUP_ERROR_CREATE_FAILED: '建立備份失敗：{0}',

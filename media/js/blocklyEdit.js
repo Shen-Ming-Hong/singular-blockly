@@ -2735,6 +2735,9 @@ function updateBackupModalTexts() {
 	setText('backupOverwriteCancelBtn', languageManager.getMessage('BACKUP_CANCEL', '取消'));
 	setText('backupListTitle', languageManager.getMessage('BACKUP_LIST_TITLE', '備份列表'));
 	setText('emptyBackupMessage', languageManager.getMessage('BACKUP_LIST_EMPTY', '尚無備份'));
+	setText('backupSelectAllLabel', languageManager.getMessage('BACKUP_SELECT_ALL', '全選'));
+	setText('backupSelectAuto', languageManager.getMessage('BACKUP_SELECT_AUTO', '選取自動備份'));
+	backupManager.updateSelectionUI?.();
 
 	// 更新自動備份區塊文字
 	setText('autoBackupIntervalLabel', languageManager.getMessage('AUTO_BACKUP_INTERVAL_LABEL', '備份間隔時間：'));
@@ -3096,6 +3099,10 @@ const backupManager = {
 	autoBackupTimer: null,
 	// 自動備份間隔（分鐘）
 	autoBackupInterval: 30,
+	// 勾選要一次刪除的備份名稱
+	selectedBackups: new Set(),
+	// Shift 點選範圍用的上一個勾選位置
+	lastSelectedIndex: -1,
 
 	// 初始化備份管理器
 	init: function () {
@@ -3120,6 +3127,9 @@ const backupManager = {
 			}
 		});
 		document.getElementById('saveAutoBackupBtn').addEventListener('click', this.saveAutoBackupSettings.bind(this));
+		document.getElementById('backupSelectAll').addEventListener('change', event => this.setAllSelected(event.target.checked));
+		document.getElementById('backupSelectAuto').addEventListener('click', () => this.selectAutoBackups());
+		document.getElementById('backupDeleteSelected').addEventListener('click', () => this.deleteSelectedBackups());
 
 		// 更新多國語言文字
 		updateBackupModalTexts();
@@ -3314,20 +3324,37 @@ const backupManager = {
 		// 清空列表
 		backupListEl.replaceChildren();
 		this.backupList = Array.isArray(backups) ? backups : [];
+		// 清單更新後只保留仍然存在的勾選
+		const names = new Set(this.backupList.map(backup => backup.name));
+		this.selectedBackups = new Set([...this.selectedBackups].filter(name => names.has(name)));
+		this.lastSelectedIndex = -1;
 
 		// 如果沒有備份，顯示空白訊息
 		if (!backups || backups.length === 0) {
 			const emptyMessage = window.languageManager ? window.languageManager.getMessage('BACKUP_LIST_EMPTY', '尚無備份') : '尚無備份';
 			backupListEl.innerHTML = `<div class="empty-backup-list">${emptyMessage}</div>`;
+			this.updateSelectionUI();
 			return;
 		}
 
 		// 更新列表
 		this.backupList = backups;
-		backups.forEach(backup => {
+		const selectLabel = window.languageManager?.getMessage('BACKUP_SELECT_ITEM', 'Select {0}') || 'Select {0}';
+		backups.forEach((backup, index) => {
 			// 創建備份項目
 			const backupItem = document.createElement('div');
 			backupItem.className = 'backup-item';
+			backupItem.dataset.name = backup.name;
+
+			// 勾選框：一次刪除多筆；Shift 點選可選一段範圍。
+			const checkbox = document.createElement('input');
+			checkbox.type = 'checkbox';
+			checkbox.className = 'backup-item-select';
+			checkbox.checked = this.selectedBackups.has(backup.name);
+			checkbox.setAttribute('aria-label', selectLabel.replace('{0}', backup.name));
+			checkbox.addEventListener('click', event => this.toggleBackupSelection(index, checkbox.checked, event.shiftKey));
+			backupItem.classList.toggle('is-selected', checkbox.checked);
+			backupItem.appendChild(checkbox);
 
 			// 備份信息
 			const backupInfo = document.createElement('div');
@@ -3375,6 +3402,109 @@ const backupManager = {
 			// 添加到列表
 			backupListEl.appendChild(backupItem);
 		});
+		this.updateSelectionUI();
+	},
+
+	// 勾選或取消一筆；按著 Shift 時把上一筆到這一筆之間都設成同樣狀態。
+	toggleBackupSelection: function (index, checked, extendRange) {
+		const from = extendRange && this.lastSelectedIndex >= 0 ? Math.min(this.lastSelectedIndex, index) : index;
+		const to = extendRange && this.lastSelectedIndex >= 0 ? Math.max(this.lastSelectedIndex, index) : index;
+		for (let i = from; i <= to; i++) {
+			const name = this.backupList[i]?.name;
+			if (!name) {
+				continue;
+			}
+			if (checked) {
+				this.selectedBackups.add(name);
+			} else {
+				this.selectedBackups.delete(name);
+			}
+		}
+		this.lastSelectedIndex = index;
+		this.updateSelectionUI();
+	},
+
+	setAllSelected: function (checked) {
+		this.selectedBackups = checked ? new Set(this.backupList.map(backup => backup.name)) : new Set();
+		this.lastSelectedIndex = -1;
+		this.updateSelectionUI();
+	},
+
+	// 自動備份（auto_ 開頭，含還原前自動留的 auto_restore_）通常累積最多，一鍵選起來。
+	selectAutoBackups: function () {
+		this.selectedBackups = new Set(this.backupList.map(backup => backup.name).filter(name => name.startsWith('auto_')));
+		this.lastSelectedIndex = -1;
+		this.updateSelectionUI();
+	},
+
+	// 依目前勾選同步勾選框、全選框（含部分選取）、已選數量與「刪除所選」按鈕。
+	updateSelectionUI: function () {
+		const bar = document.getElementById('backupSelectionBar');
+		if (!bar) {
+			return;
+		}
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const total = this.backupList.length;
+		const count = this.selectedBackups.size;
+		bar.hidden = total === 0;
+		document.querySelectorAll('#backupList .backup-item').forEach(item => {
+			const selected = this.selectedBackups.has(item.dataset.name);
+			item.classList.toggle('is-selected', selected);
+			const checkbox = item.querySelector('.backup-item-select');
+			if (checkbox) {
+				checkbox.checked = selected;
+			}
+		});
+		const selectAll = document.getElementById('backupSelectAll');
+		selectAll.checked = total > 0 && count === total;
+		selectAll.indeterminate = count > 0 && count < total;
+		document.getElementById('backupSelectAuto').hidden = !this.backupList.some(backup => backup.name.startsWith('auto_'));
+		document.getElementById('backupSelectedCount').textContent = count > 0 ? t('BACKUP_SELECTED_COUNT', '{0} selected').replace('{0}', count) : '';
+		const deleteBtn = document.getElementById('backupDeleteSelected');
+		deleteBtn.disabled = count === 0;
+		deleteBtn.textContent = count > 0
+			? t('BACKUP_DELETE_SELECTED', 'Delete selected ({0})').replace('{0}', count)
+			: t('BACKUP_DELETE_SELECTED_NONE', 'Delete selected');
+	},
+
+	// 一次刪除勾選的備份：頁面內確認一次，擴充功能逐一刪除後回報一次結果。
+	deleteSelectedBackups: async function () {
+		const names = this.backupList.map(backup => backup.name).filter(name => this.selectedBackups.has(name));
+		if (names.length === 0) {
+			return;
+		}
+		if (names.length === 1) {
+			await this.deleteBackup(names[0]);
+			return;
+		}
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const preview = names.slice(0, 5).join('\n') + (names.length > 5 ? '\n…' : '');
+		const confirmed = await showConfirmDialog({
+			message: t('BACKUP_CONFIRM_DELETE_MULTIPLE', 'Delete {0} backups? This cannot be undone.').replace('{0}', names.length),
+			detail: preview,
+			confirmLabel: t('BACKUP_DELETE_MULTIPLE_BUTTON', 'Delete {0}').replace('{0}', names.length),
+			destructive: true,
+		});
+		if (!confirmed) {
+			return;
+		}
+		vscode.postMessage({
+			command: 'deleteBackups',
+			names,
+			confirmed: true,
+		});
+	},
+
+	// 一次刪除的結果：清掉已刪的勾選，有失敗就提示。
+	handleBackupsDeleted: function (message) {
+		const deleted = Array.isArray(message.deleted) ? message.deleted : [];
+		deleted.forEach(name => this.selectedBackups.delete(name));
+		const failedCount = Array.isArray(message.failed) ? message.failed.length : 0;
+		if (failedCount > 0) {
+			const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+			toast.show(t('BACKUP_DELETE_MULTIPLE_FAILED', '{0} backups could not be deleted.').replace('{0}', failedCount), 'error');
+		}
+		this.refreshBackupList();
 	}, // 刪除備份
 	deleteBackup: async function (backupName) {
 		// 在頁面內確認（Ray，2026-12-03）；確認後才請擴充功能刪除，擴充功能不再跳通知。
@@ -5960,6 +6090,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 				break; // 處理備份刪除回應
 			case 'backupDeleted':
 				backupManager.refreshBackupList();
+				break;
+			case 'backupsDeleted':
+				backupManager.handleBackupsDeleted(message);
 				break;
 
 			// 處理備份還原回應

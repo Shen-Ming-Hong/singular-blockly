@@ -1117,6 +1117,15 @@ window.languageManager.loadMessages('cs', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Opravdu chcete smazat zálohu "{0}"?',
+	BACKUP_SELECT_ALL: 'Vybrat vše',
+	BACKUP_SELECT_AUTO: 'Vybrat automatické zálohy',
+	BACKUP_SELECT_ITEM: 'Vybrat {0}',
+	BACKUP_SELECTED_COUNT: 'Vybráno: {0}',
+	BACKUP_DELETE_SELECTED: 'Smazat vybrané ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Smazat vybrané',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Smazat vybrané zálohy ({0})? Tuto akci nelze vrátit.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Smazat ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Některé zálohy se nepodařilo smazat ({0}).',
 	BACKUP_CONFIRM_RESTORE: 'Opravdu chcete obnovit zálohu "{0}"? Tím se přepíše aktuální pracovní prostor.',
 	BACKUP_ERROR_NOT_FOUND: 'Záloha "{0}" nebyla nalezena',
 	BACKUP_ERROR_CREATE_FAILED: 'Nepodařilo se vytvořit zálohu: {0}',

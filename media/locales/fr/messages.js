@@ -1118,6 +1118,15 @@ window.languageManager.loadMessages('fr', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Êtes-vous sûr de vouloir supprimer la sauvegarde "{0}" ?',
+	BACKUP_SELECT_ALL: 'Tout sélectionner',
+	BACKUP_SELECT_AUTO: 'Sélectionner les sauvegardes automatiques',
+	BACKUP_SELECT_ITEM: 'Sélectionner {0}',
+	BACKUP_SELECTED_COUNT: 'Sélection : {0}',
+	BACKUP_DELETE_SELECTED: 'Supprimer la sélection ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Supprimer la sélection',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Supprimer les sauvegardes sélectionnées ({0}) ? Cette action est irréversible.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Supprimer ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Certaines sauvegardes n’ont pas pu être supprimées ({0}).',
 	BACKUP_CONFIRM_RESTORE: 'Êtes-vous sûr de vouloir restaurer la sauvegarde "{0}" ? Cela écrasera l\'espace de travail actuel.',
 	BACKUP_ERROR_NOT_FOUND: 'Sauvegarde "{0}" introuvable',
 	BACKUP_ERROR_CREATE_FAILED: 'Échec de la création de la sauvegarde : {0}',

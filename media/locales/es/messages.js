@@ -1117,6 +1117,15 @@ window.languageManager.loadMessages('es', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: '¿Seguro que quieres eliminar la copia de seguridad "{0}"?',
+	BACKUP_SELECT_ALL: 'Seleccionar todo',
+	BACKUP_SELECT_AUTO: 'Seleccionar copias automáticas',
+	BACKUP_SELECT_ITEM: 'Seleccionar {0}',
+	BACKUP_SELECTED_COUNT: 'Seleccionadas: {0}',
+	BACKUP_DELETE_SELECTED: 'Eliminar selección ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Eliminar selección',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: '¿Eliminar las copias de seguridad seleccionadas ({0})? No se puede deshacer.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Eliminar ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'No se pudieron eliminar algunas copias de seguridad ({0}).',
 	BACKUP_CONFIRM_RESTORE:
 		'¿Seguro que quieres restaurar la copia de seguridad "{0}"? Esto reemplazará el espacio de trabajo actual.',
 	BACKUP_ERROR_NOT_FOUND: 'Copia de seguridad "{0}" no encontrada',

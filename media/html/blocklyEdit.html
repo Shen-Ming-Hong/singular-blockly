@@ -582,6 +582,15 @@
                 </div>
                 <div class="backup-list-container">
                     <h3 id="backupListTitle"></h3>
+                    <div id="backupSelectionBar" class="backup-selection-bar" hidden>
+                        <label class="backup-select-all">
+                            <input type="checkbox" id="backupSelectAll">
+                            <span id="backupSelectAllLabel"></span>
+                        </label>
+                        <button type="button" id="backupSelectAuto" class="backup-selection-link"></button>
+                        <span id="backupSelectedCount" class="backup-selected-count" aria-live="polite"></span>
+                        <button type="button" id="backupDeleteSelected" class="backup-delete-selected" disabled></button>
+                    </div>
                     <div id="backupList" class="backup-list">
                         <!-- 備份項目將在這裡動態添加 -->
                         <div class="empty-backup-list" id="emptyBackupMessage"></div>

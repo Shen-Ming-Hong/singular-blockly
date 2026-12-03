@@ -87,6 +87,8 @@ const UI_MESSAGE_DELAY_MS = 100;
 const UI_REVEAL_DELAY_MS = 200;
 const BOARD_CONFIG_REQUEST_TIMEOUT_MS = 10000;
 const MAX_BACKUP_NAME_LENGTH = 200;
+// 一次刪除備份的上限，避免一則訊息帶進過多檔名。
+const MAX_BULK_BACKUP_DELETE = 5000;
 // 與 WebView 的 isValidFilename 一致，另外排除控制字元，讓備份名稱只能指向 blockly/backup 內的檔案
 const UNSAFE_BACKUP_NAME_CHARS = /[\\/:*?"<>|\u0000-\u001f\u007f]/;
 
@@ -563,6 +565,9 @@ export class WebViewMessageHandler {
 					break;
 				case 'deleteBackup':
 					await this.handleDeleteBackup(message);
+					break;
+				case 'deleteBackups':
+					await this.handleDeleteBackups(message);
 					break;
 				case 'restoreBackup':
 					await this.handleRestoreBackup(message);
@@ -2248,6 +2253,41 @@ export class WebViewMessageHandler {
 				error: errorMsg,
 			});
 		}
+	}
+
+	/**
+	 * 一次刪除多個備份（備份清單勾選後「刪除所選」）。編輯器已在頁面內確認過，
+	 * 沒帶 confirmed: true 的請求一律不處理；每個名稱都照單筆刪除的規則檢查。
+	 * @param message 含 names 陣列的訊息
+	 */
+	private async handleDeleteBackups(message: any): Promise<void> {
+		const names: unknown[] = Array.isArray(message?.names) ? message.names.slice(0, MAX_BULK_BACKUP_DELETE) : [];
+		const deleted: string[] = [];
+		const failed: { name: string; error: string }[] = [];
+		if (message?.confirmed !== true || names.length === 0) {
+			this.panel.webview.postMessage({ command: 'backupsDeleted', deleted, failed, success: false });
+			return;
+		}
+		for (const name of names) {
+			if (!isSafeBackupName(name)) {
+				log('Rejected unsafe backup name from WebView', 'warn');
+				failed.push({ name: String(name), error: 'invalid name' });
+				continue;
+			}
+			const backupPath = path.join('blockly', 'backup', `${name}.json`);
+			try {
+				if (!this.fileService.fileExists(backupPath)) {
+					failed.push({ name, error: 'not found' });
+					continue;
+				}
+				await this.fileService.deleteFile(backupPath);
+				deleted.push(name);
+			} catch (error) {
+				failed.push({ name, error: error instanceof Error ? error.message : String(error) });
+			}
+		}
+		log(`Bulk backup delete: ${deleted.length} deleted, ${failed.length} failed`, 'info');
+		this.panel.webview.postMessage({ command: 'backupsDeleted', deleted, failed, success: failed.length === 0 });
 	}
 
 	/**

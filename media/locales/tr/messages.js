@@ -1119,6 +1119,15 @@ window.languageManager.loadMessages('tr', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: '"{0}" yedeklemesini silmek istediğinizden emin misiniz?',
+	BACKUP_SELECT_ALL: 'Tümünü seç',
+	BACKUP_SELECT_AUTO: 'Otomatik yedekleri seç',
+	BACKUP_SELECT_ITEM: '{0} öğesini seç',
+	BACKUP_SELECTED_COUNT: '{0} seçildi',
+	BACKUP_DELETE_SELECTED: 'Seçilenleri sil ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Seçilenleri sil',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Seçilen yedekler ({0}) silinsin mi? Bu işlem geri alınamaz.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Sil ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Bazı yedekler silinemedi ({0}).',
 	BACKUP_CONFIRM_RESTORE:
 		'"{0}" yedeklemesini geri yüklemek istediğinizden emin misiniz? Bu, mevcut çalışma alanının üzerine yazacaktır.',
 	BACKUP_ERROR_NOT_FOUND: '"{0}" yedeklemesi bulunamadı',

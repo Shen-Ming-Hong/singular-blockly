@@ -1116,6 +1116,15 @@ window.languageManager.loadMessages('it', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Sei sicuro di voler eliminare il backup "{0}"?',
+	BACKUP_SELECT_ALL: 'Seleziona tutto',
+	BACKUP_SELECT_AUTO: 'Seleziona backup automatici',
+	BACKUP_SELECT_ITEM: 'Seleziona {0}',
+	BACKUP_SELECTED_COUNT: 'Selezionati: {0}',
+	BACKUP_DELETE_SELECTED: 'Elimina selezionati ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Elimina selezionati',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Eliminare i backup selezionati ({0})? L’operazione non può essere annullata.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Elimina ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Non è stato possibile eliminare alcuni backup ({0}).',
 	BACKUP_CONFIRM_RESTORE: 'Sei sicuro di voler ripristinare il backup "{0}"? Questo sovrascriverà lo spazio di lavoro corrente.',
 	BACKUP_ERROR_NOT_FOUND: 'Backup "{0}" non trovato',
 	BACKUP_ERROR_CREATE_FAILED: 'Impossibile creare il backup: {0}',

@@ -1120,6 +1120,15 @@ window.languageManager.loadMessages('pl', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'Czy na pewno chcesz usunąć kopię zapasową "{0}"?',
+	BACKUP_SELECT_ALL: 'Zaznacz wszystko',
+	BACKUP_SELECT_AUTO: 'Zaznacz kopie automatyczne',
+	BACKUP_SELECT_ITEM: 'Zaznacz {0}',
+	BACKUP_SELECTED_COUNT: 'Zaznaczono: {0}',
+	BACKUP_DELETE_SELECTED: 'Usuń zaznaczone ({0})',
+	BACKUP_DELETE_SELECTED_NONE: 'Usuń zaznaczone',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: 'Usunąć zaznaczone kopie zapasowe ({0})? Tej operacji nie można cofnąć.',
+	BACKUP_DELETE_MULTIPLE_BUTTON: 'Usuń ({0})',
+	BACKUP_DELETE_MULTIPLE_FAILED: 'Nie udało się usunąć niektórych kopii zapasowych ({0}).',
 	BACKUP_CONFIRM_RESTORE: 'Czy na pewno chcesz przywrócić kopię zapasową "{0}"? To nadpisze bieżący obszar roboczy.',
 	BACKUP_ERROR_NOT_FOUND: 'Kopia zapasowa "{0}" nie została znaleziona',
 	BACKUP_ERROR_CREATE_FAILED: 'Nie udało się utworzyć kopii zapasowej: {0}',

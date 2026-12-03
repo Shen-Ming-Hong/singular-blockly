@@ -1112,6 +1112,15 @@ window.languageManager.loadMessages('ja', {
 
 	// Backup messages
 	BACKUP_CONFIRM_DELETE: 'バックアップ「{0}」を削除してもよろしいですか？',
+	BACKUP_SELECT_ALL: 'すべて選択',
+	BACKUP_SELECT_AUTO: '自動バックアップを選択',
+	BACKUP_SELECT_ITEM: '{0} を選択',
+	BACKUP_SELECTED_COUNT: '{0} 件選択中',
+	BACKUP_DELETE_SELECTED: '選択項目を削除（{0}）',
+	BACKUP_DELETE_SELECTED_NONE: '選択項目を削除',
+	BACKUP_CONFIRM_DELETE_MULTIPLE: '選択した {0} 件のバックアップを削除しますか？元に戻せません。',
+	BACKUP_DELETE_MULTIPLE_BUTTON: '{0} 件を削除',
+	BACKUP_DELETE_MULTIPLE_FAILED: '{0} 件のバックアップを削除できませんでした。',
 	BACKUP_CONFIRM_RESTORE: 'バックアップ「{0}」を復元してもよろしいですか？現在のワークスペースは上書きされます。',
 	BACKUP_ERROR_NOT_FOUND: 'バックアップ「{0}」が見つかりません',
 	BACKUP_ERROR_CREATE_FAILED: 'バックアップの作成に失敗しました：{0}',
