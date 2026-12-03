@@ -24,16 +24,26 @@ description: 在 Singular Blockly 儲存庫進行寫入型維護時，先隔離�
 
 ## Mac 測試與使用者工作並行
 
-- 本專案在 Mac 上測試時，預設使用背景日誌、CLI 與不搶焦點的受控驗證。即使測試需要有畫面，也保持在背景；不得呼叫 activate／focus／bring-to-front，或反覆開啟 Extension Development Host 打斷使用者操作其他程式。
+- 本專案在 Mac 上測試時，預設使用背景日誌、CLI 與不搶焦點的受控驗證。即使測試需要有畫面，也保持在背景；不得呼叫 activate／focus／bring-to-front，或反覆開啟 Extension Development Host 打斷使用者操作其他程式。例外只有下方「真人測試的開法」：compile 好之後替 Ray 開**一個**開發模式視窗給 Ray 測。
 - 先確認目前工具有文件支援且已實測能保持背景；`open -g` 等啟動參數不能保證子視窗不搶焦點。無法保證背景時，不啟動該測試；說明尚待驗證的項目，若必須前景操作，先告知並等使用者同意適當時段後再進行。
-- **需要 Ray 親自確認的修改併進本機整合分支，由 Ray 在同一個 VS Code 視窗按 F5 確認。** 範圍依 `pr-review-release`「發布門檻」：涉及硬體行為的改動，Ray 實測通過後才開 PR；新的使用者可見介面可以先開 PR 跑 CI，但 Ray 在 F5 中確認外觀後才合併。Ray 的 Mac 主資料夾 `/Users/user/Documents/singular-blockly` 固定停在本機整合分支 `local/integration`，Ray 永遠開這個資料夾測試，多個任務的改動都在這裡一起測：
+- **需要 Ray 親自確認的修改併進本機整合分支，替 Ray 開一個開發模式的 VS Code 視窗確認（開法見下方「真人測試的開法」）。** 範圍依 `pr-review-release`「發布門檻」：涉及硬體行為的改動，Ray 實測通過後才開 PR；新的使用者可見介面可以先開 PR 跑 CI，但 Ray 在 F5 中確認外觀後才合併。Ray 的 Mac 主資料夾 `/Users/user/Documents/singular-blockly` 固定停在本機整合分支 `local/integration`，開發模式視窗永遠載入這個資料夾的程式，多個任務的改動都在這裡一起測：
   - 每個任務仍在自己的分支開發與開 PR。需要 Ray 實測時，先看主資料夾的 `git status`；有 Ray 未提交的改動就不動，先告訴 Ray 並等 Ray 決定。乾淨時推送任務分支，在主資料夾 `git fetch` 後切到 `local/integration`（不存在就從最新 `origin/master` 建立），以 `git merge --no-ff origin/<任務分支>` 併入；不要 rebase、不要 force，也不要改寫整合分支上其他任務的 merge。
   - 衝突由該任務自行解決，並確認沒有吃掉其他任務已併入的改動；解決不了就停止、還原這次 merge（`git merge --abort`），回報 Ray。
   - 併入後依需要跑 `npm install`（依賴有變時）與 `npm run compile`，確認 F5 會載入新版本。雲端工作階段透過 Remote Control 在該資料夾執行這些命令；桌面工作階段可直接在該資料夾操作。
   - **Remote Control 的起始目錄不一定是要求的資料夾**（2026-11-15、11-16 幾次都開在 Ray 另一個已核准的資料夾）。給它的指令第一步一律 `cd /Users/user/Documents/singular-blockly`，並確認 `package.json` 的 `name` 是 `singular-blockly` 才往下做；不要寫「在這個資料夾」。
   - 每次併入前先看 `git log --oneline origin/master..local/integration`：上面有已合併進 `master` 的任務 merge 時，先依下方步驟重建再併入，不要疊在舊 merge 上（2026-11-16 導覽分支併入時就因此在兩個檔案衝突）。
-  - 收到 Remote Control 回報 compile 成功後才請 Ray 測，請求連線時先說「先不用按 F5，編譯好會通知」。通知時寫明重載方式：在原本的 VS Code 按 Shift+F5 停止偵錯再按 F5；Mac 上 Ctrl+R 不會重新載入（Ray 2026-11-16 用 Ctrl+R 看到的仍是舊版）。只在雲端截圖的原型（例如注入編輯器的樣式或腳本）還沒進 Ray 的整合分支，給 Ray 看時直接說明本機還看不到。
-  - 準備好就主動通知 Ray 可以 F5 確認了，說明併入了哪個分支、要看哪些畫面（亮色／深色主題、受影響的互動）或要測哪些板子與流程；由 Ray 自己按 F5，不替 Ray 啟動 Extension Development Host。
+  - 收到 Remote Control 回報 compile 成功後才請 Ray 測，請求連線時先說「編譯好會通知」。只在雲端截圖的原型（例如注入編輯器的樣式或腳本）還沒進 Ray 的整合分支，給 Ray 看時直接說明本機還看不到。
+  - **真人測試的開法：用終端機直接開一個開發模式視窗，不先開 repo 視窗再按 F5**（Ray，2026-12-03）。compile 成功後，Remote Control 在 Mac 上執行：
+    ```bash
+    code-insiders --extensionDevelopmentPath=/Users/user/Documents/singular-blockly --inspect-extensions=9229 /Users/user/Documents/singular-blockly/extension_test/<測試專案>
+    ```
+    - Ray 的 Mac 只裝 VS Code Insiders（`/opt/homebrew/bin/code-insiders`），沒有一般版的 `code`。
+    - 測試專案放在 `extension_test/` 底下（例如 `CAR`、`REMOTE`），依這次要測的內容選一個，避免開出空視窗。
+    - 不加 `--new-window`。先用 `pgrep -fl extensionDevelopmentPath` 確認：已經有開發模式視窗時不要再開一個，請 Ray 在那個視窗執行「Developer: Reload Window」載入新編譯的版本；Ctrl+R 在 Mac 上不會重新載入（Ray 2026-11-16 用 Ctrl+R 看到的仍是舊版）。
+    - 不關閉、不結束 Ray 其他的 VS Code 視窗或程序。
+    - 開完用 `pgrep -fl extensionDevelopmentPath` 確認程序帶著 `--extensionDevelopmentPath`，再回報。
+    - 這種開法沒有掛上中斷點除錯器。Webview 用「Developer: Open Webview Developer Tools」除錯；要在擴充功能的 TypeScript 下中斷點，從另一個 VS Code 視窗 attach 到 port 9229，或改回在 repo 視窗按 F5。
+  - 準備好就主動通知 Ray 可以測了，說明併入了哪個分支、開了哪個測試專案、要看哪些畫面（亮色／深色主題、受影響的互動）或要測哪些板子與流程，以及更新後怎麼重新載入。
   - Ray 回報通過後，在 PR 描述記錄 Ray 的回報（時間與內容摘要）作為「發布門檻」的外觀確認或硬體測試證據，硬體改動此時才開 PR；發現問題就在任務分支修正，再 merge 一次、再通知 Ray。
   - `local/integration` 只在本機，不推上遠端、不從它開 PR，也不在上面直接改檔。
   - 某個 PR 合併後，或整合分支累積太多已過時的 merge 時，從最新 `origin/master` 重建：先確認沒有 Ray 未提交的改動，`git switch -C local/integration origin/master`，再把仍在等測試的任務分支一個個 merge 回來，重新 compile 並告訴 Ray。
