@@ -10,8 +10,10 @@
  * 2. 先找「一頁高度放得下」的最少欄數，再把各欄高度平均分配。欄高上限是一個畫面高，
  *    有積木比畫面還高時以它為準；放積木時優先補進左邊還有空間的欄（Ray，2026-12-03：
  *    排成方形，不要排成 T 形）。
- * 3. 這個欄數會超出可視寬度時，減少欄數直到放得下（最少 1 欄），多出來的高度往下長，
- *    使用者只需要上下捲動。
+ * 3. 這個欄數會超出可視寬度時，減少欄數直到放得下，多出來的高度往下長，
+ *    使用者只需要上下捲動。但結果不能變成一條直排：可視寬度連兩欄都放不下時（例如旁邊
+ *    開著備份預覽、編輯器只剩一半寬），改用「最寬的兩個積木並排」的寬度重排，需要時左右
+ *    捲動（Ray，2026-12-03：至少排兩欄）。
  * 4. 每欄寬度跟著該欄最寬的積木。
  * 5. 有積木寬到讓兩欄並排就超出畫面時，上面的做法會退回單欄。這時改用「分段」：
  *    由上往下一段一段排，每段最高一個畫面、最寬一個畫面，放不下就開新的一段，
@@ -189,10 +191,23 @@
 		if (!Array.isArray(items) || items.length === 0) {
 			return { columns: [], positions: [], width: 0, height: 0, fitsWidth: true, fitsHeight: true };
 		}
-		const resolved = { ...options, bandGap: options.bandGap ?? options.columnGap * 2 };
-		const single = planSingleBand(items, resolved);
-		const banded = planBands(items, resolved);
-		const plan = banded.height < single.height ? banded : single;
+		const bandGap = options.bandGap ?? options.columnGap * 2;
+		const planFor = width => {
+			const resolved = { ...options, availableWidth: width, bandGap };
+			const single = planSingleBand(items, resolved);
+			const banded = planBands(items, resolved);
+			return banded.height < single.height ? banded : single;
+		};
+		let plan = planFor(availableWidth);
+		// 排出來全部疊在同一條直線上，就和內建的直排一樣；改用最寬兩個積木並排的寬度再排一次。
+		const allStacked = plan.positions.every(position => position.x === 0);
+		if (allStacked && items.length > 1) {
+			const widest = items.map(item => item.width).sort((a, b) => b - a);
+			const twoColumnWidth = widest[0] + options.columnGap + widest[1];
+			if (twoColumnWidth > availableWidth) {
+				plan = planFor(twoColumnWidth);
+			}
+		}
 		return {
 			columns: plan.columns.map(column => column.map(index => items[index].id)),
 			positions: plan.positions,
