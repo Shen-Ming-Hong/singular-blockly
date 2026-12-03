@@ -107,6 +107,15 @@ describe('Horizontal workspace clean-up layout', () => {
 		assert.strictEqual(plan.width, 500 + GAPS.columnGap + 180);
 	});
 
+	it('fills shorter blocks back into the left columns when a tall block sets the column height', () => {
+		// Ray 2026-12-03 的例子：主程式、很長的函式、兩個短函式。最長的函式決定欄高，
+		// 兩個短函式補回主程式那一欄，排成兩欄的方形，不要變成三欄的 T 形。
+		const items = [block('main', 300, 500), block('longTest', 1100, 520), block('calibrate', 170, 250), block('stand', 220, 340)];
+		const plan = api.planColumns(items, { availableWidth: 1600, availableHeight: 700, ...GAPS });
+		assert.deepStrictEqual(plan.columns, [['main', 'calibrate', 'stand'], ['longTest']]);
+		assert.strictEqual(plan.height, 1100);
+	});
+
 	it('gives a block taller than the visible height its own column', () => {
 		const items = [block('main', 900), block('a', 100), block('b', 100)];
 		const plan = api.planColumns(items, { availableWidth: 2000, availableHeight: 600, ...GAPS });

@@ -6,8 +6,10 @@
  * 橫向整理積木的版面規則（純計算，不碰 Blockly）。
  *
  * 規則（Ray，2026-12-03 選定「少欄優先、不超出畫面寬」）：
- * 1. 主程式積木固定在第一欄最上面，其他積木維持原本由左到右、由上到下的順序。
- * 2. 先找「一頁高度放得下」的最少欄數，再把各欄高度平均分配。
+ * 1. 主程式積木固定在第一欄最上面，其他積木依原本由左到右、由上到下的順序放。
+ * 2. 先找「一頁高度放得下」的最少欄數，再把各欄高度平均分配。欄高上限是一個畫面高，
+ *    有積木比畫面還高時以它為準；放積木時優先補進左邊還有空間的欄（Ray，2026-12-03：
+ *    排成方形，不要排成 T 形）。
  * 3. 這個欄數會超出可視寬度時，減少欄數直到放得下（最少 1 欄），多出來的高度往下長，
  *    使用者只需要上下捲動。
  * 4. 每欄寬度跟著該欄最寬的積木。
@@ -31,56 +33,6 @@
 })(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this, function () {
 	'use strict';
 
-	/**
-	 * 依高度上限由前往後切欄；目前這欄放不下就開新欄。
-	 * 保留順序時，這樣切出的欄數就是最少的。
-	 * @param {number[]} heights
-	 * @param {number} cap 一欄可用的高度
-	 * @param {number} rowGap 同一欄積木之間的間距
-	 * @returns {number[][]} 每欄的索引
-	 */
-	function splitByHeight(heights, cap, rowGap) {
-		const columns = [];
-		let current = [];
-		let used = 0;
-		heights.forEach((height, index) => {
-			const next = current.length === 0 ? height : used + rowGap + height;
-			if (current.length > 0 && next > cap) {
-				columns.push(current);
-				current = [index];
-				used = height;
-				return;
-			}
-			current.push(index);
-			used = next;
-		});
-		if (current.length > 0) {
-			columns.push(current);
-		}
-		return columns;
-	}
-
-	/**
-	 * 保留順序、最多 maxColumns 欄時，讓最高的那欄盡量矮。
-	 * 二分搜尋高度上限，取能切成 maxColumns 欄以內的最小上限。
-	 */
-	function splitBalanced(heights, maxColumns, rowGap) {
-		let low = Math.max(...heights);
-		let high = heights.reduce((sum, height) => sum + height, 0) + rowGap * (heights.length - 1);
-		if (maxColumns <= 1 || heights.length <= 1) {
-			return splitByHeight(heights, high, rowGap);
-		}
-		for (let i = 0; i < 40 && high - low > 0.5; i++) {
-			const mid = (low + high) / 2;
-			if (splitByHeight(heights, mid, rowGap).length <= maxColumns) {
-				high = mid;
-			} else {
-				low = mid;
-			}
-		}
-		return splitByHeight(heights, high, rowGap);
-	}
-
 	function measureColumns(items, columns, columnGap, rowGap) {
 		const widths = columns.map(column => Math.max(...column.map(index => items[index].width)));
 		const heights = columns.map(
@@ -90,22 +42,68 @@
 		return { widths, heights, width, height: Math.max(...heights) };
 	}
 
+	/**
+	 * 往左補：依順序放積木，每個積木放進最左邊還放得下的那一欄（高度不超過 cap），
+	 * 每一欄都放不下才開新欄。這樣後面的小積木會補到左邊的空位，不會一直往右長。
+	 */
+	function fillLeftFirst(heights, cap, rowGap) {
+		const columns = [];
+		const used = [];
+		heights.forEach((height, index) => {
+			const target = used.findIndex(value => value + rowGap + height <= cap);
+			if (target === -1) {
+				columns.push([index]);
+				used.push(height);
+				return;
+			}
+			columns[target].push(index);
+			used[target] += rowGap + height;
+		});
+		return columns;
+	}
+
+	/**
+	 * 在 [low, high] 之間找最小的欄高上限，讓 accept(版面) 成立；找不到就用 high。
+	 */
+	function smallestCap(low, high, layoutFor, accept) {
+		let best = layoutFor(high);
+		if (!accept(best)) {
+			return best;
+		}
+		for (let i = 0; i < 40 && high - low > 0.5; i++) {
+			const mid = (low + high) / 2;
+			const candidate = layoutFor(mid);
+			if (accept(candidate)) {
+				high = mid;
+				best = candidate;
+			} else {
+				low = mid;
+			}
+		}
+		return best;
+	}
+
 	function planSingleBand(items, options) {
 		const { availableWidth, availableHeight, columnGap, rowGap } = options;
 		const heights = items.map(item => item.height);
-		const fewestColumns = splitByHeight(heights, availableHeight, rowGap).length;
+		const tallest = Math.max(...heights);
+		const total = heights.reduce((sum, height) => sum + height, 0) + rowGap * (heights.length - 1);
+		const layoutFor = cap => {
+			const columns = fillLeftFirst(heights, cap, rowGap);
+			return { columns, size: measureColumns(items, columns, columnGap, rowGap) };
+		};
 
-		let chosen = null;
-		let size = null;
-		for (let count = fewestColumns; count >= 1; count--) {
-			const columns = splitBalanced(heights, count, rowGap);
-			const measured = measureColumns(items, columns, columnGap, rowGap);
-			chosen = columns;
-			size = measured;
-			if (measured.width <= availableWidth) {
-				break;
-			}
+		// 1. 欄高上限是一個畫面高；有積木比畫面還高時，就以最高的積木為準，其他積木往左補。
+		const pageCap = Math.max(availableHeight, tallest);
+		const fewestColumns = layoutFor(pageCap).columns.length;
+		// 2. 欄數不變的前提下，把欄高壓到最矮，讓各欄高度接近。
+		let plan = smallestCap(tallest, pageCap, layoutFor, layout => layout.columns.length <= fewestColumns);
+		// 3. 超出可視寬度時，放寬欄高（往下長）直到寬度放得下；單欄還是太寬就維持單欄。
+		if (plan.size.width > availableWidth) {
+			plan = smallestCap(pageCap, total, layoutFor, layout => layout.size.width <= availableWidth);
 		}
+		const chosen = plan.columns;
+		const size = plan.size;
 
 		const positions = [];
 		let x = 0;
@@ -234,5 +232,5 @@
 		return main.concat(ordered.filter(item => item.id !== mainId));
 	}
 
-	return Object.freeze({ orderItems, planBands, planColumns, splitBalanced, splitByHeight });
+	return Object.freeze({ fillLeftFirst, orderItems, planBands, planColumns });
 });
