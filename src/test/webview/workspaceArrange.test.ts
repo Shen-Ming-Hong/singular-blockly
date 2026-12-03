@@ -86,13 +86,14 @@ describe('Horizontal workspace clean-up layout', () => {
 		assert.ok(!plan.fitsHeight, 'extra height should grow downward');
 	});
 
-	it('falls back to a single column when even two columns are too wide', () => {
+	it('keeps two columns and scrolls sideways when even two columns are too wide (Ray, 2026-12-03)', () => {
 		const plan = api.planColumns([block('main', 500, 700), block('a', 500, 700)], {
 			availableWidth: 1000,
 			availableHeight: 600,
 			...GAPS,
 		});
-		assert.deepStrictEqual(plan.columns, [['main', 'a']]);
+		assert.deepStrictEqual(plan.columns, [['main'], ['a']]);
+		assert.strictEqual(plan.fitsWidth, false);
 	});
 
 	it('sizes each column by its own widest block', () => {
@@ -154,6 +155,21 @@ describe('Horizontal workspace clean-up layout', () => {
 		assert.strictEqual(yOf('e'), 2 * (420 + GAPS.bandGap));
 		assert.ok(plan.fitsWidth);
 		assert.ok(plan.height < 9 * 200 + 8 * GAPS.rowGap, 'banded layout should be shorter than one column');
+	});
+
+	it('still uses at least two columns when the editor is too narrow for two (preview open beside it)', () => {
+		// 編輯器只剩 520 寬：主程式 420 寬加任何一欄都放不下，以前會退成和直排一樣的單欄。
+		const items = [block('main', 500, 420), ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => block(id, 150, 260))];
+		const plan = api.planColumns(items, { availableWidth: 520, availableHeight: 600, ...GAPS });
+		const xs = new Set(plan.positions.map(position => position.x));
+		assert.ok(xs.size >= 2, `expected at least two columns, got x positions ${[...xs].join(', ')}`);
+		assert.strictEqual(plan.positions.find(position => position.id === 'main')!.x, 0);
+		assert.strictEqual(plan.fitsWidth, false, 'the layout is wider than the editor, so it scrolls sideways');
+	});
+
+	it('keeps a single column when there is only one block', () => {
+		const plan = api.planColumns([block('main', 300, 900)], { availableWidth: 400, availableHeight: 600, ...GAPS });
+		assert.deepStrictEqual(plan.columns, [['main']]);
 	});
 
 	it('puts the main block first and keeps the others in left-to-right, top-to-bottom order', () => {
