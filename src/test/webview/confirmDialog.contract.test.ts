@@ -113,8 +113,23 @@ suite('Shared confirm dialog contract', () => {
 		assert.match(script, /selectAll\.indeterminate = count > 0 && count < total;/);
 	});
 
+	test('Blockly, sample and block pack confirmations stay in the page', () => {
+		const script = read('js', 'blocklyEdit.js');
+		const install = script.slice(script.indexOf('window.blocklyRuntime.installDialogAdapter('), script.indexOf('});', script.indexOf('window.blocklyRuntime.installDialogAdapter(')));
+		assert.match(install, /confirm: message =>\s*showConfirmDialog\(/);
+		assert.ok(!/window\.confirm = function/.test(script), 'window.confirm must not be overridden any more');
+		assert.ok(!script.includes("command: 'confirmDialog'"), 'the VS Code confirm round trip is retired');
+
+		const sample = script.slice(script.indexOf("btn.addEventListener('click', async () => {"), script.indexOf("command: 'loadSelectedSampleRequest'"));
+		assert.match(sample, /await showConfirmDialog\(/);
+
+		const pack = script.slice(script.indexOf('async confirmThen(kind, pack, affectedBlocks, onConfirmed) {'), script.indexOf('confirmPreview() {'));
+		assert.match(pack, /await showConfirmDialog\(/);
+		assert.ok(!pack.includes('postMessage'), 'block pack confirmation no longer asks the extension');
+	});
+
 	test('new strings exist in every locale', () => {
-		const keys = ['BACKUP_SELECT_ALL', 'BACKUP_SELECT_AUTO', 'BACKUP_SELECT_ITEM', 'BACKUP_SELECTED_COUNT', 'BACKUP_DELETE_SELECTED', 'BACKUP_DELETE_SELECTED_NONE', 'BACKUP_CONFIRM_DELETE_MULTIPLE', 'BACKUP_DELETE_MULTIPLE_BUTTON', 'BACKUP_DELETE_MULTIPLE_FAILED', 'CONFIRM_DIALOG_CONTINUE', 'CONFIRM_DIALOG_CANCEL', 'CONFIRM_DIALOG_DELETE', 'BOARD_SWITCH_CONFIRM', 'CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON', 'BLOCK_DESIGNER_DISCARD_CONFIRM'];
+		const keys = ['SAMPLE_BROWSER_CONFIRM_BACKUP', 'SAMPLE_BROWSER_CONFIRM_REPLACE', 'BACKUP_SELECT_ALL', 'BACKUP_SELECT_AUTO', 'BACKUP_SELECT_ITEM', 'BACKUP_SELECTED_COUNT', 'BACKUP_DELETE_SELECTED', 'BACKUP_DELETE_SELECTED_NONE', 'BACKUP_CONFIRM_DELETE_MULTIPLE', 'BACKUP_DELETE_MULTIPLE_BUTTON', 'BACKUP_DELETE_MULTIPLE_FAILED', 'CONFIRM_DIALOG_CONTINUE', 'CONFIRM_DIALOG_CANCEL', 'CONFIRM_DIALOG_DELETE', 'BOARD_SWITCH_CONFIRM', 'CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON', 'BLOCK_DESIGNER_DISCARD_CONFIRM'];
 		const locales = fs.readdirSync(path.join(mediaRoot, 'locales'), { withFileTypes: true }).filter(entry => entry.isDirectory());
 		assert.strictEqual(locales.length, 15);
 		for (const locale of locales) {

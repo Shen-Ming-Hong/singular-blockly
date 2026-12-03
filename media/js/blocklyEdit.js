@@ -4,7 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 const vscode = acquireVsCodeApi();
-window.blocklyRuntime.installDialogAdapter(vscode, () => window.getCurrentBoard?.() || window.currentBoard || 'none');
+window.blocklyRuntime.installDialogAdapter(vscode, () => window.getCurrentBoard?.() || window.currentBoard || 'none', {
+	// Blockly 內建的確認（刪除多個積木、刪除使用中的變數）都是刪除，用頁面內的共用確認對話框。
+	confirm: message =>
+		showConfirmDialog({
+			message,
+			confirmLabel: window.languageManager?.getMessage('CONFIRM_DIALOG_DELETE', 'Delete') || 'Delete',
+			destructive: true,
+		}),
+});
 
 const TOOLBAR_EXPANDED_STATE_KEY = 'toolbarActionsExpanded';
 const savedState = vscode.getState();
@@ -2983,10 +2991,6 @@ class SingularVerticalFlyout extends Blockly.VerticalFlyout {
 
 Blockly.registry.register(Blockly.registry.Type.FLYOUTS_VERTICAL_TOOLBOX, 'singularVerticalFlyout', SingularVerticalFlyout);
 
-// 用來儲存等待回應的確認對話框回調函數
-const pendingConfirmCallbacks = new Map();
-let confirmCounter = 0;
-
 /**
  * 編輯器內的確認對話框（取代右下角的 VS Code 通知）。
  * 對照 WAI-ARIA APG Alert Dialog：開啟時焦點移進來，破壞性動作預設停在「取消」；Esc 等於取消；
@@ -3065,31 +3069,6 @@ function dropTrailingQuestion(text) {
 	}
 	return lines.join('\n').trim();
 }
-
-// 覆蓋 window.confirm 方法，改用 VSCode API 顯示通知
-window.confirm = function (message) {
-	// 每次呼叫都產生唯一的 ID
-	const confirmId = confirmCounter++;
-
-	// 創建一個 Promise 來等待使用者的回應
-	const confirmPromise = new Promise(resolve => {
-		// 將此 Promise 的 resolve 函數儲存到 Map 中，供稍後回應時使用
-		pendingConfirmCallbacks.set(confirmId, resolve);
-
-		// 將確認請求發送給 VSCode 擴展，包含唯一 ID
-		// 標記為 blockly 刪除用途，需要在確認後清除工作區
-		vscode.postMessage({
-			command: 'confirmDialog',
-			message: message,
-			confirmId: confirmId,
-			purpose: 'blocklyDelete', // 標記用途
-		});
-	});
-
-	// 立即返回 false，讓 Blockly 不要立即執行刪除動作
-	// 實際的刪除操作會在用戶點選"OK"後，透過另一種方式執行
-	return false;
-};
 
 // 備份管理功能
 const backupManager = {
@@ -5974,49 +5953,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 				break;
 			case 'blockPackReady':
 			case 'blockPackRejected':
-			case 'blockPackChangeConfirmed':
 				blockPackManager.handleMessage(message);
 				break;
 			case 'blockPackLibraryResults':
 			case 'blockPackLibraryHeaders':
 			case 'blockPackExported':
 				window.blockDesigner?.handleMessage(message);
-				break;
-		case 'confirmDialogResult':
-				// 處理從VSCode傳回的確認對話框結果
-				if (message.confirmId !== undefined) {
-					const callback = pendingConfirmCallbacks.get(message.confirmId);
-					if (callback) {
-						// 從等待清單中移除這個回調
-						pendingConfirmCallbacks.delete(message.confirmId);
-
-						// 根據用途處理不同的邏輯
-						if (message.purpose === 'blocklyDelete') {
-							// 原本的 Blockly 刪除積木用途
-							// 如果使用者確認要刪除方塊
-							if (message.confirmed) {
-								// 執行刪除工作區中所有方塊的操作
-								workspace.clear();
-
-								// 更新程式碼和保存工作區狀態
-								const code = generateCode(workspace);
-								vscode.postMessage({
-									command: 'updateCode',
-									code: code,
-									language: window.currentProgrammingLanguage,
-								});
-								saveWorkspaceState();
-							}
-						} else {
-							// 其他用途（如板子切換），直接呼叫回調函數
-							// 讓呼叫者自行處理後續邏輯
-							// 安全檢查：確保 callback 是一個函數再調用
-							if (typeof callback === 'function') {
-								callback(message.confirmed);
-							}
-						}
-					}
-				}
 				break;
 			// 新增：處理獲取板子設定的請求
 			case 'getBoardConfig':
@@ -6374,12 +6316,29 @@ document.addEventListener('DOMContentLoaded', async () => {
 							card.appendChild(btn);
 
 							// T008: 卡片載入按鈕事件
-							btn.addEventListener('click', () => {
-								const hasBlocks = window.getBlocklyWorkspace().getAllBlocks(false).length > 0;
+							btn.addEventListener('click', async () => {
+								const liveWorkspace = window.getBlocklyWorkspace();
+								// 只有一個空的主程式積木不算內容，不必確認。
+								const hasBlocks = liveWorkspace.getAllBlocks(false).length > 0 && !isOnlyEmptyMainBlock(liveWorkspace);
+								if (hasBlocks) {
+									const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+									const confirmed = await showConfirmDialog({
+										message: dropTrailingQuestion(
+											t('SAMPLE_BROWSER_CONFIRM_LOAD', 'Loading this sample will replace the current workspace. Continue?')
+										),
+										detail: t('SAMPLE_BROWSER_CONFIRM_BACKUP', 'Your current work is backed up automatically first.'),
+										confirmLabel: t('SAMPLE_BROWSER_CONFIRM_REPLACE', 'Load and replace'),
+										destructive: true,
+									});
+									if (!confirmed) {
+										return;
+									}
+								}
 								vscode.postMessage({
 									command: 'loadSelectedSampleRequest',
 									filename: entry.filename,
 									hasBlocks: hasBlocks,
+									confirmed: hasBlocks,
 									language: currentResolvedLanguage,
 								});
 							});
@@ -10142,7 +10101,6 @@ const blockPackManager = {
 	requestSequence: 0,
 	pendingImportId: null,
 	pendingChange: null,
-	pendingConfirm: null,
 	previewWorkspace: null,
 	toolboxSignatures: new WeakMap(),
 	toolboxSyncScheduled: false,
@@ -10327,10 +10285,6 @@ const blockPackManager = {
 		} else if (message.command === 'blockPackRejected' && message.requestId === this.pendingImportId) {
 			this.pendingImportId = null;
 			if (!message.cancelled) this.showErrors(message);
-		} else if (message.command === 'blockPackChangeConfirmed' && this.pendingConfirm?.requestId === message.requestId) {
-			const { onConfirmed } = this.pendingConfirm;
-			this.pendingConfirm = null;
-			if (message.confirmed) onConfirmed();
 		}
 	},
 
@@ -10414,21 +10368,36 @@ const blockPackManager = {
 		this.renderList();
 	},
 
-	/** 需要 Extension Host 以 modal 確認時先詢問，否則直接執行 */
-	confirmThen(kind, pack, affectedBlocks, onConfirmed) {
+	/** 會讓專案裡的積木變成佔位積木時，先在頁面內確認，否則直接執行 */
+	async confirmThen(kind, pack, affectedBlocks, onConfirmed) {
 		if (affectedBlocks <= 0) {
 			onConfirmed();
 			return;
 		}
-		const requestId = this.nextRequestId();
-		this.pendingConfirm = { requestId, onConfirmed };
-		vscode.postMessage({
-			command: 'confirmBlockPackChange',
-			requestId,
-			kind,
-			packName: window.blockPacks.localize(pack.category?.name, pack) || pack.id,
-			affectedBlocks,
+		const packName = window.blockPacks.localize(pack.category?.name, pack) || pack.id;
+		const isRemove = kind === 'remove';
+		const confirmed = await showConfirmDialog({
+			message: isRemove
+				? formatBlockPackMessage(
+						'BLOCK_PACK_REMOVE_CONFIRM',
+						'Remove the block pack "{0}"? Blocks in this project that become placeholders: {1}. Import the block pack again to restore them.',
+						packName,
+						String(affectedBlocks)
+					)
+				: formatBlockPackMessage(
+						'BLOCK_PACK_UPDATE_CONFIRM',
+						'Update the block pack "{0}"? Blocks that the new version no longer has become placeholders: {1}.',
+						packName,
+						String(affectedBlocks)
+					),
+			confirmLabel: isRemove
+				? formatBlockPackMessage('BLOCK_PACK_REMOVE', 'Remove')
+				: formatBlockPackMessage('BLOCK_PACK_UPDATE', 'Update'),
+			destructive: true,
 		});
+		if (confirmed) {
+			onConfirmed();
+		}
 	},
 
 	confirmPreview() {

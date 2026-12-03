@@ -1284,6 +1284,8 @@ window.languageManager.loadMessages('pt-br', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Carregar',
 	SAMPLE_BROWSER_EMPTY: 'Nenhum exemplo disponível',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'Isso substituirá o espaço de trabalho atual. Continuar?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Seu trabalho atual é salvo antes em um backup automático.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Carregar e substituir',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Carregar exemplo',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Cancelar',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Formato de exemplo inválido, não é possível carregar',

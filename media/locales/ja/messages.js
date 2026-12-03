@@ -1280,6 +1280,8 @@ window.languageManager.loadMessages('ja', {
 	SAMPLE_BROWSER_LOAD_BUTTON: '読み込む',
 	SAMPLE_BROWSER_EMPTY: '利用可能なサンプルがありません',
 	SAMPLE_BROWSER_CONFIRM_LOAD: '現在のワークスペースを上書きします。続けますか？',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: '現在の作業は先に自動でバックアップされます。',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: '読み込んで置き換え',
 	SAMPLE_BROWSER_CONFIRM_YES: 'サンプルを読み込む',
 	SAMPLE_BROWSER_CONFIRM_NO: 'キャンセル',
 	SAMPLE_BROWSER_ERROR_INVALID: 'サンプル形式が無効で、読み込めません',

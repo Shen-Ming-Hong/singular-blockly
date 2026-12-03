@@ -539,12 +539,6 @@ export class WebViewMessageHandler {
 				case 'promptNewVariable':
 					await this.handlePromptNewVariable(message);
 					break;
-				case 'confirmDeleteVariable':
-					await this.handleConfirmDeleteVariable(message);
-					break;
-				case 'confirmDialog':
-					await this.handleConfirmDialog(message);
-					break;
 				case 'blocklyDialogPrompt':
 					await this.handleBlocklyDialogPrompt(message);
 					break;
@@ -701,9 +695,6 @@ export class WebViewMessageHandler {
 					break;
 				case 'importBlockPack':
 					await this.handleImportBlockPack(message);
-					break;
-				case 'confirmBlockPackChange':
-					await this.handleConfirmBlockPackChange(message);
 					break;
 				case 'exportBlockPack':
 					await this.handleExportBlockPack(message);
@@ -903,49 +894,6 @@ export class WebViewMessageHandler {
 			}
 		}
 		await this.panel.webview.postMessage({ command: 'blockPackLibraryHeaders', requestId: message.requestId, headers });
-	}
-
-	/**
-	 * 移除或更新積木包會讓積木變成佔位積木時，以 modal 確認
-	 */
-	private async handleConfirmBlockPackChange(message: unknown): Promise<void> {
-		if (
-			!isPlainRecord(message) ||
-			!hasOnlyKeys(message, ['command', 'requestId', 'kind', 'packName', 'affectedBlocks']) ||
-			typeof message.requestId !== 'string' ||
-			!BLOCKLY_DIALOG_REQUEST_ID_PATTERN.test(message.requestId) ||
-			(message.kind !== 'remove' && message.kind !== 'update') ||
-			typeof message.packName !== 'string' ||
-			message.packName.length > 200 ||
-			!Number.isInteger(message.affectedBlocks) ||
-			(message.affectedBlocks as number) < 0
-		) {
-			log('Rejected malformed confirmBlockPackChange message', 'warn');
-			return;
-		}
-		const isRemove = message.kind === 'remove';
-		const prompt = isRemove
-			? await this.localeService.getLocalizedMessage(
-					'BLOCK_PACK_REMOVE_CONFIRM',
-					'Remove the block pack "{0}"? Blocks in this project that become placeholders: {1}. Import the block pack again to restore them.',
-					message.packName,
-					String(message.affectedBlocks)
-				)
-			: await this.localeService.getLocalizedMessage(
-					'BLOCK_PACK_UPDATE_CONFIRM',
-					'Update the block pack "{0}"? Blocks that the new version no longer has become placeholders: {1}.',
-					message.packName,
-					String(message.affectedBlocks)
-				);
-		const actionLabel = isRemove
-			? await this.localeService.getLocalizedMessage('BLOCK_PACK_REMOVE', 'Remove')
-			: await this.localeService.getLocalizedMessage('BLOCK_PACK_UPDATE', 'Update');
-		const selection = await vscodeApi.window.showWarningMessage(prompt, { modal: true }, actionLabel);
-		await this.panel.webview.postMessage({
-			command: 'blockPackChangeConfirmed',
-			requestId: message.requestId,
-			confirmed: selection === actionLabel,
-		});
 	}
 
 	/**
@@ -1578,62 +1526,6 @@ export class WebViewMessageHandler {
 			});
 		} catch (error) {
 			log('Failed to prompt new variable name', 'error', error);
-		}
-	}
-
-	/**
-	 * 確認刪除變數
-	 * @param message 確認刪除訊息物件
-	 */
-	private async handleConfirmDeleteVariable(message: any): Promise<void> {
-		try {
-			const variableName = message?.variableName;
-			if (!variableName) {
-				log('Variable name not provided for delete confirmation', 'warn');
-				return;
-			}
-
-			const confirmMessage = await this.localeService.getLocalizedMessage(
-				'VSCODE_CONFIRM_DELETE_VARIABLE',
-				'Confirm delete variable {0}?',
-				variableName
-			);
-			const okLabel = await this.localeService.getLocalizedMessage('VSCODE_OK', 'OK');
-			const cancelLabel = await this.localeService.getLocalizedMessage('VSCODE_CANCEL', 'Cancel');
-
-			const selection = await vscodeApi.window.showWarningMessage(confirmMessage, okLabel, cancelLabel);
-
-			this.panel.webview.postMessage({
-				command: 'deleteVariable',
-				name: variableName,
-				confirmed: selection === okLabel,
-			});
-		} catch (error) {
-			log('Failed to confirm variable deletion', 'error', error);
-		}
-	}
-
-	/**
-	 * 一般確認對話框
-	 * @param message 確認訊息物件
-	 */
-	private async handleConfirmDialog(message: any): Promise<void> {
-		try {
-			const okLabel = await this.localeService.getLocalizedMessage('VSCODE_OK', 'OK');
-			const cancelLabel = await this.localeService.getLocalizedMessage('VSCODE_CANCEL', 'Cancel');
-			const confirmId = message?.confirmId ?? message?.messageId;
-
-			const selection = await vscodeApi.window.showWarningMessage(message?.message || '', okLabel, cancelLabel);
-
-			this.panel.webview.postMessage({
-				command: 'confirmDialogResult',
-				confirmed: selection === okLabel,
-				originalMessage: message?.message,
-				confirmId: confirmId,
-				purpose: message?.purpose,
-			});
-		} catch (error) {
-			log('Failed to handle confirm dialog', 'error', error);
 		}
 	}
 
@@ -3314,17 +3206,19 @@ export class WebViewMessageHandler {
 	private async handleLoadSelectedSample(message: any): Promise<void> {
 		const extensionPath = this.context.extensionPath;
 
-		// 若工作區已有積木，顯示確認對話框
+		// 若工作區已有積木，先確認；編輯器已在頁面內確認過（confirmed: true）就不再跳通知。
 		if (message.hasBlocks) {
-			const confirmMsg = await this.localeService.getLocalizedMessage(
-				'SAMPLE_BROWSER_CONFIRM_LOAD',
-				'Loading this sample will replace the current workspace. Continue?'
-			);
-			const yesLabel = await this.localeService.getLocalizedMessage('SAMPLE_BROWSER_CONFIRM_YES', 'Yes');
-			const noLabel = await this.localeService.getLocalizedMessage('SAMPLE_BROWSER_CONFIRM_NO', 'No');
-			const answer = await vscodeApi.window.showWarningMessage(confirmMsg, yesLabel, noLabel);
-			if (answer !== yesLabel) {
-				return;
+			if (message.confirmed !== true) {
+				const confirmMsg = await this.localeService.getLocalizedMessage(
+					'SAMPLE_BROWSER_CONFIRM_LOAD',
+					'Loading this sample will replace the current workspace. Continue?'
+				);
+				const yesLabel = await this.localeService.getLocalizedMessage('SAMPLE_BROWSER_CONFIRM_YES', 'Yes');
+				const noLabel = await this.localeService.getLocalizedMessage('SAMPLE_BROWSER_CONFIRM_NO', 'No');
+				const answer = await vscodeApi.window.showWarningMessage(confirmMsg, yesLabel, noLabel);
+				if (answer !== yesLabel) {
+					return;
+				}
 			}
 
 			// 使用者確認後，自動備份目前工作區再覆蓋

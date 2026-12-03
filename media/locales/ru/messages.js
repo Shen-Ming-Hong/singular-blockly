@@ -1286,6 +1286,8 @@ window.languageManager.loadMessages('ru', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Загрузить',
 	SAMPLE_BROWSER_EMPTY: 'Нет доступных примеров',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'Текущая рабочая область будет заменена. Продолжить?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Текущая работа сначала будет автоматически сохранена в резервную копию.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Загрузить и заменить',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Загрузить пример',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Отмена',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Неверный формат примера, невозможно загрузить',

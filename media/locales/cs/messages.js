@@ -1287,6 +1287,8 @@ window.languageManager.loadMessages('cs', {
 	SAMPLE_BROWSER_LOAD_BUTTON: 'Načíst',
 	SAMPLE_BROWSER_EMPTY: 'Žádné příklady nejsou k dispozici',
 	SAMPLE_BROWSER_CONFIRM_LOAD: 'Toto nahradí aktuální pracovní plochu. Pokračovat?',
+	SAMPLE_BROWSER_CONFIRM_BACKUP: 'Aktuální práce se nejdřív automaticky zazálohuje.',
+	SAMPLE_BROWSER_CONFIRM_REPLACE: 'Načíst a nahradit',
 	SAMPLE_BROWSER_CONFIRM_YES: 'Načíst příklad',
 	SAMPLE_BROWSER_CONFIRM_NO: 'Zrušit',
 	SAMPLE_BROWSER_ERROR_INVALID: 'Neplatný formát příkladu, nelze načíst',
