@@ -8,6 +8,29 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.97.0] - 2026-12-03
+
+### ✨ 新功能 Features
+
+- 工作區右鍵選單新增「橫向整理積木」（快捷鍵 Shift+C），在原本直排的「整理積木」下方：積木改排成幾欄並排，欄數以「一個畫面高放得下的最少欄數」為準，維持原本的上下順序，並優先補進左邊還放得下的欄；編輯器很窄（例如開著備份預覽）時至少排兩欄，需要時左右捲動。整理只佔一個復原步驟
+  The workspace context menu adds "Clean up Blocks Horizontally" (shortcut Shift+C) below the existing vertical "Clean up Blocks": blocks are arranged side by side in the fewest columns that fit one screen height, keep their top-to-bottom order, and fill left columns first; in a narrow editor (for example with the backup preview open) at least two columns are used, scrolling sideways when needed. The whole cleanup is a single undo step
+- 備份管理可以勾選多筆一次刪除：每筆前面有勾選框，上方有「全選」、「選取自動備份」、已選數量與「刪除所選（N）」，按住 Shift 可選一段範圍；刪除前只確認一次並列出前 5 個名稱
+  Backup management can now delete several backups at once: each backup has a checkbox, and the top row has "Select all", "Select auto backups", the selected count, and "Delete selected (N)"; Shift-click selects a range. Deleting asks once and lists the first five names
+- 新開、還沒有存檔的專案一打開，畫面中間就有一個主程式積木；切換到不同語言的開發板清空工作區後，也會放上新開發板的主程式積木，不再留下一片空白
+  A new project that has not been saved yet now opens with a main program block in the middle of the canvas; after switching to a board of another language clears the workspace, the new board's main program block is placed there too, instead of an empty canvas
+
+### 🐛 修復 Bug Fixes
+
+- 建立備份時如果已經有同名的備份，會先在表單內詢問「要取代它嗎？」，不再直接覆蓋；取消或按 Esc 會選取名稱方便改名
+  Creating a backup with the name of an existing backup now asks "Do you want to replace it?" in the form instead of overwriting it silently; Cancel or Esc selects the name so you can rename it
+- 備份預覽會把主程式積木置中顯示，不再常常停在空白處
+  The backup preview now centers the main program block instead of often showing an empty area
+
+### 🎨 介面 UI
+
+- 編輯器裡需要確認的地方（切換開發板、刪除或還原備份、刪除 TXT 虛擬按鈕與 CyberBrick 裝置、移除無線上傳檔案、積木設計器捨棄變更）統一改用編輯器內的確認對話框：按鈕寫出動作（例如「切換並清空」、「刪除」），破壞性動作預設停在「取消」，按 Esc 等於取消；刪除與還原備份不再跳出 VS Code 右下角通知。工作區只有一個空的主程式積木時切換開發板不再詢問
+  Confirmations in the editor (switching boards, deleting or restoring backups, deleting TXT virtual buttons and CyberBrick devices, removing wireless upload files, discarding Block Designer changes) now use one in-editor dialog: buttons name the action (for example "Switch and clear", "Delete"), destructive actions focus "Cancel" first, and Esc cancels; deleting and restoring backups no longer shows a VS Code notification. Switching boards no longer asks when the workspace holds only an empty main program block
+
 ## [0.96.0] - 2026-12-02
 
 ### ✨ 新功能 Features
