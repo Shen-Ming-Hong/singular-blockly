@@ -1823,7 +1823,9 @@ export class WebViewMessageHandler {
 				log('Failed to read theme setting, using default', 'warn', error);
 			}
 
-			if (this.fileService.fileExists(mainJsonPath)) {
+			// 還沒有 main.json 就是新專案，編輯器會放一個主程式積木；檔案存在但讀不到時不算。
+			const newProject = !this.fileService.fileExists(mainJsonPath);
+			if (!newProject) {
 				try {
 					sourceBytes = await this.fileService.readBuffer(mainJsonPath);
 					const existingData = JSON.parse(sourceBytes.toString('utf8')) as unknown;
@@ -1895,6 +1897,7 @@ export class WebViewMessageHandler {
 				resolvedLanguage: resolvedLanguage,
 				toolbarActionsExpanded:
 					this.context.workspaceState?.get<boolean>(TOOLBAR_ACTIONS_EXPANDED_WORKSPACE_STATE_KEY) ?? false,
+				...(newProject ? { newProject: true } : {}),
 			});
 
 			// 發送自動備份設定
@@ -2204,23 +2207,26 @@ export class WebViewMessageHandler {
 		}
 
 		try {
-			const confirmMessage = await this.localeService.getLocalizedMessage(
-				'BACKUP_CONFIRM_DELETE',
-				'Are you sure you want to delete "{0}"?',
-				backupName
-			);
-			const deleteBtn = await this.localeService.getLocalizedMessage('BUTTON_DELETE', 'Delete');
-			const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
+			// 編輯器已在頁面內確認過（confirmed: true）就不再跳通知；沒帶這個旗標時照舊詢問。
+			if (message?.confirmed !== true) {
+				const confirmMessage = await this.localeService.getLocalizedMessage(
+					'BACKUP_CONFIRM_DELETE',
+					'Are you sure you want to delete "{0}"?',
+					backupName
+				);
+				const deleteBtn = await this.localeService.getLocalizedMessage('BUTTON_DELETE', 'Delete');
+				const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
 
-			const selection = await vscodeApi.window.showWarningMessage(confirmMessage, deleteBtn, cancelBtn);
-			if (selection !== deleteBtn) {
-				this.panel.webview.postMessage({
-					command: 'backupDeleted',
-					name: backupName,
-					success: false,
-					cancelled: true,
-				});
-				return;
+				const selection = await vscodeApi.window.showWarningMessage(confirmMessage, deleteBtn, cancelBtn);
+				if (selection !== deleteBtn) {
+					this.panel.webview.postMessage({
+						command: 'backupDeleted',
+						name: backupName,
+						success: false,
+						cancelled: true,
+					});
+					return;
+				}
 			}
 
 			await this.fileService.deleteFile(backupPath);
@@ -2284,23 +2290,26 @@ export class WebViewMessageHandler {
 		}
 
 		try {
-			const confirmMessage = await this.localeService.getLocalizedMessage(
-				'BACKUP_CONFIRM_RESTORE',
-				'Are you sure you want to restore "{0}"?',
-				backupName
-			);
-			const restoreBtn = await this.localeService.getLocalizedMessage('BUTTON_RESTORE', 'Restore');
-			const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
+			// 編輯器已在頁面內確認過（confirmed: true）就不再跳通知；沒帶這個旗標時照舊詢問。
+			if (message?.confirmed !== true) {
+				const confirmMessage = await this.localeService.getLocalizedMessage(
+					'BACKUP_CONFIRM_RESTORE',
+					'Are you sure you want to restore "{0}"?',
+					backupName
+				);
+				const restoreBtn = await this.localeService.getLocalizedMessage('BUTTON_RESTORE', 'Restore');
+				const cancelBtn = await this.localeService.getLocalizedMessage('BUTTON_CANCEL', 'Cancel');
 
-			const selection = await vscodeApi.window.showWarningMessage(confirmMessage, restoreBtn, cancelBtn);
-			if (selection !== restoreBtn) {
-				this.panel.webview.postMessage({
-					command: 'backupRestored',
-					name: backupName,
-					success: false,
-					cancelled: true,
-				});
-				return;
+				const selection = await vscodeApi.window.showWarningMessage(confirmMessage, restoreBtn, cancelBtn);
+				if (selection !== restoreBtn) {
+					this.panel.webview.postMessage({
+						command: 'backupRestored',
+						name: backupName,
+						success: false,
+						cancelled: true,
+					});
+					return;
+				}
 			}
 
 			let autoBackupName: string | undefined;

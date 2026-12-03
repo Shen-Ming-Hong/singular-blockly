@@ -3376,19 +3376,39 @@ const backupManager = {
 			backupListEl.appendChild(backupItem);
 		});
 	}, // 刪除備份
-	deleteBackup: function (backupName) {
-		// 直接發送命令到 VSCode 擴展，讓後端處理確認
+	deleteBackup: async function (backupName) {
+		// 在頁面內確認（Ray，2026-12-03）；確認後才請擴充功能刪除，擴充功能不再跳通知。
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const confirmed = await showConfirmDialog({
+			message: t('BACKUP_CONFIRM_DELETE', 'Are you sure you want to delete backup "{0}"?').replace('{0}', backupName),
+			confirmLabel: t('BUTTON_DELETE', 'Delete'),
+			destructive: true,
+		});
+		if (!confirmed) {
+			return;
+		}
 		vscode.postMessage({
 			command: 'deleteBackup',
 			name: backupName,
+			confirmed: true,
 		});
 	},
 	// 還原備份
-	restoreBackup: function (backupName) {
-		// 發送還原命令到 VSCode 擴展，讓後端處理確認
+	restoreBackup: async function (backupName) {
+		// 還原會覆蓋目前的工作區，在頁面內確認後才送出。
+		const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
+		const confirmed = await showConfirmDialog({
+			message: t('BACKUP_CONFIRM_RESTORE', 'Are you sure you want to restore backup "{0}"? This will overwrite the current workspace.').replace('{0}', backupName),
+			confirmLabel: t('BUTTON_RESTORE', 'Restore'),
+			destructive: true,
+		});
+		if (!confirmed) {
+			return;
+		}
 		vscode.postMessage({
 			command: 'restoreBackup',
 			name: backupName,
+			confirmed: true,
 		});
 	},
 	// 預覽備份
@@ -4340,6 +4360,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 		}
 	};
 
+	/**
+	 * 工作區是否只有一個什麼都沒接的主程式積木。
+	 */
+	const isOnlyEmptyMainBlock = workspace => {
+		const topBlocks = workspace?.getTopBlocks(false) || [];
+		if (topBlocks.length !== 1) {
+			return false;
+		}
+		const [block] = topBlocks;
+		return ['arduino_setup_loop', 'micropython_main', 'txt_setup'].includes(block.type) && block.getChildren(false).length === 0;
+	};
+
 	const protectMainBlockState = workspace => {
 		if (!workspace) {
 			return false;
@@ -4995,7 +5027,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 			// 檢查工作區是否為空
 			const workspaceState = Blockly.serialization.workspaces.save(workspace);
 			const hasBlocks = workspaceState?.blocks?.blocks && workspaceState.blocks.blocks.length > 0;
-			const hasWorkspaceContent = Boolean(hasBlocks || (isTxtVirtualBoard(previousBoard) && hasTxtVirtualControlsData()));
+			// 只有一個空的主程式積木（例如剛開的新專案或剛切過板子）不算內容，換語言時不必確認也不必備份。
+			const onlyEmptyMainBlock = isOnlyEmptyMainBlock(workspace);
+			const hasWorkspaceContent = Boolean(
+				(hasBlocks && !onlyEmptyMainBlock) || (isTxtVirtualBoard(previousBoard) && hasTxtVirtualControlsData())
+			);
 
 			// 標記是否需要強制儲存（當工作區被清空後）
 			let forceEmptySave = false;
@@ -5060,6 +5096,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 				forceEmptySave = true;
 			} else if (isLanguageChanging && !hasWorkspaceContent) {
 				log.info(`[blockly] 偵測到語言變更 (${previousLanguage} → ${newLanguage})，工作區為空，跳過確認對話框`);
+				if (onlyEmptyMainBlock) {
+					// 舊語言的空主程式積木換成新板子的（下面 ensureMainBlockForBoard 會補上）。
+					workspace.clear();
+					forceEmptySave = true;
+				}
 			}
 
 			// 更新全局的currentBoard
@@ -5877,8 +5918,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 				}
 				await handleWorkspaceLoadMessage(message);
 				await applyLanguageUpdate(message.languagePreference || 'auto', message.resolvedLanguage || currentResolvedLanguage);
-				// 語言切換可能重建工作區，所以等語言套用完才置中主程式積木。
-				scheduleMainBlockCentering();
+				// 還沒有 main.json 的新專案：放一個主程式積木，不留空白畫布（Ray，2026-12-03）。
+				// 只認擴充功能明確標示的新專案；main.json 讀不到或格式壞掉時不加，避免蓋掉使用者的檔案。
+				{
+					const liveWorkspace = window.getBlocklyWorkspace();
+					const newMainBlock = message.newProject === true ? ensureMainBlockForBoard(liveWorkspace, window.getCurrentBoard()) : null;
+					if (newMainBlock) {
+						protectMainBlockState(liveWorkspace);
+						scheduleNewMainBlockPlacement(liveWorkspace, newMainBlock);
+					} else {
+						// 語言切換可能重建工作區，所以等語言套用完才置中主程式積木。
+						scheduleMainBlockCentering();
+					}
+				}
 				break;
 			case 'languageUpdated':
 				await applyLanguageUpdate(message.languagePreference || 'auto', message.resolvedLanguage || currentResolvedLanguage);

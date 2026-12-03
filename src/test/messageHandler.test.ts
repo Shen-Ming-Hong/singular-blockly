@@ -1355,6 +1355,19 @@ describe('WebView Message Handler', () => {
 		assert.strictEqual(messageArg.success, true);
 	});
 
+	it('deletes without a VS Code prompt once the editor confirmed in the page', async () => {
+		fileServiceStub.fileExists.returns(true);
+		fileServiceStub.deleteFile.resolves();
+
+		await messageHandler.handleMessage({ command: 'deleteBackup', name: 'old-backup', confirmed: true });
+
+		assert(vscodeMock.window.showWarningMessage.notCalled);
+		assert(fileServiceStub.deleteFile.calledOnce);
+		const messageArg = webviewMock.postMessage.getCall(0).args[0];
+		assert.strictEqual(messageArg.command, 'backupDeleted');
+		assert.strictEqual(messageArg.success, true);
+	});
+
 	it('should handle errors gracefully', async () => {
 		// 準備測試 - 製造錯誤情境
 		fileServiceStub.createDirectory.rejects(new Error('Test error'));
@@ -1430,6 +1443,23 @@ describe('WebView Message Handler', () => {
 		} finally {
 			clock.restore();
 		}
+	});
+
+	it('restores without a VS Code prompt once the editor confirmed in the page', async () => {
+		const backupPath = path.join('blockly', 'backup', 'my.json');
+		const mainJsonPath = path.join('blockly', 'main.json');
+		fileServiceStub.fileExists.withArgs(backupPath).returns(true);
+		fileServiceStub.fileExists.withArgs(mainJsonPath).returns(true);
+		fileServiceStub.copyFile.resolves();
+		fileServiceStub.readJsonFile.resolves({ workspace: {}, board: 'uno' });
+
+		await messageHandler.handleMessage({ command: 'restoreBackup', name: 'my', confirmed: true });
+
+		assert(vscodeMock.window.showWarningMessage.notCalled);
+		assert.strictEqual(fileServiceStub.copyFile.callCount, 2);
+		const resultMsg = webviewMock.postMessage.getCall(1).args[0];
+		assert.strictEqual(resultMsg.command, 'backupRestored');
+		assert.strictEqual(resultMsg.success, true);
 	});
 
 	it('should handle restore backup cancel', async () => {
@@ -1798,6 +1828,21 @@ describe('WebView Message Handler', () => {
 
 			assert.strictEqual(fileServiceStub.writeJsonFile.called, false, 'invalid bytes must never be overwritten during startup');
 			assert(fileServiceStub.readBuffer.calledWith(path.join('blockly', 'main.json')));
+		});
+
+		it('marks only a project without main.json as new so the editor can add a main block', async () => {
+			settingsManagerStub.getAutoBackupInterval.resolves(5);
+			const initOf = () => webviewMock.postMessage.getCalls().find((call: any) => call.args[0].command === 'init')?.args[0];
+
+			fileServiceStub.fileExists.returns(false);
+			await messageHandler.handleMessage({ command: 'requestInitialState' });
+			assert.strictEqual(initOf()?.newProject, true);
+
+			webviewMock.postMessage.resetHistory();
+			fileServiceStub.fileExists.returns(true);
+			fileServiceStub.readBuffer.resolves(Buffer.from('{'));
+			await messageHandler.handleMessage({ command: 'requestInitialState' });
+			assert.strictEqual(initOf()?.newProject, undefined, 'an unreadable main.json is not a new project');
 		});
 
 		it('should handle requestInitialState with invalid workspace format', async () => {

@@ -47,12 +47,26 @@ suite('Shared confirm dialog contract', () => {
 	test('every caller names its action and destructive ones say so', () => {
 		const scripts = [read('js', 'blocklyEdit.js'), read('js', 'blockDesigner.js')];
 		const calls = scripts.flatMap(script => callsOf(script, 'showConfirmDialog'));
-		assert.ok(calls.length >= 5, `expected at least 5 callers, found ${calls.length}`);
+		assert.ok(calls.length >= 7, `expected at least 7 callers, found ${calls.length}`);
 		for (const call of calls) {
 			assert.match(call, /confirmLabel:/, `caller without an action label: ${call.slice(0, 120)}`);
 			assert.match(call, /destructive: true/, `caller without destructive flag: ${call.slice(0, 120)}`);
 		}
 		assert.ok(!scripts.some(script => script.includes('showAsyncConfirm')), 'old showAsyncConfirm is still used');
+	});
+
+	test('backup delete and restore confirm in the page before asking the extension', () => {
+		const script = read('js', 'blocklyEdit.js');
+		for (const [method, command] of [['deleteBackup', "command: 'deleteBackup'"], ['restoreBackup', "command: 'restoreBackup'"]]) {
+			const start = script.indexOf(`${method}: async function (backupName) {`);
+			assert.ok(start >= 0, `${method} not found`);
+			const body = script.slice(start, script.indexOf('\n\t},', start));
+			const confirmIndex = body.indexOf('await showConfirmDialog(');
+			const postIndex = body.indexOf(command);
+			assert.ok(confirmIndex >= 0 && postIndex > confirmIndex, `${method} must confirm before posting`);
+			assert.match(body, /if \(!confirmed\) \{\s*return;/);
+			assert.match(body.slice(postIndex), /confirmed: true/);
+		}
 	});
 
 	test('board switch adds the new board main block after the toolbox updates', () => {
@@ -65,6 +79,22 @@ suite('Shared confirm dialog contract', () => {
 		const ensureIndex = script.indexOf('ensureMainBlockForBoard(workspace, selectedBoard)');
 		assert.ok(toolboxIndex >= 0 && ensureIndex > toolboxIndex, 'main block must be added after the toolbox switches boards');
 		assert.ok(ensureIndex - toolboxIndex < 400, 'main block should be added right after the toolbox update');
+	});
+
+	test('a new project gets a main block only when the extension says main.json did not exist', () => {
+		const script = read('js', 'blocklyEdit.js');
+		const init = script.slice(script.indexOf("case 'init':"), script.indexOf("case 'languageUpdated':"));
+		assert.match(init, /message\.newProject === true \? ensureMainBlockForBoard\(/);
+
+		const handler = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'webview', 'messageHandler.ts'), 'utf8');
+		assert.match(handler, /const newProject = !this\.fileService\.fileExists\(mainJsonPath\);/);
+		assert.match(handler, /\.\.\.\(newProject \? \{ newProject: true \} : \{\}\)/);
+	});
+
+	test('a lone empty main block does not count as content when switching language', () => {
+		const script = read('js', 'blocklyEdit.js');
+		assert.match(script, /const onlyEmptyMainBlock = isOnlyEmptyMainBlock\(workspace\);/);
+		assert.match(script, /\(hasBlocks && !onlyEmptyMainBlock\)/);
 	});
 
 	test('new strings exist in every locale', () => {
