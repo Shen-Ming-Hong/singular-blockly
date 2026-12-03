@@ -179,6 +179,25 @@ suite('Blockly dialog adapter contract', () => {
 		assert.strictEqual(harness.postedMessages.length, 0);
 	});
 
+	test('prompt 有頁面內輸入框時直接用它，取消回傳 null', async () => {
+		const harness = createRuntimeHarness();
+		const asked: Array<[string, string]> = [];
+		const answers = ['motor_speed', null];
+		harness.windowStub.blocklyRuntime.installDialogAdapter(
+			{ postMessage: (message: unknown) => harness.postedMessages.push(message) },
+			() => 'uno',
+			{ prompt: (message: string, defaultValue: string) => { asked.push([message, defaultValue]); return Promise.resolve(answers.shift()); } }
+		);
+		const results: Array<string | null> = [];
+		harness.prompt('New variable name:', '', value => results.push(value));
+		harness.prompt('Rename all "speed" variables to:', 'speed', value => results.push(value));
+		await new Promise(resolve => setImmediate(resolve));
+
+		assert.deepStrictEqual(asked, [['New variable name:', ''], ['Rename all "speed" variables to:', 'speed']]);
+		assert.deepStrictEqual(results, ['motor_speed', null]);
+		assert.strictEqual(harness.postedMessages.length, 0);
+	});
+
 	test('dispose 會取消所有 pending callbacks', () => {
 		const harness = createRuntimeHarness();
 		const promptResults: Array<string | null> = [];
