@@ -1,0 +1,205 @@
+import assert = require('assert');
+import * as path from 'path';
+import { describe, it } from 'mocha';
+
+type Json = Record<string, any>;
+interface DiffItem {
+	key: string;
+	kind: 'add' | 'mod' | 'del' | 'move';
+	id: string;
+	changes?: Array<{ field: string; oldValue: string | null; newValue: string | null }>;
+}
+interface Step {
+	op: string;
+	id?: string;
+	key?: string;
+	state?: Json;
+	anchor?: Json;
+	changes?: Array<{ field: string; value: string | null; raw: unknown }>;
+}
+interface BlockDiffCore {
+	diff(left: Json, right: Json): { items: DiffItem[] };
+	summarize(items: DiffItem[]): { add: number; mod: number; del: number; move: number };
+	classifyBackupName(name: string): string;
+	dateGroup(date: number | string, now: number): string;
+	collapseAutoRuns(rows: Array<{ kind: string; group: string; name: string }>): Array<{ row: { name: string }; hidden: Array<{ name: string }> }>;
+	mergeGhosts(left: Json, right: Json, items: DiffItem[], opts?: Json): { state: Json; ghosts: Set<string>; orphans: Set<string> };
+	planRestore(left: Json, current: Json, keys: string[]): { steps: Step[]; skipped: Array<{ key: string; reason: string }> };
+}
+
+const core = require(path.resolve(__dirname, '../../../media/js/blockDiffCore.js')) as BlockDiffCore;
+
+// ---- tiny builders shaped like Blockly.serialization.workspaces.save() ----
+const dw = (id: string, pin: string, level: string, next?: Json): Json => ({
+	type: 'arduino_digital_write',
+	id,
+	fields: { PIN: pin },
+	inputs: { VALUE: { shadow: { type: 'arduino_level', id: `${id}_lv`, fields: { LEVEL: level } } } },
+	...(next ? { next: { block: next } } : {}),
+});
+const dl = (id: string, ms: number, next?: Json): Json => ({ type: 'arduino_delay', id, fields: { TIME: ms }, ...(next ? { next: { block: next } } : {}) });
+const main = (setup?: Json, loop?: Json, x = 20, y = 20): Json => ({
+	type: 'arduino_setup_loop',
+	id: 'main',
+	x,
+	y,
+	inputs: { ...(setup ? { SETUP: { block: setup } } : {}), ...(loop ? { LOOP: { block: loop } } : {}) },
+});
+const ws = (...blocks: Json[]): Json => ({ blocks: { languageVersion: 0, blocks } });
+const kinds = (items: DiffItem[]) => items.map(i => i.key).sort();
+
+describe('blockDiffCore.diff', () => {
+	const left = ws(main(dl('d0', 100), dw('a', '13', 'HIGH', dl('b', 1000, dw('c', '13', 'LOW', dl('d', 1000))))));
+
+	it('finds no change when only canvas position changes', () => {
+		const right = ws(main(dl('d0', 100), dw('a', '13', 'HIGH', dl('b', 1000, dw('c', '13', 'LOW', dl('d', 1000)))), 400, 300));
+		assert.deepStrictEqual(core.diff(left, right).items, []);
+	});
+
+	it('classifies add, mod (incl. shadow field), del and move', () => {
+		// b moved from LOOP to SETUP, a pin changed, c level changed (shadow), d deleted, e added
+		const right = ws(main(dl('d0', 100, dl('b', 1000)), dw('a', '12', 'HIGH', dw('c', '13', 'HIGH', dl('e', 50)))));
+		const { items } = core.diff(left, right);
+		assert.deepStrictEqual(kinds(items), ['add:e', 'del:d', 'mod:a', 'mod:c', 'move:b']);
+		const modC = items.find(i => i.key === 'mod:c')!;
+		assert.deepStrictEqual(modC.changes, [{ field: 'VALUE.LEVEL', oldValue: 'LOW', newValue: 'HIGH' }]);
+		assert.deepStrictEqual(core.summarize(items), { add: 1, mod: 2, del: 1, move: 1 });
+	});
+
+	it('reports a reorder inside the same stack as a move, but not neighbours of an insertion', () => {
+		const swapped = ws(main(dl('d0', 100), dl('b', 1000, dw('a', '13', 'HIGH', dw('c', '13', 'LOW', dl('d', 1000))))));
+		assert.deepStrictEqual(kinds(core.diff(left, swapped).items), ['move:a']);
+		const inserted = ws(main(dl('d0', 100), dw('a', '13', 'HIGH', dl('x', 5, dl('b', 1000, dw('c', '13', 'LOW', dl('d', 1000)))))));
+		assert.deepStrictEqual(kinds(core.diff(left, inserted).items), ['add:x']);
+	});
+
+	it('reports the same block as both mod and move', () => {
+		const right = ws(main(dl('d0', 100, dl('b', 7)), dw('a', '13', 'HIGH', dw('c', '13', 'LOW', dl('d', 1000)))));
+		assert.deepStrictEqual(kinds(core.diff(left, right).items), ['mod:b', 'move:b']);
+	});
+
+	it('shows copy-paste (new ids) as delete plus add', () => {
+		const right = ws(main(dl('d0', 100), dw('a2', '13', 'HIGH', dl('b', 1000, dw('c', '13', 'LOW', dl('d', 1000))))));
+		assert.deepStrictEqual(kinds(core.diff(left, right).items), ['add:a2', 'del:a']);
+	});
+
+	it('treats variable fields by id and mutations as values', () => {
+		const v = (id: string, name: string, extra?: Json) => ws({ type: 'variables_set', id: 's', x: 0, y: 0, fields: { VAR: { id, name, type: '' } }, ...(extra ? { extraState: extra } : {}) });
+		assert.deepStrictEqual(core.diff(v('v1', 'a'), v('v1', 'renamed')).items, []);
+		assert.deepStrictEqual(kinds(core.diff(v('v1', 'a'), v('v2', 'b')).items), ['mod:s']);
+		assert.deepStrictEqual(core.diff(v('v1', 'a', { n: 1 }), v('v1', 'a', { n: 2 })).items[0].changes![0].field, '@extraState');
+	});
+
+	it('handles empty and missing workspaces', () => {
+		assert.deepStrictEqual(core.diff({}, ws()).items, []);
+		assert.deepStrictEqual(kinds(core.diff({}, ws(dl('z', 1))).items), ['add:z']);
+	});
+});
+
+describe('blockDiffCore helpers', () => {
+	it('classifies backup names', () => {
+		assert.strictEqual(core.classifyBackupName('auto_restore_20261203_101010'), 'before-restore');
+		assert.strictEqual(core.classifyBackupName('auto_20261203_103000'), 'auto');
+		assert.strictEqual(core.classifyBackupName('上課前備份'), 'manual');
+	});
+
+	it('groups dates by local day', () => {
+		const now = new Date(2026, 11, 3, 15, 0).getTime();
+		assert.strictEqual(core.dateGroup(new Date(2026, 11, 3, 0, 5).getTime(), now), 'today');
+		assert.strictEqual(core.dateGroup(new Date(2026, 11, 2, 23, 59).getTime(), now), 'yesterday');
+		assert.strictEqual(core.dateGroup(new Date(2026, 10, 28, 10, 0).getTime(), now), 'last7');
+		assert.strictEqual(core.dateGroup(new Date(2026, 10, 20, 10, 0).getTime(), now), 'older');
+	});
+
+	it('collapses runs of three or more autos in the same group', () => {
+		const rows = [
+			{ name: 'm', kind: 'manual', group: 'today' },
+			{ name: 'a1', kind: 'auto', group: 'today' },
+			{ name: 'a2', kind: 'auto', group: 'today' },
+			{ name: 'a3', kind: 'auto', group: 'today' },
+			{ name: 'b1', kind: 'auto', group: 'yesterday' },
+			{ name: 'b2', kind: 'auto', group: 'yesterday' },
+		];
+		const out = core.collapseAutoRuns(rows);
+		assert.deepStrictEqual(out.map(e => [e.row.name, e.hidden.map(h => h.name)]), [['m', []], ['a1', ['a2', 'a3']], ['b1', []], ['b2', []]]);
+	});
+});
+
+describe('blockDiffCore.mergeGhosts', () => {
+	it('puts deleted blocks back after their old previous block, else into the input, else top level', () => {
+		const left = ws(main(dl('s1', 1, dl('s2', 2)), dl('l1', 3, dl('l2', 4))), dl('free', 9));
+		const right = ws(main(dl('s1', 1), undefined));
+		const { items } = core.diff(left, right);
+		const m = core.mergeGhosts(left, right, items);
+		assert.deepStrictEqual([...m.ghosts].sort(), ['free', 'l1', 'l2', 's2']);
+		const top = m.state.blocks.blocks;
+		assert.strictEqual(top[0].inputs.SETUP.block.next.block.id, 's2');
+		assert.strictEqual(top[0].inputs.LOOP.block.id, 'l1');
+		assert.strictEqual(top[0].inputs.LOOP.block.next.block.id, 'l2');
+		assert.ok(top.some((b: Json) => b.id === 'free'));
+		assert.deepStrictEqual([...m.orphans], ['free']);
+	});
+
+	it('never duplicates ids: ghost shadows get new ids and kept children are not copied', () => {
+		const left = ws(main(undefined, dw('a', '13', 'HIGH', dl('k', 1))));
+		const right = ws(main(undefined, dl('k', 1)));
+		const m = core.mergeGhosts(left, right, core.diff(left, right).items);
+		const ids: string[] = [];
+		const walk = (b: Json) => {
+			if (!b) {
+				return;
+			}
+			ids.push(b.id);
+			for (const i of Object.values(b.inputs || {}) as Json[]) {
+				if (i.shadow) {
+					walk(i.shadow);
+				}
+				if (i.block && i.block !== i.shadow) {
+					walk(i.block);
+				}
+			}
+			walk(b.next && b.next.block);
+		};
+		m.state.blocks.blocks.forEach(walk);
+		assert.strictEqual(new Set(ids).size, ids.length);
+		assert.ok(ids.includes('sbghost:a_lv'));
+	});
+});
+
+describe('blockDiffCore.planRestore', () => {
+	const left = ws(main(dl('s1', 1, dl('s2', 2)), dw('a', '13', 'LOW', dl('b', 1000))));
+
+	it('restores a deleted block after its previous block', () => {
+		const current = ws(main(dl('s1', 1), dw('a', '13', 'LOW', dl('b', 1000))));
+		const { steps } = core.planRestore(left, current, ['del:s2']);
+		assert.strictEqual(steps.length, 1);
+		assert.strictEqual(steps[0].op, 'insert');
+		assert.deepStrictEqual(steps[0].anchor, { afterId: 's1' });
+		assert.strictEqual(steps[0].state!.next, undefined);
+	});
+
+	it('falls back to the old input, then to top level', () => {
+		const noPrev = ws(main(undefined, dw('a', '13', 'LOW', dl('b', 1000))));
+		const plan = core.planRestore(left, noPrev, ['del:s2']);
+		assert.deepStrictEqual(plan.steps[0].anchor, { parentId: 'main', input: 'SETUP' });
+		const both = core.planRestore(left, noPrev, ['del:s1', 'del:s2']);
+		assert.deepStrictEqual(both.steps.map(s => s.anchor), [{ parentId: 'main', input: 'SETUP' }, { afterId: 's1' }]);
+		const gone = core.planRestore(ws(dl('x', 1, dl('y', 2))), ws(), ['del:y']);
+		assert.strictEqual(gone.steps[0].anchor!.topLevel, true);
+	});
+
+	it('removes only an added block and restores field values with their raw form', () => {
+		const current = ws(main(dl('s1', 1, dl('s2', 2)), dw('a', '13', 'HIGH', dl('n', 5, dl('b', 1000)))));
+		const { steps } = core.planRestore(left, current, ['add:n', 'mod:a']);
+		assert.deepStrictEqual(steps.map(s => s.op), ['setFields', 'remove']);
+		assert.deepStrictEqual(steps[0].changes, [{ field: 'VALUE.LEVEL', value: 'LOW', raw: 'LOW' }]);
+		assert.strictEqual(steps[1].id, 'n');
+	});
+
+	it('moves a block back and skips mutation changes and stale keys', () => {
+		const current = ws(main(dl('s1', 1, dl('s2', 2, dl('b', 1000))), dw('a', '13', 'LOW')));
+		const { steps, skipped } = core.planRestore(left, current, ['move:b', 'del:zzz']);
+		assert.deepStrictEqual(steps, [{ op: 'move', id: 'b', anchor: { afterId: 'a' } }]);
+		assert.deepStrictEqual(skipped, [{ key: 'del:zzz', reason: 'stale' }]);
+	});
+});

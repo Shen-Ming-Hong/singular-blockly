@@ -170,6 +170,11 @@
 					"default": false,
 					"markdownDescription": "%singular-blockly.experimental.blockPacks.markdownDescription%"
 				},
+				"singular-blockly.experimental.blockDiff": {
+					"type": "boolean",
+					"default": false,
+					"markdownDescription": "%singular-blockly.experimental.blockDiff.markdownDescription%"
+				},
 				"singular-blockly.txt.host": {
 					"type": "string",
 					"default": "192.168.7.2",

@@ -9,6 +9,7 @@
 	"command.installTxtRuntime.title": "Инсталирай средата за изпълнение на TXT",
 	"singularBlockly.safetyGuard.suppressWarning.description": "Не показвай предупреждението за сигурност за проекти, които не са Blockly",
 	"singular-blockly.experimental.blockPacks.markdownDescription": "Експериментално: показва **пакетите с блокове** за ESP32 DevKit (внасяне на собствени блокове от файлове `.sbpack.json`). Все още се тества с хардуер. След промяна на настройката отвори отново редактора Blockly. Когато е изключена, проектите, които вече имат пакети с блокове, продължават да работят.",
+	"singular-blockly.experimental.blockDiff.markdownDescription": "Експериментално: **сравняване на програми блок по блок** и възстановяване само на нужните части, с преработен мениджър на резервни копия. Влиза в сила при следващото отваряне на мениджъра или на сравнение. Все още се тества.",
 	"singular-blockly.txt.host.description": "IP адрес на контролера fischertechnik TXT",
 	"singular-blockly.txt.username.description": "SSH потребителско име за контролера TXT",
 	"singular-blockly.txt.remotePath.description": "Път на контролера TXT, където се качва програмата",
