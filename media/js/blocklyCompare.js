@@ -71,7 +71,7 @@ const S = {
 	pending: null, // requestId waiting for a result
 	loadError: null,
 	listW: LIST_DEFAULT,
-	layout: 'overlay', // overlay | split（並排）
+	layout: 'split', // split（並排，預設）| overlay（合併）
 	toLeft: id => id,
 };
 let workspace = null;
@@ -301,10 +301,15 @@ function describe(item) {
 	}
 	const c = item.changes[0];
 	const more = item.changes.length > 1 ? ` ${t('BLOCK_DIFF_MORE_CHANGES', '+{0} more', item.changes.length - 1)}` : '';
+	// 輸入槽裡的積木被換掉時，寫出換掉前後的內容（例如「左踝中位 → 90」），不寫「—」
+	const oldShort = c.oldText || displayValue(block, c.field, c.oldValue);
+	const newShort = c.newText || displayValue(block, c.field, c.newValue);
+	const label = c.inputName ? inputLabel(block, c.inputName) : shortName(block);
 	return {
-		text: `${shortName(block)}: ${displayValue(block, c.field, c.oldValue)} → ${displayValue(block, c.field, c.newValue)}${more}`,
+		text: `${label}: ${oldShort} → ${newShort}${more}`,
 		where: whereOf(placeOf(block)),
-		oldShort: displayValue(block, c.field, c.oldValue),
+		oldShort,
+		newShort,
 	};
 }
 
@@ -436,13 +441,68 @@ function loadInto(ws, state) {
 
 /** 某一項在某一邊畫面上的積木 id；那一邊沒有這塊就回傳空陣列 */
 function idsOn(it, side) {
+	const leftExtra = it.leftExtra || [];
+	const rightExtra = it.rightExtra || [];
 	if (side === 'merged') {
-		return it.ids || [it.id];
+		return [...(it.ids || [it.id]), ...leftExtra, ...rightExtra];
 	}
 	if (side === 'right') {
-		return it.kind === 'del' ? [] : it.kind === 'add' ? it.ids || [it.id] : [it.id];
+		return it.kind === 'del' ? [] : it.kind === 'add' ? it.ids || [it.id] : [it.id, ...rightExtra];
 	}
-	return it.kind === 'add' ? [] : it.kind === 'del' ? it.ids || [it.id] : [S.toLeft(it.id)];
+	return it.kind === 'add' ? [] : it.kind === 'del' ? it.ids || [it.id] : [S.toLeft(it.id), ...leftExtra];
+}
+
+/**
+ * 輸入槽裡的積木被換掉（例如「角度」從變數「左踝中位」改成數字 90）時，
+ * 不另外列「刪除 左踝中位」，而是併進外層積木的修改：「角度：左踝中位 → 90」。
+ * 還原這一項時，被換掉的積木也一起放回。
+ */
+function foldInputSwaps(items, split) {
+	const folded = new Set();
+	const leftWs = split && leftWorkspace ? leftWorkspace : workspace;
+	const rightParentInput = (id, parentId) => {
+		const b = workspace.getBlockById(id);
+		const parent = b && b.getParent();
+		if (!parent || parent.id !== parentId) {
+			return null;
+		}
+		const input = parent.getInputWithBlock && parent.getInputWithBlock(b);
+		return input ? input.name : null;
+	};
+	for (const mod of items) {
+		if (mod.kind !== 'mod') {
+			continue;
+		}
+		for (const c of mod.changes || []) {
+			const dot = c.field.indexOf('.');
+			if (dot <= 0) {
+				continue;
+			}
+			const inputName = c.field.slice(0, dot);
+			if (c.oldValue === null || c.oldValue === undefined) {
+				const del = items.find(d => d.kind === 'del' && !folded.has(d) && d.from && d.from.container === mod.id && d.from.input === inputName);
+				if (del) {
+					folded.add(del);
+					c.oldText = blockText(leftWs.getBlockById(del.id), 16);
+					mod.keys = [...(mod.keys || [mod.key]), ...(del.keys || [del.key])];
+					mod.leftExtra = [...(mod.leftExtra || []), ...(del.ids || [del.id])];
+				}
+			}
+			if (c.newValue === null || c.newValue === undefined) {
+				const add = items.find(a => a.kind === 'add' && !folded.has(a) && rightParentInput(a.id, mod.id) === inputName);
+				if (add) {
+					folded.add(add);
+					c.newText = blockText(workspace.getBlockById(add.id), 16);
+					mod.keys = [...(mod.keys || [mod.key]), ...(add.keys || [add.key])];
+					mod.rightExtra = [...(mod.rightExtra || []), ...(add.ids || [add.id])];
+				}
+			}
+			if (c.oldText || c.newText) {
+				c.inputName = inputName;
+			}
+		}
+	}
+	return folded.size ? items.filter(it => !folded.has(it)) : items;
 }
 
 function mergedState() {
@@ -494,6 +554,7 @@ function render(recenter) {
 		}
 		loadInto(workspace, merged.state);
 	}
+	S.items = foldInputSwaps(S.items, split);
 	// 清單依畫面由上到下排序（並排時刪除的積木看左邊的位置）
 	const pos = it => {
 		const onRight = !split || it.kind !== 'del';
@@ -589,10 +650,10 @@ function centerMainBlock(ws = workspace) {
 	const size = block.getHeightWidth();
 	const left = (workspace.RTL ? xy.x - size.width : xy.x) * scale;
 	const top = xy.y * scale;
-	// 右邊留出差異標記的寬度，標記才不會被畫面邊緣切掉
-	const bw = (size.width + 56) * scale;
+	// 右邊留出差異標記的寬度，標記才不會被畫面邊緣切掉；放不下就靠左
+	const bw = (size.width + 150) * scale;
 	const bh = size.height * scale;
-	const viewLeft = left + bw / 2 - view.width / 2;
+	const viewLeft = bw + margin * 2 > view.width ? left - margin : left + bw / 2 - view.width / 2;
 	const viewTop = bh + margin * 2 > view.height ? top - margin : top + bh / 2 - view.height / 2;
 	workspace.scroll(-viewLeft, -viewTop);
 }
@@ -648,7 +709,22 @@ function placeBadgesOn(workspace, host, side) {
 	const hostRect = host.getBoundingClientRect();
 	const scale = workspace.scale;
 	const offsets = new Map();
-	const add = (block, html, cls, title, onClick) => {
+	// 一塊積木只掛一個標記；同時被搬移又被修改時，兩個符號放在同一個標記裡，點一下輪流選
+	const firstBadge = new Map();
+	const add = (block, html, cls, title, onClick, index) => {
+		const merge = index !== undefined && firstBadge.get(block.id);
+		if (merge) {
+			const before = merge.offsetWidth;
+			merge.insertAdjacentHTML('beforeend', html);
+			merge.title = `${merge.title} / ${title}`;
+			merge.setAttribute('aria-label', merge.title);
+			merge._indices.push(index);
+			if (/\bcur\b/.test(cls)) {
+				merge.classList.add('cur');
+			}
+			offsets.set(block.id, (offsets.get(block.id) || 0) + merge.offsetWidth - before);
+			return merge;
+		}
 		const svg = block.getSvgRoot();
 		const path = svg && svg.querySelector(':scope > .blocklyPath');
 		if (!path) {
@@ -667,15 +743,26 @@ function placeBadgesOn(workspace, host, side) {
 		el.style.left = `${r.right - hostRect.left + (8 + off) * scale}px`;
 		el.style.top = `${cy - hostRect.top}px`;
 		el.style.transform = `translateY(-50%) scale(${scale})`;
-		if (onClick) {
+		if (index !== undefined) {
+			el._indices = [index];
+			el.addEventListener('click', () => {
+				const list = el._indices;
+				const at = list.indexOf(S.sel);
+				select(list[at >= 0 ? (at + 1) % list.length : 0], false);
+			});
+		} else if (onClick) {
 			el.addEventListener('click', onClick);
 		} else {
 			el.tabIndex = -1;
 		}
 		host.appendChild(el);
 		offsets.set(block.id, off + el.offsetWidth + 6);
+		if (index !== undefined) {
+			firstBadge.set(block.id, el);
+		}
 		return el;
 	};
+	let inlineFor = null;
 	S.items.forEach((it, i) => {
 		if (!idsOn(it, side).length) {
 			return;
@@ -685,20 +772,32 @@ function placeBadgesOn(workspace, host, side) {
 			return;
 		}
 		// 方形符號標記；一組變更只掛一個
-		// 合併畫面才畫刪除線的舊值；並排時左邊就看得到舊值
-		const extra = it.kind === 'mod' && it.oldShort && side === 'merged' ? `<s>${esc(it.oldShort)}</s>` : '';
-		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, () => select(i, false));
+		// 修改的標記寫出改了什麼：右邊（和合併畫面）是劃掉的舊值，並排時左邊是「→ 新值」
+		let extra = '';
+		if (it.kind === 'mod') {
+			extra = side === 'left' ? (it.newShort ? `<span>→ ${esc(it.newShort)}</span>` : '') : it.oldShort ? `<s>${esc(it.oldShort)}</s>` : '';
+			// 同一塊改了不只一處：寫第一處，再加「+N」，完整內容在提示裡
+			if (extra && it.changes && it.changes.length > 1) {
+				extra += `<span>+${it.changes.length - 1}</span>`;
+			}
+		}
+		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, null, i);
 		if (el && i === S.sel && canEdit() && side !== 'left') {
-			const staged = S.checked.has(it.key);
-			add(
-				block,
-				icon(staged ? 'check' : 'undo', 16),
-				`inline${staged ? ' staged' : ''}`,
-				staged ? t('BLOCK_DIFF_UNSTAGE_ITEM', 'Remove from the changes to apply: {0}', it.text) : `${actionVerb(it.kind)}: ${it.text}`,
-				() => toggleStaged(it)
-			);
+			inlineFor = { block, it };
 		}
 	});
+	// 目前選到那一項的還原按鈕放在標記全部排好之後，才不會被合併的標記蓋住
+	if (inlineFor) {
+		const { block, it } = inlineFor;
+		const staged = S.checked.has(it.key);
+		add(
+			block,
+			icon(staged ? 'check' : 'undo', 16),
+			`inline${staged ? ' staged' : ''}`,
+			staged ? t('BLOCK_DIFF_UNSTAGE_ITEM', 'Remove from the changes to apply: {0}', it.text) : `${actionVerb(it.kind)}: ${it.text}`,
+			() => toggleStaged(it)
+		);
+	}
 	if (S.restored && side !== 'left') {
 		for (const id of S.restored) {
 			const block = workspace.getBlockById(id);
@@ -1121,9 +1220,10 @@ function initSplitter() {
 	});
 	split.addEventListener('dblclick', () => setListWidth(LIST_DEFAULT));
 	try {
-		S.layout = window.localStorage.getItem(LAYOUT_KEY) === 'split' ? 'split' : 'overlay';
+		// 預設左右並排；選過合併就記住
+		S.layout = window.localStorage.getItem(LAYOUT_KEY) === 'overlay' ? 'overlay' : 'split';
 	} catch {
-		S.layout = 'overlay';
+		S.layout = 'split';
 	}
 	const saved = (vscode.getState() || {}).listW;
 	S.listW = saved || LIST_DEFAULT;
