@@ -40,6 +40,8 @@ export interface BlockDiffHost {
 	postToMain(message: unknown): boolean;
 	/** 走既有的整份還原流程（含還原前自動備份） */
 	fullRestore(name: string): Promise<void>;
+	/** 局部還原寫入前，先把目前的 main.json 存成「還原前」備份；回傳備份名稱，沒有 main.json 時回傳 undefined，失敗就丟錯 */
+	backupBeforeRestore(): Promise<string | undefined>;
 	getTheme(): Promise<string>;
 }
 
@@ -73,6 +75,8 @@ export class BlockDiffController {
 	private left: VersionRef = { kind: 'current' };
 	private right: VersionRef = { kind: 'current' };
 	private current: ProgramSnapshot | undefined;
+	/** requestId → 這次局部還原前建立的備份名稱，回覆結果時一起告訴比較頁 */
+	private readonly backupNames = new Map<string, string | undefined>();
 	private ready = false;
 
 	constructor(private readonly host: BlockDiffHost) {}
@@ -139,7 +143,10 @@ export class BlockDiffController {
 			}
 			case 'blockDiffRestoreResult':
 				if (this.panel) {
-					void this.panel.webview.postMessage({ ...message, command: 'blockDiffRestoreResult' });
+					const requestId = typeof message.requestId === 'string' ? message.requestId : '';
+					const backupName = this.backupNames.get(requestId);
+					this.backupNames.delete(requestId);
+					void this.panel.webview.postMessage({ ...message, command: 'blockDiffRestoreResult', ...(backupName ? { backupName } : {}) });
 				}
 				return true;
 			default:
@@ -185,6 +192,16 @@ export class BlockDiffController {
 					this.post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'missing' });
 					return;
 				}
+				// 局部還原也要能回得去：寫入前先備份目前的程式，備份失敗就不寫
+				let backupName: string | undefined;
+				try {
+					backupName = await this.host.backupBeforeRestore();
+				} catch (error) {
+					log('Failed to back up before partial restore', 'error', error);
+					this.post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'backupFailed' });
+					return;
+				}
+				this.backupNames.set(requestId, backupName);
 				this.forwardToMain({ command: 'blockDiffApplyRestore', requestId, baseState: base.state, keys }, requestId);
 				return;
 			}

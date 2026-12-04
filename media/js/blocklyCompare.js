@@ -71,8 +71,13 @@ const S = {
 	pending: null, // requestId waiting for a result
 	loadError: null,
 	listW: LIST_DEFAULT,
+	layout: 'overlay', // overlay | split（並排）
+	toLeft: id => id,
 };
 let workspace = null;
+let leftWorkspace = null; // 並排時左邊的唯讀畫面
+const SPLIT_MIN_WIDTH = 640; // 畫面比這窄時自動改回合併
+const LAYOUT_KEY = 'singular-blockly.compare.layout';
 let currentTheme = window.initialTheme === 'dark' ? 'dark' : 'light';
 let requestSeq = 0;
 let toastTimer = null;
@@ -279,7 +284,9 @@ function whereOf(place) {
 }
 
 function describe(item) {
-	const block = workspace.getBlockById(item.id);
+	// 並排時被刪掉的積木只在左邊畫面
+	const ws = item.kind === 'del' && isSplit() && leftWorkspace ? leftWorkspace : workspace;
+	const block = ws.getBlockById(item.id);
 	const name = blockText(block);
 	// 一整組新增或刪除的積木只列一項，後面註明還有幾塊
 	const others = item.count > 1 ? ` ${t('BLOCK_DIFF_MORE_BLOCKS', '(+{0} blocks inside or after it)', item.count - 1)}` : '';
@@ -335,21 +342,107 @@ const kindName = kind =>
 	})[kind];
 
 // ---------- 畫面 ----------
-function createWorkspace() {
-	workspace = window.blocklyRuntime.createWorkspace('blocklyDiv', {
-		theme: currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme,
-		renderer: 'thrasos',
-		media: window.BLOCKLY_MEDIA_URL,
-		readOnly: true,
-		move: { scrollbars: true, drag: true, wheel: false },
-		zoom: { controls: true, wheel: true, startScale: 1.0, maxScale: 3, minScale: 0.3, scaleSpeed: 1.2, pinch: true },
-		trashcan: false,
-	});
-	workspace.addChangeListener(e => {
-		if (e.type === Blockly.Events.VIEWPORT_CHANGE) {
-			placeBadges();
+// 積木第一行文字的位置：用 Blockly 的欄位 API 找第一個看得到的欄位（純文字標籤、下拉、數值都算），
+// 找不到才用 SVG 裡的文字元素，讓差異標記對齊第一行的上下中心。
+function firstRowRect(block, svg) {
+	for (const input of block.inputList || []) {
+		for (const field of input.fieldRow || []) {
+			const root = field.isVisible && field.isVisible() && field.getSvgRoot && field.getSvgRoot();
+			if (root) {
+				const r = root.getBoundingClientRect();
+				if (r.height) {
+					return r;
+				}
+			}
 		}
-	});
+	}
+	const label = svg.querySelector(':scope > .blocklyText, :scope > g > .blocklyText');
+	return label ? label.getBoundingClientRect() : null;
+}
+
+const workspaceOptions = () => ({
+	theme: currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme,
+	renderer: 'thrasos',
+	media: window.BLOCKLY_MEDIA_URL,
+	readOnly: true,
+	move: { scrollbars: true, drag: true, wheel: false },
+	zoom: { controls: true, wheel: true, startScale: 1.0, maxScale: 3, minScale: 0.3, scaleSpeed: 1.2, pinch: true },
+	trashcan: false,
+});
+
+// 並排時兩邊一起縮放；同步中不再反過來觸發
+let syncingZoom = false;
+function onViewport(source) {
+	return e => {
+		if (e.type !== Blockly.Events.VIEWPORT_CHANGE) {
+			return;
+		}
+		const other = source === 'left' ? workspace : leftWorkspace;
+		if (isSplit() && other && !syncingZoom && Math.abs(other.scale - (source === 'left' ? leftWorkspace : workspace).scale) > 0.001) {
+			syncingZoom = true;
+			try {
+				other.setScale((source === 'left' ? leftWorkspace : workspace).scale);
+			} finally {
+				syncingZoom = false;
+			}
+		}
+		placeBadges();
+	};
+}
+
+function createWorkspace() {
+	workspace = window.blocklyRuntime.createWorkspace('blocklyDiv', workspaceOptions());
+	workspace.addChangeListener(onViewport('right'));
+}
+
+function ensureLeftWorkspace() {
+	if (!leftWorkspace) {
+		leftWorkspace = Blockly.inject('blocklyDivL', workspaceOptions());
+		leftWorkspace.addChangeListener(onViewport('left'));
+	}
+	return leftWorkspace;
+}
+
+function disposeLeftWorkspace() {
+	if (leftWorkspace) {
+		leftWorkspace.dispose();
+		leftWorkspace = null;
+	}
+}
+
+/** 選了並排而且畫面夠寬才真的並排 */
+function isSplit() {
+	if (S.layout !== 'split') {
+		return false;
+	}
+	const cv = document.querySelector('.bd-cv');
+	return !cv || cv.clientWidth >= SPLIT_MIN_WIDTH;
+}
+
+function loadInto(ws, state) {
+	const eventsWereEnabled = Blockly.Events.isEnabled();
+	Blockly.Events.disable();
+	try {
+		ws.clear();
+		window.blocklyRuntime.loadWorkspaceState(state, ws);
+	} catch (error) {
+		log.error('Failed to load compare canvas', error && error.message);
+	} finally {
+		if (eventsWereEnabled) {
+			Blockly.Events.enable();
+		}
+	}
+}
+
+/** 某一項在某一邊畫面上的積木 id；那一邊沒有這塊就回傳空陣列 */
+function idsOn(it, side) {
+	if (side === 'merged') {
+		return it.ids || [it.id];
+	}
+	if (side === 'right') {
+		return it.kind === 'del' ? [] : it.kind === 'add' ? it.ids || [it.id] : [it.id];
+	}
+	return it.kind === 'add' ? [] : it.kind === 'del' ? it.ids || [it.id] : [S.toLeft(it.id)];
 }
 
 function mergedState() {
@@ -376,39 +469,43 @@ function render(recenter) {
 	if (board && window.setCurrentBoard) {
 		window.setCurrentBoard(board);
 	}
-	S.items = core.groupItems(core.diff(S.left.state, S.right.state));
-	let merged;
-	try {
-		merged = mergedState();
-	} catch (error) {
-		log.error('Failed to merge ghosts', error && error.message);
-		merged = { state: S.right.state };
-	}
+	const result = core.diff(S.left.state, S.right.state);
+	S.toLeft = result.toLeft || (id => id);
+	S.items = core.groupItems(result);
+	const split = isSplit();
+	applyLayout(split);
 	if (!workspace) {
 		createWorkspace();
 	}
-	const eventsWereEnabled = Blockly.Events.isEnabled();
-	Blockly.Events.disable();
-	try {
-		workspace.clear();
-		window.blocklyRuntime.loadWorkspaceState(merged.state, workspace);
-	} catch (error) {
-		log.error('Failed to load compare canvas', error && error.message);
-	} finally {
-		if (eventsWereEnabled) {
-			Blockly.Events.enable();
+	if (split) {
+		const leftWs = ensureLeftWorkspace();
+		if (leftWs.scale !== workspace.scale) {
+			leftWs.setScale(workspace.scale);
 		}
+		loadInto(workspace, S.right.state);
+		loadInto(leftWs, S.left.state);
+	} else {
+		let merged;
+		try {
+			merged = mergedState();
+		} catch (error) {
+			log.error('Failed to merge ghosts', error && error.message);
+			merged = { state: S.right.state };
+		}
+		loadInto(workspace, merged.state);
 	}
-	// 清單依畫面由上到下排序
-	const pos = id => {
-		const b = workspace.getBlockById(id);
+	// 清單依畫面由上到下排序（並排時刪除的積木看左邊的位置）
+	const pos = it => {
+		const onRight = !split || it.kind !== 'del';
+		const ws = onRight ? workspace : leftWorkspace;
+		const b = ws && ws.getBlockById(onRight ? it.id : idsOn(it, 'left')[0]);
 		if (!b) {
 			return Number.MAX_SAFE_INTEGER;
 		}
 		const xy = b.getRelativeToSurfaceXY();
 		return xy.y * 10000 + xy.x;
 	};
-	S.items.sort((x, y) => pos(x.id) - pos(y.id) || KIND_ORDER.indexOf(x.kind) - KIND_ORDER.indexOf(y.kind));
+	S.items.sort((x, y) => pos(x) - pos(y) || KIND_ORDER.indexOf(x.kind) - KIND_ORDER.indexOf(y.kind));
 	for (const it of S.items) {
 		Object.assign(it, describe(it));
 	}
@@ -426,18 +523,58 @@ function render(recenter) {
 	requestAnimationFrame(() =>
 		requestAnimationFrame(() => {
 			Blockly.svgResize(workspace);
+			if (split && leftWorkspace) {
+				Blockly.svgResize(leftWorkspace);
+			}
 			if (keep) {
 				workspace.scroll(keep.x, keep.y);
 			} else {
-				centerMainBlock();
+				centerMainBlock(workspace);
 			}
+			if (split && leftWorkspace && (!keep || !S.leftShown)) {
+				centerMainBlock(leftWorkspace);
+			}
+			S.leftShown = split;
 			placeBadges();
 		})
 	);
 }
 
+/** 切換合併／並排的畫面：左邊窗格、標題列、按鈕狀態 */
+function applyLayout(split) {
+	$('bdPaneL').hidden = !split;
+	$('bdPaneRH').hidden = !split;
+	const btn = $('bdLayout');
+	btn.setAttribute('aria-pressed', String(S.layout === 'split'));
+	const narrow = S.layout === 'split' && !split;
+	const label = narrow
+		? t('BLOCK_DIFF_SIDE_BY_SIDE_NARROW', 'Side by side (window too narrow, showing merged view)')
+		: t('BLOCK_DIFF_SIDE_BY_SIDE', 'Side by side');
+	btn.setAttribute('aria-label', label);
+	btn.dataset.tip = label;
+	btn.removeAttribute('title');
+	if (split && S.left && S.right) {
+		$('bdPaneLH').innerHTML = `${esc(t('BLOCK_DIFF_LEFT', 'Left (older)'))} <b>${esc(versionName(S.left.ref))}</b>`;
+		$('bdPaneRH').innerHTML = `${esc(t('BLOCK_DIFF_RIGHT', 'Right (newer)'))} <b>${esc(versionName(S.right.ref))}</b>`;
+	}
+	if (!split) {
+		$('bdBadgesL').innerHTML = '';
+	}
+}
+
+function setLayout(layout) {
+	S.layout = layout === 'split' ? 'split' : 'overlay';
+	try {
+		window.localStorage.setItem(LAYOUT_KEY, S.layout);
+	} catch {
+		// 存不進去也不影響使用
+	}
+	render(true);
+}
+
 /** 和預覽、編輯器同一套規則：主程式積木置中；比可見區高時頂端對齊；沒有主程式時置中全部 */
-function centerMainBlock() {
+function centerMainBlock(ws = workspace) {
+	const workspace = ws;
 	const block = workspace.getTopBlocks(false).find(b => MAIN_BLOCK_TYPES.includes(b.type));
 	if (!block) {
 		if (workspace.getTopBlocks(false).length) {
@@ -452,7 +589,8 @@ function centerMainBlock() {
 	const size = block.getHeightWidth();
 	const left = (workspace.RTL ? xy.x - size.width : xy.x) * scale;
 	const top = xy.y * scale;
-	const bw = size.width * scale;
+	// 右邊留出差異標記的寬度，標記才不會被畫面邊緣切掉
+	const bw = (size.width + 56) * scale;
 	const bh = size.height * scale;
 	const viewLeft = left + bw / 2 - view.width / 2;
 	const viewTop = bh + margin * 2 > view.height ? top - margin : top + bh / 2 - view.height / 2;
@@ -460,9 +598,17 @@ function centerMainBlock() {
 }
 
 function decorate() {
+	const split = isSplit();
+	decorateOn(workspace, split ? 'right' : 'merged');
+	if (split && leftWorkspace) {
+		decorateOn(leftWorkspace, 'left');
+	}
+}
+
+function decorateOn(workspace, side) {
 	const kindsById = new Map();
 	for (const it of S.items) {
-		for (const id of it.ids || [it.id]) {
+		for (const id of idsOn(it, side)) {
 			if (!kindsById.has(id)) {
 				kindsById.set(id, []);
 			}
@@ -478,7 +624,7 @@ function decorate() {
 		const k = ['del', 'add', 'mod', 'move'].find(x => ks.includes(x));
 		if (k) {
 			root.classList.add(`sb-diff-${k}`);
-		} else if (S.restored && S.restored.has(b.id)) {
+		} else if (side !== 'left' && S.restored && S.restored.has(b.id)) {
 			root.classList.add('sb-diff-rest');
 		} else if (S.dim) {
 			root.classList.add(MAIN_BLOCK_TYPES.includes(b.type) ? 'sb-diff-same-main' : 'sb-diff-same');
@@ -487,7 +633,14 @@ function decorate() {
 }
 
 function placeBadges() {
-	const host = $('bdBadges');
+	const split = isSplit();
+	placeBadgesOn(workspace, $('bdBadges'), split ? 'right' : 'merged');
+	if (split && leftWorkspace) {
+		placeBadgesOn(leftWorkspace, $('bdBadgesL'), 'left');
+	}
+}
+
+function placeBadgesOn(workspace, host, side) {
 	host.innerHTML = '';
 	if (!workspace || !S.items.length) {
 		return;
@@ -502,8 +655,7 @@ function placeBadges() {
 			return null;
 		}
 		const r = path.getBoundingClientRect();
-		const label = svg.querySelector(':scope > .blocklyText, :scope > .blocklyNonEditableField, :scope > .blocklyEditableField');
-		const lr = label ? label.getBoundingClientRect() : null;
+		const lr = firstRowRect(block, svg);
 		const cy = lr && lr.height ? lr.top + lr.height / 2 : r.top + Math.min(r.height, 32 * scale) / 2;
 		const off = offsets.get(block.id) || 0;
 		const el = document.createElement('button');
@@ -525,18 +677,29 @@ function placeBadges() {
 		return el;
 	};
 	S.items.forEach((it, i) => {
-		const block = workspace.getBlockById(it.id);
+		if (!idsOn(it, side).length) {
+			return;
+		}
+		const block = workspace.getBlockById(side === 'left' && it.kind !== 'del' ? S.toLeft(it.id) : it.id);
 		if (!block) {
 			return;
 		}
-		// 文字標籤（新增／修改／刪除／移動），不用圓形的 +／−，免得看起來像積木本身的加減按鈕
-		const extra = it.kind === 'mod' && it.oldShort ? `<s>${esc(it.oldShort)}</s>` : '';
+		// 方形符號標記；一組變更只掛一個
+		// 合併畫面才畫刪除線的舊值；並排時左邊就看得到舊值
+		const extra = it.kind === 'mod' && it.oldShort && side === 'merged' ? `<s>${esc(it.oldShort)}</s>` : '';
 		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, () => select(i, false));
-		if (el && i === S.sel && canEdit()) {
-			add(block, icon('undo', 16), 'inline', `${actionVerb(it.kind)}: ${it.text}`, () => restore([it]));
+		if (el && i === S.sel && canEdit() && side !== 'left') {
+			const staged = S.checked.has(it.key);
+			add(
+				block,
+				icon(staged ? 'check' : 'undo', 16),
+				`inline${staged ? ' staged' : ''}`,
+				staged ? t('BLOCK_DIFF_UNSTAGE_ITEM', 'Remove from the changes to apply: {0}', it.text) : `${actionVerb(it.kind)}: ${it.text}`,
+				() => toggleStaged(it)
+			);
 		}
 	});
-	if (S.restored) {
+	if (S.restored && side !== 'left') {
 		for (const id of S.restored) {
 			const block = workspace.getBlockById(id);
 			if (block && !S.items.some(i => i.id === id)) {
@@ -565,9 +728,10 @@ function renderChrome() {
 	const nSel = S.checked.size;
 	const rb = $('bdRestoreSel');
 	rb.disabled = nSel === 0 || Boolean(S.pending);
-	rb.innerHTML = `${icon('undo')} ${esc(t('BLOCK_DIFF_RESTORE_SELECTED', 'Restore {0} selected', nSel))}`;
-	rb.title = nSel ? '' : t('BLOCK_DIFF_RESTORE_SELECTED_HINT', 'Select changes in the list first');
+	rb.innerHTML = `${icon('check')} ${esc(t('BLOCK_DIFF_APPLY', 'Apply {0} changes…', nSel))}`;
+	rb.title = nSel ? '' : t('BLOCK_DIFF_APPLY_HINT', 'Choose changes to restore in the list first. Nothing is written until you apply.');
 	$('bdUndo').disabled = S.undoable === 0 || Boolean(S.pending);
+	$('bdClearStaged').hidden = nSel === 0;
 	$('bdRestoreAll').hidden = !(S.left && S.left.ref.kind === 'backup');
 	const selAll = $('bdSelAll');
 	selAll.checked = nSel > 0 && nSel === S.items.length;
@@ -621,11 +785,13 @@ function renderList() {
 	}
 	list.innerHTML = S.items
 		.map(
-			(it, i) => `<li class="bd-item${i === S.sel ? ' cur' : ''}" data-i="${i}"${i === S.sel ? ' aria-current="true"' : ''}>
+			(it, i) => `<li class="bd-item${i === S.sel ? ' cur' : ''}${S.checked.has(it.key) ? ' staged' : ''}" data-i="${i}"${i === S.sel ? ' aria-current="true"' : ''}>
 			<input type="checkbox" data-k="${esc(it.key)}" aria-label="${esc(t('BLOCK_DIFF_SELECT_ITEM', 'Select: {0}', it.text))}"${S.checked.has(it.key) ? ' checked' : ''}>
 			<span class="bd-ic ${it.kind}" title="${esc(kindName(it.kind))}">${icon(it.kind)}<span class="bd-visually-hidden">${esc(kindName(it.kind))}</span></span>
-			<button class="bd-tx" type="button"><span class="bd-it">${esc(it.text)}</span><span class="bd-wh">${esc(it.where || '')}</span></button>
-			<button class="bd-rv" type="button" title="${esc(actionVerb(it.kind))}">${icon('undo')} ${esc(actionVerb(it.kind))}</button></li>`
+			<button class="bd-tx" type="button"><span class="bd-it">${esc(it.text)}</span><span class="bd-wh">${esc(it.where || '')}${
+				S.checked.has(it.key) ? ` <span class="bd-staged">${esc(t('BLOCK_DIFF_STAGED', 'To apply'))}</span>` : ''
+			}</span></button>
+			<button class="bd-rv" type="button" aria-pressed="${S.checked.has(it.key)}">${S.checked.has(it.key) ? `${esc(t('BLOCK_DIFF_UNSTAGE', 'Cancel'))}` : `${icon('undo')} ${esc(actionVerb(it.kind))}`}</button></li>`
 		)
 		.join('');
 }
@@ -640,6 +806,12 @@ function select(i, center = true) {
 	const it = S.items[S.sel];
 	if (center && workspace.getBlockById(it.id)) {
 		workspace.centerOnBlock(it.id);
+	}
+	if (center && isSplit() && leftWorkspace) {
+		const leftId = idsOn(it, 'left')[0];
+		if (leftId && leftWorkspace.getBlockById(leftId)) {
+			leftWorkspace.centerOnBlock(leftId);
+		}
 	}
 	const li = document.querySelector(`#bdList .bd-item[data-i="${S.sel}"]`);
 	if (li) {
@@ -684,6 +856,7 @@ function handleRestoreResult(msg) {
 			noEditor: t('BLOCK_DIFF_ERROR_NO_EDITOR', 'Open the Blockly editor to restore.'),
 			missing: t('BLOCK_DIFF_ERROR_MISSING', 'This backup no longer exists. Pick another version.'),
 			nothingToUndo: t('BLOCK_DIFF_ERROR_NOTHING_TO_UNDO', 'The editor was changed after the restore, so use Undo in the editor instead.'),
+			backupFailed: t('BLOCK_DIFF_ERROR_BACKUP_FAILED', 'Could not back up the current program first, so nothing was changed.'),
 		};
 		toast(errors[msg.error] || t('BLOCK_DIFF_ERROR_FAILED', 'Restore failed. Nothing was changed.'), false);
 		renderChrome();
@@ -707,6 +880,9 @@ function handleRestoreResult(msg) {
 			count === 1
 				? t('BLOCK_DIFF_RESTORED_ONE', 'Restored 1 change. The editor is updated.')
 				: t('BLOCK_DIFF_RESTORED', 'Restored {0} changes. The editor is updated.', count);
+		if (msg.backupName) {
+			text += ` ${t('BLOCK_DIFF_BACKED_UP_FIRST', 'The program before this was saved under "Before restore" in the backup manager.')}`;
+		}
 		const skipped = Array.isArray(msg.skipped) ? msg.skipped : [];
 		if (skipped.some(s => s.reason === 'extraState')) {
 			text += ` ${t('BLOCK_DIFF_SKIPPED_SHAPE', 'Some changes to block shape can only be restored with Restore whole program.')}`;
@@ -730,6 +906,44 @@ function confirmFullRestore() {
 	$('bdConfirmBody').textContent = t('BLOCK_DIFF_CONFIRM_BODY', 'Everything in the current program is replaced by this backup. The current program is backed up automatically first.');
 	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
 	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_CONFIRM_OK', 'Restore whole program');
+	dlg.dataset.mode = 'full';
+	dlg.showModal();
+	dlg.querySelector('[data-a="cancel"]').focus();
+}
+
+/** 先把一項加進「待套用」或拿掉；不會改到程式，要按「套用」並確認才寫入 */
+function toggleStaged(it) {
+	if (!canEdit() || !it || S.pending) {
+		return;
+	}
+	if (S.checked.has(it.key)) {
+		S.checked.delete(it.key);
+	} else {
+		S.checked.add(it.key);
+	}
+	renderChrome();
+	placeBadges();
+	const btn = document.querySelector(`#bdList .bd-item[data-i="${S.items.indexOf(it)}"] .bd-rv`);
+	if (btn) {
+		btn.focus();
+	}
+}
+
+/** 套用前確認：一次寫進目前的程式，寫入前先自動備份 */
+function confirmApply() {
+	const n = S.checked.size;
+	if (!canEdit() || !n || S.pending) {
+		return;
+	}
+	const dlg = $('bdConfirm');
+	$('bdConfirmTitle').textContent = n === 1 ? t('BLOCK_DIFF_APPLY_TITLE_ONE', 'Apply 1 change to the current program?') : t('BLOCK_DIFF_APPLY_TITLE', 'Apply {0} changes to the current program?', n);
+	$('bdConfirmBody').textContent = t(
+		'BLOCK_DIFF_APPLY_BODY',
+		'The current program is backed up automatically first, so you can get it back from the backup manager under "Before restore".'
+	);
+	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
+	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_APPLY_OK', 'Apply');
+	dlg.dataset.mode = 'apply';
 	dlg.showModal();
 	dlg.querySelector('[data-a="cancel"]').focus();
 }
@@ -760,6 +974,9 @@ function updateTheme(theme, notify) {
 	$('darkIcon').style.display = currentTheme === 'dark' ? 'block' : 'none';
 	if (workspace) {
 		workspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
+		if (leftWorkspace) {
+			leftWorkspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
+		}
 		requestAnimationFrame(placeBadges);
 	}
 	if (notify) {
@@ -774,6 +991,7 @@ function updateTexts() {
 	$('bdVersions').setAttribute('aria-label', t('BLOCK_DIFF_VERSIONS', 'Choose two programs to compare'));
 	$('bdLeftLabel').textContent = t('BLOCK_DIFF_LEFT', 'Left (older)');
 	$('bdRightLabel').textContent = t('BLOCK_DIFF_RIGHT', 'Right (newer)');
+	applyLayout(isSplit());
 	for (const [id, key, fallback] of [
 		['bdSwap', 'BLOCK_DIFF_SWAP', 'Swap sides'],
 		['bdPrev', 'BLOCK_DIFF_PREV', 'Previous change (Shift+F7)'],
@@ -786,6 +1004,7 @@ function updateTexts() {
 	$('bdChips').setAttribute('aria-label', t('BLOCK_DIFF_SUMMARY', 'Summary of changes'));
 	$('bdDimLabel').textContent = t('BLOCK_DIFF_DIM', 'Dim unchanged');
 	$('bdUndo').textContent = t('UNDO', 'Undo');
+	$('bdClearStaged').textContent = t('BLOCK_DIFF_CLEAR_STAGED', 'Cancel all');
 	$('bdUndo').title = t('BLOCK_DIFF_UNDO_TITLE', 'Undo the last restore (Ctrl+Z)');
 	$('bdRestoreAll').textContent = t('BLOCK_DIFF_RESTORE_ALL', 'Restore whole program…');
 	$('bdSelAllLabel').textContent = t('BACKUP_SELECT_ALL', 'Select all');
@@ -804,11 +1023,8 @@ window.rebuildBlocklyForLanguage = async () => {
 	Blockly.Events.disable();
 	try {
 		workspace = window.blocklyRuntime.recreateWorkspace();
-		workspace.addChangeListener(e => {
-			if (e.type === Blockly.Events.VIEWPORT_CHANGE) {
-				placeBadges();
-			}
-		});
+		workspace.addChangeListener(onViewport('right'));
+		disposeLeftWorkspace();
 		workspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
 	} finally {
 		if (eventsWereEnabled) {
@@ -863,6 +1079,11 @@ function initSplitter() {
 		}
 	});
 	split.addEventListener('dblclick', () => setListWidth(LIST_DEFAULT));
+	try {
+		S.layout = window.localStorage.getItem(LAYOUT_KEY) === 'split' ? 'split' : 'overlay';
+	} catch {
+		S.layout = 'overlay';
+	}
 	const saved = (vscode.getState() || {}).listW;
 	S.listW = saved || LIST_DEFAULT;
 	frame.style.setProperty('--list-w', `${S.listW}px`);
@@ -878,7 +1099,7 @@ function bindEvents() {
 		}
 		const i = Number(li.dataset.i);
 		if (e.target.closest('.bd-rv')) {
-			restore([S.items[i]]);
+			toggleStaged(S.items[i]);
 			return;
 		}
 		if (e.target.matches('input')) {
@@ -901,7 +1122,12 @@ function bindEvents() {
 		S.checked = new Set(e.target.checked ? S.items.map(i => i.key) : []);
 		renderChrome();
 	});
-	$('bdRestoreSel').addEventListener('click', () => restore(S.items.filter(i => S.checked.has(i.key))));
+	$('bdRestoreSel').addEventListener('click', confirmApply);
+	$('bdClearStaged').addEventListener('click', () => {
+		S.checked.clear();
+		renderChrome();
+		placeBadges();
+	});
 	$('bdPrev').addEventListener('click', () => select(S.sel - 1));
 	$('bdNext').addEventListener('click', () => select(S.sel + 1));
 	$('bdUndo').addEventListener('click', undo);
@@ -918,6 +1144,10 @@ function bindEvents() {
 	dlg.querySelector('[data-a="cancel"]').addEventListener('click', () => dlg.close());
 	dlg.querySelector('[data-a="ok"]').addEventListener('click', () => {
 		dlg.close();
+		if (dlg.dataset.mode === 'apply') {
+			restore(S.items.filter(i => S.checked.has(i.key)));
+			return;
+		}
 		S.pending = { requestId: 'full', type: 'full' };
 		renderChrome();
 		vscode.postMessage({ command: 'blockDiffFullRestore', name: S.left.ref.name });
@@ -935,12 +1165,23 @@ function bindEvents() {
 			undo();
 		}
 	});
+	let wasSplit = isSplit();
 	new ResizeObserver(() => {
-		if (workspace) {
-			Blockly.svgResize(workspace);
-			placeBadges();
+		if (!workspace) {
+			return;
 		}
+		if (isSplit() !== wasSplit) {
+			wasSplit = isSplit();
+			render(true);
+			return;
+		}
+		Blockly.svgResize(workspace);
+		if (leftWorkspace && wasSplit) {
+			Blockly.svgResize(leftWorkspace);
+		}
+		placeBadges();
 	}).observe(document.querySelector('.bd-cv'));
+	$('bdLayout').addEventListener('click', () => setLayout(S.layout === 'split' ? 'overlay' : 'split'));
 }
 
 window.addEventListener('message', async event => {

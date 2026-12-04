@@ -164,10 +164,12 @@
             <div class="bd-chips" id="bdChips" role="group" aria-label="Summary of changes"></div>
             <div class="bd-sp"></div>
             <label class="bd-tog"><input type="checkbox" id="bdDim" checked> <span id="bdDimLabel">Dim unchanged</span></label>
+            <button class="bd-btn bd-icon" id="bdLayout" type="button" aria-pressed="false" title="Side by side" aria-label="Side by side"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></button>
             <button class="bd-btn bd-icon" id="bdPrev" type="button" title="Previous change (Shift+F7)" aria-label="Previous change"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
             <span class="bd-pos" id="bdPos" aria-live="polite"></span>
             <button class="bd-btn bd-icon" id="bdNext" type="button" title="Next change (F7)" aria-label="Next change"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             <button class="bd-btn bd-primary bd-edit" id="bdRestoreSel" type="button" disabled></button>
+            <button class="bd-btn bd-edit" id="bdClearStaged" type="button" hidden>Cancel all</button>
             <button class="bd-btn bd-edit" id="bdUndo" type="button" disabled>Undo</button>
             <button class="bd-btn bd-edit" id="bdRestoreAll" type="button">Restore whole program…</button>
             <button class="bd-btn bd-icon" id="themeToggle" type="button" title="" aria-label="">
@@ -178,8 +180,14 @@
         <p id="bdNote" class="bd-note" role="status" hidden></p>
         <div class="bd-body">
             <div class="bd-cv">
-                <div id="blocklyDiv"></div>
-                <div id="bdBadges"></div>
+                <div class="bd-pane" id="bdPaneL" hidden>
+                    <div class="bd-pane-h" id="bdPaneLH"></div>
+                    <div class="bd-ws"><div id="blocklyDivL"></div><div id="bdBadgesL" class="bd-badges"></div></div>
+                </div>
+                <div class="bd-pane" id="bdPaneR">
+                    <div class="bd-pane-h" id="bdPaneRH" hidden></div>
+                    <div class="bd-ws"><div id="blocklyDiv"></div><div id="bdBadges" class="bd-badges"></div></div>
+                </div>
                 <div id="bdToast" class="bd-toast" role="status" hidden><span></span><button type="button">Undo</button></div>
             </div>
             <div id="bdSplit" class="bd-split" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="bdSide" aria-valuemin="220" aria-valuemax="900" aria-label="Resize change list"></div>

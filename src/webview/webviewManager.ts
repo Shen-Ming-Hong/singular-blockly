@@ -311,6 +311,26 @@ export class WebViewManager {
 		fullRestore: async name => {
 			await this.messageHandler?.handleMessage({ command: 'restoreBackup', name, confirmed: true });
 		},
+		backupBeforeRestore: async () => {
+			const files = this.getBlockDiffFiles();
+			const fs = this.fileService;
+			if (!files || !fs) {
+				throw new Error('No workspace folder');
+			}
+			const mainJson = path.join('blockly', 'main.json');
+			if (!fs.fileExists(mainJson)) {
+				return undefined;
+			}
+			// 和整份還原一樣的命名，備份管理會把它列成「還原前」
+			const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/T/, '_').slice(0, 15);
+			let name = `auto_restore_${stamp}`;
+			for (let n = 2; fs.fileExists(path.join('blockly', 'backup', `${name}.json`)); n++) {
+				name = `auto_restore_${stamp}_${n}`;
+			}
+			await fs.createDirectory(path.join('blockly', 'backup'));
+			await fs.copyFile(mainJson, path.join('blockly', 'backup', `${name}.json`));
+			return name;
+		},
 		getTheme: async () => {
 			const root = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
 			return root ? new SettingsManager(root).getTheme() : 'light';

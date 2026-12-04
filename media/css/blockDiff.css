@@ -294,11 +294,70 @@ body.theme-dark .bd-btn.bd-danger {
 	background: var(--diff-canvas);
 }
 
-#bdBadges {
+.bd-cv {
+	display: flex;
+}
+
+.bd-pane {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.bd-pane[hidden] {
+	display: none;
+}
+
+.bd-pane + .bd-pane {
+	border-inline-start: 2px solid var(--ui-border);
+}
+
+.bd-pane-h {
+	flex: none;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--ui-border);
+	background: var(--ui-surface);
+	color: var(--ui-muted);
+	font-size: 12px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.bd-pane-h[hidden] {
+	display: none;
+}
+
+.bd-pane-h b {
+	color: var(--ui-text);
+	font-weight: 600;
+}
+
+.bd-ws {
+	flex: 1;
+	position: relative;
+	min-height: 0;
+	overflow: hidden;
+}
+
+#blocklyDivL {
+	position: absolute;
+	inset: 0;
+}
+
+.bd-badges {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
 	overflow: hidden;
+}
+
+#bdLayout[aria-pressed='true'] {
+	background: var(--diff-notice-bg);
+	border-color: var(--ui-focus);
+	color: var(--ui-focus);
 }
 
 .bd-split {
@@ -444,6 +503,8 @@ body.theme-dark .bd-btn.bd-danger {
 /* 畫面上的標記：只有圖示，跟著工作區縮放 */
 .bd-badge {
 	position: absolute;
+	/* 縮放時以左邊為基準，標記和積木的間距才不會跟著變 */
+	transform-origin: left center;
 	pointer-events: auto;
 	display: inline-flex;
 	align-items: center;
@@ -706,4 +767,35 @@ body.theme-dark .sb-diff-rest > .blocklyPath {
 	.bd-toast {
 		bottom: 12px;
 	}
+}
+
+/* 待套用：按「還原」只先標記，按「套用」並確認才寫進程式 */
+.bd-staged {
+	display: inline-block;
+	margin-inline-start: 6px;
+	padding: 0 6px;
+	border-radius: 4px;
+	background: var(--diff-notice-bg);
+	color: var(--ui-focus);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+}
+
+.bd-item.staged {
+	border-color: var(--ui-focus);
+}
+
+.bd-item.staged .bd-rv {
+	opacity: 1;
+}
+
+.bd-badge.inline.staged {
+	color: var(--ui-focus);
+	border-color: var(--ui-focus);
+	background: var(--diff-notice-bg);
+}
+
+#bdClearStaged[hidden] {
+	display: none;
 }
