@@ -9,7 +9,7 @@
 	"command.installTxtRuntime.title": "Nainstalovat běhové prostředí TXT",
 	"singularBlockly.safetyGuard.suppressWarning.description": "Nezobrazovat bezpečnostní upozornění u projektů, které nejsou Blockly",
 	"singular-blockly.experimental.blockPacks.markdownDescription": "Experimentální: zobrazí **balíčky bloků** pro ESP32 DevKit (import vlastních bloků ze souborů `.sbpack.json`). Zatím se testují na hardwaru. Po změně nastavení znovu otevři editor Blockly. Když je vypnuté, projekty, které už balíčky bloků obsahují, dál fungují.",
-	"singular-blockly.experimental.blockDiff.markdownDescription": "Experimentální: **porovnání programů blok po bloku** a obnovení jen potřebných částí, s přepracovanou správou záloh. Projeví se při příštím otevření správy záloh nebo porovnání. Stále se testuje.",
+	"singular-blockly.experimental.blockDiff.markdownDescription": "**Porovnání programů blok po bloku** a obnovení jen potřebných částí, s přepracovanou správou záloh. Vypněte, chcete-li se vrátit ke klasické správě záloh. Projeví se při příštím otevření správy záloh nebo porovnání.",
 	"singular-blockly.txt.host.description": "IP adresa řídicí jednotky fischertechnik TXT",
 	"singular-blockly.txt.username.description": "Uživatelské jméno SSH pro řídicí jednotku TXT",
 	"singular-blockly.txt.remotePath.description": "Cesta na řídicí jednotce TXT, kam se program nahraje",

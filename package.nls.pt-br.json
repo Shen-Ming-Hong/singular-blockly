@@ -9,7 +9,7 @@
 	"command.installTxtRuntime.title": "Instalar runtime do TXT",
 	"singularBlockly.safetyGuard.suppressWarning.description": "Não mostrar o aviso de segurança em projetos que não são Blockly",
 	"singular-blockly.experimental.blockPacks.markdownDescription": "Experimental: mostra os **pacotes de blocos** para ESP32 DevKit (importar blocos personalizados de arquivos `.sbpack.json`). Ainda em teste no hardware. Reabra o editor Blockly depois de mudar esta configuração. Desativada, os projetos que já têm pacotes de blocos continuam funcionando.",
-	"singular-blockly.experimental.blockDiff.markdownDescription": "Experimental: **compare programas bloco a bloco** e restaure só as partes necessárias, com um gerenciador de backups redesenhado. Vale a partir da próxima vez que você abrir o gerenciador de backups ou uma comparação. Ainda em teste.",
+	"singular-blockly.experimental.blockDiff.markdownDescription": "**Compare programas bloco a bloco** e restaure só as partes necessárias, com o gerenciador de backups redesenhado. Desative para voltar ao gerenciador de backups clássico. Vale a partir da próxima vez que você abrir o gerenciador de backups ou uma comparação.",
 	"singular-blockly.txt.host.description": "Endereço IP do controlador fischertechnik TXT",
 	"singular-blockly.txt.username.description": "Usuário SSH do controlador TXT",
 	"singular-blockly.txt.remotePath.description": "Caminho no controlador TXT para onde o programa é enviado",
