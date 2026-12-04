@@ -24,6 +24,7 @@ interface BlockDiffCore {
 	dateGroup(date: number | string, now: number): string;
 	collapseAutoRuns(rows: Array<{ kind: string; group: string; name: string }>): Array<{ row: { name: string }; hidden: Array<{ name: string }> }>;
 	mergeGhosts(left: Json, right: Json, items: DiffItem[], opts?: Json): { state: Json; ghosts: Set<string>; orphans: Set<string> };
+	withRelated(left: Json, current: Json, keys: string[]): { keys: string[]; related: Array<{ key: string; because: string; reason: string; name: string }> };
 	planRestore(
 		left: Json,
 		current: Json,
@@ -289,5 +290,58 @@ describe('blockDiffCore.planRestore', () => {
 			assert.deepStrictEqual(plan.variables, [{ name: '左踝中位', type: '', id: 'cuby84_1' }]);
 			assert.deepStrictEqual(plan.steps.find(s => s.op === 'insert')!.state!.fields.VAR, { id: 'cuby84_1' });
 		});
+	});
+});
+
+describe('blockDiffCore.withRelated', () => {
+	const def = (id: string, name: string, body?: Json): Json => ({
+		type: 'arduino_function',
+		id,
+		x: 400,
+		y: 20,
+		fields: { NAME: name },
+		...(body ? { inputs: { STACK: { block: body } } } : {}),
+	});
+	const call = (id: string, name: string, next?: Json): Json => ({
+		type: 'arduino_function_call',
+		id,
+		fields: { NAME: name },
+		extraState: { name },
+		...(next ? { next: { block: next } } : {}),
+	});
+
+	it('brings back the function a restored call needs, with its body, and functions it calls', () => {
+		const backup = ws(main(undefined, call('c1', '收腳')), def('f1', '收腳', call('c2', '站好', dl('w1', 10))), def('f2', '站好', dl('w2', 20)));
+		const current = ws(main(undefined, undefined));
+		const out = core.withRelated(backup, current, ['del:c1']);
+		assert.deepStrictEqual(out.keys.sort(), ['del:c1', 'del:c2', 'del:f1', 'del:f2', 'del:w1', 'del:w2']);
+		assert.deepStrictEqual(
+			out.related.map(r => [r.key, r.reason, r.name]),
+			[
+				['del:f1', 'function', '收腳'],
+				['del:f2', 'function', '站好'],
+			]
+		);
+	});
+
+	it('does not bring back a function the current program still has', () => {
+		const backup = ws(main(undefined, call('c1', '收腳')), def('f1', '收腳', dl('w1', 10)));
+		const current = ws(main(undefined, undefined), def('f1', '收腳', dl('w1', 10)));
+		assert.deepStrictEqual(core.withRelated(backup, current, ['del:c1']).related, []);
+	});
+
+	it('removes added calls together with the added function they use', () => {
+		const backup = ws(main(undefined, dl('w0', 1)));
+		const current = ws(main(undefined, dl('w0', 1, call('c1', '擺左腳'))), def('f1', '擺左腳', dl('w1', 10)));
+		const out = core.withRelated(backup, current, ['add:f1', 'add:w1']);
+		assert.ok(out.keys.includes('add:c1'));
+		assert.deepStrictEqual(out.related.map(r => [r.key, r.reason]), [['add:c1', 'caller']]);
+	});
+
+	it('renames calls back together with their function', () => {
+		const backup = ws(main(undefined, call('c1', '傾斜')), def('f1', '傾斜'));
+		const current = ws(main(undefined, call('c1', '慢慢傾斜')), def('f1', '慢慢傾斜'));
+		const out = core.withRelated(backup, current, ['mod:f1']);
+		assert.deepStrictEqual(out.related.map(r => [r.key, r.reason]), [['mod:c1', 'rename']]);
 	});
 });

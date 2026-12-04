@@ -857,6 +857,118 @@
 		return [...create.values()];
 	}
 
+	const FUNCTION_DEF = 'arduino_function';
+	const FUNCTION_CALL = 'arduino_function_call';
+	const funcName = state => {
+		if (!state) {
+			return null;
+		}
+		const field = state.fields && state.fields.NAME;
+		if (typeof field === 'string' && field) {
+			return field;
+		}
+		return state.extraState && typeof state.extraState.name === 'string' ? state.extraState.name : null;
+	};
+
+	/**
+	 * Items that must go with `keys` so the restored program still works:
+	 * - putting back a function call whose function the current program lacks brings back that function
+	 *   (and, in turn, functions it calls);
+	 * - removing an added function that added calls still use removes those calls too;
+	 * - renaming a function back renames the calls that were renamed with it.
+	 * Returns { keys: all keys to restore, related: [{ key, because, reason, name }] } — whole add/del
+	 * groups are added, so a function comes back with its body.
+	 */
+	function withRelated(leftState, currentState, keys) {
+		const result = diff(leftState, currentState);
+		const { items, left: A, right: B } = result;
+		const groupOf = new Map();
+		for (const g of groupItems(result)) {
+			for (const k of g.keys) {
+				groupOf.set(k, g);
+			}
+		}
+		const byKey = new Map(items.map(i => [i.key, i]));
+		const set = new Set((keys || []).filter(k => byKey.has(k)));
+		const related = [];
+		const take = (key, because, reason, name) => {
+			const g = groupOf.get(key);
+			let added = false;
+			for (const k of g ? g.keys : [key]) {
+				if (!set.has(k)) {
+					set.add(k);
+					added = true;
+				}
+			}
+			if (added) {
+				related.push({ key: g ? g.key : key, because, reason, name });
+			}
+			return added;
+		};
+		const blockOf = it => (it.kind === 'del' ? A.get(it.id) : B.get(it.id));
+		for (let changed = true, guard = 0; changed && guard < 100; guard++) {
+			changed = false;
+			// Function names the program will have after restoring the chosen items.
+			const defs = new Set();
+			for (const b of B.values()) {
+				if (b.type === FUNCTION_DEF && !set.has(`add:${b.id}`)) {
+					defs.add(funcName(b.state));
+				}
+			}
+			for (const k of set) {
+				const it = byKey.get(k);
+				if (it.kind === 'del' && it.type === FUNCTION_DEF) {
+					defs.add(funcName(A.get(it.id).state));
+				}
+				if (it.kind === 'mod' && it.type === FUNCTION_DEF) {
+					const left = A.get(toLeftId(result, it.id));
+					defs.delete(funcName(B.get(it.id).state));
+					defs.add(funcName(left && left.state));
+				}
+			}
+			for (const k of [...set]) {
+				const it = byKey.get(k);
+				// A call that comes back (or is renamed back) needs its function.
+				let needed = null;
+				if (it.kind === 'del' && it.type === FUNCTION_CALL) {
+					needed = funcName(A.get(it.id).state);
+				} else if (it.kind === 'mod' && it.type === FUNCTION_CALL) {
+					const left = A.get(toLeftId(result, it.id));
+					needed = funcName(left && left.state);
+				}
+				if (needed && !defs.has(needed)) {
+					const def = items.find(d => d.kind === 'del' && d.type === FUNCTION_DEF && funcName(A.get(d.id).state) === needed);
+					if (def && take(def.key, k, 'function', needed)) {
+						changed = true;
+					}
+				}
+				// Removing an added function: added calls to it go too.
+				if (it.kind === 'add' && it.type === FUNCTION_DEF) {
+					const name = funcName(blockOf(it).state);
+					if (!defs.has(name)) {
+						for (const c of items) {
+							if (c.kind === 'add' && c.type === FUNCTION_CALL && !set.has(c.key) && funcName(B.get(c.id).state) === name && take(c.key, k, 'caller', name)) {
+								changed = true;
+							}
+						}
+					}
+				}
+				// Renaming a function back: calls renamed with it are renamed back too.
+				if (it.kind === 'mod' && it.type === FUNCTION_DEF) {
+					const newName = funcName(B.get(it.id).state);
+					for (const c of items) {
+						if (c.kind === 'mod' && c.type === FUNCTION_CALL && !set.has(c.key) && funcName(B.get(c.id).state) === newName && take(c.key, k, 'rename', newName)) {
+							changed = true;
+						}
+					}
+				}
+			}
+		}
+		return { keys: [...set], related };
+	}
+
+	const toLeftId = (result, id) => (typeof result.toLeft === 'function' ? result.toLeft(id) : id);
+
 	/** The serialized value for a field key ('NAME', 'INPUT.FIELD', '@disabled') on a left block. */
 	function rawFieldValue(state, key) {
 		if (key === '@disabled') {
@@ -885,6 +997,7 @@
 		collapseAutoRuns,
 		mergeGhosts,
 		planRestore,
+		withRelated,
 		rawFieldValue,
 		fieldValue,
 	});

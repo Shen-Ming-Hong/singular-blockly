@@ -53,8 +53,6 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 const MAIN_BLOCK_TYPES = ['arduino_setup_loop', 'micropython_main', 'txt_setup'];
 const KIND_ORDER = ['add', 'mod', 'del', 'move'];
-const LIST_MIN = 220;
-const LIST_DEFAULT = 300;
 
 const S = {
 	versions: [],
@@ -69,7 +67,7 @@ const S = {
 	undoable: 0,
 	pending: null, // requestId waiting for a result
 	loadError: null,
-	listW: LIST_DEFAULT,
+	rel: { keys: new Set(), why: new Map(), list: [] }, // 因為待套用的變更而連帶套用的項目
 	layout: 'split', // split（並排，預設）| overlay（合併）
 	toLeft: id => id,
 };
@@ -747,8 +745,10 @@ function placeBadgesOn(workspace, host, side) {
 			merge.title = `${merge.title} / ${title}`;
 			merge.setAttribute('aria-label', merge.title);
 			merge._indices.push(index);
-			if (/\bcur\b/.test(cls)) {
-				merge.classList.add('cur');
+			for (const c of ['cur', 'staged', 'rel']) {
+				if (new RegExp(`\\b${c}\\b`).test(cls)) {
+					merge.classList.add(c);
+				}
 			}
 			return merge;
 		}
@@ -799,8 +799,14 @@ function placeBadgesOn(workspace, host, side) {
 				extra += `<span>+${it.changes.length - 1}</span>`;
 			}
 		}
-		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, null, i);
-		if (el && i === S.sel && canEdit() && side !== 'left') {
+		// 待套用的標記外面加一圈；連帶的用虛線，提示寫出是因為哪一項
+		const staged = S.checked.has(it.key) ? ' staged' : S.rel.keys.has(it.key) ? ' rel' : '';
+		const why = S.rel.why.get(it.key);
+		const tip = staged ? `${it.text} (${why || t('BLOCK_DIFF_STAGED', 'To apply')})` : it.text;
+		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}${staged}`, tip, null, i);
+		// 還原按鈕放在看得到那塊積木的一邊：並排時刪掉的積木只在左邊
+		const inlineHere = side === 'merged' || (side === 'left' ? it.kind === 'del' : it.kind !== 'del');
+		if (el && i === S.sel && canEdit() && inlineHere) {
 			inlineFor = { block, it };
 		}
 	});
@@ -854,24 +860,49 @@ function renderChrome() {
 		})
 		.join('');
 	$('bdPos').textContent = S.items.length ? `${S.sel + 1} / ${S.items.length}` : '0 / 0';
-	$('bdCount').textContent = S.items.length ? t('BLOCK_DIFF_COUNT', '{0} changes', S.items.length) : t('BLOCK_DIFF_NO_CHANGES_SHORT', 'No changes');
 	$('bdPrev').disabled = $('bdNext').disabled = S.items.length === 0;
-	const nSel = S.checked.size;
+	updateRelated();
+	const nSel = S.checked.size + S.rel.keys.size;
 	const rb = $('bdRestoreSel');
 	rb.disabled = nSel === 0 || Boolean(S.pending);
 	rb.innerHTML = `${icon('check')} ${esc(t('BLOCK_DIFF_APPLY', 'Apply {0} changes…', nSel))}`;
 	rb.title = nSel ? '' : t('BLOCK_DIFF_APPLY_HINT', 'Choose changes to restore in the list first. Nothing is written until you apply.');
+	const all = $('bdStageAll');
+	all.hidden = !S.items.length || S.items.every(it => S.checked.has(it.key) || S.rel.keys.has(it.key));
+	all.disabled = Boolean(S.pending);
 	// 只有剛套用完、可以撤銷時才出現
 	$('bdUndo').hidden = S.undoable === 0;
 	$('bdUndo').disabled = Boolean(S.pending);
-	$('bdClearStaged').hidden = nSel === 0;
+	$('bdClearStaged').hidden = S.checked.size === 0;
 	$('bdRestoreAll').hidden = !(S.left && S.left.ref.kind === 'backup');
-	const selAll = $('bdSelAll');
-	selAll.checked = nSel > 0 && nSel === S.items.length;
-	selAll.indeterminate = nSel > 0 && nSel < S.items.length;
-	selAll.closest('label').hidden = !S.items.length;
 	renderNote();
-	renderList();
+}
+
+/** 待套用的變更需要的其他變更（例如放回「呼叫 收腳」時一起放回「建立函式 收腳」），也算待套用 */
+function updateRelated() {
+	const rel = { keys: new Set(), why: new Map(), list: [] };
+	S.rel = rel;
+	if (!S.checked.size || !canEdit() || !S.left || !S.right) {
+		return;
+	}
+	const chosen = S.items.filter(it => S.checked.has(it.key));
+	let out;
+	try {
+		out = core.withRelated(S.left.state, S.right.state, chosen.flatMap(it => it.keys || [it.key]));
+	} catch (error) {
+		log.warn('Block diff could not work out related changes', error && error.message);
+		return;
+	}
+	const itemOf = k => S.items.find(it => (it.keys || [it.key]).includes(k));
+	for (const r of out.related) {
+		const it = itemOf(r.key);
+		const by = itemOf(r.because);
+		if (it && !S.checked.has(it.key) && !rel.keys.has(it.key)) {
+			rel.keys.add(it.key);
+			rel.list.push(it);
+			rel.why.set(it.key, t('BLOCK_DIFF_RELATED_TIP', 'Goes with "{0}" so the program still works', by ? by.text : r.name));
+		}
+	}
 }
 
 function renderNote() {
@@ -892,6 +923,13 @@ function renderNote() {
 			action = { label: t('BLOCK_DIFF_USE_CURRENT', 'Put the current program on the right'), run: () => selectVersions(S.left.ref, { kind: 'current' }) };
 		}
 	}
+	if (!text && S.left && S.right && !S.items.length) {
+		// 沒有清單了，兩份一樣時在這裡說
+		const same = refKey(S.left.ref) === refKey(S.right.ref);
+		text = same
+			? `${t('BLOCK_DIFF_SAME_VERSION', 'Both sides are the same version')}. ${t('BLOCK_DIFF_SAME_VERSION_HINT', 'Pick another version above.')}`
+			: t('BLOCK_DIFF_NO_CHANGES', 'The two programs are the same');
+	}
 	note.hidden = !text;
 	if (!text) {
 		return;
@@ -905,28 +943,6 @@ function renderNote() {
 		btn.addEventListener('click', action.run);
 		note.append(btn);
 	}
-}
-
-function renderList() {
-	const list = $('bdList');
-	if (!S.items.length) {
-		const same = S.left && S.right && refKey(S.left.ref) === refKey(S.right.ref);
-		const title = same ? t('BLOCK_DIFF_SAME_VERSION', 'Both sides are the same version') : t('BLOCK_DIFF_NO_CHANGES', 'The two programs are the same');
-		const hint = same ? t('BLOCK_DIFF_SAME_VERSION_HINT', 'Pick another version above.') : '';
-		list.innerHTML = `<li class="bd-empty">${same ? '' : icon('check', 28)}<p><b>${esc(title)}</b></p>${hint ? `<p>${esc(hint)}</p>` : ''}</li>`;
-		return;
-	}
-	list.innerHTML = S.items
-		.map(
-			(it, i) => `<li class="bd-item${i === S.sel ? ' cur' : ''}${S.checked.has(it.key) ? ' staged' : ''}" data-i="${i}"${i === S.sel ? ' aria-current="true"' : ''}>
-			<input type="checkbox" data-k="${esc(it.key)}" aria-label="${esc(t('BLOCK_DIFF_SELECT_ITEM', 'Select: {0}', it.text))}"${S.checked.has(it.key) ? ' checked' : ''}>
-			<span class="bd-ic ${it.kind}" title="${esc(kindName(it.kind))}">${icon(it.kind)}<span class="bd-visually-hidden">${esc(kindName(it.kind))}</span></span>
-			<button class="bd-tx" type="button"><span class="bd-it">${esc(it.text)}</span><span class="bd-wh">${esc(it.where || '')}${
-				S.checked.has(it.key) ? ` <span class="bd-staged">${esc(t('BLOCK_DIFF_STAGED', 'To apply'))}</span>` : ''
-			}</span></button>
-			<button class="bd-rv" type="button" aria-pressed="${S.checked.has(it.key)}">${S.checked.has(it.key) ? `${esc(t('BLOCK_DIFF_UNSTAGE', 'Cancel'))}` : `${icon('undo')} ${esc(actionVerb(it.kind))}`}</button></li>`
-		)
-		.join('');
 }
 
 function select(i, center = true) {
@@ -946,10 +962,8 @@ function select(i, center = true) {
 			leftWorkspace.centerOnBlock(leftId);
 		}
 	}
-	const li = document.querySelector(`#bdList .bd-item[data-i="${S.sel}"]`);
-	if (li) {
-		li.scrollIntoView({ block: 'nearest' });
-	}
+	// 給螢幕閱讀器：念出目前這一項
+	$('bdCur').textContent = `${S.sel + 1} / ${S.items.length}: ${it.text}${S.checked.has(it.key) || S.rel.keys.has(it.key) ? ` (${t('BLOCK_DIFF_STAGED', 'To apply')})` : ''}`;
 }
 
 // ---------- 還原 ----------
@@ -1087,24 +1101,25 @@ function toggleStaged(it) {
 	}
 	renderChrome();
 	placeBadges();
-	const btn = document.querySelector(`#bdList .bd-item[data-i="${S.items.indexOf(it)}"] .bd-rv`);
-	if (btn) {
-		btn.focus();
-	}
 }
 
 /** 套用前確認：一次寫進目前的程式，寫入前先自動備份 */
 function confirmApply() {
-	const n = S.checked.size;
+	const n = S.checked.size + S.rel.keys.size;
 	if (!canEdit() || !n || S.pending) {
 		return;
 	}
 	const dlg = $('bdConfirm');
 	$('bdConfirmTitle').textContent = n === 1 ? t('BLOCK_DIFF_APPLY_TITLE_ONE', 'Apply 1 change to the current program?') : t('BLOCK_DIFF_APPLY_TITLE', 'Apply {0} changes to the current program?', n);
-	$('bdConfirmBody').textContent = t(
-		'BLOCK_DIFF_APPLY_BODY',
-		'The current program is backed up automatically first, so you can get it back from the backup manager under "Before restore".'
-	);
+	const related = S.rel.list.length
+		? t('BLOCK_DIFF_RELATED_BODY', 'So the program still works, {0} more go with them: {1}.', S.rel.list.length, S.rel.list.map(it => it.text).join('、'))
+		: '';
+	$('bdConfirmBody').textContent = [
+		related,
+		t('BLOCK_DIFF_APPLY_BODY', 'The current program is backed up automatically first, so you can get it back from the backup manager under "Before restore".'),
+	]
+		.filter(Boolean)
+		.join(' ');
 	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
 	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_APPLY_OK', 'Apply');
 	dlg.dataset.mode = 'apply';
@@ -1178,9 +1193,7 @@ function updateTexts() {
 		$(id).dataset.tip = label;
 		$(id).setAttribute('aria-label', label);
 	}
-	$('bdSelAllLabel').textContent = t('BACKUP_SELECT_ALL', 'Select all');
-	$('bdSplit').setAttribute('aria-label', t('BLOCK_DIFF_SPLITTER', 'Resize change list'));
-	$('bdSide').setAttribute('aria-label', t('BLOCK_DIFF_CHANGE_LIST', 'Changes'));
+	$('bdStageAll').textContent = t('BLOCK_DIFF_STAGE_ALL', 'Mark all to apply');
 	if (S.versions.length) {
 		fillSelects();
 	}
@@ -1206,93 +1219,21 @@ window.rebuildBlocklyForLanguage = async () => {
 	render(true);
 };
 
-// ---------- 分隔線 ----------
-function setListWidth(w) {
-	const frame = $('frame');
-	const max = Math.max(LIST_MIN + 40, frame.clientWidth * 0.55);
-	S.listW = Math.round(Math.min(max, Math.max(LIST_MIN, w)));
-	frame.style.setProperty('--list-w', `${S.listW}px`);
-	$('bdSplit').setAttribute('aria-valuenow', String(S.listW));
-	vscode.setState({ ...(vscode.getState() || {}), listW: S.listW });
-	if (workspace) {
-		Blockly.svgResize(workspace);
-		placeBadges();
-	}
-}
-
-function initSplitter() {
-	const split = $('bdSplit');
-	const frame = $('frame');
-	split.addEventListener('pointerdown', e => {
-		split.setPointerCapture(e.pointerId);
-		frame.classList.add('resizing');
-		const right = frame.querySelector('.bd-body').getBoundingClientRect().right;
-		const move = ev => setListWidth(right - ev.clientX - 5);
-		const up = () => {
-			frame.classList.remove('resizing');
-			split.removeEventListener('pointermove', move);
-			split.removeEventListener('pointerup', up);
-		};
-		split.addEventListener('pointermove', move);
-		split.addEventListener('pointerup', up);
-	});
-	split.addEventListener('keydown', e => {
-		const step = e.shiftKey ? 50 : 10;
-		const actions = {
-			ArrowLeft: () => setListWidth(S.listW + step),
-			ArrowRight: () => setListWidth(S.listW - step),
-			Home: () => setListWidth(LIST_MIN),
-			End: () => setListWidth(9999),
-		};
-		if (actions[e.key]) {
-			e.preventDefault();
-			actions[e.key]();
-		}
-	});
-	split.addEventListener('dblclick', () => setListWidth(LIST_DEFAULT));
+function loadLayout() {
 	try {
 		// 預設左右並排；選過合併就記住
 		S.layout = window.localStorage.getItem(LAYOUT_KEY) === 'overlay' ? 'overlay' : 'split';
 	} catch {
 		S.layout = 'split';
 	}
-	const saved = (vscode.getState() || {}).listW;
-	S.listW = saved || LIST_DEFAULT;
-	frame.style.setProperty('--list-w', `${S.listW}px`);
-	split.setAttribute('aria-valuenow', String(S.listW));
 }
 
 // ---------- 事件 ----------
 function bindEvents() {
-	$('bdList').addEventListener('click', e => {
-		const li = e.target.closest('.bd-item');
-		if (!li) {
-			return;
-		}
-		const i = Number(li.dataset.i);
-		if (e.target.closest('.bd-rv')) {
-			toggleStaged(S.items[i]);
-			return;
-		}
-		if (e.target.matches('input')) {
-			const k = e.target.dataset.k;
-			if (e.target.checked) {
-				S.checked.add(k);
-			} else {
-				S.checked.delete(k);
-			}
-			renderChrome();
-			const box = document.querySelector(`#bdList input[data-k="${CSS.escape(k)}"]`);
-			if (box) {
-				box.focus();
-			}
-			return;
-		}
-		select(i);
-	});
-	$('bdSelAll').addEventListener('change', e => {
-		S.checked = new Set(e.target.checked ? S.items.map(i => i.key) : []);
+	$('bdStageAll').addEventListener('click', () => {
+		S.checked = new Set(S.items.map(i => i.key));
 		renderChrome();
+		placeBadges();
 	});
 	$('bdRestoreSel').addEventListener('click', confirmApply);
 	$('bdClearStaged').addEventListener('click', () => {
@@ -1313,7 +1254,7 @@ function bindEvents() {
 	dlg.querySelector('[data-a="ok"]').addEventListener('click', () => {
 		dlg.close();
 		if (dlg.dataset.mode === 'apply') {
-			restore(S.items.filter(i => S.checked.has(i.key)));
+			restore(S.items.filter(i => S.checked.has(i.key) || S.rel.keys.has(i.key)));
 			return;
 		}
 		S.pending = { requestId: 'full', type: 'full' };
@@ -1435,7 +1376,7 @@ window.addEventListener('languageChanged', updateTexts);
 document.addEventListener('DOMContentLoaded', () => {
 	updateTheme(currentTheme, false);
 	updateTexts();
-	initSplitter();
+	loadLayout();
 	bindEvents();
 	window.sbTooltip?.attach(document.body);
 	createWorkspace();
