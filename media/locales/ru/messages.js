@@ -1803,7 +1803,6 @@ window.languageManager.loadMessages('ru', {
 	BLOCK_DIFF_CHANGE_LIST: "Изменения",
 	BLOCK_DIFF_COUNT: "Изменений: {0}",
 	BLOCK_DIFF_CURRENT: "Текущая программа",
-	BLOCK_DIFF_DIM: "Приглушить неизменённое",
 	BLOCK_DIFF_DISABLED: "Сравнение блоков отключено в настройках, поэтому восстановление недоступно.",
 	BLOCK_DIFF_DISABLED_BLOCK: "отключён",
 	BLOCK_DIFF_ENABLED_BLOCK: "включён",

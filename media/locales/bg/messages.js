@@ -1809,7 +1809,6 @@ window.languageManager.loadMessages('bg', {
 	BLOCK_DIFF_CHANGE_LIST: "Промени",
 	BLOCK_DIFF_COUNT: "Промени: {0}",
 	BLOCK_DIFF_CURRENT: "Текуща програма",
-	BLOCK_DIFF_DIM: "Приглуши непроменените",
 	BLOCK_DIFF_DISABLED: "Сравнението на блокове е изключено в настройките, затова възстановяването не е налично.",
 	BLOCK_DIFF_DISABLED_BLOCK: "забранен",
 	BLOCK_DIFF_ENABLED_BLOCK: "разрешен",

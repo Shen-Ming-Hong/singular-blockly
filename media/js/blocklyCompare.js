@@ -65,7 +65,6 @@ const S = {
 	items: [],
 	sel: 0,
 	checked: new Set(),
-	dim: true,
 	restored: null, // Set of block ids just restored
 	undoable: 0,
 	pending: null, // requestId waiting for a result
@@ -688,7 +687,7 @@ function decorateOn(workspace, side) {
 			root.classList.add(`sb-diff-${k}`);
 		} else if (side !== 'left' && S.restored && S.restored.has(b.id)) {
 			root.classList.add('sb-diff-rest');
-		} else if (S.dim) {
+		} else {
 			root.classList.add(MAIN_BLOCK_TYPES.includes(b.type) ? 'sb-diff-same-main' : 'sb-diff-same');
 		}
 	}
@@ -1146,7 +1145,6 @@ function updateTexts() {
 		$(id).setAttribute('aria-label', t(key, fallback));
 	}
 	$('bdChips').setAttribute('aria-label', t('BLOCK_DIFF_SUMMARY', 'Summary of changes'));
-	$('bdDimLabel').textContent = t('BLOCK_DIFF_DIM', 'Dim unchanged');
 
 	$('bdClearStaged').textContent = t('BLOCK_DIFF_CLEAR_STAGED', 'Cancel all');
 	// 圖示按鈕：文字放在提示和 aria-label
@@ -1286,10 +1284,6 @@ function bindEvents() {
 	$('bdToast').querySelector('button').addEventListener('click', () => {
 		hideToast();
 		undo();
-	});
-	$('bdDim').addEventListener('change', e => {
-		S.dim = e.target.checked;
-		render(false);
 	});
 	$('bdRestoreAll').addEventListener('click', confirmFullRestore);
 	const dlg = $('bdConfirm');

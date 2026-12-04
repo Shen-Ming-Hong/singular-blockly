@@ -1794,7 +1794,6 @@ window.languageManager.loadMessages('fr', {
 	BLOCK_DIFF_CHANGE_LIST: "Modifications",
 	BLOCK_DIFF_COUNT: "{0} modifications",
 	BLOCK_DIFF_CURRENT: "Programme actuel",
-	BLOCK_DIFF_DIM: "Atténuer l'inchangé",
 	BLOCK_DIFF_DISABLED: "La comparaison de blocs a été désactivée dans les paramètres ; la restauration n'est donc pas disponible.",
 	BLOCK_DIFF_DISABLED_BLOCK: "désactivé",
 	BLOCK_DIFF_ENABLED_BLOCK: "activé",

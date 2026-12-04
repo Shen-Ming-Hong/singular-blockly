@@ -1802,7 +1802,6 @@ window.languageManager.loadMessages('it', {
 	BLOCK_DIFF_CHANGE_LIST: "Modifiche",
 	BLOCK_DIFF_COUNT: "{0} modifiche",
 	BLOCK_DIFF_CURRENT: "Programma attuale",
-	BLOCK_DIFF_DIM: "Attenua ciò che non cambia",
 	BLOCK_DIFF_DISABLED: "Il confronto dei blocchi è stato disattivato nelle impostazioni, quindi il ripristino non è disponibile.",
 	BLOCK_DIFF_DISABLED_BLOCK: "disattivato",
 	BLOCK_DIFF_ENABLED_BLOCK: "attivato",

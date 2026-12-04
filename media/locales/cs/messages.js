@@ -1804,7 +1804,6 @@ window.languageManager.loadMessages('cs', {
 	BLOCK_DIFF_CHANGE_LIST: "Změny",
 	BLOCK_DIFF_COUNT: "Změny: {0}",
 	BLOCK_DIFF_CURRENT: "Aktuální program",
-	BLOCK_DIFF_DIM: "Ztlumit nezměněné",
 	BLOCK_DIFF_DISABLED: "Porovnání bloků bylo v nastavení vypnuto, takže obnovení není k dispozici.",
 	BLOCK_DIFF_DISABLED_BLOCK: "zakázáno",
 	BLOCK_DIFF_ENABLED_BLOCK: "povoleno",

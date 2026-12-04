@@ -1807,7 +1807,6 @@ window.languageManager.loadMessages('tr', {
 	BLOCK_DIFF_CHANGE_LIST: "Değişiklikler",
 	BLOCK_DIFF_COUNT: "{0} değişiklik",
 	BLOCK_DIFF_CURRENT: "Mevcut program",
-	BLOCK_DIFF_DIM: "Değişmeyenleri soluklaştır",
 	BLOCK_DIFF_DISABLED: "Blok karşılaştırma ayarlarda kapatıldı, bu yüzden geri yükleme kullanılamıyor.",
 	BLOCK_DIFF_DISABLED_BLOCK: "devre dışı",
 	BLOCK_DIFF_ENABLED_BLOCK: "etkin",

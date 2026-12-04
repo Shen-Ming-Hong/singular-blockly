@@ -1809,7 +1809,6 @@ window.languageManager.loadMessages('hu', {
 	BLOCK_DIFF_CHANGE_LIST: "Változások",
 	BLOCK_DIFF_COUNT: "{0} változás",
 	BLOCK_DIFF_CURRENT: "Mostani program",
-	BLOCK_DIFF_DIM: "Változatlanok halványítása",
 	BLOCK_DIFF_DISABLED: "A blokk-összehasonlítást kikapcsolták a beállításokban, ezért a visszaállítás nem érhető el.",
 	BLOCK_DIFF_DISABLED_BLOCK: "letiltva",
 	BLOCK_DIFF_ENABLED_BLOCK: "engedélyezve",

@@ -1806,7 +1806,6 @@ window.languageManager.loadMessages('en', {
 	BLOCK_DIFF_CHANGE_LIST: "Changes",
 	BLOCK_DIFF_COUNT: "{0} changes",
 	BLOCK_DIFF_CURRENT: "Current program",
-	BLOCK_DIFF_DIM: "Dim unchanged",
 	BLOCK_DIFF_DISABLED: "Block comparison was turned off in settings, so restore is unavailable.",
 	BLOCK_DIFF_DISABLED_BLOCK: "disabled",
 	BLOCK_DIFF_ENABLED_BLOCK: "enabled",

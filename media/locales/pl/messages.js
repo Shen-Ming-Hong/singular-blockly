@@ -1807,7 +1807,6 @@ window.languageManager.loadMessages('pl', {
 	BLOCK_DIFF_CHANGE_LIST: "Zmiany",
 	BLOCK_DIFF_COUNT: "Zmiany: {0}",
 	BLOCK_DIFF_CURRENT: "Bieżący program",
-	BLOCK_DIFF_DIM: "Przyciemnij niezmienione",
 	BLOCK_DIFF_DISABLED: "Porównywanie bloków wyłączono w ustawieniach, więc przywracanie jest niedostępne.",
 	BLOCK_DIFF_DISABLED_BLOCK: "wyłączony",
 	BLOCK_DIFF_ENABLED_BLOCK: "włączony",

@@ -1797,7 +1797,6 @@ window.languageManager.loadMessages('ja', {
 	BLOCK_DIFF_CHANGE_LIST: "変更一覧",
 	BLOCK_DIFF_COUNT: "{0} 件の変更",
 	BLOCK_DIFF_CURRENT: "今のプログラム",
-	BLOCK_DIFF_DIM: "変更のない部分を薄く表示",
 	BLOCK_DIFF_DISABLED: "設定でブロック比較がオフになったため、復元できません。",
 	BLOCK_DIFF_DISABLED_BLOCK: "無効",
 	BLOCK_DIFF_ENABLED_BLOCK: "有効",

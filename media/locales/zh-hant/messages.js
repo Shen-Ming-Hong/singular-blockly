@@ -1785,7 +1785,6 @@ window.languageManager.loadMessages('zh-hant', {
 	BLOCK_DIFF_CHANGE_LIST: "變更清單",
 	BLOCK_DIFF_COUNT: "{0} 個變更",
 	BLOCK_DIFF_CURRENT: "目前的程式",
-	BLOCK_DIFF_DIM: "淡化沒變的",
 	BLOCK_DIFF_DISABLED: "設定裡已關閉積木比較，所以不能還原。",
 	BLOCK_DIFF_DISABLED_BLOCK: "停用",
 	BLOCK_DIFF_ENABLED_BLOCK: "啟用",

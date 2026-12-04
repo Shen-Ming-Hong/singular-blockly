@@ -1806,7 +1806,6 @@ window.languageManager.loadMessages('de', {
 	BLOCK_DIFF_CHANGE_LIST: "Änderungen",
 	BLOCK_DIFF_COUNT: "{0} Änderungen",
 	BLOCK_DIFF_CURRENT: "Aktuelles Programm",
-	BLOCK_DIFF_DIM: "Unveränderte abblenden",
 	BLOCK_DIFF_DISABLED: "Der Blockvergleich wurde in den Einstellungen ausgeschaltet, daher ist Wiederherstellen nicht möglich.",
 	BLOCK_DIFF_DISABLED_BLOCK: "deaktiviert",
 	BLOCK_DIFF_ENABLED_BLOCK: "aktiviert",

@@ -1797,7 +1797,6 @@ window.languageManager.loadMessages('ko', {
 	BLOCK_DIFF_CHANGE_LIST: "변경 목록",
 	BLOCK_DIFF_COUNT: "변경 {0}개",
 	BLOCK_DIFF_CURRENT: "현재 프로그램",
-	BLOCK_DIFF_DIM: "바뀌지 않은 부분 흐리게",
 	BLOCK_DIFF_DISABLED: "설정에서 블록 비교가 꺼져 복원할 수 없습니다.",
 	BLOCK_DIFF_DISABLED_BLOCK: "비활성",
 	BLOCK_DIFF_ENABLED_BLOCK: "활성",
