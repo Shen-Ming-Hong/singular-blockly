@@ -12,7 +12,7 @@
 
 - [ ] T003 新增 UMD 純函式模組 `media/js/blockDiffCore.js`：`flatten(state)`、`diff(left, right)`、`summarize(items)`、`classifyBackupName(name)`、`mergeGhosts(left, right, items)`、`planRestore(left, current, keys)`（data-model.md FlatBlock、DiffItem.key/kind/field、DiffSummary、RestoreStep.anchor、ProgramVersion.kind）
 - [ ] T004 [P] 新增 `src/test/webview/blockDiffCore.test.ts`：四類變更、拖動與整理不誤報、影子欄位修改、同時修改與移動、複製貼上（新 id）、摘要、名稱分類、還原計畫的三層放回順序與移除時接回下方積木
-- [ ] T005 新增 `src/webview/blockDiffController.ts`：持有比較面板、讀取備份（經 `FileService`，名稱經 `isSafeBackupName`）、組 `blockDiffLoad`、轉送 `saveWorkspace` 狀態與還原請求／結果（contracts/webview-messages.md）
+- [ ] T005 新增 `src/webview/blockDiffController.ts`：持有比較面板、讀取備份（經 `FileService`，名稱經 `isSafeBackupName`）、組 `blockDiffLoad`、轉送 `saveWorkspace` 狀態與還原請求／結果（contracts/webview-messages.md）；比較中的備份被刪除或改名時送 `loadError` 並停用還原；壞檔回傳可讀錯誤
 - [ ] T006 [P] 新增 `src/test/blockDiffController.test.ts`：設定關閉時忽略、右側非 current 時拒絕還原、名稱不安全時拒絕、存檔狀態轉送、還原結果轉送
 
 ## 第 3 階段：US1 看出差異（P1）
@@ -32,7 +32,7 @@
 
 - [ ] T013 [US2] 新增 `media/js/blockDiffRestore.js`：收到 `blockDiffApplyRestore` 後以 `planRestore` 計畫在一個事件群組內套用（RestoreStep），補回缺少的變數，回報 `blockDiffRestoreResult`；處理 `blockDiffUndo`（只撤回自己的群組）
 - [ ] T014 [US2] `media/html/blocklyEdit.html`、`media/js/blocklyEdit.js`：載入 `blockDiffCore.js`、`blockDiffRestore.js`，接上訊息
-- [ ] T015 [US2] `media/js/blocklyCompare.js`：還原按鈕、勾選與「還原選取的 N 項」、提示列與「復原」、Ctrl+Z、已還原樣式、整份回復確認、唯讀時隱藏還原並提供「把右邊換成目前的程式」
+- [ ] T015 [US2] `media/js/blocklyCompare.js`：還原按鈕、勾選與「還原選取的 N 項」、提示列與「復原」、Ctrl+Z、已還原樣式、整份回復確認、唯讀時隱藏還原並提供「把右邊換成目前的程式」；左側積木類型在目前開發板不存在時，該項還原停用並說明原因（spec 邊界情況）
 - [ ] T016 [US2] `src/webview/blockDiffController.ts`：`blockDiffFullRestore` 走既有 `restoreBackup`（confirmed: true）
 
 ## 第 5 階段：US3 任選兩份（P2）
@@ -60,7 +60,7 @@
 
 - [ ] T026 [P] 15 個 `media/locales/*/messages.js` 新增所有字串；`npm run validate:i18n`、`npm run test:i18n`；依 i18n-maintenance 技能審計
 - [ ] T027 `npm run lint`、`npx tsc --noEmit`、`npm test`、`npm run compile`、`npm run check:project-skills`
-- [ ] T028 cloud-local-verification：quickstart.md 的互動情境截圖（亮、暗、窄）
+- [ ] T028 cloud-local-verification：quickstart.md 的互動情境截圖（亮、暗、窄），並量測 100 塊程式開啟比較的時間（SC-001）與 200 份備份開啟清單的時間（SC-007）
 - [ ] T029 安全檢查（security-checker）：備份名稱、訊息來源、HTML 插入只用 textContent
 - [ ] T030 Ray 本機確認：Remote Control 同步、編譯、開發模式視窗
 
