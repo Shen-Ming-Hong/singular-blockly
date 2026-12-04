@@ -1824,6 +1824,8 @@ window.languageManager.loadMessages('ko', {
 	BLOCK_DIFF_SLOT: "{0}번째 칸",
 	BLOCK_DIFF_FUNC_NAME: "이름",
 	BLOCK_DIFF_PARAMS: "매개변수",
+	BLOCK_DIFF_PREVIEW: "적용 후 미리보기(저장 안 됨)",
+	BLOCK_DIFF_PREVIEW_TIP: "오른쪽은 적용한 뒤의 프로그램입니다. 적용하기 전에는 저장되지 않습니다.",
 	BLOCK_DIFF_RESTORED: "변경 {0}개를 복원했습니다. 편집기가 업데이트되었습니다.",
 	BLOCK_DIFF_RESTORED_ONE: "변경 1개를 복원했습니다. 편집기가 업데이트되었습니다.",
 	BLOCK_DIFF_RESTORE_ALL: "전체 프로그램 복원…",

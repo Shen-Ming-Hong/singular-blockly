@@ -751,6 +751,15 @@
 	 *     | { op: 'insert', key, state, anchor } | { op: 'move', id, anchor }
 	 * Returns { steps, skipped: [{ key, reason }] } — reason 'extraState' when a mutation changed.
 	 */
+	const CALL_TYPES = new Set(['arduino_function_call']);
+	function renamableCall(leftState, liveState) {
+		if (!leftState || !liveState || !CALL_TYPES.has(leftState.type) || leftState.type !== liveState.type) {
+			return false;
+		}
+		const args = st => JSON.stringify((st.extraState && st.extraState.arguments) || []);
+		return Boolean(leftState.extraState && leftState.extraState.name) && args(leftState) === args(liveState);
+	}
+
 	function planRestore(leftState, currentState, keys) {
 		const { items, left: A, right: B, toLeft, toRight } = diff(leftState, currentState);
 		const wanted = new Set(keys || []);
@@ -779,6 +788,14 @@
 			const changes = [];
 			for (const c of it.changes) {
 				if (c.field === '@extraState') {
+					// A function call whose name changed (its parameters did not) can be put back by
+					// reloading its mutation; any other mutation may reshape the block, so it is skipped.
+					const leftState = A.get(toLeft(it.id)).state;
+					const liveState = B.get(it.id) && B.get(it.id).state;
+					if (renamableCall(leftState, liveState)) {
+						changes.push({ field: '@extraState', value: c.oldValue, raw: leftState.extraState });
+						continue;
+					}
 					skipped.push({ key: it.key, reason: 'extraState' });
 					continue;
 				}

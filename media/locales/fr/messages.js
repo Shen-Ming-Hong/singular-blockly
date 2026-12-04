@@ -1821,6 +1821,8 @@ window.languageManager.loadMessages('fr', {
 	BLOCK_DIFF_SLOT: "case {0}",
 	BLOCK_DIFF_FUNC_NAME: "Nom",
 	BLOCK_DIFF_PARAMS: "Paramètres",
+	BLOCK_DIFF_PREVIEW: "Aperçu après application (non enregistré)",
+	BLOCK_DIFF_PREVIEW_TIP: "À droite, le programme tel qu'il sera après application. Rien n'est enregistré avant d'appliquer.",
 	BLOCK_DIFF_RESTORED: "{0} modifications restaurées. L'éditeur est à jour.",
 	BLOCK_DIFF_RESTORED_ONE: "1 modification restaurée. L'éditeur est à jour.",
 	BLOCK_DIFF_RESTORE_ALL: "Restaurer tout le programme…",

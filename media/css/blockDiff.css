@@ -495,6 +495,43 @@ body.theme-dark .sb-diff-hit > .blocklyPath {
 	filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 4px var(--diff-mod-glow));
 }
 
+/* 套用後預覽：被改到或放回的積木用橘色實線，要拿掉的積木淡掉並用橘色虛線 */
+.sb-diff-prev > .blocklyPath {
+	stroke: var(--diff-prev, #bc4c00) !important;
+	stroke-width: 2.5px !important;
+	filter: drop-shadow(0 0 3px rgba(188, 76, 0, 0.5));
+}
+
+.sb-diff-prev-del > .blocklyPath {
+	stroke: var(--diff-prev, #bc4c00) !important;
+	stroke-width: 2.5px !important;
+	stroke-dasharray: 2 4;
+	stroke-linecap: round;
+	fill-opacity: 0.3;
+}
+
+.sb-diff-prev-del > .blocklyText,
+.sb-diff-prev-del > .blocklyEditableField,
+.sb-diff-prev-del > .blocklyNonEditableField,
+.sb-diff-prev-del > .blocklyField {
+	opacity: 0.45;
+}
+
+body.theme-dark .sb-diff-prev > .blocklyPath,
+body.theme-dark .sb-diff-prev-del > .blocklyPath {
+	stroke: #ffa657 !important;
+	stroke-width: 3px !important;
+}
+
+.bd-prev-tag {
+	color: var(--diff-prev, #bc4c00);
+	font-weight: 600;
+}
+
+body.theme-dark .bd-prev-tag {
+	color: #ffa657;
+}
+
 /* 深色：亮色線條＋一圈深色細邊，讓線條和中間調的積木底色分得開 */
 body.theme-dark .sb-diff-add > .blocklyPath,
 body.theme-dark .sb-diff-mod > .blocklyPath,

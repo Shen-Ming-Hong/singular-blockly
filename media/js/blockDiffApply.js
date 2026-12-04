@@ -1,0 +1,192 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * 積木比較的還原步驟（blockDiffCore.planRestore 算出來的 steps）怎麼套到一個 Blockly 工作區。
+ * 主編輯器真的套用時、比較頁畫「套用後預覽」時都用這一份，預覽才會和實際結果一樣。
+ */
+(function () {
+	'use strict';
+
+	const warn = (msg, detail) => {
+		if (typeof log !== 'undefined' && log.warn) {
+			log.warn(msg, detail);
+		}
+	};
+
+	/** 把積木接到 anchor 指的位置；接不上時放在原本的座標，回傳 false */
+	function attach(ws, block, anchor) {
+		const conn = block.previousConnection || block.outputConnection;
+		if (anchor.afterId) {
+			const prev = ws.getBlockById(anchor.afterId);
+			if (prev && prev.nextConnection && block.previousConnection) {
+				prev.nextConnection.connect(block.previousConnection);
+				return true;
+			}
+		}
+		if (anchor.parentId) {
+			const parent = ws.getBlockById(anchor.parentId);
+			const input = parent && parent.getInput(anchor.input);
+			const target = input && input.connection;
+			if (target && conn) {
+				const occupant = target.targetBlock();
+				const isValue = target.type === Blockly.ConnectionType.INPUT_VALUE;
+				// 值輸入已經接了別的積木時，不把它擠掉
+				if (!(isValue && occupant && !occupant.isShadow())) {
+					target.connect(conn);
+					return true;
+				}
+			}
+		}
+		const x = Number.isFinite(anchor.x) ? anchor.x : 40;
+		const y = Number.isFinite(anchor.y) ? anchor.y : 40;
+		const xy = block.getRelativeToSurfaceXY();
+		block.moveBy(x - xy.x, y - xy.y);
+		return !anchor.orphan && Boolean(anchor.topLevel);
+	}
+
+	function setField(block, key, raw) {
+		if (key === '@extraState') {
+			// 只有 planRestore 判斷不會改變積木形狀的情況（例如函式呼叫改名）才會走到這裡
+			if (typeof block.loadExtraState !== 'function' || !raw || typeof raw !== 'object') {
+				return false;
+			}
+			block.loadExtraState(raw);
+			if (block.rendered && typeof block.render === 'function') {
+				block.render();
+			}
+			return true;
+		}
+		if (key === '@disabled') {
+			block.setDisabledReason(Boolean(raw), Blockly.constants?.MANUALLY_DISABLED || 'MANUALLY_DISABLED');
+			return true;
+		}
+		const parts = key.split('.');
+		let target = block;
+		for (let i = 0; i < parts.length - 1 && target; i++) {
+			const input = target.getInput(parts[i]);
+			target = input && input.connection ? input.connection.targetBlock() : null;
+		}
+		const field = target && target.getField(parts[parts.length - 1]);
+		if (!field) {
+			return false;
+		}
+		if (typeof field.loadState === 'function' && raw !== null && typeof raw === 'object') {
+			field.loadState(raw);
+		} else {
+			field.setValue(raw);
+		}
+		return true;
+	}
+
+	/**
+	 * Blockly 送出變更事件時會等下一個畫面更新（requestAnimationFrame）。比較頁和編輯器在同一個分頁群組，
+	 * 比較時編輯器分頁是隱藏的，不會更新畫面，事件就一直排著，復原記錄（undo）也收不到這次的變更。
+	 * 所以套用和撤銷時，暫時改用計時器排程，讓事件照常送出。
+	 */
+	function withTimerFrames(fn) {
+		const native = window.requestAnimationFrame;
+		window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 0);
+		try {
+			return fn();
+		} finally {
+			window.requestAnimationFrame = native;
+		}
+	}
+
+	function applySteps(ws, steps) {
+		const notes = new Set();
+		const done = [];
+		const removing = new Set(steps.filter(s => s.op === 'remove').map(s => s.id));
+		for (const step of steps) {
+			try {
+				if (step.op === 'setFields') {
+					const block = ws.getBlockById(step.id);
+					if (!block) {
+						continue;
+					}
+					let ok = false;
+					for (const c of step.changes) {
+						ok = setField(block, c.field, c.raw) || ok;
+					}
+					if (ok) {
+						done.push(`mod:${step.id}`);
+					}
+				} else if (step.op === 'insert') {
+					if (ws.getBlockById(step.id)) {
+						continue;
+					}
+					const block = Blockly.serialization.blocks.append(step.state, ws, { recordUndo: true });
+					if (!attach(ws, block, step.anchor) && step.anchor.orphan) {
+						notes.add('orphan');
+					}
+					done.push(step.key);
+				} else if (step.op === 'move') {
+					const block = ws.getBlockById(step.id);
+					if (!block) {
+						continue;
+					}
+					block.unplug(true);
+					if (!attach(ws, block, step.anchor) && step.anchor.orphan) {
+						notes.add('orphan');
+					}
+					done.push(`move:${step.id}`);
+				} else if (step.op === 'remove') {
+					const block = ws.getBlockById(step.id);
+					if (!block) {
+						continue;
+					}
+					// 裡面接著的、不是這次要拿掉的積木留下來，放成獨立積木
+					for (const input of block.inputList) {
+						const child = input.connection && input.connection.targetBlock();
+						if (child && !child.isShadow() && !removing.has(child.id)) {
+							child.unplug(false);
+							notes.add('orphan');
+						}
+					}
+					block.dispose(true);
+					done.push(`add:${step.id}`);
+				}
+			} catch (error) {
+				warn('Block diff restore step failed', { op: step.op, error: String(error) });
+			}
+		}
+		return { done, notes: [...notes] };
+	}
+
+	/**
+	 * 在已經載入目前程式的工作區上畫出套用後的樣子（比較頁右邊的預覽，不寫回任何檔案）。
+	 * keepIds：要拿掉、但預覽時先留著並標示的積木（還能點它的標記取消）。
+	 * 回傳 { touched: 被改到或放回的積木 id, kept: 留著標示「會拿掉」的積木 id }。
+	 */
+	function preview(ws, baseState, keys, keepIds) {
+		const core = window.blockDiffCore;
+		const plan = core.planRestore(baseState, Blockly.serialization.workspaces.save(ws), keys);
+		const keep = keepIds || new Set();
+		const touched = new Set();
+		const kept = new Set();
+		for (const v of plan.variables || []) {
+			if (!ws.getVariableMap().getVariableById(v.id)) {
+				ws.getVariableMap().createVariable(v.name, v.type, v.id);
+			}
+		}
+		const steps = plan.steps.filter(step => {
+			if (step.op === 'remove' && keep.has(step.id)) {
+				kept.add(step.id);
+				return false;
+			}
+			return true;
+		});
+		applySteps(ws, steps);
+		for (const step of steps) {
+			const id = step.op === 'insert' ? step.state && step.state.id : step.id;
+			if (id && step.op !== 'remove' && ws.getBlockById(id)) {
+				touched.add(id);
+			}
+		}
+		return { touched, kept };
+	}
+
+	window.blockDiffApply = Object.freeze({ applySteps, withTimerFrames, preview });
+})();

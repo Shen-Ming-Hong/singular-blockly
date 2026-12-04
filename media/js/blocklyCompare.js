@@ -690,6 +690,13 @@ function render(recenter) {
 	if (S.sel >= S.items.length) {
 		S.sel = Math.max(0, S.items.length - 1);
 	}
+	updateRelated();
+	if (split) {
+		applyPreview();
+		paneRightHeader();
+	} else {
+		S.prev = null;
+	}
 	decorate();
 	renderChrome();
 	requestAnimationFrame(() =>
@@ -727,11 +734,81 @@ function applyLayout(split) {
 	btn.removeAttribute('title');
 	if (split && S.left && S.right) {
 		$('bdPaneLH').innerHTML = `${esc(t('BLOCK_DIFF_LEFT', 'Left (older)'))} <b>${esc(versionName(S.left.ref))}</b>${readOnlyTag(S.left.ref)}`;
-		$('bdPaneRH').innerHTML = `${esc(t('BLOCK_DIFF_RIGHT', 'Right (newer)'))} <b>${esc(versionName(S.right.ref))}</b>${readOnlyTag(S.right.ref)}`;
+		paneRightHeader();
 	}
 	if (!split) {
 		$('bdBadgesL').innerHTML = '';
 	}
+}
+
+function paneRightHeader() {
+	if (!S.right) {
+		return;
+	}
+	const prev = S.prev
+		? ` → <span class="bd-prev-tag" title="${esc(t('BLOCK_DIFF_PREVIEW_TIP', 'The right side shows the program after applying. Nothing is saved until you apply.'))}">${esc(
+				t('BLOCK_DIFF_PREVIEW', 'Preview after applying (not saved)')
+			)}</span>`
+		: '';
+	$('bdPaneRH').innerHTML = `${esc(t('BLOCK_DIFF_RIGHT', 'Right (newer)'))} <b>${esc(versionName(S.right.ref))}</b>${readOnlyTag(S.right.ref)}${prev}`;
+}
+
+/** 待套用（含連帶）的項目 */
+const stagedItems = () => S.items.filter(it => S.checked.has(it.key) || S.rel.keys.has(it.key));
+
+/**
+ * 有待套用的項目時，右邊直接畫出套用後的樣子（Ray 2026-12-04：不加開關）。
+ * 用和主編輯器真正套用時同一套步驟，套在右邊這個唯讀畫面上，不寫回任何檔案。
+ * 要拿掉的積木先留著、標成「會拿掉」，才能點它的標記取消。
+ */
+function applyPreview() {
+	S.prev = null;
+	if (!isSplit() || !canEdit() || !window.blockDiffApply) {
+		return;
+	}
+	const staged = stagedItems();
+	if (!staged.length) {
+		return;
+	}
+	const keys = staged.flatMap(it => it.keys || [it.key]);
+	const keep = new Set(staged.filter(it => it.kind === 'add').flatMap(it => it.ids || [it.id]));
+	const eventsWereEnabled = Blockly.Events.isEnabled();
+	Blockly.Events.disable();
+	try {
+		const out = window.blockDiffApply.preview(workspace, S.left.state, keys, keep);
+		const changed = new Set(out.touched);
+		for (const it of staged) {
+			if (it.kind === 'del') {
+				(it.ids || [it.id]).forEach(id => changed.add(id));
+			}
+			(it.leftExtra || []).forEach(id => changed.add(id));
+		}
+		S.prev = { keys: new Set(staged.map(it => it.key)), changed, kept: out.kept };
+	} catch (error) {
+		log.warn('Block diff preview failed', error && error.message);
+		loadInto(workspace, S.right.state);
+	} finally {
+		if (eventsWereEnabled) {
+			Blockly.Events.enable();
+		}
+	}
+}
+
+/** 待套用的項目變了：右邊重畫成新的預覽（或回到目前的程式），畫面位置不動 */
+function refreshPreview() {
+	if (!workspace || !isSplit()) {
+		return;
+	}
+	const keep = { x: workspace.scrollX, y: workspace.scrollY };
+	const was = Boolean(S.prev);
+	updateRelated();
+	if (was || stagedItems().length) {
+		loadInto(workspace, S.right.state);
+		applyPreview();
+		decorateOn(workspace, 'right');
+		workspace.scroll(keep.x, keep.y);
+	}
+	paneRightHeader();
 }
 
 function setLayout(layout) {
@@ -778,8 +855,11 @@ function decorate() {
 }
 
 function decorateOn(workspace, side) {
+	// 右邊是套用後預覽時，待套用的項目改用預覽的樣式，不再標成差異
+	const prev = side === 'right' && S.prev ? S.prev : null;
+	const shown = prev ? S.items.filter(it => !prev.keys.has(it.key)) : S.items;
 	const kindsById = new Map();
-	for (const it of S.items) {
+	for (const it of shown) {
 		for (const id of idsOn(it, side)) {
 			if (!kindsById.has(id)) {
 				kindsById.set(id, []);
@@ -790,7 +870,7 @@ function decorateOn(workspace, side) {
 	// 修改的積木只框出改到的那一格；外框沿著每個輸入槽走，整塊框起來會分不出是哪一格
 	const hits = new Set();
 	const soft = new Set();
-	for (const it of S.items) {
+	for (const it of shown) {
 		if (it.kind !== 'mod') {
 			continue;
 		}
@@ -815,6 +895,14 @@ function decorateOn(workspace, side) {
 	}
 	for (const b of workspace.getAllBlocks(false)) {
 		const root = b.getSvgRoot();
+		if (prev && prev.kept.has(b.id)) {
+			root.classList.add('sb-diff-prev-del');
+			continue;
+		}
+		if (prev && prev.changed.has(b.id)) {
+			root.classList.add('sb-diff-prev');
+			continue;
+		}
 		if (hits.has(root)) {
 			root.classList.add('sb-diff-hit');
 			continue;
@@ -834,6 +922,12 @@ function decorateOn(workspace, side) {
 			root.classList.add(MAIN_BLOCK_TYPES.includes(b.type) ? 'sb-diff-same-main' : 'sb-diff-same');
 		}
 	}
+}
+
+/** 預覽重畫後積木要等下一個畫面才排好，標記晚一點再放 */
+function placeBadgesSoon() {
+	placeBadges();
+	requestAnimationFrame(() => requestAnimationFrame(placeBadges));
 }
 
 function placeBadges() {
@@ -947,7 +1041,9 @@ function placeBadgesOn(workspace, host, side) {
 		// 方形符號標記；一組變更只掛一個
 		// 修改的標記寫出改了什麼：右邊（和合併畫面）是劃掉的舊值，並排時左邊是「→ 新值」
 		let extra = '';
-		if (it.kind === 'mod') {
+		// 右邊已經是套用後預覽：待套用那一項畫面上已經是改回去的值，標記不再寫舊值
+		const previewed = side === 'right' && S.prev && S.prev.keys.has(it.key);
+		if (it.kind === 'mod' && !previewed) {
 			extra = side === 'left' ? (it.newShort ? `<span>→ ${esc(it.newShort)}</span>` : '') : it.oldShort ? `<s>${esc(it.oldShort)}</s>` : '';
 			// 先寫是哪一格（例如「R」）；同一塊改了不只一處：寫第一處，再加「+N」，完整內容在提示裡
 			if (extra && it.badgeLabel) {
@@ -1257,8 +1353,9 @@ function toggleStaged(it) {
 	} else {
 		S.checked.add(it.key);
 	}
+	refreshPreview();
 	renderChrome();
-	placeBadges();
+	placeBadgesSoon();
 }
 
 /** 套用前確認：一次寫進目前的程式，寫入前先自動備份 */
@@ -1390,14 +1487,16 @@ function loadLayout() {
 function bindEvents() {
 	$('bdStageAll').addEventListener('click', () => {
 		S.checked = new Set(S.items.map(i => i.key));
+		refreshPreview();
 		renderChrome();
-		placeBadges();
+		placeBadgesSoon();
 	});
 	$('bdRestoreSel').addEventListener('click', confirmApply);
 	$('bdClearStaged').addEventListener('click', () => {
 		S.checked.clear();
+		refreshPreview();
 		renderChrome();
-		placeBadges();
+		placeBadgesSoon();
 	});
 	$('bdPrev').addEventListener('click', () => select(S.sel - 1));
 	$('bdNext').addEventListener('click', () => select(S.sel + 1));

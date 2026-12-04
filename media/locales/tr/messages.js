@@ -1834,6 +1834,8 @@ window.languageManager.loadMessages('tr', {
 	BLOCK_DIFF_SLOT: "{0}. alan",
 	BLOCK_DIFF_FUNC_NAME: "Ad",
 	BLOCK_DIFF_PARAMS: "Parametreler",
+	BLOCK_DIFF_PREVIEW: "Uygulandıktan sonraki önizleme (kaydedilmedi)",
+	BLOCK_DIFF_PREVIEW_TIP: "Sağda uygulandıktan sonraki program görünür. Uygulayana kadar hiçbir şey kaydedilmez.",
 	BLOCK_DIFF_RESTORED: "{0} değişiklik geri yüklendi. Düzenleyici güncellendi.",
 	BLOCK_DIFF_RESTORED_ONE: "1 değişiklik geri yüklendi. Düzenleyici güncellendi.",
 	BLOCK_DIFF_RESTORE_ALL: "Tüm programı geri yükle…",

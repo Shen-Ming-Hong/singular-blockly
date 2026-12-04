@@ -316,6 +316,23 @@ describe('blockDiffCore.withRelated', () => {
 		...(next ? { next: { block: next } } : {}),
 	});
 
+	it('puts a renamed call back by its mutation, but skips mutations that change parameters', () => {
+		const backup = ws(main(undefined, call('c1', '向右轉')), def('f1', '向右轉'));
+		const current = ws(main(undefined, call('c1', '向左轉')), def('f1', '向左轉'));
+		const keys = core.diff(backup, current).items.map(i => i.key);
+		const plan = core.planRestore(backup, current, keys);
+		const callStep = plan.steps.find(st => st.op === 'setFields' && st.id === 'c1') as { changes: { field: string; raw: Json }[] } | undefined;
+		assert.ok(callStep);
+		const mutation = callStep!.changes.find(c => c.field === '@extraState');
+		assert.deepStrictEqual(mutation && mutation.raw, { name: '向右轉' });
+		assert.deepStrictEqual(plan.skipped, []);
+		const withArgs = (id: string, name: string, args: string[]): Json => ({ type: 'arduino_function_call', id, extraState: { name, arguments: args } });
+		const b2 = ws(main(undefined, withArgs('c1', 'f', ['a'])));
+		const c2 = ws(main(undefined, withArgs('c1', 'f', ['a', 'b'])));
+		const plan2 = core.planRestore(b2, c2, core.diff(b2, c2).items.map(i => i.key));
+		assert.deepStrictEqual(plan2.skipped.map(x => x.reason), ['extraState']);
+	});
+
 	it('brings back the function a restored call needs, with its body, and functions it calls', () => {
 		const backup = ws(main(undefined, call('c1', '收腳')), def('f1', '收腳', call('c2', '站好', dl('w1', 10))), def('f2', '站好', dl('w2', 20)));
 		const current = ws(main(undefined, undefined));

@@ -1836,6 +1836,8 @@ window.languageManager.loadMessages('bg', {
 	BLOCK_DIFF_SLOT: "поле {0}",
 	BLOCK_DIFF_FUNC_NAME: "Име",
 	BLOCK_DIFF_PARAMS: "Параметри",
+	BLOCK_DIFF_PREVIEW: "Преглед след прилагане (не е записано)",
+	BLOCK_DIFF_PREVIEW_TIP: "Вдясно е програмата след прилагане. Нищо не се записва, докато не приложите.",
 	BLOCK_DIFF_RESTORED: "Възстановени промени: {0}. Редакторът е обновен.",
 	BLOCK_DIFF_RESTORED_ONE: "Възстановена е 1 промяна. Редакторът е обновен.",
 	BLOCK_DIFF_RESTORE_ALL: "Възстанови цялата програма…",
