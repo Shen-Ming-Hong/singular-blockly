@@ -1295,7 +1295,7 @@ export class WebViewManager {
 
 			// 如果已有該備份的預覽窗口，直接顯示
 			if (this.previewPanels.has(backupPath)) {
-				this.previewPanels.get(backupPath)?.reveal(vscode.ViewColumn.Two);
+				this.previewPanels.get(backupPath)?.reveal(this.compareColumn());
 				return;
 			}
 
@@ -1314,8 +1314,8 @@ export class WebViewManager {
 				'blocklyPreview',
 				previewTitle,
 				{
-					viewColumn: 2,
-					preserveFocus: true,
+					viewColumn: this.compareColumn(),
+					preserveFocus: false,
 				},
 				{
 					enableScripts: true,
@@ -1593,12 +1593,18 @@ export class WebViewManager {
 		};
 	}
 
+	/** 比較與備份預覽分頁和積木編輯器放在同一個分頁群組，不把畫面分成兩半；關掉就回到編輯器。 */
+	private compareColumn(): vscode.ViewColumn {
+		return this.panel?.viewColumn ?? vscode.ViewColumn.Active;
+	}
+
 	private async createBlockDiffPanel(): Promise<BlockDiffPanel> {
 		const title = await this.localeService.getLocalizedMessage('BLOCK_DIFF_WINDOW_TITLE', 'Compare programs');
 		const panel = vscodeApi.window.createWebviewPanel(
 			'blocklyCompare',
 			title,
-			{ viewColumn: vscode.ViewColumn.Two, preserveFocus: false },
+			// 在編輯器同一個分頁群組打開，蓋住編輯畫面；關掉比較分頁就回到編輯器（Ray，2026-12-04）
+			{ viewColumn: this.compareColumn(), preserveFocus: false },
 			{
 				enableScripts: true,
 				retainContextWhenHidden: true,
@@ -1633,7 +1639,7 @@ export class WebViewManager {
 		this.blockDiffPanel = panel;
 		return {
 			webview: panel.webview,
-			reveal: () => panel.reveal(vscode.ViewColumn.Two),
+			reveal: () => panel.reveal(this.compareColumn()),
 			dispose: () => panel.dispose(),
 		};
 	}
