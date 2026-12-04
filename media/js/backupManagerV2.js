@@ -42,13 +42,37 @@
 	const $ = (sel, root = document) => root.querySelector(sel);
 
 	const SORTS = ['new', 'old', 'name', 'name-desc'];
+	const FILTERS = ['all', 'manual', 'auto'];
+	// 篩選和排序的選擇存在 webview 的 localStorage，關掉重開、Reload Window 之後都保留
+	const VIEW_KEY = 'singular-blockly.backupManager.view';
+	const loadView = () => {
+		let saved = null;
+		try {
+			saved = JSON.parse(window.localStorage.getItem(VIEW_KEY) || 'null');
+		} catch {
+			saved = null;
+		}
+		const state = saved || {};
+		return {
+			filter: FILTERS.includes(state.filter) ? state.filter : 'all',
+			sort: SORTS.includes(state.sort) ? state.sort : 'new',
+		};
+	};
+	const saveView = () => {
+		try {
+			window.localStorage.setItem(VIEW_KEY, JSON.stringify({ filter: S.filter, sort: S.sort }));
+		} catch {
+			// 存不進去也不影響使用
+		}
+	};
+	const savedView = loadView();
 	const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 	const S = {
 		active: false,
 		items: [], // { name, date: Date, kind }
-		filter: 'all',
-		sort: SORTS.includes((vscode.getState() || {}).bmSort) ? vscode.getState().bmSort : 'new',
+		filter: savedView.filter,
+		sort: savedView.sort,
 		sel: new Set(),
 		open: new Set(),
 		pick: null,
@@ -838,13 +862,14 @@
 		$('#bmFilter', el).addEventListener('click', e => {
 			const b = e.target.closest('button');
 			if (b) {
-				S.filter = b.dataset.f;
+				S.filter = FILTERS.includes(b.dataset.f) ? b.dataset.f : 'all';
+				saveView();
 				render();
 			}
 		});
 		$('#bmSort', el).addEventListener('change', e => {
 			S.sort = SORTS.includes(e.target.value) ? e.target.value : 'new';
-			vscode.setState({ ...(vscode.getState() || {}), bmSort: S.sort });
+			saveView();
 			render();
 		});
 		$('#bmAll', el).addEventListener('change', e => {
