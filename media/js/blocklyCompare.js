@@ -376,34 +376,24 @@ const workspaceOptions = () => ({
 });
 
 // 並排時兩邊一起縮放；同步中不再反過來觸發
-let syncingZoom = false;
-function onViewport(source) {
+// 左右兩邊各自縮放、捲動（Ray 2026-12-04：不要連動）；畫面變了只要重排標記
+function onViewport() {
 	return e => {
-		if (e.type !== Blockly.Events.VIEWPORT_CHANGE) {
-			return;
+		if (e.type === Blockly.Events.VIEWPORT_CHANGE) {
+			placeBadges();
 		}
-		const other = source === 'left' ? workspace : leftWorkspace;
-		if (isSplit() && other && !syncingZoom && Math.abs(other.scale - (source === 'left' ? leftWorkspace : workspace).scale) > 0.001) {
-			syncingZoom = true;
-			try {
-				other.setScale((source === 'left' ? leftWorkspace : workspace).scale);
-			} finally {
-				syncingZoom = false;
-			}
-		}
-		placeBadges();
 	};
 }
 
 function createWorkspace() {
 	workspace = window.blocklyRuntime.createWorkspace('blocklyDiv', workspaceOptions());
-	workspace.addChangeListener(onViewport('right'));
+	workspace.addChangeListener(onViewport());
 }
 
 function ensureLeftWorkspace() {
 	if (!leftWorkspace) {
 		leftWorkspace = Blockly.inject('blocklyDivL', workspaceOptions());
-		leftWorkspace.addChangeListener(onViewport('left'));
+		leftWorkspace.addChangeListener(onViewport());
 	}
 	return leftWorkspace;
 }
@@ -1204,7 +1194,7 @@ window.rebuildBlocklyForLanguage = async () => {
 	Blockly.Events.disable();
 	try {
 		workspace = window.blocklyRuntime.recreateWorkspace();
-		workspace.addChangeListener(onViewport('right'));
+		workspace.addChangeListener(onViewport());
 		disposeLeftWorkspace();
 		workspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
 	} finally {
