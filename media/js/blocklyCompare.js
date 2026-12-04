@@ -1,0 +1,1023 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * 積木比較分頁（實驗功能）：單一畫面疊加兩份程式的差異，附變更清單與部分還原。
+ * 比對規則在 blockDiffCore.js；這裡只負責畫面。還原一律請主編輯器執行，這裡不寫檔。
+ */
+
+const vscode = acquireVsCodeApi();
+const core = window.blockDiffCore;
+
+const log = {
+	send(level, message, args) {
+		vscode.postMessage({
+			command: 'log',
+			source: 'blocklyCompare',
+			level,
+			message,
+			args: args.map(a => (typeof a === 'object' ? JSON.stringify(a) : String(a))),
+			timestamp: new Date().toISOString(),
+		});
+	},
+	info(message, ...args) {
+		this.send('info', message, args);
+	},
+	warn(message, ...args) {
+		this.send('warn', message, args);
+	},
+	error(message, ...args) {
+		this.send('error', message, args);
+	},
+};
+
+/** 翻譯：{0}、{1} 依序換成參數 */
+function t(key, fallback, ...args) {
+	const text = window.languageManager ? window.languageManager.getMessage(key, fallback) : fallback;
+	return args.reduce((s, a, i) => s.split(`{${i}}`).join(String(a)), text);
+}
+
+// ---------- 圖示（Lucide，ISC） ----------
+const ICON_PATHS = {
+	add: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+	del: '<path d="M5 12h14"/>',
+	mod: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+	move: '<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>',
+	undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+	check: '<path d="M20 6 9 17l-5-5"/>',
+};
+const icon = (k, size = 14) =>
+	`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k]}</svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const MAIN_BLOCK_TYPES = ['arduino_setup_loop', 'micropython_main', 'txt_setup'];
+const KIND_ORDER = ['add', 'mod', 'del', 'move'];
+const LIST_MIN = 220;
+const LIST_DEFAULT = 300;
+
+const S = {
+	versions: [],
+	left: null, // { ref, state, board }
+	right: null,
+	canRestore: false,
+	enabled: true,
+	items: [],
+	sel: 0,
+	checked: new Set(),
+	dim: true,
+	restored: null, // Set of block ids just restored
+	undoable: 0,
+	pending: null, // requestId waiting for a result
+	loadError: null,
+	listW: LIST_DEFAULT,
+};
+let workspace = null;
+let currentTheme = window.initialTheme === 'dark' ? 'dark' : 'light';
+let requestSeq = 0;
+let toastTimer = null;
+
+const $ = id => document.getElementById(id);
+
+// ---------- 版本 ----------
+const refKey = ref => (!ref ? '' : ref.kind === 'current' ? 'current' : `backup:${ref.name}`);
+const keyToRef = key => (key === 'current' ? { kind: 'current' } : { kind: 'backup', name: key.slice('backup:'.length) });
+
+function formatDate(iso) {
+	if (!iso) {
+		return '';
+	}
+	try {
+		return new Intl.DateTimeFormat(window.languageManager?.currentLanguage || undefined, {
+			month: 'numeric',
+			day: 'numeric',
+			hour: '2-digit',
+			minute: '2-digit',
+		}).format(new Date(iso));
+	} catch {
+		return '';
+	}
+}
+
+function versionName(ref) {
+	if (!ref || ref.kind === 'current') {
+		return t('BLOCK_DIFF_CURRENT', 'Current program');
+	}
+	const kind = core.classifyBackupName(ref.name);
+	if (kind === 'auto') {
+		return t('BACKUP_MGR_TITLE_AUTO', 'Auto backup');
+	}
+	if (kind === 'before-restore') {
+		return t('BACKUP_MGR_TITLE_BEFORE', 'Before restore');
+	}
+	return ref.name;
+}
+
+function versionLabel(v) {
+	if (v.ref.kind === 'current') {
+		return versionName(v.ref);
+	}
+	const date = formatDate(v.date);
+	return date ? `${versionName(v.ref)} · ${date}` : versionName(v.ref);
+}
+
+function fillSelects() {
+	for (const [id, side] of [
+		['bdFrom', S.left],
+		['bdTo', S.right],
+	]) {
+		const sel = $(id);
+		sel.innerHTML = '';
+		const known = new Set();
+		for (const v of S.versions) {
+			const opt = document.createElement('option');
+			opt.value = refKey(v.ref);
+			opt.textContent = versionLabel(v);
+			known.add(opt.value);
+			sel.appendChild(opt);
+		}
+		if (side && !known.has(refKey(side.ref))) {
+			const opt = document.createElement('option');
+			opt.value = refKey(side.ref);
+			opt.textContent = versionName(side.ref);
+			sel.appendChild(opt);
+		}
+		if (side) {
+			sel.value = refKey(side.ref);
+		}
+	}
+}
+
+function selectVersions(left, right) {
+	S.checked.clear();
+	S.restored = null;
+	S.sel = 0;
+	hideToast();
+	vscode.postMessage({ command: 'blockDiffSelectVersions', left, right });
+}
+
+// ---------- 積木文字 ----------
+const statementCache = new Map();
+let probeWorkspace = null;
+
+/** 這個積木的這個輸入是不是放一串積木的（陳述式）輸入 */
+function isStatementInput(parentType, inputName) {
+	const cacheKey = `${parentType}/${inputName}`;
+	if (statementCache.has(cacheKey)) {
+		return statementCache.get(cacheKey);
+	}
+	let result = /^(DO|ELSE|STACK|SUBSTACK|SETUP|LOOP|STATEMENT)/i.test(inputName);
+	try {
+		probeWorkspace = probeWorkspace || new Blockly.Workspace();
+		const block = probeWorkspace.newBlock(parentType);
+		const input = block.getInput(inputName);
+		if (input) {
+			result = input.type === Blockly.inputs.inputTypes.STATEMENT;
+		}
+		block.dispose(false);
+	} catch {
+		// 未知積木：用名稱猜
+	}
+	statementCache.set(cacheKey, result);
+	return result;
+}
+
+function blockText(block, max = 40) {
+	if (!block) {
+		return '';
+	}
+	try {
+		const text = block.toString(max, '?').replace(/\s+/g, ' ').trim();
+		return text || block.type;
+	} catch {
+		return block.type;
+	}
+}
+
+/** 欄位值的顯示文字：下拉選單顯示選項文字，變數顯示名稱 */
+function displayValue(block, fieldKey, value) {
+	if (value === null || value === undefined || value === '') {
+		return '—';
+	}
+	if (fieldKey === '@disabled') {
+		return value === 'true' ? t('BLOCK_DIFF_DISABLED_BLOCK', 'disabled') : t('BLOCK_DIFF_ENABLED_BLOCK', 'enabled');
+	}
+	if (fieldKey === '@extraState') {
+		return '…';
+	}
+	const str = String(value);
+	if (str.startsWith('var:')) {
+		const v = workspace && workspace.getVariableMap().getVariableById(str.slice(4));
+		return v ? v.getName() : '?';
+	}
+	try {
+		let target = block;
+		const parts = fieldKey.split('.');
+		for (let i = 0; i < parts.length - 1 && target; i++) {
+			const input = target.getInput(parts[i]);
+			target = input && input.connection ? input.connection.targetBlock() : null;
+		}
+		const field = target && target.getField(parts[parts.length - 1]);
+		if (field && typeof field.getOptions === 'function') {
+			const opt = field.getOptions(false).find(o => o[1] === str);
+			if (opt && typeof opt[0] === 'string') {
+				return opt[0];
+			}
+		}
+	} catch {
+		// 顯示原始值
+	}
+	return str.length > 24 ? `${str.slice(0, 23)}…` : str;
+}
+
+/** 積木開頭的固定文字（例如「延遲」「數位寫入 腳位」），遇到第一個可編輯欄位就停 */
+function shortName(block) {
+	if (!block) {
+		return '';
+	}
+	const words = [];
+	for (const input of block.inputList) {
+		for (const field of input.fieldRow) {
+			if (field.EDITABLE) {
+				return words.join(' ').trim() || blockText(block, 24);
+			}
+			const text = field.getText ? field.getText().trim() : '';
+			if (text) {
+				words.push(text);
+			}
+		}
+		if (words.length) {
+			break;
+		}
+	}
+	return words.join(' ').trim() || blockText(block, 24);
+}
+
+function inputLabel(parent, inputName) {
+	if (!parent) {
+		return t('BLOCK_DIFF_TOP_LEVEL', 'Top level');
+	}
+	const input = parent.getInput(inputName);
+	const label = input
+		? input.fieldRow
+				.filter(f => !f.EDITABLE)
+				.map(f => (f.getText ? f.getText() : ''))
+				.join(' ')
+				.trim()
+		: '';
+	if (MAIN_BLOCK_TYPES.includes(parent.type)) {
+		return label || shortName(parent);
+	}
+	return label ? `${shortName(parent)} › ${label}` : shortName(parent);
+}
+
+function whereOf(place) {
+	if (!place || !place.container) {
+		return t('BLOCK_DIFF_TOP_LEVEL', 'Top level');
+	}
+	return inputLabel(workspace.getBlockById(place.container), place.input);
+}
+
+function describe(item) {
+	const block = workspace.getBlockById(item.id);
+	const name = blockText(block);
+	if (item.kind === 'add') {
+		return { text: t('BLOCK_DIFF_ITEM_ADD', 'Added {0}', name), where: whereOf(item.to || placeOf(block)) };
+	}
+	if (item.kind === 'del') {
+		return { text: t('BLOCK_DIFF_ITEM_DEL', 'Removed {0}', name), where: whereOf(item.from) };
+	}
+	if (item.kind === 'move') {
+		return { text: t('BLOCK_DIFF_ITEM_MOVE', 'Moved {0}', name), where: `${whereOf(item.from)} → ${whereOf(item.to)}` };
+	}
+	const c = item.changes[0];
+	const more = item.changes.length > 1 ? ` ${t('BLOCK_DIFF_MORE_CHANGES', '+{0} more', item.changes.length - 1)}` : '';
+	return {
+		text: `${shortName(block)}: ${displayValue(block, c.field, c.oldValue)} → ${displayValue(block, c.field, c.newValue)}${more}`,
+		where: whereOf(placeOf(block)),
+		oldShort: displayValue(block, c.field, c.oldValue),
+	};
+}
+
+function placeOf(block) {
+	if (!block) {
+		return null;
+	}
+	const parent = block.getSurroundParent ? block.getSurroundParent() : null;
+	if (!parent) {
+		return null;
+	}
+	const conn = block.outputConnection || block.previousConnection;
+	let target = block;
+	while (target.getPreviousBlock && target.getPreviousBlock() && target.getPreviousBlock() !== parent) {
+		target = target.getPreviousBlock();
+	}
+	const input = parent.inputList.find(i => i.connection && i.connection.targetBlock() === target);
+	return conn && input ? { container: parent.id, input: input.name } : null;
+}
+
+const actionVerb = kind =>
+	({
+		add: t('BLOCK_DIFF_ACTION_ADD', 'Remove'),
+		del: t('BLOCK_DIFF_ACTION_DEL', 'Put back'),
+		mod: t('BLOCK_DIFF_ACTION_MOD', 'Change back'),
+		move: t('BLOCK_DIFF_ACTION_MOVE', 'Move back'),
+	})[kind];
+
+const kindName = kind =>
+	({
+		add: t('BLOCK_DIFF_KIND_ADD', 'Added'),
+		mod: t('BLOCK_DIFF_KIND_MOD', 'Changed'),
+		del: t('BLOCK_DIFF_KIND_DEL', 'Removed'),
+		move: t('BLOCK_DIFF_KIND_MOVE', 'Moved'),
+	})[kind];
+
+// ---------- 畫面 ----------
+function createWorkspace() {
+	workspace = window.blocklyRuntime.createWorkspace('blocklyDiv', {
+		theme: currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme,
+		renderer: 'thrasos',
+		media: window.BLOCKLY_MEDIA_URL,
+		readOnly: true,
+		move: { scrollbars: true, drag: true, wheel: false },
+		zoom: { controls: true, wheel: true, startScale: 1.0, maxScale: 3, minScale: 0.3, scaleSpeed: 1.2, pinch: true },
+		trashcan: false,
+	});
+	workspace.addChangeListener(e => {
+		if (e.type === Blockly.Events.VIEWPORT_CHANGE) {
+			placeBadges();
+		}
+	});
+}
+
+function mergedState() {
+	const merged = core.mergeGhosts(S.left.state, S.right.state, S.items, { isStatementInput });
+	// 被刪掉的積木可能用到只有左邊才有的變數
+	const vars = new Map();
+	for (const v of [...(S.right.state.variables || []), ...(S.left.state.variables || [])]) {
+		if (v && v.id && !vars.has(v.id)) {
+			vars.set(v.id, v);
+		}
+	}
+	if (vars.size) {
+		merged.state.variables = [...vars.values()];
+	}
+	return merged;
+}
+
+function render(recenter) {
+	if (!S.left || !S.right) {
+		return;
+	}
+	const keep = workspace && !recenter ? { x: workspace.scrollX, y: workspace.scrollY } : null;
+	const board = S.right.board || S.left.board;
+	if (board && window.setCurrentBoard) {
+		window.setCurrentBoard(board);
+	}
+	S.items = core.diff(S.left.state, S.right.state).items;
+	let merged;
+	try {
+		merged = mergedState();
+	} catch (error) {
+		log.error('Failed to merge ghosts', error && error.message);
+		merged = { state: S.right.state };
+	}
+	if (!workspace) {
+		createWorkspace();
+	}
+	const eventsWereEnabled = Blockly.Events.isEnabled();
+	Blockly.Events.disable();
+	try {
+		workspace.clear();
+		window.blocklyRuntime.loadWorkspaceState(merged.state, workspace);
+	} catch (error) {
+		log.error('Failed to load compare canvas', error && error.message);
+	} finally {
+		if (eventsWereEnabled) {
+			Blockly.Events.enable();
+		}
+	}
+	// 清單依畫面由上到下排序
+	const pos = id => {
+		const b = workspace.getBlockById(id);
+		if (!b) {
+			return Number.MAX_SAFE_INTEGER;
+		}
+		const xy = b.getRelativeToSurfaceXY();
+		return xy.y * 10000 + xy.x;
+	};
+	S.items.sort((x, y) => pos(x.id) - pos(y.id) || KIND_ORDER.indexOf(x.kind) - KIND_ORDER.indexOf(y.kind));
+	for (const it of S.items) {
+		Object.assign(it, describe(it));
+	}
+	const keys = new Set(S.items.map(i => i.key));
+	for (const k of [...S.checked]) {
+		if (!keys.has(k)) {
+			S.checked.delete(k);
+		}
+	}
+	if (S.sel >= S.items.length) {
+		S.sel = Math.max(0, S.items.length - 1);
+	}
+	decorate();
+	renderChrome();
+	requestAnimationFrame(() =>
+		requestAnimationFrame(() => {
+			Blockly.svgResize(workspace);
+			if (keep) {
+				workspace.scroll(keep.x, keep.y);
+			} else {
+				centerMainBlock();
+			}
+			placeBadges();
+		})
+	);
+}
+
+/** 和預覽、編輯器同一套規則：主程式積木置中；比可見區高時頂端對齊；沒有主程式時置中全部 */
+function centerMainBlock() {
+	const block = workspace.getTopBlocks(false).find(b => MAIN_BLOCK_TYPES.includes(b.type));
+	if (!block) {
+		if (workspace.getTopBlocks(false).length) {
+			workspace.scrollCenter();
+		}
+		return;
+	}
+	const margin = 16;
+	const scale = workspace.scale;
+	const view = workspace.getMetricsManager().getViewMetrics();
+	const xy = block.getRelativeToSurfaceXY();
+	const size = block.getHeightWidth();
+	const left = (workspace.RTL ? xy.x - size.width : xy.x) * scale;
+	const top = xy.y * scale;
+	const bw = size.width * scale;
+	const bh = size.height * scale;
+	const viewLeft = left + bw / 2 - view.width / 2;
+	const viewTop = bh + margin * 2 > view.height ? top - margin : top + bh / 2 - view.height / 2;
+	workspace.scroll(-viewLeft, -viewTop);
+}
+
+function decorate() {
+	const kindsById = new Map();
+	for (const it of S.items) {
+		if (!kindsById.has(it.id)) {
+			kindsById.set(it.id, []);
+		}
+		kindsById.get(it.id).push(it.kind);
+	}
+	for (const b of workspace.getAllBlocks(false)) {
+		if (b.isShadow()) {
+			continue;
+		}
+		const root = b.getSvgRoot();
+		const ks = kindsById.get(b.id) || [];
+		const k = ['del', 'add', 'mod', 'move'].find(x => ks.includes(x));
+		if (k) {
+			root.classList.add(`sb-diff-${k}`);
+		} else if (S.restored && S.restored.has(b.id)) {
+			root.classList.add('sb-diff-rest');
+		} else if (S.dim) {
+			root.classList.add(MAIN_BLOCK_TYPES.includes(b.type) ? 'sb-diff-same-main' : 'sb-diff-same');
+		}
+	}
+}
+
+function placeBadges() {
+	const host = $('bdBadges');
+	host.innerHTML = '';
+	if (!workspace || !S.items.length) {
+		return;
+	}
+	const hostRect = host.getBoundingClientRect();
+	const scale = workspace.scale;
+	const offsets = new Map();
+	const add = (block, html, cls, title, onClick) => {
+		const svg = block.getSvgRoot();
+		const path = svg && svg.querySelector(':scope > .blocklyPath');
+		if (!path) {
+			return null;
+		}
+		const r = path.getBoundingClientRect();
+		const label = svg.querySelector(':scope > .blocklyText, :scope > .blocklyNonEditableField, :scope > .blocklyEditableField');
+		const lr = label ? label.getBoundingClientRect() : null;
+		const cy = lr && lr.height ? lr.top + lr.height / 2 : r.top + Math.min(r.height, 32 * scale) / 2;
+		const off = offsets.get(block.id) || 0;
+		const el = document.createElement('button');
+		el.type = 'button';
+		el.className = `bd-badge ${cls}`;
+		el.innerHTML = html;
+		el.title = title;
+		el.setAttribute('aria-label', title);
+		el.style.left = `${r.right - hostRect.left + (8 + off) * scale}px`;
+		el.style.top = `${cy - hostRect.top}px`;
+		el.style.transform = `translateY(-50%) scale(${scale})`;
+		if (onClick) {
+			el.addEventListener('click', onClick);
+		} else {
+			el.tabIndex = -1;
+		}
+		host.appendChild(el);
+		offsets.set(block.id, off + el.offsetWidth + 6);
+		return el;
+	};
+	S.items.forEach((it, i) => {
+		const block = workspace.getBlockById(it.id);
+		if (!block) {
+			return;
+		}
+		const extra = it.kind === 'mod' && it.oldShort ? `<s>${esc(it.oldShort)}</s>` : '';
+		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, () => select(i, false));
+		if (el && i === S.sel && canEdit()) {
+			add(block, icon('undo', 16), 'inline', `${actionVerb(it.kind)}: ${it.text}`, () => restore([it.key]));
+		}
+	});
+	if (S.restored) {
+		for (const id of S.restored) {
+			const block = workspace.getBlockById(id);
+			if (block && !S.items.some(i => i.id === id)) {
+				add(block, icon('undo'), 'rest', t('BLOCK_DIFF_JUST_RESTORED', 'Just restored'), null);
+			}
+		}
+	}
+}
+
+const canEdit = () => S.canRestore && S.enabled && S.right && S.right.ref.kind === 'current';
+
+function renderChrome() {
+	const frame = $('frame');
+	const edit = canEdit();
+	frame.classList.toggle('readonly', !edit);
+	const n = k => S.items.filter(i => i.kind === k).length;
+	$('bdChips').innerHTML = KIND_ORDER.filter(k => k !== 'move' || n('move'))
+		.map(k => {
+			const title = `${kindName(k)} ${n(k)}`;
+			return `<span class="bd-chip ${k}${n(k) ? '' : ' zero'}" title="${esc(title)}" aria-label="${esc(title)}">${icon(k)}${n(k)}</span>`;
+		})
+		.join('');
+	$('bdPos').textContent = S.items.length ? `${S.sel + 1} / ${S.items.length}` : '0 / 0';
+	$('bdCount').textContent = S.items.length ? t('BLOCK_DIFF_COUNT', '{0} changes', S.items.length) : t('BLOCK_DIFF_NO_CHANGES_SHORT', 'No changes');
+	$('bdPrev').disabled = $('bdNext').disabled = S.items.length === 0;
+	const nSel = S.checked.size;
+	const rb = $('bdRestoreSel');
+	rb.disabled = nSel === 0 || Boolean(S.pending);
+	rb.innerHTML = `${icon('undo')} ${esc(t('BLOCK_DIFF_RESTORE_SELECTED', 'Restore {0} selected', nSel))}`;
+	rb.title = nSel ? '' : t('BLOCK_DIFF_RESTORE_SELECTED_HINT', 'Select changes in the list first');
+	$('bdUndo').disabled = S.undoable === 0 || Boolean(S.pending);
+	$('bdRestoreAll').hidden = !(S.left && S.left.ref.kind === 'backup');
+	const selAll = $('bdSelAll');
+	selAll.checked = nSel > 0 && nSel === S.items.length;
+	selAll.indeterminate = nSel > 0 && nSel < S.items.length;
+	selAll.closest('label').hidden = !S.items.length;
+	renderNote();
+	renderList();
+}
+
+function renderNote() {
+	const note = $('bdNote');
+	note.innerHTML = '';
+	let text = '';
+	let action = null;
+	if (S.loadError) {
+		text = t('BLOCK_DIFF_ERROR_MISSING', 'This backup no longer exists. Pick another version.');
+	} else if (!S.enabled) {
+		text = t('BLOCK_DIFF_DISABLED', 'Block comparison was turned off in settings, so restore is unavailable.');
+	} else if (S.left && S.right && !canEdit()) {
+		if (S.left.ref.kind === 'current') {
+			text = t('BLOCK_DIFF_READONLY_CURRENT_LEFT', 'The current program is on the left, so you can only view.');
+			action = { label: t('BLOCK_DIFF_SWAP_TO_RESTORE', 'Swap sides to restore'), run: () => selectVersions(S.right.ref, S.left.ref) };
+		} else {
+			text = t('BLOCK_DIFF_READONLY_BACKUPS', 'Both sides are backups, so you can only view.');
+			action = { label: t('BLOCK_DIFF_USE_CURRENT', 'Put the current program on the right'), run: () => selectVersions(S.left.ref, { kind: 'current' }) };
+		}
+	}
+	note.hidden = !text;
+	if (!text) {
+		return;
+	}
+	note.append(document.createTextNode(text));
+	if (action) {
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'bd-btn';
+		btn.textContent = action.label;
+		btn.addEventListener('click', action.run);
+		note.append(btn);
+	}
+}
+
+function renderList() {
+	const list = $('bdList');
+	if (!S.items.length) {
+		const same = S.left && S.right && refKey(S.left.ref) === refKey(S.right.ref);
+		const title = same ? t('BLOCK_DIFF_SAME_VERSION', 'Both sides are the same version') : t('BLOCK_DIFF_NO_CHANGES', 'The two programs are the same');
+		const hint = same ? t('BLOCK_DIFF_SAME_VERSION_HINT', 'Pick another version above.') : '';
+		list.innerHTML = `<li class="bd-empty">${same ? '' : icon('check', 28)}<p><b>${esc(title)}</b></p>${hint ? `<p>${esc(hint)}</p>` : ''}</li>`;
+		return;
+	}
+	list.innerHTML = S.items
+		.map(
+			(it, i) => `<li class="bd-item${i === S.sel ? ' cur' : ''}" data-i="${i}"${i === S.sel ? ' aria-current="true"' : ''}>
+			<input type="checkbox" data-k="${esc(it.key)}" aria-label="${esc(t('BLOCK_DIFF_SELECT_ITEM', 'Select: {0}', it.text))}"${S.checked.has(it.key) ? ' checked' : ''}>
+			<span class="bd-ic ${it.kind}" title="${esc(kindName(it.kind))}">${icon(it.kind)}<span class="bd-visually-hidden">${esc(kindName(it.kind))}</span></span>
+			<button class="bd-tx" type="button"><span class="bd-it">${esc(it.text)}</span><span class="bd-wh">${esc(it.where || '')}</span></button>
+			<button class="bd-rv" type="button" title="${esc(actionVerb(it.kind))}">${icon('undo')} ${esc(actionVerb(it.kind))}</button></li>`
+		)
+		.join('');
+}
+
+function select(i, center = true) {
+	if (!S.items.length) {
+		return;
+	}
+	S.sel = (i + S.items.length) % S.items.length;
+	renderChrome();
+	placeBadges();
+	const it = S.items[S.sel];
+	if (center && workspace.getBlockById(it.id)) {
+		workspace.centerOnBlock(it.id);
+	}
+	const li = document.querySelector(`#bdList .bd-item[data-i="${S.sel}"]`);
+	if (li) {
+		li.scrollIntoView({ block: 'nearest' });
+	}
+}
+
+// ---------- 還原 ----------
+function restore(keys) {
+	if (!canEdit() || !keys.length || S.pending) {
+		return;
+	}
+	const requestId = `r${Date.now()}-${++requestSeq}`;
+	S.pending = { requestId, keys, type: 'restore' };
+	renderChrome();
+	vscode.postMessage({ command: 'blockDiffRestore', requestId, keys });
+}
+
+function undo() {
+	if (!canEdit() || !S.undoable || S.pending) {
+		return;
+	}
+	const requestId = `u${Date.now()}-${++requestSeq}`;
+	S.pending = { requestId, type: 'undo' };
+	renderChrome();
+	vscode.postMessage({ command: 'blockDiffUndo', requestId });
+}
+
+function handleRestoreResult(msg) {
+	const pending = S.pending;
+	if (!pending || msg.requestId !== pending.requestId) {
+		return;
+	}
+	S.pending = null;
+	if (!msg.ok) {
+		if (pending.type === 'undo') {
+			S.undoable = 0;
+		}
+		const errors = {
+			noEditor: t('BLOCK_DIFF_ERROR_NO_EDITOR', 'Open the Blockly editor to restore.'),
+			missing: t('BLOCK_DIFF_ERROR_MISSING', 'This backup no longer exists. Pick another version.'),
+			nothingToUndo: t('BLOCK_DIFF_ERROR_NOTHING_TO_UNDO', 'The editor was changed after the restore, so use Undo in the editor instead.'),
+		};
+		toast(errors[msg.error] || t('BLOCK_DIFF_ERROR_FAILED', 'Restore failed. Nothing was changed.'), false);
+		renderChrome();
+		return;
+	}
+	if (pending.type === 'undo') {
+		S.undoable = Math.max(0, S.undoable - 1);
+		S.restored = null;
+		toast(t('BLOCK_DIFF_UNDONE', 'Undid the last restore.'), false);
+	} else {
+		S.undoable++;
+		const restoredKeys = Array.isArray(msg.restoredKeys) ? msg.restoredKeys : [];
+		S.restored = new Set(restoredKeys.filter(k => !k.startsWith('add:')).map(k => k.slice(k.indexOf(':') + 1)));
+		for (const k of pending.keys) {
+			S.checked.delete(k);
+		}
+		let text =
+			restoredKeys.length === 1
+				? t('BLOCK_DIFF_RESTORED_ONE', 'Restored 1 change. The editor is updated.')
+				: t('BLOCK_DIFF_RESTORED', 'Restored {0} changes. The editor is updated.', restoredKeys.length);
+		const skipped = Array.isArray(msg.skipped) ? msg.skipped : [];
+		if (skipped.some(s => s.reason === 'extraState')) {
+			text += ` ${t('BLOCK_DIFF_SKIPPED_SHAPE', 'Some changes to block shape can only be restored with Restore whole program.')}`;
+		} else if (skipped.some(s => s.reason === 'stale')) {
+			text += ` ${t('BLOCK_DIFF_SKIPPED_STALE', 'Some changes were already gone.')}`;
+		}
+		if (Array.isArray(msg.notes) && msg.notes.includes('orphan')) {
+			text += ` ${t('BLOCK_DIFF_ORPHAN_NOTE', 'Some blocks went back as separate blocks because their old place is gone. Attach them again.')}`;
+		}
+		toast(text, true);
+	}
+	renderChrome();
+}
+
+function confirmFullRestore() {
+	if (!canEdit() || S.left.ref.kind !== 'backup') {
+		return;
+	}
+	const dlg = $('bdConfirm');
+	$('bdConfirmTitle').textContent = t('BLOCK_DIFF_CONFIRM_TITLE', 'Replace the current program with "{0}"?', versionLabel({ ref: S.left.ref, date: (S.versions.find(v => refKey(v.ref) === refKey(S.left.ref)) || {}).date }));
+	$('bdConfirmBody').textContent = t('BLOCK_DIFF_CONFIRM_BODY', 'Everything in the current program is replaced by this backup. The current program is backed up automatically first.');
+	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
+	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_CONFIRM_OK', 'Restore whole program');
+	dlg.showModal();
+	dlg.querySelector('[data-a="cancel"]').focus();
+}
+
+// ---------- 提示 ----------
+function toast(message, withUndo) {
+	const el = $('bdToast');
+	el.querySelector('span').textContent = message;
+	const btn = el.querySelector('button');
+	btn.textContent = t('UNDO', 'Undo');
+	btn.hidden = !withUndo;
+	el.hidden = false;
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(hideToast, 8000);
+}
+
+function hideToast() {
+	clearTimeout(toastTimer);
+	$('bdToast').hidden = true;
+}
+
+// ---------- 主題與語言 ----------
+function updateTheme(theme, notify) {
+	currentTheme = theme === 'dark' ? 'dark' : 'light';
+	document.body.classList.remove('theme-light', 'theme-dark');
+	document.body.classList.add(`theme-${currentTheme}`);
+	$('lightIcon').style.display = currentTheme === 'light' ? 'block' : 'none';
+	$('darkIcon').style.display = currentTheme === 'dark' ? 'block' : 'none';
+	if (workspace) {
+		workspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
+		requestAnimationFrame(placeBadges);
+	}
+	if (notify) {
+		vscode.postMessage({ command: 'updateTheme', theme: currentTheme });
+	}
+}
+
+function updateTexts() {
+	const title = t('BLOCK_DIFF_WINDOW_TITLE', 'Compare programs');
+	document.title = title;
+	$('bdTitle').textContent = title;
+	$('bdVersions').setAttribute('aria-label', t('BLOCK_DIFF_VERSIONS', 'Choose two programs to compare'));
+	$('bdLeftLabel').textContent = t('BLOCK_DIFF_LEFT', 'Left (older)');
+	$('bdRightLabel').textContent = t('BLOCK_DIFF_RIGHT', 'Right (newer)');
+	for (const [id, key, fallback] of [
+		['bdSwap', 'BLOCK_DIFF_SWAP', 'Swap sides'],
+		['bdPrev', 'BLOCK_DIFF_PREV', 'Previous change (Shift+F7)'],
+		['bdNext', 'BLOCK_DIFF_NEXT', 'Next change (F7)'],
+		['themeToggle', 'THEME_TOGGLE', 'Toggle theme'],
+	]) {
+		$(id).title = t(key, fallback);
+		$(id).setAttribute('aria-label', t(key, fallback));
+	}
+	$('bdChips').setAttribute('aria-label', t('BLOCK_DIFF_SUMMARY', 'Summary of changes'));
+	$('bdDimLabel').textContent = t('BLOCK_DIFF_DIM', 'Dim unchanged');
+	$('bdUndo').textContent = t('UNDO', 'Undo');
+	$('bdUndo').title = t('BLOCK_DIFF_UNDO_TITLE', 'Undo the last restore (Ctrl+Z)');
+	$('bdRestoreAll').textContent = t('BLOCK_DIFF_RESTORE_ALL', 'Restore whole program…');
+	$('bdSelAllLabel').textContent = t('BACKUP_SELECT_ALL', 'Select all');
+	$('bdSplit').setAttribute('aria-label', t('BLOCK_DIFF_SPLITTER', 'Resize change list'));
+	$('bdSide').setAttribute('aria-label', t('BLOCK_DIFF_CHANGE_LIST', 'Changes'));
+	if (S.versions.length) {
+		fillSelects();
+	}
+}
+
+window.rebuildBlocklyForLanguage = async () => {
+	if (!workspace) {
+		return;
+	}
+	const eventsWereEnabled = Blockly.Events.isEnabled();
+	Blockly.Events.disable();
+	try {
+		workspace = window.blocklyRuntime.recreateWorkspace();
+		workspace.addChangeListener(e => {
+			if (e.type === Blockly.Events.VIEWPORT_CHANGE) {
+				placeBadges();
+			}
+		});
+		workspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
+	} finally {
+		if (eventsWereEnabled) {
+			Blockly.Events.enable();
+		}
+	}
+	updateTexts();
+	render(true);
+};
+
+// ---------- 分隔線 ----------
+function setListWidth(w) {
+	const frame = $('frame');
+	const max = Math.max(LIST_MIN + 40, frame.clientWidth * 0.55);
+	S.listW = Math.round(Math.min(max, Math.max(LIST_MIN, w)));
+	frame.style.setProperty('--list-w', `${S.listW}px`);
+	$('bdSplit').setAttribute('aria-valuenow', String(S.listW));
+	vscode.setState({ ...(vscode.getState() || {}), listW: S.listW });
+	if (workspace) {
+		Blockly.svgResize(workspace);
+		placeBadges();
+	}
+}
+
+function initSplitter() {
+	const split = $('bdSplit');
+	const frame = $('frame');
+	split.addEventListener('pointerdown', e => {
+		split.setPointerCapture(e.pointerId);
+		frame.classList.add('resizing');
+		const right = frame.querySelector('.bd-body').getBoundingClientRect().right;
+		const move = ev => setListWidth(right - ev.clientX - 5);
+		const up = () => {
+			frame.classList.remove('resizing');
+			split.removeEventListener('pointermove', move);
+			split.removeEventListener('pointerup', up);
+		};
+		split.addEventListener('pointermove', move);
+		split.addEventListener('pointerup', up);
+	});
+	split.addEventListener('keydown', e => {
+		const step = e.shiftKey ? 50 : 10;
+		const actions = {
+			ArrowLeft: () => setListWidth(S.listW + step),
+			ArrowRight: () => setListWidth(S.listW - step),
+			Home: () => setListWidth(LIST_MIN),
+			End: () => setListWidth(9999),
+		};
+		if (actions[e.key]) {
+			e.preventDefault();
+			actions[e.key]();
+		}
+	});
+	split.addEventListener('dblclick', () => setListWidth(LIST_DEFAULT));
+	const saved = (vscode.getState() || {}).listW;
+	S.listW = saved || LIST_DEFAULT;
+	frame.style.setProperty('--list-w', `${S.listW}px`);
+	split.setAttribute('aria-valuenow', String(S.listW));
+}
+
+// ---------- 事件 ----------
+function bindEvents() {
+	$('bdList').addEventListener('click', e => {
+		const li = e.target.closest('.bd-item');
+		if (!li) {
+			return;
+		}
+		const i = Number(li.dataset.i);
+		if (e.target.closest('.bd-rv')) {
+			restore([S.items[i].key]);
+			return;
+		}
+		if (e.target.matches('input')) {
+			const k = e.target.dataset.k;
+			if (e.target.checked) {
+				S.checked.add(k);
+			} else {
+				S.checked.delete(k);
+			}
+			renderChrome();
+			const box = document.querySelector(`#bdList input[data-k="${CSS.escape(k)}"]`);
+			if (box) {
+				box.focus();
+			}
+			return;
+		}
+		select(i);
+	});
+	$('bdSelAll').addEventListener('change', e => {
+		S.checked = new Set(e.target.checked ? S.items.map(i => i.key) : []);
+		renderChrome();
+	});
+	$('bdRestoreSel').addEventListener('click', () => restore([...S.checked]));
+	$('bdPrev').addEventListener('click', () => select(S.sel - 1));
+	$('bdNext').addEventListener('click', () => select(S.sel + 1));
+	$('bdUndo').addEventListener('click', undo);
+	$('bdToast').querySelector('button').addEventListener('click', () => {
+		hideToast();
+		undo();
+	});
+	$('bdDim').addEventListener('change', e => {
+		S.dim = e.target.checked;
+		render(false);
+	});
+	$('bdRestoreAll').addEventListener('click', confirmFullRestore);
+	const dlg = $('bdConfirm');
+	dlg.querySelector('[data-a="cancel"]').addEventListener('click', () => dlg.close());
+	dlg.querySelector('[data-a="ok"]').addEventListener('click', () => {
+		dlg.close();
+		S.pending = { requestId: 'full', type: 'full' };
+		renderChrome();
+		vscode.postMessage({ command: 'blockDiffFullRestore', name: S.left.ref.name });
+	});
+	$('bdFrom').addEventListener('change', e => selectVersions(keyToRef(e.target.value), S.right.ref));
+	$('bdTo').addEventListener('change', e => selectVersions(S.left.ref, keyToRef(e.target.value)));
+	$('bdSwap').addEventListener('click', () => selectVersions(S.right.ref, S.left.ref));
+	$('themeToggle').addEventListener('click', () => updateTheme(currentTheme === 'dark' ? 'light' : 'dark', true));
+	document.addEventListener('keydown', e => {
+		if (e.key === 'F7') {
+			e.preventDefault();
+			select(S.sel + (e.shiftKey ? -1 : 1));
+		} else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input[type="text"], textarea')) {
+			e.preventDefault();
+			undo();
+		}
+	});
+	new ResizeObserver(() => {
+		if (workspace) {
+			Blockly.svgResize(workspace);
+			placeBadges();
+		}
+	}).observe(document.querySelector('.bd-cv'));
+}
+
+window.addEventListener('message', async event => {
+	const msg = event.data || {};
+	switch (msg.command) {
+		case 'blockDiffLoad': {
+			const sameRefs = S.left && S.right && refKey(S.left.ref) === refKey(msg.left.ref) && refKey(S.right.ref) === refKey(msg.right.ref);
+			S.versions = Array.isArray(msg.versions) ? msg.versions : [];
+			S.left = msg.left;
+			S.right = msg.right;
+			S.canRestore = Boolean(msg.canRestore);
+			S.enabled = msg.enabled !== false;
+			S.loadError = null;
+			if (!sameRefs) {
+				S.undoable = 0;
+				S.restored = null;
+				S.checked.clear();
+				S.sel = 0;
+			}
+			if (msg.pendingFull && S.pending && S.pending.type === 'full') {
+				S.pending = null;
+			}
+			if (msg.theme && msg.theme !== currentTheme) {
+				updateTheme(msg.theme, false);
+			}
+			fillSelects();
+			render(!sameRefs);
+			if (msg.fullRestored) {
+				S.pending = null;
+				S.undoable = 0;
+				toast(t('BLOCK_DIFF_FULL_RESTORED', 'The program was replaced with the backup. The previous program was backed up automatically.'), false);
+				renderChrome();
+			}
+			break;
+		}
+		case 'blockDiffCurrentChanged':
+			if (S.right && S.right.ref.kind === 'current') {
+				S.right = { ...S.right, state: msg.state, board: msg.board || S.right.board };
+			} else if (S.left && S.left.ref.kind === 'current') {
+				S.left = { ...S.left, state: msg.state, board: msg.board || S.left.board };
+			} else {
+				break;
+			}
+			render(false);
+			break;
+		case 'blockDiffRestoreResult':
+			handleRestoreResult(msg);
+			break;
+		case 'blockDiffDisabled':
+			S.enabled = false;
+			S.pending = null;
+			renderChrome();
+			placeBadges();
+			break;
+		case 'loadError':
+			S.loadError = msg.error || 'missing';
+			if (Array.isArray(msg.versions)) {
+				S.versions = msg.versions;
+			}
+			if (msg.left && msg.right) {
+				S.left = S.left ? { ...S.left, ref: msg.left } : { ref: msg.left, state: {} };
+				S.right = S.right ? { ...S.right, ref: msg.right } : { ref: msg.right, state: {} };
+				fillSelects();
+			}
+			renderNote();
+			break;
+		case 'updateTheme':
+			updateTheme(msg.theme, false);
+			break;
+		case 'updateLanguage':
+			if (window.languageManager && msg.resolvedLanguage) {
+				await window.languageManager.setLanguage(msg.resolvedLanguage);
+			}
+			break;
+		default:
+			break;
+	}
+});
+
+window.addEventListener('messageLoaded', updateTexts);
+window.addEventListener('languageChanged', updateTexts);
+
+document.addEventListener('DOMContentLoaded', () => {
+	updateTheme(currentTheme, false);
+	updateTexts();
+	initSplitter();
+	bindEvents();
+	createWorkspace();
+	vscode.postMessage({ command: 'blockDiffReady' });
+});

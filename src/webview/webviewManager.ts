@@ -24,6 +24,8 @@ import {
 } from '../services/penvProviderService';
 import { getWorkspaceCandidateService, WorkspaceCandidateService } from '../services/workspaceCandidateService';
 import { BLOCK_PACKS_SETTING_SECTION, isBlockPacksEnabled } from '../services/blockPackService';
+import { BLOCK_DIFF_SETTING_SECTION, isBlockDiffEnabled } from '../services/blockDiffSettings';
+import { BlockDiffController, BlockDiffFiles, BlockDiffPanel, parseVersionRef } from './blockDiffController';
 import {
 	ValidateWorkspaceCandidateMessage,
 	WorkspaceCandidateValidationResult,
@@ -294,6 +296,26 @@ export class WebViewManager {
 	private extensionFileService: FileService;
 	private localeService: LocaleService;
 	private previewPanels: Map<string, vscode.WebviewPanel> = new Map();
+	private blockDiffPanel: vscode.WebviewPanel | undefined;
+	private readonly blockDiff = new BlockDiffController({
+		isEnabled: () => isBlockDiffEnabled(vscodeApi.workspace.getConfiguration(BLOCK_DIFF_SETTING_SECTION)),
+		files: () => this.getBlockDiffFiles(),
+		createPanel: () => this.createBlockDiffPanel(),
+		postToMain: message => {
+			if (!this.panel) {
+				return false;
+			}
+			void this.panel.webview.postMessage(message);
+			return true;
+		},
+		fullRestore: async name => {
+			await this.messageHandler?.handleMessage({ command: 'restoreBackup', name, confirmed: true });
+		},
+		getTheme: async () => {
+			const root = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
+			return root ? new SettingsManager(root).getTheme() : 'light';
+		},
+	});
 	private currentTempToolboxFile: string | null = null;
 	private currentCyberbrickTempToolboxFile: string | null = null;
 	private penvProviderSetup?: Promise<void>;
@@ -517,8 +539,17 @@ export class WebViewManager {
 				}
 				return;
 			}
+			if (await this.blockDiff.handleMainMessage(message)) {
+				return;
+			}
 			await this.messageHandler?.handleMessage(message);
 
+			if (message.command === 'updateTheme' && this.blockDiffPanel) {
+				void this.blockDiffPanel.webview.postMessage({ command: 'updateTheme', theme: message.theme || 'light' });
+			}
+			if (message.command === 'saveWorkspace' && this.blockDiff.isOpen) {
+				this.blockDiff.onMainSaved(message.state, message.board);
+			}
 			if (message.command === 'updateLanguage') {
 				await this.syncPreviewLanguage();
 			}
@@ -868,6 +899,17 @@ export class WebViewManager {
 			htmlContent = htmlContent.replace('{workspaceArrangeUri}', workspaceArrangeUri.toString());
 			htmlContent = htmlContent.replace('{cyberbrickOtaProvisioningStateUri}', cyberbrickOtaProvisioningStateUri.toString());
 			htmlContent = htmlContent.replace('{jsUri}', jsUri.toString());
+			for (const [placeholder, relative] of [
+				['{blockDiffCoreUri}', 'media/js/blockDiffCore.js'],
+				['{blockDiffRestoreUri}', 'media/js/blockDiffRestore.js'],
+				['{backupManagerV2Uri}', 'media/js/backupManagerV2.js'],
+				['{backupManagerCssUri}', 'media/css/backupManager.css'],
+			]) {
+				htmlContent = htmlContent.replace(
+					placeholder,
+					webview.asWebviewUri(vscode.Uri.file(path.join(this.context.extensionPath, relative))).toString()
+				);
+			}
 			htmlContent = htmlContent.replace(
 				'{experimentalMarkerUri}',
 				webview
@@ -1351,6 +1393,13 @@ export class WebViewManager {
 					// 重新載入備份數據
 					await this.loadBackupContent(backupPath, panel);
 					break;
+
+				case 'compareWithCurrent': {
+					// 預覽頂部的「與目前比較」：備份 ↔ 目前的程式
+					const name = path.basename(backupPath).replace(/\.json$/, '');
+					await this.openBlockDiff({ kind: 'backup', name }, { kind: 'current' });
+					break;
+				}
 			}
 		} catch (error) {
 			log('處理預覽窗口訊息時發生錯誤', 'error', error);
@@ -1361,7 +1410,7 @@ export class WebViewManager {
 	 * 同步語言設定到所有預覽視窗
 	 */
 	private async syncPreviewLanguage(): Promise<void> {
-		if (this.previewPanels.size === 0) {
+		if (this.previewPanels.size === 0 && !this.blockDiffPanel) {
 			return;
 		}
 
@@ -1384,7 +1433,8 @@ export class WebViewManager {
 		}
 
 		const resolvedLanguage = settingsManager.resolveLanguage(languagePreference);
-		for (const previewPanel of this.previewPanels.values()) {
+		const languagePanels = [...this.previewPanels.values(), ...(this.blockDiffPanel ? [this.blockDiffPanel] : [])];
+		for (const previewPanel of languagePanels) {
 			previewPanel.webview.postMessage({
 				command: 'updateLanguage',
 				languagePreference: languagePreference,
@@ -1489,6 +1539,7 @@ export class WebViewManager {
 					command: 'loadWorkspaceState',
 					workspaceState: blocklyState,
 					...txtPreviewPayload,
+					blockDiffEnabled: isBlockDiffEnabled(vscodeApi.workspace.getConfiguration(BLOCK_DIFF_SETTING_SECTION)),
 				};
 				panel.webview.postMessage(loadWorkspaceMessage);
 
@@ -1510,21 +1561,97 @@ export class WebViewManager {
 	}
 
 	/**
+	 * 開啟積木比較分頁（從備份預覽或指令開啟時使用；主編輯器會直接送 openBlockDiff）
+	 */
+	async openBlockDiff(left: unknown, right: unknown): Promise<void> {
+		const l = parseVersionRef(left);
+		const r = parseVersionRef(right);
+		if (!l || !r) {
+			log('Rejected block diff request with invalid versions', 'warn');
+			return;
+		}
+		await this.blockDiff.open(l, r);
+	}
+
+	private getBlockDiffFiles(): BlockDiffFiles | undefined {
+		const root = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
+		if (!root) {
+			return undefined;
+		}
+		if (!this.fileService) {
+			this.fileService = new FileService(root);
+		}
+		const fs = this.fileService;
+		return {
+			fileExists: rel => fs.fileExists(rel),
+			readFile: rel => fs.readFile(rel),
+			listFiles: rel => fs.listFiles(rel),
+			getFileStats: rel => fs.getFileStats(rel),
+		};
+	}
+
+	private async createBlockDiffPanel(): Promise<BlockDiffPanel> {
+		const title = await this.localeService.getLocalizedMessage('BLOCK_DIFF_WINDOW_TITLE', 'Compare programs');
+		const panel = vscodeApi.window.createWebviewPanel(
+			'blocklyCompare',
+			title,
+			{ viewColumn: vscode.ViewColumn.Two, preserveFocus: false },
+			{
+				enableScripts: true,
+				retainContextWhenHidden: true,
+				localResourceRoots: [
+					vscode.Uri.file(path.join(this.context.extensionPath, 'media')),
+					vscode.Uri.file(path.join(this.context.extensionPath, 'node_modules')),
+				],
+			}
+		);
+		panel.webview.html = await this.getPreviewContent(title, 'compare');
+		panel.webview.onDidReceiveMessage(async message => {
+			if (message?.command === 'log') {
+				log(message.message, message.level, ...(message.args || []));
+				return;
+			}
+			if (message?.command === 'themeChanged' && this.panel) {
+				// 比較分頁不改主題，只跟著主編輯器
+				return;
+			}
+			await this.blockDiff.handleCompareMessage(message);
+		});
+		const configListener = vscodeApi.workspace.onDidChangeConfiguration(event => {
+			if (event.affectsConfiguration(`${BLOCK_DIFF_SETTING_SECTION}.experimental.blockDiff`)) {
+				this.blockDiff.onSettingChanged();
+			}
+		});
+		panel.onDidDispose(() => {
+			configListener.dispose();
+			this.blockDiffPanel = undefined;
+			this.blockDiff.handlePanelDisposed();
+		});
+		this.blockDiffPanel = panel;
+		return {
+			webview: panel.webview,
+			reveal: () => panel.reveal(vscode.ViewColumn.Two),
+			dispose: () => panel.dispose(),
+		};
+	}
+
+	/**
 	 * 獲取預覽窗口的 HTML 內容
 	 * @param fileName 顯示在預覽標題中的檔案名稱
 	 * @returns HTML 字符串
 	 */
-	private async getPreviewContent(fileName: string): Promise<string> {
+	private async getPreviewContent(fileName: string, page: 'preview' | 'compare' = 'preview'): Promise<string> {
 		try {
-			let htmlContent = await this.extensionFileService.readFile('media/html/blocklyPreview.html');
+			let htmlContent = await this.extensionFileService.readFile(
+				page === 'compare' ? 'media/html/blocklyCompare.html' : 'media/html/blocklyPreview.html'
+			);
 			const nonce = createWebviewNonce();
 
 			// 使用多語言模板更新 HTML <title> 標籤
-			const localizedWindowTitle = await this.localeService.getLocalizedMessage(
-				'PREVIEW_WINDOW_TITLE',
-				'Blockly Preview - {0}',
-				fileName
-			);
+			const localizedWindowTitle =
+				page === 'compare'
+					? await this.localeService.getLocalizedMessage('BLOCK_DIFF_WINDOW_TITLE', 'Compare programs')
+					: await this.localeService.getLocalizedMessage('PREVIEW_WINDOW_TITLE', 'Blockly Preview - {0}', fileName);
 			htmlContent = htmlContent.replace(
 				/<title[^>]*>[\s\S]*?<\/title>/,
 				`<title id="pageTitle">${escapeHtml(localizedWindowTitle)}</title>`
@@ -1734,6 +1861,11 @@ export class WebViewManager {
 			htmlContent = htmlContent.replace('{experimentalMarkerUri}', experimentalMarkerUri.toString());
 			htmlContent = htmlContent.replace('{txtVirtualControlsContrastUri}', txtVirtualControlsContrastUri.toString());
 			htmlContent = htmlContent.replace('{previewJsUri}', jsUri.toString());
+			const mediaUri = (relative: string) =>
+				tempWebview.asWebviewUri(vscode.Uri.file(path.join(this.context.extensionPath, relative))).toString();
+			htmlContent = htmlContent.replace('{blockDiffCoreUri}', mediaUri('media/js/blockDiffCore.js'));
+			htmlContent = htmlContent.replace('{blockDiffCssUri}', mediaUri('media/css/blockDiff.css'));
+			htmlContent = htmlContent.replace('{compareJsUri}', mediaUri('media/js/blocklyCompare.js'));
 			htmlContent = htmlContent.replace('{blocklyCompressedJsUri}', blocklyCompressedJsUri.toString());
 			htmlContent = htmlContent.replace('{blocksCompressedJsUri}', blocksCompressedJsUri.toString());
 			htmlContent = htmlContent.replace('{javascriptCompressedJsUri}', javascriptCompressedJsUri.toString());

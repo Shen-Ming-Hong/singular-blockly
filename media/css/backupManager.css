@@ -1,0 +1,548 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* 新版備份管理（積木比較實驗功能開啟時）。按鈕與欄位沿用 blocklyEdit.css 的對話框樣式。 */
+
+#backupModal:has(#backupManagerV2:not([hidden])) .modal-content {
+	display: flex;
+	flex-direction: column;
+	width: min(92vw, 640px);
+	max-width: 640px;
+	max-height: 88vh;
+	margin: 6vh auto;
+}
+
+#backupManagerV2 {
+	--diff-add: #1a7f37;
+	--diff-add-bg: rgba(26, 127, 55, 0.1);
+	--diff-mod: #0969da;
+	--diff-del: #cf222e;
+	--diff-move: #8250df;
+	--bm-notice-bg: rgba(25, 118, 210, 0.1);
+	position: relative;
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
+	color: var(--ui-text);
+	font-size: 13px;
+}
+
+body.theme-dark #backupManagerV2 {
+	--diff-add: #7ee787;
+	--diff-add-bg: rgba(126, 231, 135, 0.16);
+	--diff-mod: #79c0ff;
+	--diff-del: #ffa198;
+	--diff-move: #e2b8ff;
+	--bm-notice-bg: rgba(90, 162, 240, 0.14);
+}
+
+#backupManagerV2[hidden] {
+	display: none;
+}
+
+#backupManagerV2 :is(button, input, select) {
+	font: inherit;
+}
+
+#backupManagerV2 svg {
+	display: block;
+	flex: none;
+}
+
+#backupManagerV2 .bm-top {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	padding: 12px 16px 10px;
+}
+
+#backupManagerV2 .bm-create {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+#backupManagerV2 .bm-spacer {
+	flex: 1;
+}
+
+#backupManagerV2 .bm-auto {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-saved {
+	font-size: 12px;
+	color: var(--diff-add);
+	opacity: 0;
+	transition: opacity 0.2s;
+}
+
+#backupManagerV2 .bm-saved.on {
+	opacity: 1;
+}
+
+#backupManagerV2 .bm-new {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin: 0 16px 10px;
+	padding: 10px;
+	border: 1px solid var(--ui-focus);
+	border-radius: 8px;
+	background: var(--bm-notice-bg);
+}
+
+#backupManagerV2 .bm-new[hidden] {
+	display: none;
+}
+
+#backupManagerV2 .bm-new input {
+	flex: 1;
+	min-width: 160px;
+}
+
+#backupManagerV2 .bm-err {
+	flex-basis: 100%;
+	margin: 0;
+	color: var(--ui-danger);
+	font-size: 12px;
+}
+
+#backupManagerV2 .bm-err[hidden] {
+	display: none;
+}
+
+#backupManagerV2 .bm-tools {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 6px 16px;
+	border-top: 1px solid var(--ui-border);
+	border-bottom: 1px solid var(--ui-border);
+	background: var(--ui-surface-subtle);
+}
+
+#backupManagerV2 :is(.bm-tools input, .bm-cb) {
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: var(--ui-primary);
+	flex: none;
+	cursor: pointer;
+}
+
+#backupManagerV2 .bm-filter {
+	display: inline-flex;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	overflow: hidden;
+	background: var(--ui-surface);
+}
+
+#backupManagerV2 .bm-filter button {
+	min-height: 28px;
+	padding: 0 10px;
+	border: 0;
+	background: none;
+	color: var(--ui-text);
+	cursor: pointer;
+}
+
+#backupManagerV2 .bm-filter button i {
+	font-style: normal;
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-filter button[aria-pressed='true'] {
+	background: var(--ui-primary);
+	color: var(--ui-on-primary);
+}
+
+#backupManagerV2 .bm-filter button[aria-pressed='true'] i {
+	color: inherit;
+	opacity: 0.85;
+}
+
+#backupManagerV2 .bm-selbar {
+	display: none;
+	align-items: center;
+	gap: 8px;
+	flex: 1;
+	flex-wrap: wrap;
+}
+
+#backupManagerV2 .bm-selbar > span {
+	font-weight: 600;
+	margin-inline-end: auto;
+}
+
+#backupManagerV2 .bm-selbar button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 28px;
+}
+
+#backupManagerV2 .bm-tools.selecting .bm-filter {
+	display: none;
+}
+
+#backupManagerV2 .bm-tools.selecting .bm-selbar {
+	display: flex;
+}
+
+#backupManagerV2 .bm-danger {
+	color: var(--ui-danger);
+}
+
+#backupManagerV2 .bm-pick {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 16px;
+	background: var(--bm-notice-bg);
+	border-bottom: 1px solid var(--ui-border);
+}
+
+#backupManagerV2 .bm-pick[hidden] {
+	display: none;
+}
+
+#backupManagerV2 .bm-pick span {
+	flex: 1;
+}
+
+#backupManagerV2 .bm-list {
+	overflow: auto;
+	padding: 4px 8px 8px;
+	flex: 1 1 auto;
+	min-height: 120px;
+	max-height: 52vh;
+}
+
+#backupManagerV2 .bm-g {
+	margin: 8px 8px 2px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--ui-muted);
+}
+
+/* Gmail 收件匣的做法：列尾平常只顯示差異數；滑鼠移過或鍵盤選到時，同一個位置換成動作圖示 */
+#backupManagerV2 .bm-row {
+	display: grid;
+	grid-template-columns: 18px 20px minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: 10px;
+	padding: 2px 8px;
+	border-radius: 6px;
+	min-height: 44px;
+}
+
+#backupManagerV2 .bm-row:is(:hover, :focus-within) {
+	background: var(--ui-hover);
+}
+
+#backupManagerV2 .bm-row.sel {
+	background: var(--bm-notice-bg);
+}
+
+#backupManagerV2 .bm-row.picking {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: -2px;
+}
+
+#backupManagerV2 .bm-row.nested {
+	margin-inline-start: 22px;
+}
+
+#backupManagerV2 .bm-row.fresh {
+	background: var(--diff-add-bg);
+	box-shadow: inset 3px 0 0 var(--diff-add);
+}
+
+#backupManagerV2 .bm-k {
+	width: 20px;
+	height: 24px;
+	display: grid;
+	place-items: center;
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-k.manual {
+	color: var(--ui-primary);
+}
+
+#backupManagerV2 .bm-k.before {
+	color: var(--diff-move);
+}
+
+#backupManagerV2 .bm-main {
+	min-width: 0;
+}
+
+#backupManagerV2 .bm-open {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	width: 100%;
+	min-height: 38px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+#backupManagerV2 .bm-open:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+#backupManagerV2 .bm-t {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#backupManagerV2 .bm-k.auto + .bm-main .bm-t {
+	font-weight: 400;
+}
+
+#backupManagerV2 .bm-m {
+	font-size: 12px;
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-rename {
+	width: 100%;
+}
+
+#backupManagerV2 :is(.bm-sum, .bm-acts) {
+	grid-column: 4;
+	grid-row: 1;
+}
+
+#backupManagerV2 .bm-sum {
+	display: inline-flex;
+	justify-content: flex-end;
+	gap: 8px;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+#backupManagerV2 .bm-n.add {
+	color: var(--diff-add);
+}
+
+#backupManagerV2 .bm-n.mod {
+	color: var(--diff-mod);
+}
+
+#backupManagerV2 .bm-n.del {
+	color: var(--diff-del);
+}
+
+#backupManagerV2 .bm-n.move {
+	color: var(--diff-move);
+}
+
+#backupManagerV2 .bm-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+#backupManagerV2 .bm-same {
+	color: var(--ui-muted);
+	font-weight: 400;
+}
+
+#backupManagerV2 .bm-acts {
+	display: flex;
+	gap: 2px;
+	visibility: hidden;
+}
+
+#backupManagerV2 .bm-row:is(:hover, :focus-within) .bm-acts {
+	visibility: visible;
+}
+
+#backupManagerV2 .bm-row:is(:hover, :focus-within) .bm-sum {
+	visibility: hidden;
+}
+
+#backupManagerV2 .ib {
+	width: 28px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--ui-muted);
+	cursor: pointer;
+}
+
+#backupManagerV2 .ib:hover {
+	background: var(--ui-hover);
+	color: var(--ui-text);
+}
+
+#backupManagerV2 .ib.danger:hover {
+	color: var(--ui-danger);
+}
+
+#backupManagerV2 .ib:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: -2px;
+	color: var(--ui-text);
+}
+
+@media (hover: none) {
+	#backupManagerV2 .bm-acts {
+		visibility: visible;
+	}
+
+	#backupManagerV2 .bm-sum {
+		grid-column: 3;
+		grid-row: 2;
+		justify-content: flex-start;
+		margin: -4px 0 6px;
+	}
+}
+
+#backupManagerV2 .bm-more-autos {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 2px 46px;
+	min-height: 28px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--ui-primary);
+	font-size: 12px;
+	cursor: pointer;
+}
+
+#backupManagerV2 .bm-more-autos span {
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-more-autos:hover {
+	background: var(--ui-hover);
+}
+
+#backupManagerV2 .bm-more-autos svg {
+	transition: transform 0.15s;
+}
+
+#backupManagerV2 .bm-more-autos[aria-expanded='true'] svg {
+	transform: rotate(90deg);
+}
+
+#backupManagerV2 .bm-empty {
+	padding: 28px 16px;
+	text-align: center;
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-hint {
+	margin: 0;
+	padding: 8px 16px;
+	border-top: 1px solid var(--ui-border);
+	font-size: 12px;
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-menu {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	min-width: 180px;
+	padding: 4px;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background: var(--ui-surface);
+	color: var(--ui-text);
+	box-shadow: var(--ui-dialog-shadow);
+}
+
+#backupManagerV2 .bm-menu button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 32px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+#backupManagerV2 .bm-menu button:is(:hover, :focus) {
+	background: var(--ui-hover);
+	outline: none;
+}
+
+#backupManagerV2 .bm-menu button:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: -2px;
+}
+
+#backupManagerV2 .bm-menu button.danger {
+	color: var(--ui-danger);
+}
+
+#backupManagerV2 .bm-dlg {
+	max-width: 440px;
+	border: 1px solid var(--ui-border);
+	border-radius: 10px;
+	background: var(--ui-surface);
+	color: var(--ui-text);
+	box-shadow: var(--ui-dialog-shadow);
+	padding: 20px;
+}
+
+#backupManagerV2 .bm-dlg::backdrop {
+	background: rgba(0, 0, 0, 0.35);
+}
+
+#backupManagerV2 .bm-dlg h2 {
+	margin: 0 0 8px;
+	font-size: 16px;
+}
+
+#backupManagerV2 .bm-dlg p {
+	margin: 0 0 16px;
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-dlg-acts {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}

@@ -173,6 +173,11 @@ function updateUITexts() {
 			}
 		}
 
+		const compareLabel = document.getElementById('previewCompareLabel');
+		if (compareLabel) {
+			compareLabel.textContent = window.languageManager.getMessage('PREVIEW_COMPARE_WITH_CURRENT', 'Compare with current');
+		}
+
 		updateTxtPreviewTexts();
 	}
 }
@@ -1031,6 +1036,8 @@ window.addEventListener('message', async event => {
 			break;
 
 		case 'loadWorkspaceState':
+			// 積木比較實驗功能開啟時，顯示「與目前比較」
+			document.getElementById('previewCompareBtn')?.toggleAttribute('hidden', message.blockDiffEnabled !== true);
 			if (message.workspaceState) {
 				loadWorkspaceFromState(message.workspaceState);
 			}
@@ -1088,6 +1095,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	// 設定主題切換按鈕事件
 	document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+	document.getElementById('previewCompareBtn')?.addEventListener('click', () => {
+		vscode.postMessage({ command: 'compareWithCurrent' });
+	});
 	document.getElementById('txtVirtualControlsSplitter')?.addEventListener('pointerdown', handleTxtPreviewSplitterPointerDown);
 
 	// 初始化 Blockly 工作區

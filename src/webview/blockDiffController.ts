@@ -1,0 +1,297 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as path from 'path';
+import { isSafeBackupName } from '../services/backupNames';
+import { log } from '../services/logging';
+
+/** 要比較的一份程式：目前的程式或一份備份 */
+export type VersionRef = { kind: 'current' } | { kind: 'backup'; name: string };
+
+export interface ProgramSnapshot {
+	state: unknown;
+	board?: string;
+}
+
+/** 比較面板需要的最小檔案介面（測試時可注入） */
+export interface BlockDiffFiles {
+	fileExists(relativePath: string): boolean;
+	readFile(relativePath: string): Promise<string>;
+	listFiles(relativePath: string): Promise<string[]>;
+	getFileStats(relativePath: string): Promise<{ mtime?: Date; birthtime?: Date } | null | undefined>;
+}
+
+/** 比較面板（WebviewPanel 的最小介面） */
+export interface BlockDiffPanel {
+	webview: { postMessage(message: unknown): Thenable<boolean> | Promise<boolean> | boolean };
+	reveal(): void;
+	dispose(): void;
+}
+
+export interface BlockDiffHost {
+	isEnabled(): boolean;
+	files(): BlockDiffFiles | undefined;
+	/** 建立面板並接上 onDidReceiveMessage → handleCompareMessage、onDidDispose → handlePanelDisposed */
+	createPanel(): Promise<BlockDiffPanel>;
+	/** 轉送給主編輯器；主編輯器沒開時回傳 false */
+	postToMain(message: unknown): boolean;
+	/** 走既有的整份還原流程（含還原前自動備份） */
+	fullRestore(name: string): Promise<void>;
+	getTheme(): Promise<string>;
+}
+
+const BACKUP_DIR = path.join('blockly', 'backup');
+const MAIN_JSON = path.join('blockly', 'main.json');
+
+export function parseVersionRef(value: unknown): VersionRef | null {
+	if (!value || typeof value !== 'object') {
+		return null;
+	}
+	const v = value as { kind?: unknown; name?: unknown };
+	if (v.kind === 'current') {
+		return { kind: 'current' };
+	}
+	if (v.kind === 'backup' && isSafeBackupName(v.name)) {
+		return { kind: 'backup', name: v.name };
+	}
+	return null;
+}
+
+function refKey(ref: VersionRef): string {
+	return ref.kind === 'current' ? 'current' : `backup:${ref.name}`;
+}
+
+/**
+ * 管理積木比較分頁：開啟、讀取兩份程式、把還原請求轉給主編輯器、把主編輯器的存檔轉回來。
+ * 檔案只讀不寫；備份本身永遠不會被修改。
+ */
+export class BlockDiffController {
+	private panel: BlockDiffPanel | undefined;
+	private left: VersionRef = { kind: 'current' };
+	private right: VersionRef = { kind: 'current' };
+	private current: ProgramSnapshot | undefined;
+	private ready = false;
+
+	constructor(private readonly host: BlockDiffHost) {}
+
+	get isOpen(): boolean {
+		return Boolean(this.panel);
+	}
+
+	/** 開啟（或聚焦）比較分頁 */
+	async open(left: VersionRef, right: VersionRef, current?: ProgramSnapshot): Promise<void> {
+		if (!this.host.isEnabled()) {
+			log('Block diff is disabled; ignoring open request', 'warn');
+			return;
+		}
+		this.left = left;
+		this.right = right;
+		if (current && current.state) {
+			this.current = current;
+		}
+		if (this.panel) {
+			this.panel.reveal();
+			if (this.ready) {
+				await this.sendLoad();
+			}
+			return;
+		}
+		this.ready = false;
+		this.panel = await this.host.createPanel();
+	}
+
+	handlePanelDisposed(): void {
+		this.panel = undefined;
+		this.ready = false;
+	}
+
+	/** 主編輯器存檔後呼叫：比較的是目前的程式時即時更新 */
+	onMainSaved(state: unknown, board?: string): void {
+		this.current = { state, board };
+		if (this.panel && this.ready && (this.left.kind === 'current' || this.right.kind === 'current')) {
+			void this.panel.webview.postMessage({ command: 'blockDiffCurrentChanged', state, board });
+		}
+	}
+
+	/** 設定改變時呼叫 */
+	onSettingChanged(): void {
+		if (this.panel && !this.host.isEnabled()) {
+			void this.panel.webview.postMessage({ command: 'blockDiffDisabled' });
+		}
+	}
+
+	/** 主編輯器送來的訊息；處理了就回傳 true */
+	async handleMainMessage(message: { command?: string; [key: string]: unknown }): Promise<boolean> {
+		switch (message.command) {
+			case 'openBlockDiff': {
+				const left = parseVersionRef(message.left);
+				const right = parseVersionRef(message.right);
+				if (!left || !right) {
+					log('Rejected block diff open request with invalid versions', 'warn');
+					return true;
+				}
+				const current = message.currentState ? { state: message.currentState, board: typeof message.board === 'string' ? message.board : undefined } : undefined;
+				await this.open(left, right, current);
+				return true;
+			}
+			case 'blockDiffRestoreResult':
+				if (this.panel) {
+					void this.panel.webview.postMessage({ ...message, command: 'blockDiffRestoreResult' });
+				}
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	/** 比較分頁送來的訊息 */
+	async handleCompareMessage(message: { command?: string; [key: string]: unknown }): Promise<void> {
+		switch (message.command) {
+			case 'blockDiffReady':
+				this.ready = true;
+				await this.sendLoad();
+				return;
+			case 'blockDiffSelectVersions': {
+				const left = parseVersionRef(message.left);
+				const right = parseVersionRef(message.right);
+				if (left && right) {
+					this.left = left;
+					this.right = right;
+					await this.sendLoad();
+				}
+				return;
+			}
+			case 'blockDiffRestore':
+			case 'blockDiffUndo': {
+				if (!this.host.isEnabled()) {
+					this.post({ command: 'blockDiffDisabled' });
+					return;
+				}
+				if (this.right.kind !== 'current') {
+					log('Rejected block diff restore: right side is not the current program', 'warn');
+					return;
+				}
+				const requestId = typeof message.requestId === 'string' ? message.requestId : '';
+				if (message.command === 'blockDiffUndo') {
+					this.forwardToMain({ command: 'blockDiffUndo', requestId }, requestId);
+					return;
+				}
+				const keys = Array.isArray(message.keys) ? message.keys.filter((k): k is string => typeof k === 'string').slice(0, 2000) : [];
+				const base = await this.readVersion(this.left);
+				if (!base) {
+					this.post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'missing' });
+					return;
+				}
+				this.forwardToMain({ command: 'blockDiffApplyRestore', requestId, baseState: base.state, keys }, requestId);
+				return;
+			}
+			case 'blockDiffFullRestore': {
+				if (!this.host.isEnabled() || this.right.kind !== 'current' || this.left.kind !== 'backup') {
+					return;
+				}
+				await this.host.fullRestore(this.left.name);
+				// 整份還原後重新讀取 main.json，不用等主編輯器存檔
+				this.current = undefined;
+				await this.sendLoad({ fullRestored: true });
+				return;
+			}
+			default:
+				return;
+		}
+	}
+
+	private forwardToMain(message: unknown, requestId: string): void {
+		if (!this.host.postToMain(message)) {
+			this.post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'noEditor' });
+		}
+	}
+
+	private post(message: unknown): void {
+		if (this.panel) {
+			void this.panel.webview.postMessage(message);
+		}
+	}
+
+	/** 讀一份程式；備份不存在或壞掉時回傳 null */
+	async readVersion(ref: VersionRef): Promise<ProgramSnapshot | null> {
+		if (ref.kind === 'current' && this.current) {
+			return this.current;
+		}
+		const files = this.host.files();
+		if (!files) {
+			return null;
+		}
+		const rel = ref.kind === 'current' ? MAIN_JSON : path.join(BACKUP_DIR, `${ref.name}.json`);
+		if (!files.fileExists(rel)) {
+			return null;
+		}
+		try {
+			const data = JSON.parse(await files.readFile(rel));
+			if (!data || typeof data !== 'object' || !data.workspace) {
+				return null;
+			}
+			const snapshot = { state: data.workspace, board: typeof data.board === 'string' ? data.board : undefined };
+			if (ref.kind === 'current') {
+				this.current = snapshot;
+			}
+			return snapshot;
+		} catch (error) {
+			log('Failed to read program for block diff', 'warn', error);
+			return null;
+		}
+	}
+
+	/** 列出可選的版本（不含內容），新的在前 */
+	async listVersions(): Promise<Array<{ ref: VersionRef; date: string | null }>> {
+		const out: Array<{ ref: VersionRef; date: string | null }> = [{ ref: { kind: 'current' }, date: null }];
+		const files = this.host.files();
+		if (!files) {
+			return out;
+		}
+		try {
+			const names = (await files.listFiles(BACKUP_DIR)).filter(f => f.endsWith('.json')).map(f => f.replace(/\.json$/, ''));
+			const rows = await Promise.all(
+				names.filter(n => isSafeBackupName(n)).map(async name => {
+					const stats = await files.getFileStats(path.join(BACKUP_DIR, `${name}.json`)).catch(() => undefined);
+					const d = stats?.mtime ?? stats?.birthtime;
+					return { ref: { kind: 'backup', name } as VersionRef, date: d ? new Date(d).toISOString() : null };
+				})
+			);
+			rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+			out.push(...rows);
+		} catch (error) {
+			log('Failed to list backups for block diff', 'warn', error);
+		}
+		return out;
+	}
+
+	private async sendLoad(extra: Record<string, unknown> = {}): Promise<void> {
+		if (!this.panel) {
+			return;
+		}
+		const [versions, left, right, theme] = await Promise.all([
+			this.listVersions(),
+			this.readVersion(this.left),
+			this.readVersion(this.right),
+			this.host.getTheme().catch(() => 'light'),
+		]);
+		const missing = [this.left, this.right].filter((ref, i) => ![left, right][i]);
+		if (missing.length) {
+			this.post({ command: 'loadError', error: 'missing', refs: missing.map(refKey), versions, left: this.left, right: this.right });
+			return;
+		}
+		this.post({
+			command: 'blockDiffLoad',
+			versions,
+			left: { ref: this.left, ...left },
+			right: { ref: this.right, ...right },
+			canRestore: this.right.kind === 'current' && this.left.kind !== 'current',
+			enabled: this.host.isEnabled(),
+			theme,
+			...extra,
+		});
+	}
+}

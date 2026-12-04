@@ -1,0 +1,157 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import assert = require('assert');
+import * as path from 'path';
+import { describe, it, beforeEach } from 'mocha';
+import { BlockDiffController, BlockDiffHost, BlockDiffFiles, parseVersionRef } from '../webview/blockDiffController';
+
+const MAIN = path.join('blockly', 'main.json');
+const backupPath = (name: string) => path.join('blockly', 'backup', `${name}.json`);
+
+function program(id: string) {
+	return JSON.stringify({ workspace: { blocks: { blocks: [{ type: 'controls_if', id }] } }, board: 'uno' });
+}
+
+describe('BlockDiffController', () => {
+	let files: Record<string, string>;
+	let enabled: boolean;
+	let panelMessages: any[];
+	let mainMessages: any[];
+	let mainOpen: boolean;
+	let fullRestored: string[];
+	let created: number;
+	let controller: BlockDiffController;
+
+	beforeEach(() => {
+		files = { [MAIN]: program('current'), [backupPath('backup_1')]: program('old') };
+		enabled = true;
+		panelMessages = [];
+		mainMessages = [];
+		mainOpen = true;
+		fullRestored = [];
+		created = 0;
+		const fileApi: BlockDiffFiles = {
+			fileExists: p => p in files,
+			readFile: async p => files[p],
+			listFiles: async () => Object.keys(files).filter(p => p.startsWith(path.join('blockly', 'backup'))).map(p => path.basename(p)),
+			getFileStats: async () => ({ mtime: new Date('2026-12-01T00:00:00Z') }),
+		};
+		const host: BlockDiffHost = {
+			isEnabled: () => enabled,
+			files: () => fileApi,
+			createPanel: async () => {
+				created++;
+				return { webview: { postMessage: (m: unknown) => (panelMessages.push(m), true) }, reveal: () => undefined, dispose: () => undefined };
+			},
+			postToMain: m => {
+				if (!mainOpen) {
+					return false;
+				}
+				mainMessages.push(m);
+				return true;
+			},
+			fullRestore: async name => {
+				fullRestored.push(name);
+			},
+			getTheme: async () => 'dark',
+		};
+		controller = new BlockDiffController(host);
+	});
+
+	async function openReady(left: any = { kind: 'backup', name: 'backup_1' }, right: any = { kind: 'current' }) {
+		await controller.handleMainMessage({ command: 'openBlockDiff', left, right });
+		await controller.handleCompareMessage({ command: 'blockDiffReady' });
+	}
+
+	it('ignores open requests while the setting is off', async () => {
+		enabled = false;
+		await controller.handleMainMessage({ command: 'openBlockDiff', left: { kind: 'current' }, right: { kind: 'current' } });
+		assert.strictEqual(created, 0);
+		assert.strictEqual(controller.isOpen, false);
+	});
+
+	it('rejects unsafe backup names', async () => {
+		assert.strictEqual(parseVersionRef({ kind: 'backup', name: '../main' }), null);
+		assert.strictEqual(parseVersionRef({ kind: 'backup', name: 'a/b' }), null);
+		await controller.handleMainMessage({ command: 'openBlockDiff', left: { kind: 'backup', name: '../../etc/passwd' }, right: { kind: 'current' } });
+		assert.strictEqual(created, 0);
+	});
+
+	it('sends both programs and the version list once the page is ready', async () => {
+		await openReady();
+		const load = panelMessages.find(m => m.command === 'blockDiffLoad');
+		assert.ok(load);
+		assert.strictEqual(load.canRestore, true);
+		assert.strictEqual(load.theme, 'dark');
+		assert.strictEqual(load.left.state.blocks.blocks[0].id, 'old');
+		assert.strictEqual(load.right.state.blocks.blocks[0].id, 'current');
+		assert.deepStrictEqual(load.versions.map((v: any) => v.ref.kind), ['current', 'backup']);
+	});
+
+	it('reports a missing backup with the version list', async () => {
+		await openReady({ kind: 'backup', name: 'gone' });
+		const err = panelMessages.find(m => m.command === 'loadError');
+		assert.ok(err);
+		assert.deepStrictEqual(err.refs, ['backup:gone']);
+		assert.ok(Array.isArray(err.versions));
+	});
+
+	it('forwards restore requests to the main editor with the left program', async () => {
+		await openReady();
+		await controller.handleCompareMessage({ command: 'blockDiffRestore', requestId: 'r1', keys: ['a', 1, 'b'] });
+		assert.strictEqual(mainMessages.length, 1);
+		assert.strictEqual(mainMessages[0].command, 'blockDiffApplyRestore');
+		assert.deepStrictEqual(mainMessages[0].keys, ['a', 'b']);
+		assert.strictEqual(mainMessages[0].baseState.blocks.blocks[0].id, 'old');
+	});
+
+	it('refuses to restore when the right side is not the current program', async () => {
+		await openReady({ kind: 'current' }, { kind: 'backup', name: 'backup_1' });
+		await controller.handleCompareMessage({ command: 'blockDiffRestore', requestId: 'r1', keys: ['a'] });
+		await controller.handleCompareMessage({ command: 'blockDiffFullRestore' });
+		assert.strictEqual(mainMessages.length, 0);
+		assert.strictEqual(fullRestored.length, 0);
+	});
+
+	it('tells the page when the setting is turned off', async () => {
+		await openReady();
+		enabled = false;
+		await controller.handleCompareMessage({ command: 'blockDiffRestore', requestId: 'r1', keys: ['a'] });
+		assert.strictEqual(mainMessages.length, 0);
+		assert.ok(panelMessages.some(m => m.command === 'blockDiffDisabled'));
+	});
+
+	it('answers with noEditor when the main editor is closed', async () => {
+		await openReady();
+		mainOpen = false;
+		await controller.handleCompareMessage({ command: 'blockDiffUndo', requestId: 'u1' });
+		const res = panelMessages.find(m => m.command === 'blockDiffRestoreResult');
+		assert.deepStrictEqual({ ok: res.ok, error: res.error, requestId: res.requestId }, { ok: false, error: 'noEditor', requestId: 'u1' });
+	});
+
+	it('forwards saves and restore results to the page', async () => {
+		await openReady();
+		controller.onMainSaved({ blocks: { blocks: [] } }, 'esp32');
+		await controller.handleMainMessage({ command: 'blockDiffRestoreResult', requestId: 'r1', ok: true, restored: 2 });
+		const changed = panelMessages.find(m => m.command === 'blockDiffCurrentChanged');
+		assert.strictEqual(changed.board, 'esp32');
+		const res = panelMessages.find(m => m.command === 'blockDiffRestoreResult');
+		assert.strictEqual(res.restored, 2);
+	});
+
+	it('runs the full restore flow and reloads from main.json', async () => {
+		await openReady();
+		controller.onMainSaved({ blocks: { blocks: [{ type: 'x', id: 'stale' }] } });
+		files[MAIN] = program('restored');
+		await controller.handleCompareMessage({ command: 'blockDiffFullRestore' });
+		assert.deepStrictEqual(fullRestored, ['backup_1']);
+		const loads = panelMessages.filter(m => m.command === 'blockDiffLoad');
+		const last = loads[loads.length - 1];
+		assert.strictEqual(last.fullRestored, true);
+		assert.strictEqual(last.right.state.blocks.blocks[0].id, 'restored');
+	});
+});
