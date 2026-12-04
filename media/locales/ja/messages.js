@@ -1813,6 +1813,7 @@ window.languageManager.loadMessages('ja', {
 	BLOCK_DIFF_KIND_MOD: "変更",
 	BLOCK_DIFF_KIND_MOVE: "移動",
 	BLOCK_DIFF_LEFT: "左（古い）",
+	BLOCK_DIFF_MORE_BLOCKS: "（中と後ろの {0} 個を含む）",
 	BLOCK_DIFF_MORE_CHANGES: "ほか {0} 件",
 	BLOCK_DIFF_NEXT: "次の変更（F7）",
 	BLOCK_DIFF_NO_CHANGES: "2 つのプログラムは同じです",

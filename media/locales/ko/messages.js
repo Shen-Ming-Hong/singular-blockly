@@ -1813,6 +1813,7 @@ window.languageManager.loadMessages('ko', {
 	BLOCK_DIFF_KIND_MOD: "변경",
 	BLOCK_DIFF_KIND_MOVE: "이동",
 	BLOCK_DIFF_LEFT: "왼쪽(이전)",
+	BLOCK_DIFF_MORE_BLOCKS: "(안과 뒤의 블록 {0}개 포함)",
 	BLOCK_DIFF_MORE_CHANGES: "그 외 {0}개",
 	BLOCK_DIFF_NEXT: "다음 변경(F7)",
 	BLOCK_DIFF_NO_CHANGES: "두 프로그램이 같습니다",

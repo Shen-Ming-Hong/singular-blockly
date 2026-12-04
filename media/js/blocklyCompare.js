@@ -281,11 +281,13 @@ function whereOf(place) {
 function describe(item) {
 	const block = workspace.getBlockById(item.id);
 	const name = blockText(block);
+	// 一整組新增或刪除的積木只列一項，後面註明還有幾塊
+	const others = item.count > 1 ? ` ${t('BLOCK_DIFF_MORE_BLOCKS', '(+{0} blocks inside or after it)', item.count - 1)}` : '';
 	if (item.kind === 'add') {
-		return { text: t('BLOCK_DIFF_ITEM_ADD', 'Added {0}', name), where: whereOf(item.to || placeOf(block)) };
+		return { text: t('BLOCK_DIFF_ITEM_ADD', 'Added {0}', name) + others, where: whereOf(item.to || placeOf(block)) };
 	}
 	if (item.kind === 'del') {
-		return { text: t('BLOCK_DIFF_ITEM_DEL', 'Removed {0}', name), where: whereOf(item.from) };
+		return { text: t('BLOCK_DIFF_ITEM_DEL', 'Removed {0}', name) + others, where: whereOf(item.from) };
 	}
 	if (item.kind === 'move') {
 		return { text: t('BLOCK_DIFF_ITEM_MOVE', 'Moved {0}', name), where: `${whereOf(item.from)} → ${whereOf(item.to)}` };
@@ -374,7 +376,7 @@ function render(recenter) {
 	if (board && window.setCurrentBoard) {
 		window.setCurrentBoard(board);
 	}
-	S.items = core.diff(S.left.state, S.right.state).items;
+	S.items = core.groupItems(core.diff(S.left.state, S.right.state));
 	let merged;
 	try {
 		merged = mergedState();
@@ -460,10 +462,12 @@ function centerMainBlock() {
 function decorate() {
 	const kindsById = new Map();
 	for (const it of S.items) {
-		if (!kindsById.has(it.id)) {
-			kindsById.set(it.id, []);
+		for (const id of it.ids || [it.id]) {
+			if (!kindsById.has(id)) {
+				kindsById.set(id, []);
+			}
+			kindsById.get(id).push(it.kind);
 		}
-		kindsById.get(it.id).push(it.kind);
 	}
 	for (const b of workspace.getAllBlocks(false)) {
 		if (b.isShadow()) {
@@ -525,10 +529,11 @@ function placeBadges() {
 		if (!block) {
 			return;
 		}
-		const extra = it.kind === 'mod' && it.oldShort ? `<s>${esc(it.oldShort)}</s>` : '';
-		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, () => select(i, false));
+		// 文字標籤（新增／修改／刪除／移動），不用圓形的 +／−，免得看起來像積木本身的加減按鈕
+		const extra = it.kind === 'mod' && it.oldShort ? ` <s>${esc(it.oldShort)}</s>` : '';
+		const el = add(block, `<span>${esc(kindName(it.kind))}</span>${extra}`, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, () => select(i, false));
 		if (el && i === S.sel && canEdit()) {
-			add(block, icon('undo', 16), 'inline', `${actionVerb(it.kind)}: ${it.text}`, () => restore([it.key]));
+			add(block, icon('undo', 16), 'inline', `${actionVerb(it.kind)}: ${it.text}`, () => restore([it]));
 		}
 	});
 	if (S.restored) {
@@ -643,12 +648,14 @@ function select(i, center = true) {
 }
 
 // ---------- 還原 ----------
-function restore(keys) {
+/** 還原清單上的幾項；一項可能包含整組新增或刪除的積木 */
+function restore(entries) {
+	const keys = entries.flatMap(it => it.keys || [it.key]);
 	if (!canEdit() || !keys.length || S.pending) {
 		return;
 	}
 	const requestId = `r${Date.now()}-${++requestSeq}`;
-	S.pending = { requestId, keys, type: 'restore' };
+	S.pending = { requestId, keys, count: entries.length, type: 'restore' };
 	renderChrome();
 	vscode.postMessage({ command: 'blockDiffRestore', requestId, keys });
 }
@@ -693,10 +700,13 @@ function handleRestoreResult(msg) {
 		for (const k of pending.keys) {
 			S.checked.delete(k);
 		}
+		// 以清單上的項目數計算（一項可能是一整組積木）
+		const done = new Set(restoredKeys);
+		const count = S.items.filter(it => (it.keys || [it.key]).some(k => done.has(k))).length || Math.min(restoredKeys.length, pending.count || restoredKeys.length);
 		let text =
-			restoredKeys.length === 1
+			count === 1
 				? t('BLOCK_DIFF_RESTORED_ONE', 'Restored 1 change. The editor is updated.')
-				: t('BLOCK_DIFF_RESTORED', 'Restored {0} changes. The editor is updated.', restoredKeys.length);
+				: t('BLOCK_DIFF_RESTORED', 'Restored {0} changes. The editor is updated.', count);
 		const skipped = Array.isArray(msg.skipped) ? msg.skipped : [];
 		if (skipped.some(s => s.reason === 'extraState')) {
 			text += ` ${t('BLOCK_DIFF_SKIPPED_SHAPE', 'Some changes to block shape can only be restored with Restore whole program.')}`;
@@ -868,7 +878,7 @@ function bindEvents() {
 		}
 		const i = Number(li.dataset.i);
 		if (e.target.closest('.bd-rv')) {
-			restore([S.items[i].key]);
+			restore([S.items[i]]);
 			return;
 		}
 		if (e.target.matches('input')) {
@@ -891,7 +901,7 @@ function bindEvents() {
 		S.checked = new Set(e.target.checked ? S.items.map(i => i.key) : []);
 		renderChrome();
 	});
-	$('bdRestoreSel').addEventListener('click', () => restore([...S.checked]));
+	$('bdRestoreSel').addEventListener('click', () => restore(S.items.filter(i => S.checked.has(i.key))));
 	$('bdPrev').addEventListener('click', () => select(S.sel - 1));
 	$('bdNext').addEventListener('click', () => select(S.sel + 1));
 	$('bdUndo').addEventListener('click', undo);
@@ -1018,6 +1028,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	updateTexts();
 	initSplitter();
 	bindEvents();
+	window.sbTooltip?.attach(document.body);
 	createWorkspace();
 	vscode.postMessage({ command: 'blockDiffReady' });
 });

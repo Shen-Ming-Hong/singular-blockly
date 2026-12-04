@@ -1818,6 +1818,7 @@ window.languageManager.loadMessages('it', {
 	BLOCK_DIFF_KIND_MOD: "Modificato",
 	BLOCK_DIFF_KIND_MOVE: "Spostato",
 	BLOCK_DIFF_LEFT: "Sinistra (più vecchio)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} blocchi dentro o dopo)",
 	BLOCK_DIFF_MORE_CHANGES: "+{0} altre",
 	BLOCK_DIFF_NEXT: "Modifica successiva (F7)",
 	BLOCK_DIFF_NO_CHANGES: "I due programmi sono uguali",

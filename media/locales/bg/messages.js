@@ -1825,6 +1825,7 @@ window.languageManager.loadMessages('bg', {
 	BLOCK_DIFF_KIND_MOD: "Променено",
 	BLOCK_DIFF_KIND_MOVE: "Преместено",
 	BLOCK_DIFF_LEFT: "Ляво (по-старо)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} блока вътре или след него)",
 	BLOCK_DIFF_MORE_CHANGES: "още {0}",
 	BLOCK_DIFF_NEXT: "Следваща промяна (F7)",
 	BLOCK_DIFF_NO_CHANGES: "Двете програми са еднакви",

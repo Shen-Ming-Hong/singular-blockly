@@ -227,7 +227,7 @@
 		for (const [name, entry] of S.states) {
 			if (entry.state) {
 				try {
-					S.sums.set(name, core.summarize(core.diff(entry.state, cur).items));
+					S.sums.set(name, core.summarize(core.groupItems(core.diff(entry.state, cur))));
 				} catch {
 					// 讀不懂的備份不顯示差異數
 				}
@@ -259,13 +259,29 @@
 			S.states.set(name, entry && entry.state ? { state: entry.state, stamp: it ? it.date.getTime() : 0 } : { error: true });
 			if (entry && entry.state && cur) {
 				try {
-					S.sums.set(name, core.summarize(core.diff(entry.state, cur).items));
+					S.sums.set(name, core.summarize(core.groupItems(core.diff(entry.state, cur))));
 				} catch {
 					S.sums.delete(name);
 				}
 			}
 		}
-		render();
+		updateSums();
+	}
+
+	/** 只更新每列的差異數，不重畫整個清單（重畫會打斷滑鼠提示與鍵盤焦點） */
+	function updateSums() {
+		if (!root || !S.active) {
+			return;
+		}
+		for (const row of root.querySelectorAll('.bm-row[data-name]')) {
+			const cell = row.querySelector('.bm-sum');
+			if (cell) {
+				const html = sumHtml(row.dataset.name);
+				if (cell.innerHTML !== html) {
+					cell.innerHTML = html;
+				}
+			}
+		}
 	}
 
 	function sumHtml(name) {
@@ -844,6 +860,7 @@
 		if (!root) {
 			return false;
 		}
+		window.sbTooltip?.attach(root);
 		if (!S.active) {
 			updateTexts();
 		}

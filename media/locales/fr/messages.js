@@ -1810,6 +1810,7 @@ window.languageManager.loadMessages('fr', {
 	BLOCK_DIFF_KIND_MOD: "Modifié",
 	BLOCK_DIFF_KIND_MOVE: "Déplacé",
 	BLOCK_DIFF_LEFT: "Gauche (ancienne)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} blocs dedans ou après)",
 	BLOCK_DIFF_MORE_CHANGES: "+{0} autres",
 	BLOCK_DIFF_NEXT: "Modification suivante (F7)",
 	BLOCK_DIFF_NO_CHANGES: "Les deux programmes sont identiques",

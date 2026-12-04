@@ -1825,6 +1825,7 @@ window.languageManager.loadMessages('hu', {
 	BLOCK_DIFF_KIND_MOD: "Módosítva",
 	BLOCK_DIFF_KIND_MOVE: "Áthelyezve",
 	BLOCK_DIFF_LEFT: "Bal (régebbi)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} blokk benne vagy utána)",
 	BLOCK_DIFF_MORE_CHANGES: "+{0} további",
 	BLOCK_DIFF_NEXT: "Következő változás (F7)",
 	BLOCK_DIFF_NO_CHANGES: "A két program azonos",

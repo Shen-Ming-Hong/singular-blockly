@@ -1823,6 +1823,7 @@ window.languageManager.loadMessages('tr', {
 	BLOCK_DIFF_KIND_MOD: "Değişti",
 	BLOCK_DIFF_KIND_MOVE: "Taşındı",
 	BLOCK_DIFF_LEFT: "Sol (eski)",
+	BLOCK_DIFF_MORE_BLOCKS: "(içinde veya ardından +{0} blok)",
 	BLOCK_DIFF_MORE_CHANGES: "+{0} daha",
 	BLOCK_DIFF_NEXT: "Sonraki değişiklik (F7)",
 	BLOCK_DIFF_NO_CHANGES: "İki program aynı",
