@@ -988,5 +988,30 @@
 		render();
 	});
 
-	window.backupManagerV2 = Object.freeze({ handleList, setAuto, isActive: () => S.active });
+	// 程式一變（自己改、整份還原、重新載入），每列的差異數就重算；連續變動時等停下來再算
+	let sumTimer = null;
+	function workspaceChanged() {
+		clearTimeout(sumTimer);
+		sumTimer = setTimeout(() => {
+			if (S.states.size) {
+				recomputeSums();
+				updateSums();
+			}
+		}, 300);
+	}
+	const watched = new WeakSet();
+	function watch(ws) {
+		if (ws && !watched.has(ws) && typeof ws.addChangeListener === 'function') {
+			watched.add(ws);
+			ws.addChangeListener(e => {
+				if (!e.isUiEvent) {
+					workspaceChanged();
+				}
+			});
+		}
+	}
+	window.addEventListener('blocklyWorkspaceCreated', e => watch(e.detail && e.detail.workspace));
+	watch(typeof window.getBlocklyWorkspace === 'function' ? window.getBlocklyWorkspace() : null);
+
+	window.backupManagerV2 = Object.freeze({ handleList, setAuto, workspaceChanged, isActive: () => S.active });
 })();
