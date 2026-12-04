@@ -507,6 +507,9 @@ function onViewport() {
 	return e => {
 		if (e.type === Blockly.Events.VIEWPORT_CHANGE) {
 			placeBadges();
+			// 「回到中心」「重設縮放」有半秒的移動動畫，動畫中量到的位置不準，結束後再排一次
+			clearTimeout(S.settleTimer);
+			S.settleTimer = setTimeout(placeBadges, 600);
 		}
 	};
 }
