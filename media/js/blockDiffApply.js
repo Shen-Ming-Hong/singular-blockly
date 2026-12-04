@@ -16,7 +16,7 @@
 	};
 
 	/** 把積木接到 anchor 指的位置；接不上時放在原本的座標，回傳 false */
-	function attach(ws, block, anchor) {
+	function attach(ws, block, anchor, removing) {
 		const conn = block.previousConnection || block.outputConnection;
 		if (anchor.afterId) {
 			const prev = ws.getBlockById(anchor.afterId);
@@ -32,8 +32,12 @@
 			if (target && conn) {
 				const occupant = target.targetBlock();
 				const isValue = target.type === Blockly.ConnectionType.INPUT_VALUE;
-				// 值輸入已經接了別的積木時，不把它擠掉
-				if (!(isValue && occupant && !occupant.isShadow())) {
+				// 值輸入已經接了別的積木時，不把它擠掉；那塊這次也要拿掉的話（例如「重複」的次數從變數換回數字），先把它拔開
+				if (isValue && occupant && !occupant.isShadow() && removing && removing.has(occupant.id)) {
+					occupant.unplug(false);
+				}
+				const taken = target.targetBlock();
+				if (!(isValue && taken && !taken.isShadow())) {
 					target.connect(conn);
 					return true;
 				}
@@ -47,6 +51,14 @@
 	}
 
 	function setField(block, key, raw) {
+		if (key.startsWith('@shadow.')) {
+			const input = block.getInput(key.slice('@shadow.'.length));
+			if (!input || !input.connection || !raw || typeof raw !== 'object') {
+				return false;
+			}
+			input.connection.setShadowState(raw);
+			return true;
+		}
 		if (key === '@extraState') {
 			// 只有 planRestore 判斷不會改變積木形狀的情況（例如函式呼叫改名）才會走到這裡
 			if (typeof block.loadExtraState !== 'function' || !raw || typeof raw !== 'object') {
@@ -118,7 +130,7 @@
 						continue;
 					}
 					const block = Blockly.serialization.blocks.append(step.state, ws, { recordUndo: true });
-					if (!attach(ws, block, step.anchor) && step.anchor.orphan) {
+					if (!attach(ws, block, step.anchor, removing) && step.anchor.orphan) {
 						notes.add('orphan');
 					}
 					done.push(step.key);
@@ -128,7 +140,7 @@
 						continue;
 					}
 					block.unplug(true);
-					if (!attach(ws, block, step.anchor) && step.anchor.orphan) {
+					if (!attach(ws, block, step.anchor, removing) && step.anchor.orphan) {
 						notes.add('orphan');
 					}
 					done.push(`move:${step.id}`);

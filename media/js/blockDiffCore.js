@@ -799,6 +799,21 @@
 					skipped.push({ key: it.key, reason: 'extraState' });
 					continue;
 				}
+				// The backup's value sits in a shadow the current program no longer has (a block was plugged in
+				// without one, e.g. "repeat 3" → "repeat <steps>"): put the shadow back instead of setting a field.
+				const dot = c.field.indexOf('.');
+				if (dot > 0) {
+					const input = c.field.slice(0, dot);
+					const leftIn = A.get(toLeft(it.id)).state.inputs && A.get(toLeft(it.id)).state.inputs[input];
+					const live = B.get(it.id) && B.get(it.id).state;
+					const liveIn = live && live.inputs && live.inputs[input];
+					if (leftIn && leftIn.shadow && !(liveIn && liveIn.shadow && liveIn.shadow.type === leftIn.shadow.type)) {
+						if (!changes.some(x => x.field === `@shadow.${input}`)) {
+							changes.push({ field: `@shadow.${input}`, value: null, raw: clone(leftIn.shadow) });
+						}
+						continue;
+					}
+				}
 				changes.push({ field: c.field, value: A.get(toLeft(it.id)).vals[c.field] ?? null, raw: rawFieldValue(A.get(toLeft(it.id)).state, c.field) });
 			}
 			if (changes.length) {
