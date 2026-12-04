@@ -530,8 +530,8 @@ function placeBadges() {
 			return;
 		}
 		// 文字標籤（新增／修改／刪除／移動），不用圓形的 +／−，免得看起來像積木本身的加減按鈕
-		const extra = it.kind === 'mod' && it.oldShort ? ` <s>${esc(it.oldShort)}</s>` : '';
-		const el = add(block, `<span>${esc(kindName(it.kind))}</span>${extra}`, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, () => select(i, false));
+		const extra = it.kind === 'mod' && it.oldShort ? `<s>${esc(it.oldShort)}</s>` : '';
+		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, () => select(i, false));
 		if (el && i === S.sel && canEdit()) {
 			add(block, icon('undo', 16), 'inline', `${actionVerb(it.kind)}: ${it.text}`, () => restore([it]));
 		}
