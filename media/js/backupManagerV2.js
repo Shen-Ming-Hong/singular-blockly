@@ -41,10 +41,14 @@
 	};
 	const $ = (sel, root = document) => root.querySelector(sel);
 
+	const SORTS = ['new', 'old', 'name', 'name-desc'];
+	const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 	const S = {
 		active: false,
 		items: [], // { name, date: Date, kind }
 		filter: 'all',
+		sort: SORTS.includes((vscode.getState() || {}).bmSort) ? vscode.getState().bmSort : 'new',
 		sel: new Set(),
 		open: new Set(),
 		pick: null,
@@ -147,6 +151,7 @@
 					<button type="button" data-f="manual" aria-pressed="false"><span></span> <i></i></button>
 					<button type="button" data-f="auto" aria-pressed="false"><span></span> <i></i></button>
 				</div>
+				<label class="bm-sort"><span id="bmSortLabel"></span><select id="bmSort"></select></label>
 				<div class="bm-selbar">
 					<span id="bmSelCount" aria-live="polite"></span>
 					<button type="button" class="secondary-btn" id="bmCmpSel">${ico('compare')}<span></span></button>
@@ -188,6 +193,16 @@
 		for (const b of root.querySelectorAll('#bmFilter button')) {
 			$('span', b).textContent = names[b.dataset.f];
 		}
+		$('#bmSortLabel', root).textContent = t('BACKUP_MGR_SORT', 'Sort');
+		const sortNames = {
+			new: t('BACKUP_MGR_SORT_NEWEST', 'Newest first'),
+			old: t('BACKUP_MGR_SORT_OLDEST', 'Oldest first'),
+			name: t('BACKUP_MGR_SORT_NAME', 'Name (A→Z, 1→9)'),
+			'name-desc': t('BACKUP_MGR_SORT_NAME_DESC', 'Name (Z→A, 9→1)'),
+		};
+		const sortSel = $('#bmSort', root);
+		sortSel.innerHTML = SORTS.map(k => `<option value="${k}">${esc(sortNames[k])}</option>`).join('');
+		sortSel.value = S.sort;
 		$('#bmCmpSel span', root).textContent = t('BACKUP_MGR_COMPARE_TWO', 'Compare these two');
 		$('#bmClear', root).textContent = t('BACKUP_MGR_CLEAR', 'Clear selection');
 		$('#bmPick button', root).textContent = t('BACKUP_CANCEL', 'Cancel');
@@ -304,7 +319,22 @@
 	}
 
 	// ---------- 清單 ----------
-	const shown = () => S.items.filter(it => S.filter === 'all' || (S.filter === 'manual' ? it.kind === 'manual' : it.kind !== 'manual'));
+	const nameOrder = (a, b) => nameCollator.compare(title(a), title(b)) || b.date - a.date;
+	function sorted(list) {
+		const out = list.slice();
+		if (S.sort === 'old') {
+			out.sort((a, b) => a.date - b.date);
+		} else if (S.sort === 'name') {
+			out.sort(nameOrder);
+		} else if (S.sort === 'name-desc') {
+			out.sort((a, b) => nameOrder(b, a));
+		} else {
+			out.sort((a, b) => b.date - a.date);
+		}
+		return out;
+	}
+	const byDate = () => S.sort === 'new' || S.sort === 'old';
+	const shown = () => sorted(S.items.filter(it => S.filter === 'all' || (S.filter === 'manual' ? it.kind === 'manual' : it.kind !== 'manual')));
 
 	function render() {
 		if (!root || !S.active) {
@@ -336,9 +366,9 @@
 		const out = [];
 		let group = null;
 		const rows = items.map(it => ({ ...it, group: core.dateGroup(it.date, Date.now()) }));
-		const collapsed = S.filter === 'all' ? core.collapseAutoRuns(rows) : rows.map(row => ({ row, hidden: [] }));
+		const collapsed = S.filter === 'all' && byDate() ? core.collapseAutoRuns(rows) : rows.map(row => ({ row, hidden: [] }));
 		for (const { row: it, hidden } of collapsed) {
-			if (it.group !== group) {
+			if (byDate() && it.group !== group) {
 				group = it.group;
 				out.push(`<h3 class="bm-g">${esc(groupName(group))}</h3>`);
 			}
@@ -350,8 +380,8 @@
 					: t('BACKUP_MGR_MORE_AUTOS', '{0} more auto backups', hidden.length);
 				out.push(
 					`<button type="button" class="bm-more-autos" data-run="${esc(it.name)}" aria-expanded="${open}">${ico('chev', 14)}${esc(label)} <span>${esc(
-						hm(hidden[hidden.length - 1].date)
-					)}–${esc(hm(hidden[0].date))}</span></button>`
+						hm(new Date(Math.min(...hidden.map(r => r.date))))
+					)}–${esc(hm(new Date(Math.max(...hidden.map(r => r.date)))))}</span></button>`
 				);
 				if (open) {
 					for (const r of hidden) {
@@ -811,6 +841,11 @@
 				S.filter = b.dataset.f;
 				render();
 			}
+		});
+		$('#bmSort', el).addEventListener('change', e => {
+			S.sort = SORTS.includes(e.target.value) ? e.target.value : 'new';
+			vscode.setState({ ...(vscode.getState() || {}), bmSort: S.sort });
+			render();
 		});
 		$('#bmAll', el).addEventListener('change', e => {
 			for (const it of shown()) {
