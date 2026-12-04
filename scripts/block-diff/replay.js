@@ -56,7 +56,7 @@ function defineStandIns(states) {
     if (place === "statement" || blk.next) {
       t.statement = true;
     }
-    if (place === "value") {
+    if (place === "value" || place === "value?") {
       t.value = true;
     }
     if (blk.extraState !== undefined) {
