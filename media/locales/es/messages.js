@@ -1820,6 +1820,7 @@ window.languageManager.loadMessages('es', {
 	BLOCK_DIFF_KIND_MOD: "Cambiado",
 	BLOCK_DIFF_KIND_MOVE: "Movido",
 	BLOCK_DIFF_LEFT: "Izquierda (anterior)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} bloques dentro o después)",
 	BLOCK_DIFF_MORE_CHANGES: "+{0} más",
 	BLOCK_DIFF_NEXT: "Cambio siguiente (F7)",
 	BLOCK_DIFF_NO_CHANGES: "Los dos programas son iguales",

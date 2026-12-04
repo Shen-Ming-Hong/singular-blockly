@@ -26,11 +26,13 @@
 	const clone = value => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
 	/** Normalize a serialized field value so equal values compare equal. */
-	function fieldValue(value) {
+	function fieldValue(value, varNames) {
 		if (value && typeof value === 'object') {
-			// Variable fields serialize as { id, name, type }; the id is the identity.
+			// Variable fields serialize as { id }; compare by name so two files that made the
+			// same variable separately (different ids) still match.
 			if (typeof value.id === 'string') {
-				return `var:${value.id}`;
+				const name = varNames && varNames.get(value.id);
+				return name !== undefined ? `var:${name}` : `var:${value.id}`;
 			}
 			return JSON.stringify(value);
 		}
@@ -38,24 +40,24 @@
 	}
 
 	/** Fold shadow-only inputs (and nested shadows) into the parent's values as INPUT.FIELD keys. */
-	function collectShadowValues(prefix, shadow, vals) {
+	function collectShadowValues(prefix, shadow, vals, varNames) {
 		if (!shadow || typeof shadow !== 'object') {
 			return;
 		}
 		for (const [name, value] of Object.entries(shadow.fields || {})) {
-			vals[`${prefix}.${name}`] = fieldValue(value);
+			vals[`${prefix}.${name}`] = fieldValue(value, varNames);
 		}
 		for (const [name, input] of Object.entries(shadow.inputs || {})) {
 			if (input && input.shadow && !input.block) {
-				collectShadowValues(`${prefix}.${name}`, input.shadow, vals);
+				collectShadowValues(`${prefix}.${name}`, input.shadow, vals, varNames);
 			}
 		}
 	}
 
-	function blockValues(block) {
+	function blockValues(block, varNames) {
 		const vals = {};
 		for (const [name, value] of Object.entries(block.fields || {})) {
-			vals[name] = fieldValue(value);
+			vals[name] = fieldValue(value, varNames);
 		}
 		for (const [name, input] of Object.entries(block.inputs || {})) {
 			if (!input) {
@@ -63,7 +65,7 @@
 			}
 			// A real block plugged over a shadow hides the shadow; only shadow-only inputs count as values.
 			if (input.shadow && (!input.block || input.block.id === input.shadow.id)) {
-				collectShadowValues(name, input.shadow, vals);
+				collectShadowValues(name, input.shadow, vals, varNames);
 			}
 		}
 		if (block.extraState !== undefined) {
@@ -86,6 +88,12 @@
 	 */
 	function flatten(state) {
 		const map = new Map();
+		const varNames = new Map();
+		for (const v of (state && Array.isArray(state.variables) && state.variables) || []) {
+			if (v && typeof v.id === 'string' && typeof v.name === 'string') {
+				varNames.set(v.id, v.name);
+			}
+		}
 		let order = 0;
 		const walk = (block, container, input, prevId, slot, pos) => {
 			if (!block || typeof block.id !== 'string' || map.has(block.id)) {
@@ -99,7 +107,7 @@
 				prevId,
 				slot,
 				order: order++,
-				vals: blockValues(block),
+				vals: blockValues(block, varNames),
 				state: block,
 				x: pos ? pos.x : undefined,
 				y: pos ? pos.y : undefined,
@@ -157,14 +165,185 @@
 		return true;
 	}
 
+	/** Blocks of each stack (slot), in order. */
+	function slotLists(map) {
+		const out = new Map();
+		for (const blk of [...map.values()].sort((x, y) => x.order - y.order)) {
+			const key = blk.container === null ? blk.slot : `${blk.container}/${blk.input}`;
+			if (!out.has(key)) {
+				out.set(key, []);
+			}
+			out.get(key).push(blk);
+		}
+		return out;
+	}
+
+	/** LCS over two arrays with an equality test; returns matched index pairs. */
+	function lcsPairs(a, b, eq) {
+		const n = a.length;
+		const m = b.length;
+		const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+		for (let i = n - 1; i >= 0; i--) {
+			for (let j = m - 1; j >= 0; j--) {
+				dp[i][j] = eq(a[i], b[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+			}
+		}
+		const pairs = [];
+		let i = 0;
+		let j = 0;
+		while (i < n && j < m) {
+			if (eq(a[i], b[j]) && dp[i][j] === dp[i + 1][j + 1] + 1) {
+				pairs.push([i, j]);
+				i++;
+				j++;
+			} else if (dp[i + 1][j] >= dp[i][j + 1]) {
+				i++;
+			} else {
+				j++;
+			}
+		}
+		return pairs;
+	}
+
+	/** Field values only (no shadow inputs): the "name" of a block such as a function or variable. */
+	function headSignature(blk) {
+		const fields = blk.state && blk.state.fields ? Object.keys(blk.state.fields).sort() : [];
+		return `${blk.type}|${fields.map(f => `${f}=${blk.vals[f]}`).join('|')}`;
+	}
+
+	/**
+	 * Pair blocks whose ids differ between the two files (for example lessons saved separately,
+	 * or a program rebuilt by hand). Top-level stacks pair by type and their own field values
+	 * (a function's name), or by type when only one of that type is unmatched on each side.
+	 * Inside paired or same-id blocks, each stack is aligned by type in order.
+	 * Returns Map rightId → leftId for the extra pairs.
+	 */
+	function matchUnpaired(A, B) {
+		const remap = new Map();
+		const taken = new Set();
+		const matchedA = id => B.has(id) || taken.has(id);
+		const leftOf = id => (A.has(id) ? id : remap.get(id));
+		const pair = (bId, aId) => {
+			remap.set(bId, aId);
+			taken.add(aId);
+		};
+
+		// Top-level stacks.
+		const looseA = [...A.values()].filter(a => a.container === null && a.prevId === null && !B.has(a.id));
+		const looseB = [...B.values()].filter(b => b.container === null && b.prevId === null && !A.has(b.id));
+		for (const pass of ['head', 'type']) {
+			for (const b of looseB) {
+				if (remap.has(b.id)) {
+					continue;
+				}
+				const sameType = looseA.filter(a => !taken.has(a.id) && a.type === b.type);
+				let hit = null;
+				if (pass === 'head') {
+					hit = sameType.find(a => headSignature(a) === headSignature(b)) || null;
+				} else if (sameType.length === 1 && looseB.filter(x => !remap.has(x.id) && x.type === b.type).length === 1) {
+					hit = sameType[0];
+				}
+				if (hit) {
+					pair(b.id, hit.id);
+				}
+			}
+		}
+
+		// Align every stack under paired blocks (same id or matched above), breadth first.
+		const slotsA = slotLists(A);
+		const slotsB = slotLists(B);
+		const queue = [];
+		for (const b of B.values()) {
+			if (A.has(b.id)) {
+				queue.push([b.id, b.id]);
+			}
+		}
+		for (const [bId, aId] of remap) {
+			queue.push([bId, aId]);
+		}
+		const seen = new Set();
+		const alignSlot = (keyA, keyB) => {
+			const la = slotsA.get(keyA) || [];
+			const lb = slotsB.get(keyB) || [];
+			if (!la.length || !lb.length) {
+				return;
+			}
+			// Pass 1 pairs blocks with the same type and field values; pass 2 pairs what is left by type.
+			for (const sig of [headSignature, blk => blk.type]) {
+				const tag = (blk, side) => {
+					const l = side === 'b' ? leftOf(blk.id) : matchedA(blk.id) ? blk.id : null;
+					return l ? `m:${l}` : `t:${sig(blk)}`;
+				};
+				const ta = la.map(x => tag(x, 'a'));
+				const tb = lb.map(x => tag(x, 'b'));
+				for (const [i, j] of lcsPairs(ta, tb, (x, y) => x === y)) {
+					if (ta[i].startsWith('t:')) {
+						pair(lb[j].id, la[i].id);
+						queue.push([lb[j].id, la[i].id]);
+					}
+				}
+			}
+		};
+		const drain = () => {
+			while (queue.length) {
+				const [bId, aId] = queue.shift();
+				if (seen.has(bId)) {
+					continue;
+				}
+				seen.add(bId);
+				const a = A.get(aId);
+				const b = B.get(bId);
+				if (a.container === null && a.prevId === null && b.container === null && b.prevId === null) {
+					alignSlot(a.slot, b.slot);
+				}
+				const inputs = new Set([...Object.keys(a.state.inputs || {}), ...Object.keys(b.state.inputs || {})]);
+				for (const name of inputs) {
+					alignSlot(`${aId}/${name}`, `${bId}/${name}`);
+				}
+			}
+		};
+		drain();
+
+		// Last pass: a block that moved to another place and got a new id. Pair it only when its
+		// type and field values are unique among the leftovers on both sides.
+		const leftA = [...A.values()].filter(a => !matchedA(a.id));
+		const leftB = [...B.values()].filter(b => !A.has(b.id) && !remap.has(b.id));
+		const count = (list, sig) => list.filter(x => headSignature(x) === sig).length;
+		for (const b of leftB) {
+			const sig = headSignature(b);
+			if (count(leftB, sig) !== 1 || count(leftA, sig) !== 1) {
+				continue;
+			}
+			const a = leftA.find(x => headSignature(x) === sig);
+			if (a && !taken.has(a.id)) {
+				pair(b.id, a.id);
+				queue.push([b.id, a.id]);
+			}
+		}
+		drain();
+		return remap;
+	}
+
 	/**
 	 * Compare two serialized workspaces. `left` is the base (older), `right` the version shown.
-	 * Returns { items, left: Map, right: Map }.
+	 * Returns { items, left: Map, right: Map, toLeft(id), toRight(id) }.
+	 * Item ids are right-side ids for add/mod/move and left-side ids for del.
 	 * DiffItem: { key, kind: 'add'|'mod'|'del'|'move', id, type, changes?, from?, to? }
 	 */
 	function diff(leftState, rightState) {
 		const A = flatten(leftState);
-		const B = flatten(rightState);
+		const Braw = flatten(rightState);
+		const remap = matchUnpaired(A, Braw);
+		const back = new Map([...remap].map(([b, a]) => [a, b]));
+		const toLeft = id => (id === null || id === undefined ? id : remap.get(id) || id);
+		const toRight = id => (id === null || id === undefined ? id : back.get(id) || id);
+		// Right blocks re-keyed into left ids so the comparison below works on one id space.
+		const B = new Map();
+		for (const b of Braw.values()) {
+			const id = toLeft(b.id);
+			const slot = b.container === null ? `top:${toLeft(b.slot.slice(4))}` : `${toLeft(b.container)}/${b.input}`;
+			B.set(id, { ...b, id, rid: b.id, container: toLeft(b.container), prevId: toLeft(b.prevId), slot });
+		}
 		const items = [];
 
 		// Order changes inside a stack that stayed in the same slot.
@@ -199,36 +378,82 @@
 		for (const b of [...B.values()].sort((x, y) => x.order - y.order)) {
 			const a = A.get(b.id);
 			if (!a) {
-				items.push({ key: `add:${b.id}`, kind: 'add', id: b.id, type: b.type });
+				items.push({ key: `add:${b.rid}`, kind: 'add', id: b.rid, type: b.type });
 				continue;
 			}
 			const keys = Object.keys({ ...a.vals, ...b.vals }).filter(k => (a.vals[k] ?? null) !== (b.vals[k] ?? null));
 			if (keys.length) {
 				items.push({
-					key: `mod:${b.id}`,
+					key: `mod:${b.rid}`,
 					kind: 'mod',
-					id: b.id,
+					id: b.rid,
 					type: b.type,
 					changes: keys.map(k => ({ field: k, oldValue: a.vals[k] ?? null, newValue: b.vals[k] ?? null })),
 				});
 			}
 			if (!sameSlot(a, b) || reordered.has(b.id)) {
 				items.push({
-					key: `move:${b.id}`,
+					key: `move:${b.rid}`,
 					kind: 'move',
-					id: b.id,
+					id: b.rid,
 					type: b.type,
-					from: { container: a.container, input: a.input },
-					to: { container: b.container, input: b.input },
+					from: { container: toRight(a.container), input: a.input },
+					to: { container: toRight(b.container), input: b.input },
 				});
 			}
 		}
 		for (const a of [...A.values()].sort((x, y) => x.order - y.order)) {
 			if (!B.has(a.id)) {
-				items.push({ key: `del:${a.id}`, kind: 'del', id: a.id, type: a.type, from: { container: a.container, input: a.input } });
+				items.push({ key: `del:${a.id}`, kind: 'del', id: a.id, type: a.type, from: { container: toRight(a.container), input: a.input } });
 			}
 		}
-		return { items, left: A, right: B };
+		return { items, left: A, right: Braw, toLeft, toRight };
+	}
+
+	/**
+	 * Fold added (or removed) blocks that sit inside or after another added (removed) block into
+	 * that block's item, so a new function shows as one change instead of one per row.
+	 * Takes the result of diff(); returns items with `keys` (all member keys, root first),
+	 * `ids` (member block ids) and `count`.
+	 */
+	function groupItems(result) {
+		const { items, left: A, right: B } = result;
+		const byKey = new Map(items.map(i => [i.key, i]));
+		const rootOf = (it) => {
+			const map = it.kind === 'add' ? B : A;
+			let cur = it;
+			for (let guard = 0; guard < 10000; guard++) {
+				const blk = map.get(cur.id);
+				const parentId = blk && (blk.prevId || blk.container);
+				const parent = parentId ? byKey.get(`${it.kind}:${parentId}`) : null;
+				if (!parent) {
+					return cur;
+				}
+				cur = parent;
+			}
+			return cur;
+		};
+		const groups = new Map();
+		const out = [];
+		for (const it of items) {
+			if (it.kind !== 'add' && it.kind !== 'del') {
+				out.push({ ...it, keys: [it.key], ids: [it.id], count: 1 });
+				continue;
+			}
+			const root = rootOf(it);
+			let g = groups.get(root.key);
+			if (!g) {
+				g = { ...root, keys: [root.key], ids: [root.id], count: 1 };
+				groups.set(root.key, g);
+				out.push(g);
+			}
+			if (it !== root) {
+				g.keys.push(it.key);
+				g.ids.push(it.id);
+				g.count++;
+			}
+		}
+		return out;
 	}
 
 	function summarize(items) {
@@ -394,7 +619,7 @@
 	 */
 	function mergeGhosts(leftState, rightState, items, opts) {
 		const isStatementInputFn = opts && typeof opts.isStatementInput === 'function' ? opts.isStatementInput : null;
-		const A = flatten(leftState);
+		const { left: A, toRight } = diff(leftState, rightState);
 		const merged = clone(rightState) || {};
 		if (!merged.blocks) {
 			merged.blocks = { languageVersion: 0, blocks: [] };
@@ -423,16 +648,18 @@
 				}
 			}
 			let placed = false;
-			if (a.prevId && idx.has(a.prevId)) {
-				const prev = idx.get(a.prevId);
+			const prevId = toRight(a.prevId);
+			const containerId = toRight(a.container);
+			if (prevId && idx.has(prevId)) {
+				const prev = idx.get(prevId);
 				const after = prev.next && prev.next.block;
 				prev.next = { block: ghost };
 				if (after) {
 					chainTail(ghost).next = { block: after };
 				}
 				placed = true;
-			} else if (a.container && idx.has(a.container)) {
-				const parent = idx.get(a.container);
+			} else if (containerId && idx.has(containerId)) {
+				const parent = idx.get(containerId);
 				parent.inputs = parent.inputs || {};
 				const input = parent.inputs[a.input] || (parent.inputs[a.input] = {});
 				const existing = input.block && !(input.shadow && input.shadow.id === input.block.id) ? input.block : null;
@@ -467,13 +694,14 @@
 	 * Where a left block should go in `willExist` (ids present after earlier steps).
 	 * Anchor: { afterId } | { parentId, input } | { topLevel: true, x, y }
 	 */
-	function anchorFor(a, willExist, A) {
+	function anchorFor(a, willExist, A, toRight) {
+		const live = toRight || (id => id);
 		if (a.prevId && willExist.has(a.prevId)) {
-			return { afterId: a.prevId };
+			return { afterId: live(a.prevId) };
 		}
 		if (a.container && willExist.has(a.container)) {
 			// First block of an input: keep it first; later blocks whose prev is gone go to the input head too.
-			return { parentId: a.container, input: a.input };
+			return { parentId: live(a.container), input: a.input };
 		}
 		let x = a.x;
 		let y = a.y;
@@ -498,7 +726,7 @@
 	 * Returns { steps, skipped: [{ key, reason }] } — reason 'extraState' when a mutation changed.
 	 */
 	function planRestore(leftState, currentState, keys) {
-		const { items, left: A, right: B } = diff(leftState, currentState);
+		const { items, left: A, right: B, toLeft, toRight } = diff(leftState, currentState);
 		const wanted = new Set(keys || []);
 		const chosen = items.filter(i => wanted.has(i.key));
 		const steps = [];
@@ -508,8 +736,10 @@
 			skipped.push({ key, reason: 'stale' });
 		}
 
-		const willExist = new Set(B.keys());
+		// Ids below are in the left file's id space; anchors are turned back into live ids.
+		const liveIds = [...B.keys()].map(toLeft);
 		const removing = new Set(chosen.filter(i => i.kind === 'add').map(i => i.id));
+		const willExist = new Set(liveIds);
 		for (const id of removing) {
 			willExist.delete(id);
 		}
@@ -526,7 +756,7 @@
 					skipped.push({ key: it.key, reason: 'extraState' });
 					continue;
 				}
-				changes.push({ field: c.field, value: A.get(it.id).vals[c.field] ?? null, raw: rawFieldValue(A.get(it.id).state, c.field) });
+				changes.push({ field: c.field, value: A.get(toLeft(it.id)).vals[c.field] ?? null, raw: rawFieldValue(A.get(toLeft(it.id)).state, c.field) });
 			}
 			if (changes.length) {
 				steps.push({ op: 'setFields', id: it.id, changes });
@@ -534,20 +764,20 @@
 		}
 
 		// 2. Put deleted blocks back, parents and earlier blocks first.
-		const placedNow = new Set(B.keys());
+		const placedNow = new Set(liveIds);
 		for (const id of removing) {
 			placedNow.delete(id);
 		}
 		for (const a of restoringDel) {
 			const state = prunedCopy(A, a.id, () => false);
 			reidShadows(state, `sbrestore${a.id}:`);
-			steps.push({ op: 'insert', key: `del:${a.id}`, id: a.id, state, anchor: anchorFor(a, placedNow, A) });
+			steps.push({ op: 'insert', key: `del:${a.id}`, id: a.id, state, anchor: anchorFor(a, placedNow, A, toRight) });
 			placedNow.add(a.id);
 		}
 
 		// 3. Moves back to the left position.
 		for (const it of chosen.filter(i => i.kind === 'move')) {
-			steps.push({ op: 'move', id: it.id, anchor: anchorFor(A.get(it.id), placedNow, A) });
+			steps.push({ op: 'move', id: it.id, anchor: anchorFor(A.get(toLeft(it.id)), placedNow, A, toRight) });
 		}
 
 		// 4. Remove added blocks last so anchors above still resolve.
@@ -579,6 +809,7 @@
 		flatten,
 		diff,
 		summarize,
+		groupItems,
 		classifyBackupName,
 		dateGroup,
 		collapseAutoRuns,

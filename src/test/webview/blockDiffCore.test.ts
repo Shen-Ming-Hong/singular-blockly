@@ -57,8 +57,8 @@ describe('blockDiffCore.diff', () => {
 	});
 
 	it('classifies add, mod (incl. shadow field), del and move', () => {
-		// b moved from LOOP to SETUP, a pin changed, c level changed (shadow), d deleted, e added
-		const right = ws(main(dl('d0', 100, dl('b', 1000)), dw('a', '12', 'HIGH', dw('c', '13', 'HIGH', dl('e', 50)))));
+		// b moved from LOOP to SETUP, a pin changed, c level changed (shadow), d deleted, e (another type) added
+		const right = ws(main(dl('d0', 100, dl('b', 1000)), dw('a', '12', 'HIGH', dw('c', '13', 'HIGH', dw('e', '7', 'LOW')))));
 		const { items } = core.diff(left, right);
 		assert.deepStrictEqual(kinds(items), ['add:e', 'del:d', 'mod:a', 'mod:c', 'move:b']);
 		const modC = items.find(i => i.key === 'mod:c')!;
@@ -78,9 +78,57 @@ describe('blockDiffCore.diff', () => {
 		assert.deepStrictEqual(kinds(core.diff(left, right).items), ['mod:b', 'move:b']);
 	});
 
-	it('shows copy-paste (new ids) as delete plus add', () => {
-		const right = ws(main(dl('d0', 100), dw('a2', '13', 'HIGH', dl('b', 1000, dw('c', '13', 'LOW', dl('d', 1000))))));
-		assert.deepStrictEqual(kinds(core.diff(left, right).items), ['add:a2', 'del:a']);
+	it('pairs a block with a new id by type and place, and keeps real additions', () => {
+		const same = ws(main(dl('d0', 100), dw('a2', '13', 'HIGH', dl('b', 1000, dw('c', '13', 'LOW', dl('d', 1000))))));
+		assert.deepStrictEqual(core.diff(left, same).items, []);
+		const changed = ws(main(dl('d0', 100), dw('a2', '12', 'HIGH', dl('b', 1000, dw('c', '13', 'LOW', dl('d', 1000))))));
+		assert.deepStrictEqual(kinds(core.diff(left, changed).items), ['mod:a2']);
+		const pasted = ws(main(dl('d0', 100), dw('a', '13', 'HIGH', dw('a2', '13', 'HIGH', dl('b', 1000, dw('c', '13', 'LOW', dl('d', 1000)))))));
+		assert.deepStrictEqual(kinds(core.diff(left, pasted).items), ['add:a2']);
+	});
+
+	it('matches a function saved in another file (all ids different) by its name', () => {
+		const setVar = (id: string, varId: string, n: number, next?: Json): Json => ({
+			type: 'variables_set',
+			id,
+			fields: { VAR: { id: varId } },
+			inputs: { VALUE: { block: { type: 'math_number', id: `${id}_n`, fields: { NUM: n } } } },
+			...(next ? { next: { block: next } } : {}),
+		});
+		const fn = (id: string, p: string, rows: Array<[string, number]>, x: number) => {
+			let chain: Json | undefined;
+			for (let i = rows.length - 1; i >= 0; i--) {
+				chain = setVar(`${p}${i}`, `${p}v_${rows[i][0]}`, rows[i][1], chain);
+			}
+			return { type: 'procedures_defnoreturn', id, x, y: 0, fields: { NAME: '校正值' }, inputs: { STACK: { block: chain } } };
+		};
+		const vars = (p: string, names: string[]) => names.map(n => ({ id: `${p}v_${n}`, name: n }));
+		const names = ['左踝', '左髖', '右踝', '右髖', '擺動', '傾斜', '每度', '步數'];
+		const oldFn = fn('f_old', 'o', [['左踝', 90], ['左髖', 90], ['右踝', 90], ['右髖', 90], ['擺動', 20]], 0);
+		// The old version also waited at the end; the new one dropped that wait
+		let tail: Json = oldFn.inputs.STACK.block as Json;
+		while (tail.next) {
+			tail = tail.next.block;
+		}
+		tail.next = { block: dl('o_wait', 500) };
+		const oldFile = { blocks: { languageVersion: 0, blocks: [oldFn] }, variables: vars('o', names) };
+		const newFile = {
+			blocks: { languageVersion: 0, blocks: [fn('f_new', 'n', [['左踝', 90], ['左髖', 95], ['右踝', 90], ['右髖', 90], ['傾斜', 15], ['每度', 5], ['步數', 4]], 300)] },
+			variables: vars('n', names),
+		};
+		const { items } = core.diff(oldFile, newFile);
+		assert.ok(!items.some(i => i.id === 'f_new' || i.id === 'f_old'), 'the function itself is the same block');
+		assert.deepStrictEqual(items.filter(i => i.kind === 'del').map(i => i.id), ['o_wait']);
+		assert.ok(items.find(i => i.key === 'mod:n1_n'), 'changed number shows as a change');
+		assert.ok(!items.some(i => ['n0', 'n2', 'n3'].includes(i.id)), 'unchanged rows are not reported');
+		assert.strictEqual(items.filter(i => i.kind === 'add').length + items.filter(i => i.kind === 'mod').length >= 3, true);
+
+		// Restoring a removed row anchors to live (right-side) ids
+		const plan = core.planRestore(oldFile, newFile, ['del:o_wait']);
+		assert.deepStrictEqual(plan.steps[0].anchor, { afterId: 'n4' });
+		// The ghost goes inside the live function, not to the top level
+		const merged = core.mergeGhosts(oldFile, newFile, items);
+		assert.strictEqual(merged.orphans.size, 0);
 	});
 
 	it('treats variable fields by id and mutations as values', () => {

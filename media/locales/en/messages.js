@@ -1822,6 +1822,7 @@ window.languageManager.loadMessages('en', {
 	BLOCK_DIFF_KIND_MOD: "Changed",
 	BLOCK_DIFF_KIND_MOVE: "Moved",
 	BLOCK_DIFF_LEFT: "Left (older)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} blocks inside or after it)",
 	BLOCK_DIFF_MORE_CHANGES: "+{0} more",
 	BLOCK_DIFF_NEXT: "Next change (F7)",
 	BLOCK_DIFF_NO_CHANGES: "The two programs are the same",

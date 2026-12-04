@@ -1819,6 +1819,7 @@ window.languageManager.loadMessages('ru', {
 	BLOCK_DIFF_KIND_MOD: "Изменено",
 	BLOCK_DIFF_KIND_MOVE: "Перемещено",
 	BLOCK_DIFF_LEFT: "Слева (старее)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} блоков внутри или после)",
 	BLOCK_DIFF_MORE_CHANGES: "ещё {0}",
 	BLOCK_DIFF_NEXT: "Следующее изменение (F7)",
 	BLOCK_DIFF_NO_CHANGES: "Программы одинаковые",

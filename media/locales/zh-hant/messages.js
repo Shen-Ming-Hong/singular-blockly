@@ -1801,6 +1801,7 @@ window.languageManager.loadMessages('zh-hant', {
 	BLOCK_DIFF_KIND_MOD: "修改",
 	BLOCK_DIFF_KIND_MOVE: "移動",
 	BLOCK_DIFF_LEFT: "左（舊）",
+	BLOCK_DIFF_MORE_BLOCKS: "（連同裡面和後面 {0} 塊）",
 	BLOCK_DIFF_MORE_CHANGES: "還有 {0} 項",
 	BLOCK_DIFF_NEXT: "下一個變更（F7）",
 	BLOCK_DIFF_NO_CHANGES: "兩份程式完全一樣",

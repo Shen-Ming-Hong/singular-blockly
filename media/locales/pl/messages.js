@@ -1823,6 +1823,7 @@ window.languageManager.loadMessages('pl', {
 	BLOCK_DIFF_KIND_MOD: "Zmieniono",
 	BLOCK_DIFF_KIND_MOVE: "Przeniesiono",
 	BLOCK_DIFF_LEFT: "Lewa (starsza)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} bloków wewnątrz lub po nim)",
 	BLOCK_DIFF_MORE_CHANGES: "+{0} więcej",
 	BLOCK_DIFF_NEXT: "Następna zmiana (F7)",
 	BLOCK_DIFF_NO_CHANGES: "Oba programy są takie same",

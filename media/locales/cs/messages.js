@@ -1820,6 +1820,7 @@ window.languageManager.loadMessages('cs', {
 	BLOCK_DIFF_KIND_MOD: "Změněno",
 	BLOCK_DIFF_KIND_MOVE: "Přesunuto",
 	BLOCK_DIFF_LEFT: "Vlevo (starší)",
+	BLOCK_DIFF_MORE_BLOCKS: "(+{0} bloků uvnitř nebo za ním)",
 	BLOCK_DIFF_MORE_CHANGES: "+{0} další",
 	BLOCK_DIFF_NEXT: "Další změna (F7)",
 	BLOCK_DIFF_NO_CHANGES: "Oba programy jsou stejné",
