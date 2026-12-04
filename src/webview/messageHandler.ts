@@ -1587,6 +1587,8 @@ export class WebViewMessageHandler {
 	 * 處理請求初始狀態訊息
 	 */
 	private async handleRequestInitialState(recoveryAttempted = false): Promise<void> {
+		// 頁面（重新）載入中：外部修改先延後，初次載入完成後才交給編輯器驗證
+		this.getPrimaryCandidateService()?.markChannelsLoading();
 		try {
 			const mainJsonPath = path.join('blockly', 'main.json');
 			let saveData: WorkspaceDocument = {
@@ -1681,6 +1683,8 @@ export class WebViewMessageHandler {
 					this.context.workspaceState?.get<boolean>(TOOLBAR_ACTIONS_EXPANDED_WORKSPACE_STATE_KEY) ?? false,
 				...(newProject ? { newProject: true } : {}),
 			});
+			// 沒有要等的初次載入結果（新專案或讀不到的檔案）：編輯器已能處理驗證請求
+			if (!this.pendingInitialWorkspaceLoad) {this.getPrimaryCandidateService()?.markChannelsReady();}
 
 			// 發送自動備份設定
 			try {
@@ -1714,10 +1718,15 @@ export class WebViewMessageHandler {
 					issue,
 					!pending.recoveryAttempted
 				);
-				if (rejected) {await this.handleRequestInitialState(true);}
+				// 重新載入會在完成時標記就緒
+				if (rejected) {
+					await this.handleRequestInitialState(true);
+					return;
+				}
 			} catch (error) {
 				log('Failed to reject initial workspace candidate', 'warn', error);
 			}
+			candidateService.markChannelsReady();
 			return;
 		}
 		try {
@@ -1729,6 +1738,13 @@ export class WebViewMessageHandler {
 		} catch (error) {
 			log('Failed to seed initial workspace recovery state', 'warn', error);
 		}
+		// 初次載入已完成：開啟編輯器之前或載入期間的外部修改，現在才交給編輯器驗證
+		candidateService.markChannelsReady();
+	}
+
+	private getPrimaryCandidateService() {
+		const workspaceRoot = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
+		return workspaceRoot ? getWorkspaceCandidateService(workspaceRoot) : undefined;
 	}
 
 	/**

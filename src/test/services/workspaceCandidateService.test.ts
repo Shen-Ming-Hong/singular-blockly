@@ -50,6 +50,23 @@ suite('WorkspaceCandidateService Tests', () => {
 		fs.writeFileSync(path.join(workspace, 'blockly', 'main.json'), JSON.stringify(value));
 	}
 
+	/** Attach a ready editor whose Blockly runtime rejects every candidate. */
+	function attachRejectingEditor(service: WorkspaceCandidateService): WorkspaceCandidateService {
+		service.attachChannels(
+			async request => ({
+				command: 'workspaceCandidateValidationResult', requestId: request.requestId,
+				generation: request.generation, valid: false, issue: { code: 'ROUND_TRIP_FAILED' },
+			}),
+			async (requestId, generation, _deadlineAt, document) => liveLoadSucceeded(requestId, generation, document)
+		);
+		return service;
+	}
+
+	function statusIssueCode(): string | undefined {
+		const statusPath = path.join(workspace, 'blockly', '.singular-blockly', 'workspace-validation-status.json');
+		return fs.existsSync(statusPath) ? JSON.parse(fs.readFileSync(statusPath, 'utf8')).issue?.code : undefined;
+	}
+
 	function liveLoadSucceeded(
 		requestId: string,
 		generation: number,
@@ -274,7 +291,7 @@ suite('WorkspaceCandidateService Tests', () => {
 		const newer = { ...valid, candidate: 'newer-during-recovery-read' };
 		const fileService = new FileService(workspace);
 		const originalRead = fileService.readBuffer.bind(fileService);
-		const service = new WorkspaceCandidateService(workspace, fileService, 100);
+		const service = attachRejectingEditor(new WorkspaceCandidateService(workspace, fileService, 100));
 		sinon.stub(fileService, 'readBuffer').callsFake(async relative => {
 			const bytes = await originalRead(relative);
 			if (relative === 'blockly/main.json.bak') {
@@ -333,9 +350,11 @@ suite('WorkspaceCandidateService Tests', () => {
 		const original = Buffer.from(`${JSON.stringify(valid)}\n`);
 		fs.writeFileSync(path.join(workspace, 'blockly', 'main.json.bak'), original);
 		writeMain({ ...valid, candidate: 'unavailable' });
+		const unavailableBytes = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
 		const noChannel = new WorkspaceCandidateService(workspace);
 		await noChannel.processCandidate();
-		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), original);
+		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json.bak')), original);
+		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), unavailableBytes);
 
 		writeMain({ ...valid, candidate: 'timeout' });
 		const timeout = new WorkspaceCandidateService(workspace, undefined, 10);
@@ -481,7 +500,9 @@ suite('WorkspaceCandidateService Tests', () => {
 	test('keeps the fixed latest quarantine and only the five newest exact-pattern histories', async () => {
 		fs.writeFileSync(path.join(workspace, 'blockly', 'main.json.bak'), JSON.stringify(valid));
 		fs.writeFileSync(path.join(workspace, 'blockly', 'main.invalid.keep.json'), 'do not delete');
-		const service = new WorkspaceCandidateService(workspace, undefined, 10, () => new Date('2026-08-12T08:15:30.123Z'));
+		const service = attachRejectingEditor(
+			new WorkspaceCandidateService(workspace, undefined, 10, () => new Date('2026-08-12T08:15:30.123Z'))
+		);
 		for (let index = 0; index < 6; index++) {
 			writeMain({ ...valid, invalid: index });
 			await service.processCandidate();
@@ -512,12 +533,15 @@ suite('WorkspaceCandidateService Tests', () => {
 		assert.ok(resolveFirst, 'first validation must be pending before it is superseded');
 		service.detachChannels();
 		writeMain({ ...valid, candidate: 2 });
+		const newer = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
 		await service.processCandidate();
 		resolveFirst({
 			command: 'workspaceCandidateValidationResult', requestId: 'late', generation: 1, valid: true, normalizedDocument: valid,
 		});
 		await first;
-		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), recovery);
+		// 編輯器關閉後的新候選留在磁碟上等編輯器驗證；晚到的舊結果不能提交或改寫它
+		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), newer);
+		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json.bak')), recovery);
 	});
 
 	test('supersedes an in-flight candidate as soon as a newer watcher event is observed', async () => {
@@ -773,11 +797,12 @@ suite('WorkspaceCandidateService Tests', () => {
 			},
 			async (requestId, generation, _deadlineAt, document) => liveLoadSucceeded(requestId, generation, document)
 		);
+		const detachedBytes = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
 		await detached.processCandidate();
-		assert.strictEqual(
-			JSON.parse(fs.readFileSync(path.join(workspace, 'blockly', '.singular-blockly', 'workspace-validation-status.json'), 'utf8')).issue.code,
-			'CHANNEL_UNAVAILABLE'
-		);
+		// 驗證後編輯器關閉：候選延後，不隔離、不還原
+		assert.strictEqual(statusIssueCode(), undefined);
+		assert.ok(!fs.existsSync(path.join(workspace, 'blockly', 'main.invalid.json')));
+		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), detachedBytes);
 
 		writeMain({ ...valid, candidate: 'validated' });
 		const changed = { ...valid, candidate: 'changed-after-validation' };
@@ -1187,7 +1212,7 @@ suite('WorkspaceCandidateService Tests', () => {
 
 	test('falls back to memory when the disk backup cannot be read', async () => {
 		const fileService = new FileService(workspace);
-		const service = new WorkspaceCandidateService(workspace, fileService);
+		const service = attachRejectingEditor(new WorkspaceCandidateService(workspace, fileService));
 		await service.recordValidDocument(valid);
 		writeMain({ ...valid, invalid: true });
 		const originalRead = fileService.readBuffer.bind(fileService);
@@ -1425,11 +1450,11 @@ suite('WorkspaceCandidateService Tests', () => {
 	test('rejection callback and status expose only a stable issue summary', async () => {
 		writeMain({ ...valid, projectSecret: 'do-not-log-or-diagnose' });
 		let observed: any;
-		const service = new WorkspaceCandidateService(workspace, undefined, 10, undefined, issue => {
+		const service = attachRejectingEditor(new WorkspaceCandidateService(workspace, undefined, 10, undefined, issue => {
 			observed = issue;
-		});
+		}));
 		await service.processCandidate();
-		assert.deepStrictEqual(observed, { code: 'CHANNEL_UNAVAILABLE' });
+		assert.deepStrictEqual(observed, { code: 'ROUND_TRIP_FAILED' });
 		const status = fs.readFileSync(
 			path.join(workspace, 'blockly', '.singular-blockly', 'workspace-validation-status.json'),
 			'utf8'
@@ -1440,9 +1465,9 @@ suite('WorkspaceCandidateService Tests', () => {
 
 	test('rejection callback failure cannot escape the recovery state machine', async () => {
 		writeMain({ ...valid, projectSecret: 'do-not-log-or-diagnose' });
-		const service = new WorkspaceCandidateService(workspace, undefined, 10, undefined, async () => {
+		const service = attachRejectingEditor(new WorkspaceCandidateService(workspace, undefined, 10, undefined, async () => {
 			throw new Error('notification channel failed');
-		});
+		}));
 
 		await service.processCandidate();
 		const status = JSON.parse(fs.readFileSync(
@@ -1450,6 +1475,129 @@ suite('WorkspaceCandidateService Tests', () => {
 			'utf8'
 		));
 		assert.strictEqual(status.status, 'rejected');
-		assert.deepStrictEqual(status.issue, { code: 'CHANNEL_UNAVAILABLE' });
+		assert.deepStrictEqual(status.issue, { code: 'ROUND_TRIP_FAILED' });
+	});
+
+	suite('editor not ready yet', () => {
+		const statusPath = () => path.join(workspace, 'blockly', '.singular-blockly', 'workspace-validation-status.json');
+		const waitForReplay = () => new Promise(resolve => setTimeout(resolve, 800));
+
+		function acceptingChannels(onValidate?: () => void) {
+			const validation = sinon.spy(async (request: any): Promise<WorkspaceCandidateValidationResult> => {
+				onValidate?.();
+				return {
+					command: 'workspaceCandidateValidationResult', requestId: request.requestId,
+					generation: request.generation, valid: true, normalizedDocument: request.document,
+				};
+			});
+			const liveLoad = async (requestId: string, generation: number, _deadlineAt: number, document: WorkspaceDocument) =>
+				liveLoadSucceeded(requestId, generation, document);
+			return { validation, liveLoad };
+		}
+
+		test('a valid main.json seen before any editor is open is left alone instead of quarantined', async () => {
+			const backup = Buffer.from(`${JSON.stringify(valid)}\n`);
+			fs.writeFileSync(path.join(workspace, 'blockly', 'main.json.bak'), backup);
+			writeMain({ ...valid, edited: true });
+			const before = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
+			const rejections: string[] = [];
+			const service = new WorkspaceCandidateService(workspace, undefined, 100, undefined, issue => {
+				rejections.push(issue.code);
+			});
+
+			await service.processCandidate();
+
+			assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), before);
+			assert.ok(!fs.existsSync(path.join(workspace, 'blockly', 'main.invalid.json')));
+			assert.ok(!fs.existsSync(statusPath()));
+			assert.deepStrictEqual(rejections, []);
+			service.dispose();
+		});
+
+		test('defers a candidate while the editor loads and validates it once the editor is ready', async () => {
+			writeMain({ ...valid, edited: 'while-loading' });
+			const service = new WorkspaceCandidateService(workspace, undefined, 100);
+			const { validation, liveLoad } = acceptingChannels();
+			service.attachChannels(validation, liveLoad, false);
+
+			await service.processCandidate();
+			assert.strictEqual(validation.callCount, 0);
+			assert.ok(!fs.existsSync(path.join(workspace, 'blockly', 'main.invalid.json')));
+
+			service.markChannelsReady();
+			await waitForReplay();
+			assert.strictEqual(validation.callCount, 1);
+			assert.strictEqual(JSON.parse(fs.readFileSync(statusPath(), 'utf8')).status, 'accepted');
+			assert.deepStrictEqual(
+				JSON.parse(fs.readFileSync(path.join(workspace, 'blockly', 'main.json.bak'), 'utf8')),
+				{ ...valid, edited: 'while-loading' }
+			);
+			service.dispose();
+		});
+
+		test('skips the replay when the initial load already accepted the same bytes', async () => {
+			writeMain(valid);
+			const bytes = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
+			const service = new WorkspaceCandidateService(workspace, undefined, 100);
+			const { validation, liveLoad } = acceptingChannels();
+			service.attachChannels(validation, liveLoad, false);
+
+			await service.processCandidate();
+			assert.strictEqual(await service.seedInitialValidDocument(valid, bytes), true);
+			service.markChannelsReady();
+			await waitForReplay();
+
+			assert.strictEqual(validation.callCount, 0);
+			assert.ok(!fs.existsSync(statusPath()));
+			service.dispose();
+		});
+
+		test('defers instead of quarantining when the editor closes during validation or live load', async () => {
+			writeMain({ ...valid, edited: 'panel-closed' });
+			const before = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
+			const closedDuringValidation = new WorkspaceCandidateService(workspace, undefined, 100);
+			closedDuringValidation.attachChannels(
+				async () => {throw new Error('CHANNEL_UNAVAILABLE');},
+				async (requestId, generation, _deadlineAt, document) => liveLoadSucceeded(requestId, generation, document)
+			);
+			await closedDuringValidation.processCandidate();
+
+			const closedDuringLiveLoad = new WorkspaceCandidateService(workspace, undefined, 100);
+			closedDuringLiveLoad.attachChannels(
+				acceptingChannels().validation,
+				async () => {throw new Error('CHANNEL_UNAVAILABLE');}
+			);
+			await closedDuringLiveLoad.processCandidate();
+
+			assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), before);
+			assert.ok(!fs.existsSync(path.join(workspace, 'blockly', 'main.invalid.json')));
+			assert.ok(!fs.existsSync(statusPath()));
+			closedDuringValidation.dispose();
+			closedDuringLiveLoad.dispose();
+		});
+
+		test('defers while the editor page reloads', async () => {
+			writeMain({ ...valid, edited: 'reloading' });
+			const service = new WorkspaceCandidateService(workspace, undefined, 100);
+			const { validation, liveLoad } = acceptingChannels();
+			service.attachChannels(validation, liveLoad);
+			service.markChannelsLoading();
+
+			await service.processCandidate();
+			assert.strictEqual(validation.callCount, 0);
+			service.markChannelsReady();
+			await waitForReplay();
+			assert.strictEqual(validation.callCount, 1);
+			service.dispose();
+		});
+
+		test('still quarantines unreadable JSON before the editor is open', async () => {
+			fs.writeFileSync(path.join(workspace, 'blockly', 'main.json'), '{ not json');
+			const service = new WorkspaceCandidateService(workspace, undefined, 100);
+			await service.processCandidate();
+			assert.ok(fs.existsSync(path.join(workspace, 'blockly', 'main.invalid.json')));
+			assert.strictEqual(JSON.parse(fs.readFileSync(statusPath(), 'utf8')).issue.code, 'INVALID_JSON');
+			service.dispose();
+		});
 	});
 });
