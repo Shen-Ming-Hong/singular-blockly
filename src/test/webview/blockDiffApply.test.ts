@@ -145,4 +145,47 @@ describe('blockDiffApply (headless Blockly)', () => {
 		assert.ok(!items.some(i => i.id === 'a' && i.kind === 'mod'), 'blocks of different kinds must not be compared as one');
 		assert.deepStrictEqual(shape(applyAll(backupWithFunction, current)), shape(backupWithFunction));
 	});
+	it('puts back an "else if" count and plugs the branches back in', () => {
+		const bool = (id: string, v: string): Json => ({ block: { type: 'logic_boolean', id, fields: { BOOL: v } } });
+		const branch = (id: string, text: string): Json => ({ block: print(id, text) });
+		const backup = {
+			blocks: {
+				languageVersion: 0,
+				blocks: [{ type: 'controls_if', id: 'i', x: 0, y: 0, extraState: { elseIfCount: 1, hasElse: true }, inputs: { IF0: bool('b0', 'TRUE'), DO0: branch('p0', 'a'), IF1: bool('b1', 'FALSE'), DO1: branch('p1', 'b'), ELSE: branch('pe', 'e') } }],
+			},
+		};
+		const current = {
+			blocks: {
+				languageVersion: 0,
+				blocks: [
+					{
+						type: 'controls_if',
+						id: 'i',
+						x: 0,
+						y: 0,
+						extraState: { elseIfCount: 3, hasElse: true },
+						inputs: { IF0: bool('b0', 'TRUE'), DO0: branch('p0', 'a'), IF1: bool('b1', 'FALSE'), DO1: branch('p1', 'b'), IF2: bool('b2', 'TRUE'), DO2: branch('p2', 'x'), IF3: bool('b3', 'TRUE'), ELSE: branch('pe', 'e') },
+					},
+				],
+			},
+		};
+		const plan = core.planRestore(backup, current, core.diff(backup, current).items.map((i: Json) => i.key));
+		assert.deepStrictEqual(plan.skipped, []);
+		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+	});
+
+	it('frees a number slot held by a block that is moved elsewhere later', () => {
+		const get = (id: string, v: string): Json => ({ type: 'variables_get', id, fields: { VAR: { id: v } } });
+		const two = [...vars, { name: 'b', id: 'v2', type: '' }];
+		const sum = (id: string, a: Json, b: Json): Json => ({ type: 'math_arithmetic', id, fields: { OP: 'ADD' }, inputs: { A: { block: a }, B: { block: b } } });
+		const backup = {
+			blocks: { languageVersion: 0, blocks: [{ ...sum('s', get('g1', 'v1'), get('g2', 'v2')), x: 0, y: 0 }] },
+			variables: two,
+		};
+		const current = {
+			blocks: { languageVersion: 0, blocks: [{ ...sum('s', get('g2', 'v2'), get('g1', 'v1')), x: 0, y: 0 }] },
+			variables: two,
+		};
+		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+	});
 });

@@ -32,7 +32,8 @@
 			if (target && conn) {
 				const occupant = target.targetBlock();
 				const isValue = target.type === Blockly.ConnectionType.INPUT_VALUE;
-				// 值輸入已經接了別的積木時，不把它擠掉；那塊這次也要拿掉的話（例如「重複」的次數從變數換回數字），先把它拔開
+				// 值輸入已經接了別的積木時，不把它擠掉；那塊這次也要拿掉（例如「重複」的次數從變數換回數字），
+				// 或等一下會搬到別處的話，先把它拔開
 				if (isValue && occupant && !occupant.isShadow() && removing && removing.has(occupant.id)) {
 					occupant.unplug(false);
 				}
@@ -60,11 +61,36 @@
 			return true;
 		}
 		if (key === '@extraState') {
-			// 只有 planRestore 判斷不會改變積木形狀的情況（例如函式呼叫改名）才會走到這裡
+			// 換回備份的變形設定（函式名稱、「否則如果」的數量、參數…）。積木形狀會重建，
+			// 原本接在輸入裡的積木若新形狀還有同名輸入就接回去，沒有的留成獨立積木，之後的步驟會搬走或拿掉
 			if (typeof block.loadExtraState !== 'function' || !raw || typeof raw !== 'object') {
 				return false;
 			}
+			const children = [];
+			for (const input of block.inputList) {
+				const child = input.connection && input.connection.targetBlock();
+				if (child && !child.isShadow()) {
+					children.push([input.name, child]);
+				}
+			}
 			block.loadExtraState(raw);
+			for (const [name, child] of children) {
+				const input = block.getInput(name);
+				const conn = input && input.connection;
+				const own = child.previousConnection || child.outputConnection;
+				if (child.isDisposed() || child.getParent() || !conn || !own) {
+					continue;
+				}
+				const taken = conn.targetBlock();
+				if (taken && !taken.isShadow()) {
+					continue;
+				}
+				try {
+					conn.connect(own);
+				} catch (error) {
+					warn('Block diff restore could not plug a block back', { input: name, error: String(error) });
+				}
+			}
 			if (block.rendered && typeof block.render === 'function') {
 				block.render();
 			}
@@ -110,7 +136,8 @@
 	function applySteps(ws, steps) {
 		const notes = new Set();
 		const done = [];
-		const removing = new Set(steps.filter(s => s.op === 'remove').map(s => s.id));
+		// removing：這次要拿掉、或還沒搬到位置的積木。它們佔著的值輸入可以先讓出來
+		const removing = new Set(steps.filter(s => s.op === 'remove' || s.op === 'move').map(s => s.id));
 		for (const step of steps) {
 			try {
 				if (step.op === 'setFields') {
@@ -139,6 +166,7 @@
 					if (!block) {
 						continue;
 					}
+					removing.delete(step.id);
 					block.unplug(true);
 					if (!attach(ws, block, step.anchor, removing) && step.anchor.orphan) {
 						notes.add('orphan');

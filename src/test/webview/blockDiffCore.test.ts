@@ -255,7 +255,7 @@ describe('blockDiffCore.planRestore', () => {
 		assert.strictEqual(steps[1].id, 'n');
 	});
 
-	it('moves a block back and skips mutation changes and stale keys', () => {
+	it('moves a block back and skips stale keys', () => {
 		const current = ws(main(dl('s1', 1, dl('s2', 2, dl('b', 1000))), dw('a', '13', 'LOW')));
 		const { steps, skipped } = core.planRestore(left, current, ['move:b', 'del:zzz']);
 		assert.deepStrictEqual(steps, [{ op: 'move', id: 'b', anchor: { afterId: 'a' } }]);
@@ -316,7 +316,7 @@ describe('blockDiffCore.withRelated', () => {
 		...(next ? { next: { block: next } } : {}),
 	});
 
-	it('puts a renamed call back by its mutation, but skips mutations that change parameters', () => {
+	it('puts a renamed call back by its mutation, and mutations that change parameters too', () => {
 		const backup = ws(main(undefined, call('c1', '向右轉')), def('f1', '向右轉'));
 		const current = ws(main(undefined, call('c1', '向左轉')), def('f1', '向左轉'));
 		const keys = core.diff(backup, current).items.map(i => i.key);
@@ -330,7 +330,8 @@ describe('blockDiffCore.withRelated', () => {
 		const b2 = ws(main(undefined, withArgs('c1', 'f', ['a'])));
 		const c2 = ws(main(undefined, withArgs('c1', 'f', ['a', 'b'])));
 		const plan2 = core.planRestore(b2, c2, core.diff(b2, c2).items.map(i => i.key));
-		assert.deepStrictEqual(plan2.skipped.map(x => x.reason), ['extraState']);
+		assert.deepStrictEqual(plan2.skipped, []);
+		assert.ok(plan2.steps.some(st => st.op === 'setFields' && (st as Json).changes.some((c: Json) => c.field === '@extraState')));
 	});
 
 	it('brings back the function a restored call needs, with its body, and functions it calls', () => {

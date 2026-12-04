@@ -48,6 +48,7 @@ function defineStandIns(states) {
     }
     return types.get(type);
   };
+  const unsure = []; // [parent info, input name, child type] for inputs not yet known to be statements
   const walk = (blk, place) => {
     if (!blk || typeof blk !== "object") {
       return;
@@ -56,7 +57,7 @@ function defineStandIns(states) {
     if (place === "statement" || blk.next) {
       t.statement = true;
     }
-    if (place === "value" || place === "value?") {
+    if (place === "value") {
       t.value = true;
     }
     if (blk.extraState !== undefined) {
@@ -85,6 +86,9 @@ function defineStandIns(states) {
         if (kind) {
           t.inputs.set(name, kind);
         }
+        if (!kind && input.block) {
+          unsure.push([t, name, input.block.type]);
+        }
         walk(input.block, kind || "value?");
         walk(input.shadow, "value");
       }
@@ -98,7 +102,36 @@ function defineStandIns(states) {
       walk(top, "top");
     }
   }
-  // An input whose child is a statement block is a statement input.
+  // An input whose child is a statement block (a stand-in seen in a statement place, or a real
+  // Blockly block with a previous connection) is a statement input; otherwise it holds values.
+  const probe = new Blockly.Workspace();
+  const isStatementType = (type) => {
+    if (types.has(type) && types.get(type).statement) {
+      return true;
+    }
+    if (!Blockly.Blocks[type] || types.has(type) && !types.get(type).real) {
+      return false;
+    }
+    try {
+      return Boolean(probe.newBlock(type).previousConnection);
+    } catch {
+      return false;
+    }
+  };
+  for (const [type, t] of types) {
+    t.real = Boolean(Blockly.Blocks[type]);
+  }
+  for (const [t, name, childType] of unsure) {
+    if (t.inputs.get(name) !== "value" && isStatementType(childType)) {
+      t.inputs.set(name, "statement");
+    }
+  }
+  for (const [t, name, childType] of unsure) {
+    if (t.inputs.get(name) !== "statement" && types.has(childType)) {
+      types.get(childType).value = true;
+    }
+  }
+  probe.dispose();
   for (const t of types.values()) {
     for (const [name, kind] of t.inputs) {
       if (!kind) {
