@@ -784,7 +784,62 @@
 		for (const it of chosen.filter(i => i.kind === 'add')) {
 			steps.push({ op: 'remove', id: it.id });
 		}
-		return { steps, skipped };
+		return { steps, skipped, variables: variablesForSteps(steps, leftState, currentState) };
+	}
+
+	/**
+	 * Variables the restored blocks use that the current program no longer has.
+	 * A variable with the same name and type in the current program is reused (the step's
+	 * reference is rewritten to its id); otherwise it is returned so it can be created first,
+	 * keeping the left file's name, type and id. Without this Blockly picks some other variable.
+	 */
+	function variablesForSteps(steps, leftState, currentState) {
+		const leftVars = new Map((leftState.variables || []).map(v => [v.id, v]));
+		const current = currentState.variables || [];
+		const currentIds = new Set(current.map(v => v.id));
+		const byName = new Map(current.map(v => [`${v.type || ''}\u0000${v.name}`, v.id]));
+		const create = new Map();
+		const fix = ref => {
+			if (!ref || typeof ref !== 'object' || typeof ref.id !== 'string' || currentIds.has(ref.id)) {
+				return;
+			}
+			const v = leftVars.get(ref.id);
+			if (!v) {
+				return;
+			}
+			const same = byName.get(`${v.type || ''}\u0000${v.name}`);
+			if (same) {
+				ref.id = same;
+			} else if (!create.has(v.id)) {
+				create.set(v.id, { name: v.name, type: v.type || '', id: v.id });
+			}
+		};
+		const walk = blk => {
+			if (!blk || typeof blk !== 'object') {
+				return;
+			}
+			for (const value of Object.values(blk.fields || {})) {
+				fix(value);
+			}
+			for (const input of Object.values(blk.inputs || {})) {
+				walk(input.block);
+				walk(input.shadow);
+			}
+			if (blk.next) {
+				walk(blk.next.block);
+				walk(blk.next.shadow);
+			}
+		};
+		for (const step of steps) {
+			if (step.op === 'insert') {
+				walk(step.state);
+			} else if (step.op === 'setFields') {
+				for (const c of step.changes) {
+					fix(c.raw);
+				}
+			}
+		}
+		return [...create.values()];
 	}
 
 	/** The serialized value for a field key ('NAME', 'INPUT.FIELD', '@disabled') on a left block. */

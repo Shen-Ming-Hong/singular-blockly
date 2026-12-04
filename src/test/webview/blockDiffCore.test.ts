@@ -24,7 +24,11 @@ interface BlockDiffCore {
 	dateGroup(date: number | string, now: number): string;
 	collapseAutoRuns(rows: Array<{ kind: string; group: string; name: string }>): Array<{ row: { name: string }; hidden: Array<{ name: string }> }>;
 	mergeGhosts(left: Json, right: Json, items: DiffItem[], opts?: Json): { state: Json; ghosts: Set<string>; orphans: Set<string> };
-	planRestore(left: Json, current: Json, keys: string[]): { steps: Step[]; skipped: Array<{ key: string; reason: string }> };
+	planRestore(
+		left: Json,
+		current: Json,
+		keys: string[]
+	): { steps: Step[]; skipped: Array<{ key: string; reason: string }>; variables: Array<{ name: string; type: string; id: string }> };
 }
 
 const core = require(path.resolve(__dirname, '../../../media/js/blockDiffCore.js')) as BlockDiffCore;
@@ -249,5 +253,33 @@ describe('blockDiffCore.planRestore', () => {
 		const { steps, skipped } = core.planRestore(left, current, ['move:b', 'del:zzz']);
 		assert.deepStrictEqual(steps, [{ op: 'move', id: 'b', anchor: { afterId: 'a' } }]);
 		assert.deepStrictEqual(skipped, [{ key: 'del:zzz', reason: 'stale' }]);
+	});
+
+	describe('variables the restored blocks use', () => {
+		const servo = (id: string, angle?: Json): Json => ({
+			type: 'servo_move',
+			id,
+			fields: { VAR: 'S1' },
+			inputs: { ANGLE: { shadow: { type: 'math_number', id: `sh_${id}`, fields: { NUM: 90 } }, ...(angle ? { block: angle } : {}) } },
+		});
+		const getter = (id: string, varId: string): Json => ({ type: 'variables_get', id, fields: { VAR: { id: varId } } });
+		const withVars = (state: Json, variables: Json[]) => ({ ...state, variables });
+
+		it('creates a variable the current program no longer has, with the backup name and id', () => {
+			const backup = withVars(ws(main(undefined, servo('s1', getter('g1', 'v_mid')))), [{ name: '左踝中位', id: 'v_mid' }]);
+			const current = withVars(ws(main(undefined, servo('s1'))), [{ name: 'j', id: 'v_j' }]);
+			const plan = core.planRestore(backup, current, ['mod:s1', 'del:g1']);
+			assert.deepStrictEqual(plan.variables, [{ name: '左踝中位', type: '', id: 'v_mid' }]);
+			const insert = plan.steps.find(s => s.op === 'insert')!;
+			assert.deepStrictEqual(insert.state!.fields.VAR, { id: 'v_mid' });
+		});
+
+		it('reuses a current variable with the same name instead of making a second one', () => {
+			const backup = withVars(ws(main(undefined, servo('s1', getter('g1', 'v_old')))), [{ name: '左踝中位', id: 'v_old' }]);
+			const current = withVars(ws(main(undefined, servo('s1'))), [{ name: '左踝中位', id: 'v_new' }]);
+			const plan = core.planRestore(backup, current, ['mod:s1', 'del:g1']);
+			assert.deepStrictEqual(plan.variables, []);
+			assert.deepStrictEqual(plan.steps.find(s => s.op === 'insert')!.state!.fields.VAR, { id: 'v_new' });
+		});
 	});
 });

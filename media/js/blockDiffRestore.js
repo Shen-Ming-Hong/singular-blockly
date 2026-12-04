@@ -169,6 +169,12 @@
 			const group = Blockly.Events.getGroup();
 			let result;
 			try {
+				// 還原的積木用到目前程式已經沒有的變數時，先照備份的名稱建回來
+				for (const v of plan.variables || []) {
+					if (!ws.getVariableMap().getVariableById(v.id)) {
+						ws.getVariableMap().createVariable(v.name, v.type, v.id);
+					}
+				}
 				result = applySteps(ws, plan.steps);
 			} finally {
 				Blockly.Events.setGroup(false);

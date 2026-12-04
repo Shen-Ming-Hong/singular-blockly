@@ -213,7 +213,8 @@ function displayValue(block, fieldKey, value) {
 	const str = String(value);
 	if (str.startsWith('var:')) {
 		const v = workspace && workspace.getVariableMap().getVariableById(str.slice(4));
-		return v ? v.getName() : '?';
+		// 這一邊沒有這個變數時，比較結果裡已經是變數名稱
+		return v ? v.getName() : str.slice(4);
 	}
 	try {
 		let target = block;
@@ -708,13 +709,12 @@ function placeBadgesOn(workspace, host, side) {
 	}
 	const hostRect = host.getBoundingClientRect();
 	const scale = workspace.scale;
-	const offsets = new Map();
+	const placed = []; // 先建好全部標記，最後再一排一排排位置，才不會互相疊住
 	// 一塊積木只掛一個標記；同時被搬移又被修改時，兩個符號放在同一個標記裡，點一下輪流選
 	const firstBadge = new Map();
 	const add = (block, html, cls, title, onClick, index) => {
 		const merge = index !== undefined && firstBadge.get(block.id);
 		if (merge) {
-			const before = merge.offsetWidth;
 			merge.insertAdjacentHTML('beforeend', html);
 			merge.title = `${merge.title} / ${title}`;
 			merge.setAttribute('aria-label', merge.title);
@@ -722,7 +722,6 @@ function placeBadgesOn(workspace, host, side) {
 			if (/\bcur\b/.test(cls)) {
 				merge.classList.add('cur');
 			}
-			offsets.set(block.id, (offsets.get(block.id) || 0) + merge.offsetWidth - before);
 			return merge;
 		}
 		const svg = block.getSvgRoot();
@@ -733,14 +732,12 @@ function placeBadgesOn(workspace, host, side) {
 		const r = path.getBoundingClientRect();
 		const lr = firstRowRect(block, svg);
 		const cy = lr && lr.height ? lr.top + lr.height / 2 : r.top + Math.min(r.height, 32 * scale) / 2;
-		const off = offsets.get(block.id) || 0;
 		const el = document.createElement('button');
 		el.type = 'button';
 		el.className = `bd-badge ${cls}`;
 		el.innerHTML = html;
 		el.title = title;
 		el.setAttribute('aria-label', title);
-		el.style.left = `${r.right - hostRect.left + (8 + off) * scale}px`;
 		el.style.top = `${cy - hostRect.top}px`;
 		el.style.transform = `translateY(-50%) scale(${scale})`;
 		if (index !== undefined) {
@@ -756,7 +753,7 @@ function placeBadgesOn(workspace, host, side) {
 			el.tabIndex = -1;
 		}
 		host.appendChild(el);
-		offsets.set(block.id, off + el.offsetWidth + 6);
+		placed.push({ el, right: r.right - hostRect.left, cy, order: placed.length });
 		if (index !== undefined) {
 			firstBadge.set(block.id, el);
 		}
@@ -804,6 +801,20 @@ function placeBadgesOn(workspace, host, side) {
 			if (block && !S.items.some(i => i.id === id)) {
 				add(block, icon('undo'), 'rest', t('BLOCK_DIFF_JUST_RESTORED', 'Just restored'), null);
 			}
+		}
+	}
+	// 同一排（例如外層積木和插在它輸入槽裡的變數）的標記由左到右接著排
+	placed.sort((a, b) => a.right - b.right || a.order - b.order);
+	const rows = [];
+	for (const p of placed) {
+		const row = rows.find(rw => Math.abs(rw.cy - p.cy) < 12 * scale);
+		const left = Math.max(p.right + 8 * scale, row ? row.end + 6 * scale : -Infinity);
+		p.el.style.left = `${left}px`;
+		const end = left + p.el.offsetWidth * scale;
+		if (row) {
+			row.end = end;
+		} else {
+			rows.push({ cy: p.cy, end });
 		}
 	}
 }
