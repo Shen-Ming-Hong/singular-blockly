@@ -796,23 +796,38 @@
 	function variablesForSteps(steps, leftState, currentState) {
 		const leftVars = new Map((leftState.variables || []).map(v => [v.id, v]));
 		const current = currentState.variables || [];
-		const currentIds = new Set(current.map(v => v.id));
-		const byName = new Map(current.map(v => [`${v.type || ''}\u0000${v.name}`, v.id]));
-		const create = new Map();
+		const currentById = new Map(current.map(v => [v.id, v]));
+		const keyOf = v => `${v.type || ''}\u0000${v.name}`;
+		const byName = new Map(current.map(v => [keyOf(v), v.id]));
+		const usedIds = new Set(current.map(v => v.id));
+		const create = new Map(); // left id -> variable to create
 		const fix = ref => {
-			if (!ref || typeof ref !== 'object' || typeof ref.id !== 'string' || currentIds.has(ref.id)) {
+			if (!ref || typeof ref !== 'object' || typeof ref.id !== 'string') {
 				return;
 			}
 			const v = leftVars.get(ref.id);
+			const live = currentById.get(ref.id);
 			if (!v) {
 				return;
 			}
-			const same = byName.get(`${v.type || ''}\u0000${v.name}`);
+			// Files made separately can reuse the same variable id for different names; match by name.
+			if (live && keyOf(live) === keyOf(v)) {
+				return;
+			}
+			const same = byName.get(keyOf(v));
 			if (same) {
 				ref.id = same;
-			} else if (!create.has(v.id)) {
-				create.set(v.id, { name: v.name, type: v.type || '', id: v.id });
+				return;
 			}
+			if (!create.has(v.id)) {
+				let id = v.id;
+				for (let n = 1; usedIds.has(id); n++) {
+					id = `${v.id}_${n}`;
+				}
+				usedIds.add(id);
+				create.set(v.id, { name: v.name, type: v.type || '', id });
+			}
+			ref.id = create.get(v.id).id;
 		};
 		const walk = blk => {
 			if (!blk || typeof blk !== 'object') {

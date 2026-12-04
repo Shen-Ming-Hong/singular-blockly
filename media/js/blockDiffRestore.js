@@ -92,6 +92,21 @@
 		return true;
 	}
 
+	/**
+	 * Blockly 送出變更事件時會等下一個畫面更新（requestAnimationFrame）。比較頁和編輯器在同一個分頁群組，
+	 * 比較時編輯器分頁是隱藏的，不會更新畫面，事件就一直排著，復原記錄（undo）也收不到這次的變更。
+	 * 所以套用和撤銷時，暫時改用計時器排程，讓事件照常送出。
+	 */
+	function withTimerFrames(fn) {
+		const native = window.requestAnimationFrame;
+		window.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 0);
+		try {
+			return fn();
+		} finally {
+			window.requestAnimationFrame = native;
+		}
+	}
+
 	function applySteps(ws, steps) {
 		const notes = new Set();
 		const done = [];
@@ -169,13 +184,15 @@
 			const group = Blockly.Events.getGroup();
 			let result;
 			try {
-				// 還原的積木用到目前程式已經沒有的變數時，先照備份的名稱建回來
-				for (const v of plan.variables || []) {
-					if (!ws.getVariableMap().getVariableById(v.id)) {
-						ws.getVariableMap().createVariable(v.name, v.type, v.id);
+				result = withTimerFrames(() => {
+					// 還原的積木用到目前程式已經沒有的變數時，先照備份的名稱建回來
+					for (const v of plan.variables || []) {
+						if (!ws.getVariableMap().getVariableById(v.id)) {
+							ws.getVariableMap().createVariable(v.name, v.type, v.id);
+						}
 					}
-				}
-				result = applySteps(ws, plan.steps);
+					return applySteps(ws, plan.steps);
+				});
 			} finally {
 				Blockly.Events.setGroup(false);
 			}
@@ -201,7 +218,7 @@
 			post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'nothingToUndo' });
 			return;
 		}
-		ws.undo(false);
+		withTimerFrames(() => ws.undo(false));
 		groups.pop();
 		window.saveBlocklyWorkspaceState?.();
 		post({ command: 'blockDiffRestoreResult', requestId, ok: true, restoredKeys: [] });

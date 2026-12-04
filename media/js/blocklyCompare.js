@@ -729,6 +729,13 @@ function placeBadgesOn(workspace, host, side) {
 			return null;
 		}
 		const r = path.getBoundingClientRect();
+		// 插在輸入槽裡的積木（例如角度裡的變數）標記放到外層積木右邊，才不會蓋住外層後面的字
+		let outer = block;
+		while (outer.outputConnection && outer.getParent()) {
+			outer = outer.getParent();
+		}
+		const outerPath = outer === block ? path : outer.getSvgRoot().querySelector(':scope > .blocklyPath');
+		const right = Math.max(r.right, outerPath ? outerPath.getBoundingClientRect().right : r.right);
 		const lr = firstRowRect(block, svg);
 		const cy = lr && lr.height ? lr.top + lr.height / 2 : r.top + Math.min(r.height, 32 * scale) / 2;
 		const el = document.createElement('button');
@@ -752,7 +759,7 @@ function placeBadgesOn(workspace, host, side) {
 			el.tabIndex = -1;
 		}
 		host.appendChild(el);
-		placed.push({ el, right: r.right - hostRect.left, cy, order: placed.length });
+		placed.push({ el, right: right - hostRect.left, cy, order: placed.length });
 		if (index !== undefined) {
 			firstBadge.set(block.id, el);
 		}

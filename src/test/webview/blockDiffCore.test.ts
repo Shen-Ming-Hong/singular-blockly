@@ -281,5 +281,13 @@ describe('blockDiffCore.planRestore', () => {
 			assert.deepStrictEqual(plan.variables, []);
 			assert.deepStrictEqual(plan.steps.find(s => s.op === 'insert')!.state!.fields.VAR, { id: 'v_new' });
 		});
+
+		it('does not reuse a current variable that only shares the id under another name', () => {
+			const backup = withVars(ws(main(undefined, servo('s1', getter('g1', 'cuby84')))), [{ name: '左踝中位', id: 'cuby84' }]);
+			const current = withVars(ws(main(undefined, servo('s1'))), [{ name: 'j', id: 'cuby84' }]);
+			const plan = core.planRestore(backup, current, ['mod:s1', 'del:g1']);
+			assert.deepStrictEqual(plan.variables, [{ name: '左踝中位', type: '', id: 'cuby84_1' }]);
+			assert.deepStrictEqual(plan.steps.find(s => s.op === 'insert')!.state!.fields.VAR, { id: 'cuby84_1' });
+		});
 	});
 });
