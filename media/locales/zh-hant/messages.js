@@ -1814,6 +1814,7 @@ window.languageManager.loadMessages('zh-hant', {
 	BLOCK_DIFF_PARAMS: "參數",
 	BLOCK_DIFF_PREVIEW: "套用後預覽（還沒存）",
 	BLOCK_DIFF_PREVIEW_TIP: "右邊顯示套用後的樣子，按「套用」之前不會寫進程式。",
+	BLOCK_DIFF_EMPTY: "（空）",
 	BLOCK_DIFF_RESTORED: "已還原 {0} 項，主編輯器已更新。",
 	BLOCK_DIFF_RESTORED_ONE: "已還原 1 項，主編輯器已更新。",
 	BLOCK_DIFF_RESTORE_ALL: "整份回復…",

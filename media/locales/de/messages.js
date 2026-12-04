@@ -1835,6 +1835,7 @@ window.languageManager.loadMessages('de', {
 	BLOCK_DIFF_PARAMS: "Parameter",
 	BLOCK_DIFF_PREVIEW: "Vorschau nach dem Übernehmen (nicht gespeichert)",
 	BLOCK_DIFF_PREVIEW_TIP: "Rechts siehst du das Programm nach dem Übernehmen. Erst beim Übernehmen wird gespeichert.",
+	BLOCK_DIFF_EMPTY: "(leer)",
 	BLOCK_DIFF_RESTORED: "{0} Änderungen wiederhergestellt. Der Editor ist aktualisiert.",
 	BLOCK_DIFF_RESTORED_ONE: "1 Änderung wiederhergestellt. Der Editor ist aktualisiert.",
 	BLOCK_DIFF_RESTORE_ALL: "Ganzes Programm wiederherstellen…",

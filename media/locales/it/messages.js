@@ -1831,6 +1831,7 @@ window.languageManager.loadMessages('it', {
 	BLOCK_DIFF_PARAMS: "Parametri",
 	BLOCK_DIFF_PREVIEW: "Anteprima dopo l'applicazione (non salvata)",
 	BLOCK_DIFF_PREVIEW_TIP: "A destra vedi il programma dopo l'applicazione. Non viene salvato nulla finché non applichi.",
+	BLOCK_DIFF_EMPTY: "(vuoto)",
 	BLOCK_DIFF_RESTORED: "{0} modifiche ripristinate. L'editor è aggiornato.",
 	BLOCK_DIFF_RESTORED_ONE: "1 modifica ripristinata. L'editor è aggiornato.",
 	BLOCK_DIFF_RESTORE_ALL: "Ripristina l'intero programma…",

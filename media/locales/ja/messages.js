@@ -1826,6 +1826,7 @@ window.languageManager.loadMessages('ja', {
 	BLOCK_DIFF_PARAMS: "引数",
 	BLOCK_DIFF_PREVIEW: "適用後のプレビュー（未保存）",
 	BLOCK_DIFF_PREVIEW_TIP: "右側は適用後のプログラムです。「適用」するまで保存されません。",
+	BLOCK_DIFF_EMPTY: "（空）",
 	BLOCK_DIFF_RESTORED: "{0} 件を復元しました。エディターを更新しました。",
 	BLOCK_DIFF_RESTORED_ONE: "1 件を復元しました。エディターを更新しました。",
 	BLOCK_DIFF_RESTORE_ALL: "プログラム全体を復元…",

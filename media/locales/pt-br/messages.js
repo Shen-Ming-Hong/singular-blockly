@@ -1830,6 +1830,7 @@ window.languageManager.loadMessages('pt-br', {
 	BLOCK_DIFF_PARAMS: "Parâmetros",
 	BLOCK_DIFF_PREVIEW: "Prévia depois de aplicar (não salva)",
 	BLOCK_DIFF_PREVIEW_TIP: "À direita aparece o programa depois de aplicar. Nada é gravado até você aplicar.",
+	BLOCK_DIFF_EMPTY: "(vazio)",
 	BLOCK_DIFF_RESTORED: "{0} alterações restauradas. O editor foi atualizado.",
 	BLOCK_DIFF_RESTORED_ONE: "1 alteração restaurada. O editor foi atualizado.",
 	BLOCK_DIFF_RESTORE_ALL: "Restaurar o programa inteiro…",

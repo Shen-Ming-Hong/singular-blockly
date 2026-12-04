@@ -209,7 +209,8 @@ function blockText(block, max = 40) {
 /** 欄位值的顯示文字：下拉選單顯示選項文字，變數顯示名稱 */
 function displayValue(block, fieldKey, value) {
 	if (value === null || value === undefined || value === '') {
-		return '—';
+		// 那一格沒有東西（例如數字格被拿掉、什麼都沒接）
+		return t('BLOCK_DIFF_EMPTY', '(empty)');
 	}
 	if (fieldKey === '@disabled') {
 		return value === 'true' ? t('BLOCK_DIFF_DISABLED_BLOCK', 'disabled') : t('BLOCK_DIFF_ENABLED_BLOCK', 'enabled');

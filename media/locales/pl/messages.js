@@ -1836,6 +1836,7 @@ window.languageManager.loadMessages('pl', {
 	BLOCK_DIFF_PARAMS: "Parametry",
 	BLOCK_DIFF_PREVIEW: "Podgląd po zastosowaniu (niezapisany)",
 	BLOCK_DIFF_PREVIEW_TIP: "Po prawej widać program po zastosowaniu. Nic nie zostanie zapisane, dopóki nie zastosujesz.",
+	BLOCK_DIFF_EMPTY: "(puste)",
 	BLOCK_DIFF_RESTORED: "Przywrócone zmiany: {0}. Edytor zaktualizowano.",
 	BLOCK_DIFF_RESTORED_ONE: "Przywrócono 1 zmianę. Edytor zaktualizowano.",
 	BLOCK_DIFF_RESTORE_ALL: "Przywróć cały program…",

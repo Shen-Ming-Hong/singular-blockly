@@ -1832,6 +1832,7 @@ window.languageManager.loadMessages('ru', {
 	BLOCK_DIFF_PARAMS: "Параметры",
 	BLOCK_DIFF_PREVIEW: "Предпросмотр после применения (не сохранено)",
 	BLOCK_DIFF_PREVIEW_TIP: "Справа программа после применения. Пока вы не примените изменения, ничего не сохраняется.",
+	BLOCK_DIFF_EMPTY: "(пусто)",
 	BLOCK_DIFF_RESTORED: "Восстановлено изменений: {0}. Редактор обновлён.",
 	BLOCK_DIFF_RESTORED_ONE: "Восстановлено 1 изменение. Редактор обновлён.",
 	BLOCK_DIFF_RESTORE_ALL: "Восстановить всю программу…",

@@ -1838,6 +1838,7 @@ window.languageManager.loadMessages('hu', {
 	BLOCK_DIFF_PARAMS: "Paraméterek",
 	BLOCK_DIFF_PREVIEW: "Előnézet alkalmazás után (nincs mentve)",
 	BLOCK_DIFF_PREVIEW_TIP: "Jobb oldalon a program az alkalmazás után. Az alkalmazásig semmi sem mentődik.",
+	BLOCK_DIFF_EMPTY: "(üres)",
 	BLOCK_DIFF_RESTORED: "{0} változás visszaállítva. A szerkesztő frissült.",
 	BLOCK_DIFF_RESTORED_ONE: "1 változás visszaállítva. A szerkesztő frissült.",
 	BLOCK_DIFF_RESTORE_ALL: "Teljes program visszaállítása…",

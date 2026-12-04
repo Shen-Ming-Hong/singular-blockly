@@ -1835,6 +1835,7 @@ window.languageManager.loadMessages('en', {
 	BLOCK_DIFF_PARAMS: "Parameters",
 	BLOCK_DIFF_PREVIEW: "Preview after applying (not saved)",
 	BLOCK_DIFF_PREVIEW_TIP: "The right side shows the program after applying. Nothing is saved until you apply.",
+	BLOCK_DIFF_EMPTY: "(empty)",
 	BLOCK_DIFF_RESTORED: "Restored {0} changes. The editor is updated.",
 	BLOCK_DIFF_RESTORED_ONE: "Restored 1 change. The editor is updated.",
 	BLOCK_DIFF_RESTORE_ALL: "Restore whole program…",

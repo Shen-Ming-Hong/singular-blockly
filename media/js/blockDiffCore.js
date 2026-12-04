@@ -331,9 +331,14 @@
 		drain();
 
 		// Last pass: a block that moved to another place and got a new id. Pair it only when its
-		// type and field values are unique among the leftovers on both sides.
-		const leftA = [...A.values()].filter(a => !matchedA(a.id));
-		const leftB = [...B.values()].filter(b => !A.has(b.id) && !remap.has(b.id));
+		// type and field values are unique among the leftovers on both sides, and only when the
+		// place it sits in is itself matched (or it is top level). Blocks inside a function or loop
+		// that was deleted or added as a whole go with it, instead of being paired with look-alikes
+		// elsewhere (restoring such a pair would pull blocks out of another part of the program).
+		const placedA = a => a.container === null || matchedA(a.container);
+		const placedB = b => b.container === null || A.has(b.container) || remap.has(b.container);
+		const leftA = [...A.values()].filter(a => !matchedA(a.id) && placedA(a));
+		const leftB = [...B.values()].filter(b => !A.has(b.id) && !remap.has(b.id) && placedB(b));
 		const count = (list, sig) => list.filter(x => headSignature(x) === sig).length;
 		for (const b of leftB) {
 			const sig = headSignature(b);
@@ -821,24 +826,29 @@
 			}
 		}
 
-		// 2. Put deleted blocks back, parents and earlier blocks first.
+		// 2. Put deleted blocks back and move blocks back, together in the left file's order, so a
+		// block is always placed after the block it follows there (a restored block that goes after a
+		// moved one must wait until that one is back in place).
 		const placedNow = new Set(liveIds);
 		for (const id of removing) {
 			placedNow.delete(id);
 		}
-		for (const a of restoringDel) {
+		const placing = [
+			...restoringDel.map(a => ({ a, move: null })),
+			...chosen.filter(i => i.kind === 'move').map(it => ({ a: A.get(toLeft(it.id)), move: it })),
+		].sort((x, y) => x.a.order - y.a.order);
+		for (const { a, move } of placing) {
+			if (move) {
+				steps.push({ op: 'move', id: move.id, anchor: anchorFor(a, placedNow, A, toRight) });
+				continue;
+			}
 			const state = prunedCopy(A, a.id, () => false);
 			reidShadows(state, `sbrestore${a.id}:`);
 			steps.push({ op: 'insert', key: `del:${a.id}`, id: a.id, state, anchor: anchorFor(a, placedNow, A, toRight) });
 			placedNow.add(a.id);
 		}
 
-		// 3. Moves back to the left position.
-		for (const it of chosen.filter(i => i.kind === 'move')) {
-			steps.push({ op: 'move', id: it.id, anchor: anchorFor(A.get(toLeft(it.id)), placedNow, A, toRight) });
-		}
-
-		// 4. Remove added blocks last so anchors above still resolve.
+		// 3. Remove added blocks last so anchors above still resolve.
 		for (const it of chosen.filter(i => i.kind === 'add')) {
 			steps.push({ op: 'remove', id: it.id });
 		}

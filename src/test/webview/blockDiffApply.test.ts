@@ -98,4 +98,34 @@ describe('blockDiffApply (headless Blockly)', () => {
 		};
 		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
 	});
+
+	const change = (id: string, n: number, next?: Json, plain = false, v = 'v1'): Json => ({
+		type: 'math_change',
+		id,
+		fields: { VAR: { id: v } },
+		...(plain ? {} : { inputs: { DELTA: num(`${id}n`, n) } }),
+		...(next ? { next: { block: next } } : {}),
+	});
+	const fn = (id: string, body: Json): Json => ({ type: 'procedures_defnoreturn', id, x: 0, y: 0, fields: { NAME: 'noLink' }, inputs: { STACK: { block: body } } });
+	const backupWithFunction = { blocks: { languageVersion: 0, blocks: [fn('d1', change('a', 1, change('c', 2, change('w', 3))))] }, variables: vars };
+
+	it('brings a deleted function back with its whole body when look-alike blocks live elsewhere', () => {
+		const vars3 = [...vars, { name: 'b', id: 'v2', type: '' }, { name: 'c', id: 'v3', type: '' }];
+		const backup = { blocks: { languageVersion: 0, blocks: [fn('d1', change('a', 1, change('c', 2, change('w', 3, undefined, false, 'v3'), false, 'v2')))] }, variables: vars3 };
+		const current = {
+			blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 300, inputs: { DO: { block: change('a2', 0, change('w2', 0, undefined, true, 'v3'), true) } } }] },
+			variables: vars3,
+		};
+		const kinds = core.diff(backup, current).items.map((i: Json) => i.kind);
+		assert.ok(!kinds.includes('move'), 'blocks inside a deleted function must not be paired with blocks elsewhere');
+		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+	});
+
+	it('places restored blocks after blocks that are moved back first', () => {
+		const current = {
+			blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 300, inputs: { DO: { block: change('a', 1, change('w', 3)) } } }] },
+			variables: vars,
+		};
+		assert.deepStrictEqual(shape(applyAll(backupWithFunction, current)), shape(backupWithFunction));
+	});
 });

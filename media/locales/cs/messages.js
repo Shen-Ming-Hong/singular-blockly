@@ -1833,6 +1833,7 @@ window.languageManager.loadMessages('cs', {
 	BLOCK_DIFF_PARAMS: "Parametry",
 	BLOCK_DIFF_PREVIEW: "Náhled po použití (neuloženo)",
 	BLOCK_DIFF_PREVIEW_TIP: "Vpravo je program po použití. Dokud změny nepoužijete, nic se neuloží.",
+	BLOCK_DIFF_EMPTY: "(prázdné)",
 	BLOCK_DIFF_RESTORED: "Obnovené změny: {0}. Editor je aktualizovaný.",
 	BLOCK_DIFF_RESTORED_ONE: "Obnovena 1 změna. Editor je aktualizovaný.",
 	BLOCK_DIFF_RESTORE_ALL: "Obnovit celý program…",
