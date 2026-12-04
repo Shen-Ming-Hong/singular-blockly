@@ -361,7 +361,81 @@
 	 * Item ids are right-side ids for add/mod/move and left-side ids for del.
 	 * DiffItem: { key, kind: 'add'|'mod'|'del'|'move', id, type, changes?, from?, to? }
 	 */
+	/**
+	 * Lessons saved separately can reuse the same block id for unrelated blocks (cuby00640 is an LED
+	 * block in one file and a function in another). An id only means "the same block" when the type
+	 * matches too, so left blocks whose id is used by a different type on the right get a new id
+	 * (`<id>~<n>`). Deterministic and idempotent: every entry point calls it, and the compare page
+	 * shows the left side with the same ids.
+	 */
+	function disambiguate(leftState, rightState) {
+		const rightTypes = new Map();
+		const collect = blk => {
+			if (!blk || typeof blk !== 'object') {
+				return;
+			}
+			if (typeof blk.id === 'string') {
+				rightTypes.set(blk.id, blk.type);
+			}
+			for (const input of Object.values(blk.inputs || {})) {
+				collect(input && input.block);
+				collect(input && input.shadow);
+			}
+			collect(blk.next && blk.next.block);
+		};
+		for (const top of topBlocks(rightState)) {
+			collect(top);
+		}
+		const clash = blk => blk && typeof blk.id === 'string' && rightTypes.has(blk.id) && rightTypes.get(blk.id) !== blk.type;
+		let any = false;
+		const leftIds = new Set();
+		const scan = blk => {
+			if (!blk || typeof blk !== 'object') {
+				return;
+			}
+			if (typeof blk.id === 'string') {
+				leftIds.add(blk.id);
+			}
+			any = any || clash(blk);
+			for (const input of Object.values(blk.inputs || {})) {
+				scan(input && input.block);
+				scan(input && input.shadow);
+			}
+			scan(blk.next && blk.next.block);
+		};
+		for (const top of topBlocks(leftState)) {
+			scan(top);
+		}
+		if (!any) {
+			return leftState;
+		}
+		const copy = clone(leftState);
+		const rename = blk => {
+			if (!blk || typeof blk !== 'object') {
+				return;
+			}
+			if (clash(blk)) {
+				let n = 1;
+				while (leftIds.has(`${blk.id}~${n}`) || rightTypes.has(`${blk.id}~${n}`)) {
+					n++;
+				}
+				blk.id = `${blk.id}~${n}`;
+				leftIds.add(blk.id);
+			}
+			for (const input of Object.values(blk.inputs || {})) {
+				rename(input && input.block);
+				rename(input && input.shadow);
+			}
+			rename(blk.next && blk.next.block);
+		};
+		for (const top of topBlocks(copy)) {
+			rename(top);
+		}
+		return copy;
+	}
+
 	function diff(leftState, rightState) {
+		leftState = disambiguate(leftState, rightState);
 		const A = flatten(leftState);
 		const Braw = flatten(rightState);
 		const remap = matchUnpaired(A, Braw);
@@ -649,6 +723,7 @@
 	 * is missing, an input counts as a stack if either block in it has a next chain.
 	 */
 	function mergeGhosts(leftState, rightState, items, opts) {
+		leftState = disambiguate(leftState, rightState);
 		const isStatementInputFn = opts && typeof opts.isStatementInput === 'function' ? opts.isStatementInput : null;
 		const { left: A, toRight } = diff(leftState, rightState);
 		const merged = clone(rightState) || {};
@@ -766,6 +841,7 @@
 	}
 
 	function planRestore(leftState, currentState, keys) {
+		leftState = disambiguate(leftState, currentState);
 		const { items, left: A, right: B, toLeft, toRight } = diff(leftState, currentState);
 		const wanted = new Set(keys || []);
 		const chosen = items.filter(i => wanted.has(i.key));
@@ -948,6 +1024,7 @@
 	 * groups are added, so a function comes back with its body.
 	 */
 	function withRelated(leftState, currentState, keys) {
+		leftState = disambiguate(leftState, currentState);
 		const result = diff(leftState, currentState);
 		const { items, left: A, right: B } = result;
 		const groupOf = new Map();
@@ -1056,6 +1133,7 @@
 	}
 
 	return Object.freeze({
+		disambiguate,
 		flatten,
 		diff,
 		summarize,

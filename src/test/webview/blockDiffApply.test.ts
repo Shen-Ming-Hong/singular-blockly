@@ -128,4 +128,21 @@ describe('blockDiffApply (headless Blockly)', () => {
 		};
 		assert.deepStrictEqual(shape(applyAll(backupWithFunction, current)), shape(backupWithFunction));
 	});
+
+	it('treats the same id on a different kind of block as two different blocks', () => {
+		// Lessons saved separately reuse ids: here "a" is a change block in the backup and a loop now.
+		const current = {
+			blocks: {
+				languageVersion: 0,
+				blocks: [
+					{ type: 'controls_repeat_ext', id: 'a', x: 0, y: 300, inputs: { TIMES: num('t', 2), DO: { block: change('c', 9) } } },
+					{ type: 'procedures_defnoreturn', id: 'd1', x: 0, y: 0, fields: { NAME: 'noLink' } },
+				],
+			},
+			variables: vars,
+		};
+		const items = core.diff(backupWithFunction, current).items as Json[];
+		assert.ok(!items.some(i => i.id === 'a' && i.kind === 'mod'), 'blocks of different kinds must not be compared as one');
+		assert.deepStrictEqual(shape(applyAll(backupWithFunction, current)), shape(backupWithFunction));
+	});
 });

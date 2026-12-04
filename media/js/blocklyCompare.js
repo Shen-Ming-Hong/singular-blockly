@@ -663,7 +663,8 @@ function render(recenter) {
 			leftWs.setScale(workspace.scale);
 		}
 		loadInto(workspace, S.right.state);
-		loadInto(leftWs, S.left.state);
+		// 左右用到同一個 id 但積木種類不同時，左邊換成和比較結果一樣的 id
+		loadInto(leftWs, core.disambiguate(S.left.state, S.right.state));
 	} else {
 		let merged;
 		try {
