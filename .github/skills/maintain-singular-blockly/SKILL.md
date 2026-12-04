@@ -44,7 +44,7 @@ description: 在 Singular Blockly 儲存庫進行寫入型維護時，先隔離�
     - 不關閉、不結束 Ray 其他的 VS Code 視窗或程序。
     - 開完用 `pgrep -fl extensionDevelopmentPath` 確認程序帶著 `--extensionDevelopmentPath`，再回報。
     - 這種開法沒有掛上中斷點除錯器。Webview 用「Developer: Open Webview Developer Tools」除錯；要在擴充功能的 TypeScript 下中斷點，從另一個 VS Code 視窗 attach 到 port 9229，或改回在 repo 視窗按 F5。
-  - 測試說明先寫怎麼開啟：功能藏在預設關閉的設定後時，第一步是打開哪個設定；會刪檔或不能復原的動作，先指出哪些不能復原並建議用測試專案或先備份（#333 的 CAR 專案有 521 份自動備份）。
+  - 測試說明先寫怎麼開啟：要測的是積木包這類仍在預設關閉設定後的既有功能時，第一步是打開哪個設定；會刪檔或不能復原的動作，先指出哪些不能復原並建議用測試專案或先備份（#333 的 CAR 專案有 521 份自動備份）。
   - 準備好就主動通知 Ray 可以測了，說明併入了哪個分支、開了哪個測試專案、要看哪些畫面（亮色／深色主題、受影響的互動）或要測哪些板子與流程，以及更新後怎麼重新載入。
   - 同時有幾件事在等 Ray、Ray 只回「OK」時，先問是指哪一項、在哪塊板子或哪個平台測的，再當成門檻證據（#322、#330）。
   - Ray 回報通過後，在 PR 描述記錄 Ray 的回報（時間與內容摘要）作為「發布門檻」的外觀確認或硬體測試證據，硬體改動此時才開 PR；發現問題就在任務分支修正，再 merge 一次、再通知 Ray。
@@ -92,4 +92,4 @@ description: 在 Singular Blockly 儲存庫進行寫入型維護時，先隔離�
 - Commit／push／PR 交給 `git-workflow`，本地審查與發布交給 `pr-review-release`。只有純介面與純軟體的改動能從開發一路自行做到合併；涉及硬體行為的改動先依「Mac 測試與使用者工作並行」讓 Ray 在本機按 F5 實測通過，才開 PR、進整合佇列；新的使用者可見介面同樣在本機讓 Ray 按 F5 確認外觀後才合併（Ray，2026-11-13）。非發布 PR 依 Ray 的常設授權，在 [整合佇列與自主合併](references/merge-queue.md) 的前置條件全部成立時自行 squash 合併，不再另外詢問；該文件「仍須先問 Ray」列出的事項仍先取得 Ray 明確同意。
 - 合併後在乾淨的整合 worktree 確認 `master` 包含本次 commit，並等 `master` 的完整 CI 結束；失敗時依該文件處理，不把合併當成完成。
 - **等 CI、發布 run、部署或 Remote Control 結果時用背景監看，不用長間隔提醒（Ray，2026-11-27：「每次都等過頭」）。** 開一個背景程式每 30–60 秒查一次狀態，結束（成功、失敗、取消、逾時都算）就喚醒自己接著做，例如 Bash 背景執行的 `until` 迴圈，或會在狀態改變時輸出的 Monitor。公開 repo 的 Actions 狀態可用 `curl -s https://api.github.com/repos/Shen-Ming-Hong/singular-blockly/actions/runs?head_sha=<SHA>` 唯讀查詢，tag 用 `git ls-remote --tags origin`；PR 的 CI 另外用 `subscribe_pr_activity`。`send_later` 這類定時提醒只當 20 分鐘以上的保底，不當主要的等待方式。
-- 何時發布依 `pr-review-release` 的「何時發布」：以改動是否進到使用者安裝的 VSIX、使用者是否感受得到判斷 patch、累積 minor 或不用發；patch／minor 由協調者判斷並執行、發布後回報 Ray（見 `pr-review-release` 的「誰決定發布」），major 候選仍先問 Ray。新的使用者可見介面須 Ray 確認外觀、涉及硬體行為須 Ray 完成實體硬體測試，未通過前只能以預設關閉的形式合併與發布（見該技能的「發布門檻」）。
+- 何時發布依 `pr-review-release` 的「何時發布」：以改動是否進到使用者安裝的 VSIX、使用者是否感受得到判斷 patch、累積 minor 或不用發；patch／minor 由協調者判斷並執行、發布後回報 Ray（見 `pr-review-release` 的「誰決定發布」），major 候選仍先問 Ray。新的使用者可見介面須 Ray 確認外觀、涉及硬體行為須 Ray 完成實體硬體測試，通過後直接以預設開啟的形式合併，未通過前不合併也不發布；不再用預設關閉的設定先合併（Ray，2026-12-04；積木包的既有設定是例外，見該技能的「發布門檻」）。
