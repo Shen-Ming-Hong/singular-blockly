@@ -70,6 +70,10 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	private debounceTimer?: NodeJS.Timeout;
 	private validationChannel?: ValidationChannel;
 	private liveLoadChannel?: LiveLoadChannel;
+	/** True once the attached WebView finished its initial load and can answer validation requests. */
+	private channelsReady = false;
+	/** A watcher candidate seen while no ready editor could validate it; replayed when the editor is ready. */
+	private hasDeferredCandidate = false;
 	private generation = 0;
 	private observationRevision = 0;
 	private lastValidMemory?: Buffer;
@@ -98,14 +102,51 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		return this;
 	}
 
-	attachChannels(validation: ValidationChannel, liveLoad: LiveLoadChannel): void {
+	/**
+	 * Attach the editor's validation channels. Pass `ready = false` when the WebView is still loading;
+	 * candidates are then deferred until {@link markChannelsReady} instead of being rejected.
+	 */
+	attachChannels(validation: ValidationChannel, liveLoad: LiveLoadChannel, ready = true): void {
 		this.validationChannel = validation;
 		this.liveLoadChannel = liveLoad;
+		this.channelsReady = false;
+		if (ready) {this.markChannelsReady();}
+	}
+
+	/** The editor finished its initial load; replay any candidate deferred while it was unavailable. */
+	markChannelsReady(): void {
+		if (this.disposed || !this.validationChannel || !this.liveLoadChannel || this.channelsReady) {return;}
+		this.channelsReady = true;
+		if (this.hasDeferredCandidate) {
+			log('Replaying the workspace candidate deferred until the editor was ready', 'info');
+			this.scheduleCandidate(false);
+		}
+	}
+
+	/** The attached WebView is (re)loading; defer candidates until {@link markChannelsReady}. */
+	markChannelsLoading(): void {
+		this.channelsReady = false;
 	}
 
 	detachChannels(): void {
 		this.validationChannel = undefined;
 		this.liveLoadChannel = undefined;
+		this.channelsReady = false;
+	}
+
+	/**
+	 * Without a ready editor the candidate cannot be checked by the Blockly runtime. That says nothing
+	 * about the file itself, so keep main.json untouched and check it once the editor is ready. Opening
+	 * the editor also runs the initial load gate over the current file.
+	 */
+	private deferCandidate(generation: number, observationRevision: number): void {
+		if (this.isSuperseded(generation, observationRevision)) {return;}
+		this.hasDeferredCandidate = true;
+		log('Workspace candidate deferred until the editor can validate it', 'info');
+	}
+
+	private static isChannelUnavailable(error: unknown): boolean {
+		return error instanceof Error && error.message === 'CHANNEL_UNAVAILABLE';
 	}
 
 	/** Record a document already produced by the live editor runtime. */
@@ -303,10 +344,8 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 				return;
 			}
 		}
-		if (!this.validationChannel || !this.liveLoadChannel) {
-			await this.rejectCandidate({
-				generation, observationRevision, candidate: bytes, issue: { code: 'CHANNEL_UNAVAILABLE' }, deleted: false,
-			});
+		if (!this.validationChannel || !this.liveLoadChannel || !this.channelsReady) {
+			this.deferCandidate(generation, observationRevision);
 			return;
 		}
 
@@ -324,6 +363,10 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			result = await this.withDeadline(this.validationChannel(request), deadlineAt);
 		} catch (error) {
 			if (this.isSuperseded(generation, observationRevision)) {return;}
+			if (WorkspaceCandidateService.isChannelUnavailable(error)) {
+				this.deferCandidate(generation, observationRevision);
+				return;
+			}
 			await this.rejectCandidate({
 				generation,
 				observationRevision,
@@ -368,10 +411,8 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	): Promise<void> {
 		if (!await this.isCandidateCurrent(generation, observationRevision, candidate)) {return;}
 		const liveLoadChannel = this.liveLoadChannel;
-		if (!liveLoadChannel) {
-			await this.quarantineAndRecover({
-				generation, observationRevision, candidate, issue: { code: 'CHANNEL_UNAVAILABLE' }, deleted: false,
-			});
+		if (!liveLoadChannel || !this.channelsReady) {
+			this.deferCandidate(generation, observationRevision);
 			return;
 		}
 
@@ -384,6 +425,10 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		} catch (error) {
 			if (this.isSuperseded(generation, observationRevision)) {
 				await this.restoreLiveWorkspace(generation);
+				return;
+			}
+			if (WorkspaceCandidateService.isChannelUnavailable(error)) {
+				this.deferCandidate(generation, observationRevision);
 				return;
 			}
 			await this.rejectAfterLiveLoadFailure({
@@ -468,6 +513,7 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 
 	private scheduleCandidate(deleted: boolean): void {
 		if (this.disposed) {return;}
+		this.hasDeferredCandidate = false;
 		const observationRevision = ++this.observationRevision;
 		if (this.debounceTimer) {clearTimeout(this.debounceTimer);}
 		this.debounceTimer = setTimeout(() => {

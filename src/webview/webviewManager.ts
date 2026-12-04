@@ -516,7 +516,9 @@ export class WebViewManager {
 		this.workspaceCandidateService = getWorkspaceCandidateService(workspaceRoot);
 		this.workspaceCandidateService?.attachChannels(
 			message => this.validateWorkspaceCandidate(message),
-			(requestId, generation, deadlineAt, document) => this.loadValidatedWorkspace(requestId, generation, deadlineAt, document)
+			(requestId, generation, deadlineAt, document) => this.loadValidatedWorkspace(requestId, generation, deadlineAt, document),
+			// 頁面還在載入：外部修改先延後，等初次載入完成（messageHandler 呼叫 markChannelsReady）再驗證
+			false
 		);
 
 		// 監聽 WebView 訊息

@@ -106,6 +106,58 @@ suite('Initial workspace load boundary', () => {
 		}
 	});
 
+	test('a main.json change seen while the editor is still opening is not reported as corrupt', async () => {
+		const vscodeMock = new VSCodeMock();
+		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: workspace } }];
+		_setVSCodeApi(vscodeMock as any);
+		setHandlerVSCodeApi(vscodeMock as any);
+		const rejections: string[] = [];
+		const candidate = new WorkspaceCandidateService(
+			workspace, undefined, undefined, undefined, issue => {rejections.push(issue.code);}
+		).start(vscodeMock.workspace);
+		const context = { extensionPath: ROOT, subscriptions: [] } as any;
+		const manager = new WebViewManager(
+			context,
+			new LocaleService(ROOT, undefined, vscodeMock as any),
+			new FileService(ROOT),
+			new FileService(workspace)
+		);
+		const invalidPath = path.join(workspace, 'blockly', 'main.invalid.json');
+		const originalMain = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
+
+		try {
+			// 編輯器還沒開：觀察到的 main.json 變更不能被當成損壞（12/4 Ray 的 CHANNEL_UNAVAILABLE）
+			await candidate.processCandidate();
+			assert.strictEqual(fs.existsSync(invalidPath), false);
+
+			// 面板已建立、頁面還在載入：同樣延後，不送驗證請求也不隔離
+			await manager.createAndShowWebView();
+			const panel: any = manager.getPanel();
+			await candidate.processCandidate();
+			const sent = () => panel.webview.postMessage.getCalls().map((call: any) => call.args[0]);
+			assert.strictEqual(sent().some((message: any) => message.command === 'validateWorkspaceCandidate'), false);
+			assert.strictEqual(fs.existsSync(invalidPath), false);
+
+			await panel.webview.dispatchMessage({ command: 'requestInitialState' });
+			const init = sent().find((message: any) => message.command === 'init');
+			await panel.webview.dispatchMessage({
+				command: 'workspaceInitialLoadResult',
+				requestId: init.initialLoadRequestId,
+				success: true,
+				normalizedDocument: init.document,
+			});
+			// 初次載入已驗過同一份內容：延後的候選重播時直接略過
+			await new Promise(resolve => setTimeout(resolve, 800));
+			assert.strictEqual(sent().some((message: any) => message.command === 'validateWorkspaceCandidate'), false);
+			assert.strictEqual(fs.existsSync(invalidPath), false);
+			assert.deepStrictEqual(rejections, []);
+			assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), originalMain);
+		} finally {
+			manager.closePanel();
+			candidate.dispose();
+		}
+	});
+
 	test('commits a repaired initial CyberBrick document to main and backup without changing its program', async () => {
 		const source = JSON.parse(fs.readFileSync(path.join(workspace, 'blockly', 'main.json'), 'utf8'));
 		source.workspace.blocks.blocks[0].disabledReasons = ['MANUALLY_DISABLED', 'EXTERNAL_POLICY'];
