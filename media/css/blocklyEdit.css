@@ -289,6 +289,37 @@ body.preview-mode {
 	opacity: 0.8;
 }
 
+/* 預覽頂部「與目前比較」（積木比較實驗功能開啟時才顯示） */
+.preview-compare-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	align-self: flex-start;
+	min-height: 28px;
+	margin-top: 4px;
+	padding: 0 10px;
+	border: 1px solid var(--ui-border, var(--editor-card-border));
+	border-radius: 6px;
+	background: var(--ui-surface, var(--editor-card-bg));
+	color: var(--ui-text, var(--editor-card-fg));
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.preview-compare-btn[hidden] {
+	display: none;
+}
+
+.preview-compare-btn:hover {
+	background: var(--ui-hover, rgba(0, 0, 0, 0.06));
+}
+
+.preview-compare-btn:focus-visible {
+	outline: 2px solid var(--ui-focus, #0f6cbd);
+	outline-offset: 2px;
+}
+
 .preview-container {
 	height: 100vh;
 }

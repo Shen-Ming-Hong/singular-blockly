@@ -63,6 +63,8 @@ export interface LoadWorkspaceStateMessage {
 	txtVirtualControls?: TxtVirtualControlsDocument;
 	/** TXT Controller preview 專用：Host 正規化後的非阻斷警示 */
 	previewWarnings: PreviewWarning[];
+	/** 積木比較實驗功能是否開啟（決定要不要顯示「與目前比較」） */
+	blockDiffEnabled?: boolean;
 }
 
 /**

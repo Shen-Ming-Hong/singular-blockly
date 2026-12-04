@@ -486,7 +486,8 @@
 			x = root ? root.x + 40 : 40;
 			y = root ? root.y + 40 : 40;
 		}
-		return { topLevel: true, x, y };
+		// orphan: the block used to be attached somewhere that no longer exists.
+		return { topLevel: true, x, y, orphan: Boolean(a.container || a.prevId) };
 	}
 
 	/**

@@ -193,6 +193,9 @@ export class BlockDiffController {
 					return;
 				}
 				await this.host.fullRestore(this.left.name);
+				// 整份還原後重新讀取 main.json，不用等主編輯器存檔
+				this.current = undefined;
+				await this.sendLoad({ fullRestored: true });
 				return;
 			}
 			default:
@@ -265,7 +268,7 @@ export class BlockDiffController {
 		return out;
 	}
 
-	private async sendLoad(): Promise<void> {
+	private async sendLoad(extra: Record<string, unknown> = {}): Promise<void> {
 		if (!this.panel) {
 			return;
 		}
@@ -277,7 +280,7 @@ export class BlockDiffController {
 		]);
 		const missing = [this.left, this.right].filter((ref, i) => ![left, right][i]);
 		if (missing.length) {
-			this.post({ command: 'loadError', error: 'missing', refs: missing.map(refKey) });
+			this.post({ command: 'loadError', error: 'missing', refs: missing.map(refKey), versions, left: this.left, right: this.right });
 			return;
 		}
 		this.post({
@@ -288,6 +291,7 @@ export class BlockDiffController {
 			canRestore: this.right.kind === 'current' && this.left.kind !== 'current',
 			enabled: this.host.isEnabled(),
 			theme,
+			...extra,
 		});
 	}
 }

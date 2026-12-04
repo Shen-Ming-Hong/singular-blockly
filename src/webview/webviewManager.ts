@@ -899,6 +899,17 @@ export class WebViewManager {
 			htmlContent = htmlContent.replace('{workspaceArrangeUri}', workspaceArrangeUri.toString());
 			htmlContent = htmlContent.replace('{cyberbrickOtaProvisioningStateUri}', cyberbrickOtaProvisioningStateUri.toString());
 			htmlContent = htmlContent.replace('{jsUri}', jsUri.toString());
+			for (const [placeholder, relative] of [
+				['{blockDiffCoreUri}', 'media/js/blockDiffCore.js'],
+				['{blockDiffRestoreUri}', 'media/js/blockDiffRestore.js'],
+				['{backupManagerV2Uri}', 'media/js/backupManagerV2.js'],
+				['{backupManagerCssUri}', 'media/css/backupManager.css'],
+			]) {
+				htmlContent = htmlContent.replace(
+					placeholder,
+					webview.asWebviewUri(vscode.Uri.file(path.join(this.context.extensionPath, relative))).toString()
+				);
+			}
 			htmlContent = htmlContent.replace(
 				'{experimentalMarkerUri}',
 				webview
@@ -1528,6 +1539,7 @@ export class WebViewManager {
 					command: 'loadWorkspaceState',
 					workspaceState: blocklyState,
 					...txtPreviewPayload,
+					blockDiffEnabled: isBlockDiffEnabled(vscodeApi.workspace.getConfiguration(BLOCK_DIFF_SETTING_SECTION)),
 				};
 				panel.webview.postMessage(loadWorkspaceMessage);
 

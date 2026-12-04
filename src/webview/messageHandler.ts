@@ -10,6 +10,7 @@ import { createHash, randomUUID } from 'crypto';
 import { log, handleWebViewLog } from '../services/logging';
 import { FileService } from '../services/fileService';
 import { SettingsManager } from '../services/settingsManager';
+import { BLOCK_DIFF_SETTING_SECTION, isBlockDiffEnabled } from '../services/blockDiffSettings';
 import { LocaleService } from '../services/localeService';
 import { showManagedRuntimePathTooLong } from '../services/managedRuntimeProgressPresenter';
 import { MicropythonUploader, UploadProgress, UploadResult, UploadStage, ComPortInfo, CyberBrickObservedNetwork, CyberBrickObservedWifi } from '../services/micropythonUploader';
@@ -561,6 +562,12 @@ export class WebViewMessageHandler {
 					break;
 				case 'updateAutoBackupSettings':
 					await this.handleUpdateAutoBackupSettings(message);
+					break;
+				case 'renameBackup':
+					await this.handleRenameBackup(message);
+					break;
+				case 'getBackupStates':
+					await this.handleGetBackupStates(message);
 					break;
 				case 'boardConfigResult':
 					this.handleBoardConfigResult(message);
@@ -1681,6 +1688,7 @@ export class WebViewMessageHandler {
 				this.panel.webview.postMessage({
 					command: 'autoBackupSettingsResponse',
 					interval: interval,
+					enabled: await this.settingsManager.getAutoBackupEnabled(),
 				});
 			} catch (error) {
 				log('Failed to get auto backup settings:', 'error', error);
@@ -1933,6 +1941,7 @@ export class WebViewMessageHandler {
 			this.panel.webview.postMessage({
 				command: 'backupListResponse',
 				backups,
+				...(await this.getBackupManagerFlags()),
 			});
 		} catch (error) {
 			log('Failed to get backup list:', 'error', error);
@@ -2201,10 +2210,89 @@ export class WebViewMessageHandler {
 			this.panel.webview.postMessage({
 				command: 'autoBackupSettingsResponse',
 				interval: interval,
+				enabled: await this.settingsManager.getAutoBackupEnabled(),
 			});
 		} catch (error) {
 			log('獲取自動備份設定失敗:', 'error', error);
 		}
+	}
+
+	/** 新版備份管理要不要顯示，以及自動備份是否開啟 */
+	private async getBackupManagerFlags(): Promise<{ blockDiffEnabled: boolean; autoBackupEnabled: boolean }> {
+		let autoBackupEnabled = true;
+		try {
+			autoBackupEnabled = await this.settingsManager.getAutoBackupEnabled();
+		} catch (error) {
+			log('Failed to read auto backup enabled setting', 'warn', error);
+		}
+		return {
+			blockDiffEnabled: isBlockDiffEnabled(vscodeApi.workspace.getConfiguration(BLOCK_DIFF_SETTING_SECTION)),
+			autoBackupEnabled,
+		};
+	}
+
+	/**
+	 * 重新命名備份（新版備份管理）。不覆蓋同名備份；名稱一律檢查。
+	 */
+	private async handleRenameBackup(message: any): Promise<void> {
+		const name = message?.name;
+		const newName = typeof message?.newName === 'string' ? message.newName.trim() : message?.newName;
+		const reply = (extra: Record<string, unknown>) =>
+			this.panel.webview.postMessage({ command: 'backupRenamed', name, newName, ...extra });
+		if (!isBlockDiffEnabled(vscodeApi.workspace.getConfiguration(BLOCK_DIFF_SETTING_SECTION))) {
+			log('Ignored renameBackup: block diff is disabled', 'warn');
+			return;
+		}
+		if (!isSafeBackupName(name) || !isSafeBackupName(newName)) {
+			log('Rejected unsafe backup name from WebView', 'warn');
+			await reply({ success: false, error: 'invalid' });
+			return;
+		}
+		const backupDir = path.join('blockly', 'backup');
+		const from = path.join(backupDir, `${name}.json`);
+		const to = path.join(backupDir, `${newName}.json`);
+		if (!this.fileService.fileExists(from)) {
+			await reply({ success: false, error: 'missing' });
+			return;
+		}
+		const sameFile = name.toLowerCase() === newName.toLowerCase();
+		if (!sameFile && this.fileService.fileExists(to)) {
+			await reply({ success: false, error: 'exists', exists: true });
+			return;
+		}
+		try {
+			await this.fileService.renameFile(from, to);
+			await reply({ success: true });
+		} catch (error) {
+			log('Failed to rename backup', 'error', error);
+			await reply({ success: false, error: 'failed' });
+		}
+	}
+
+	/**
+	 * 讀多份備份的工作區狀態，讓新版備份管理算出每列和目前差幾塊積木。最多 20 份。
+	 */
+	private async handleGetBackupStates(message: any): Promise<void> {
+		const requestId = typeof message?.requestId === 'string' ? message.requestId : '';
+		if (!isBlockDiffEnabled(vscodeApi.workspace.getConfiguration(BLOCK_DIFF_SETTING_SECTION))) {
+			log('Ignored getBackupStates: block diff is disabled', 'warn');
+			return;
+		}
+		const names: string[] = Array.isArray(message?.names) ? message.names.filter((n: unknown) => isSafeBackupName(n)).slice(0, 20) : [];
+		const states: Record<string, { state: unknown; board?: string } | { error: string }> = {};
+		await Promise.all(
+			names.map(async name => {
+				const rel = path.join('blockly', 'backup', `${name}.json`);
+				try {
+					const data = this.fileService.fileExists(rel) ? await this.fileService.readJsonFile<any>(rel, null) : null;
+					states[name] = data && data.workspace ? { state: data.workspace, board: data.board } : { error: 'missing' };
+				} catch (error) {
+					log('Failed to read backup state', 'warn', error);
+					states[name] = { error: 'unreadable' };
+				}
+			})
+		);
+		await this.panel.webview.postMessage({ command: 'backupStatesResponse', requestId, states });
 	}
 
 	/**
@@ -2213,8 +2301,14 @@ export class WebViewMessageHandler {
 	 */
 	private async handleUpdateAutoBackupSettings(message: any): Promise<void> {
 		try {
-			await this.settingsManager.updateAutoBackupInterval(message.interval);
-			log(`自動備份間隔已更新為 ${message.interval} 分鐘`, 'info');
+			const interval = Number(message?.interval);
+			if (Number.isFinite(interval) && interval >= 1) {
+				await this.settingsManager.updateAutoBackupInterval(interval);
+				log(`自動備份間隔已更新為 ${interval} 分鐘`, 'info');
+			}
+			if (typeof message?.enabled === 'boolean') {
+				await this.settingsManager.updateAutoBackupEnabled(message.enabled);
+			}
 		} catch (error) {
 			log('更新自動備份設定失敗:', 'error', error);
 			const errorMsg = await this.localeService.getLocalizedMessage(

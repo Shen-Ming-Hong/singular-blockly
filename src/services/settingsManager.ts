@@ -47,6 +47,7 @@ export class SettingsManager {
 	// 自動備份設定鍵名
 	private readonly AUTO_BACKUP_INTERVAL_KEY = 'singular-blockly.autoBackupInterval';
 	private readonly DEFAULT_AUTO_BACKUP_INTERVAL = 30; // 預設 30 分鐘
+	private readonly AUTO_BACKUP_ENABLED_KEY = 'singular-blockly.autoBackupEnabled';
 
 	/**
 	 * 偵測是否已安裝 PlatformIO provider 擴充功能（官方 platformio.platformio-ide
@@ -560,5 +561,14 @@ export class SettingsManager {
 		const validMinutes = Math.max(1, minutes);
 		await this.updateSetting(this.AUTO_BACKUP_INTERVAL_KEY, validMinutes);
 		log(`Auto backup interval updated to ${validMinutes} minutes`, 'info');
+	}
+
+	/** 自動備份是否開啟（新版備份管理的「關閉」選項）；沒設定過視為開啟 */
+	async getAutoBackupEnabled(): Promise<boolean> {
+		return (await this.readSetting<boolean>(this.AUTO_BACKUP_ENABLED_KEY, true)) !== false;
+	}
+
+	async updateAutoBackupEnabled(enabled: boolean): Promise<void> {
+		await this.updateSetting(this.AUTO_BACKUP_ENABLED_KEY, enabled);
 	}
 }

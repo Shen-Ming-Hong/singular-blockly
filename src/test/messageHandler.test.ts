@@ -2084,4 +2084,68 @@ describe('WebView Message Handler', () => {
 			assert.strictEqual(vscodeMock.window.showErrorMessage.called, false);
 		});
 	});
+	describe('block diff backup manager messages', () => {
+		const backup = (name: string) => path.join('blockly', 'backup', `${name}.json`);
+		const reply = (command: string) => webviewMock.postMessage.getCalls().map((c: any) => c.args[0]).find((m: any) => m.command === command);
+
+		beforeEach(async () => {
+			await vscodeMock.workspace.getConfiguration('singular-blockly').update('experimental.blockDiff', true);
+			fileServiceStub.renameFile.resolves();
+		});
+
+		it('renames a backup without overwriting another one', async () => {
+			fileServiceStub.fileExists.callsFake((p: string) => p === backup('old'));
+			await messageHandler.handleMessage({ command: 'renameBackup', name: 'old', newName: ' Before servo ' });
+			assert.ok(fileServiceStub.renameFile.calledOnceWith(backup('old'), backup('Before servo')));
+			assert.strictEqual(reply('backupRenamed').success, true);
+		});
+
+		it('refuses a name that already exists', async () => {
+			fileServiceStub.fileExists.returns(true);
+			await messageHandler.handleMessage({ command: 'renameBackup', name: 'old', newName: 'taken' });
+			assert.ok(fileServiceStub.renameFile.notCalled);
+			assert.strictEqual(reply('backupRenamed').error, 'exists');
+		});
+
+		it('refuses unsafe names', async () => {
+			fileServiceStub.fileExists.returns(true);
+			await messageHandler.handleMessage({ command: 'renameBackup', name: 'old', newName: '../main' });
+			await messageHandler.handleMessage({ command: 'renameBackup', name: '../../x', newName: 'ok' });
+			assert.ok(fileServiceStub.renameFile.notCalled);
+		});
+
+		it('ignores rename and states while the setting is off', async () => {
+			await vscodeMock.workspace.getConfiguration('singular-blockly').update('experimental.blockDiff', false);
+			fileServiceStub.fileExists.returns(true);
+			await messageHandler.handleMessage({ command: 'renameBackup', name: 'old', newName: 'new' });
+			await messageHandler.handleMessage({ command: 'getBackupStates', names: ['old'] });
+			assert.ok(fileServiceStub.renameFile.notCalled);
+			assert.strictEqual(reply('backupStatesResponse'), undefined);
+		});
+
+		it('reads at most 20 backup states and reports broken files', async () => {
+			const names = Array.from({ length: 25 }, (_, i) => `b${i}`);
+			fileServiceStub.fileExists.returns(true);
+			fileServiceStub.readJsonFile.callsFake(async (p: string) => {
+				if (p === backup('b1')) {
+					throw new Error('bad json');
+				}
+				return p === backup('b2') ? {} : { workspace: { blocks: {} }, board: 'uno' };
+			});
+			await messageHandler.handleMessage({ command: 'getBackupStates', requestId: 'q1', names: [...names, '../main'] });
+			const res = reply('backupStatesResponse');
+			assert.strictEqual(res.requestId, 'q1');
+			assert.strictEqual(Object.keys(res.states).length, 20);
+			assert.deepStrictEqual(res.states.b1, { error: 'unreadable' });
+			assert.deepStrictEqual(res.states.b2, { error: 'missing' });
+			assert.strictEqual(res.states.b0.board, 'uno');
+		});
+
+		it('saves the auto backup on/off switch', async () => {
+			settingsManagerStub.updateAutoBackupEnabled.resolves();
+			await messageHandler.handleMessage({ command: 'updateAutoBackupSettings', enabled: false });
+			assert.ok(settingsManagerStub.updateAutoBackupEnabled.calledOnceWith(false));
+			assert.ok(settingsManagerStub.updateAutoBackupInterval.notCalled);
+		});
+	});
 });

@@ -1,0 +1,56 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as assert from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const read = (relativePath: string) => fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
+
+/**
+ * 積木比較與新版備份管理在實驗設定後面：設定關閉時，舊的備份管理與預覽必須照舊。
+ */
+suite('Block diff experimental contract', () => {
+	test('setting is declared and off by default', () => {
+		const pkg = JSON.parse(read('package.json'));
+		const props = pkg.contributes.configuration.properties ?? Object.assign({}, ...pkg.contributes.configuration.map((c: any) => c.properties));
+		assert.strictEqual(props['singular-blockly.experimental.blockDiff'].default, false);
+		assert.strictEqual(props['singular-blockly.experimental.blockDiff'].type, 'boolean');
+	});
+
+	test('the old backup manager stays in the page and is the fallback', () => {
+		const html = read('media/html/blocklyEdit.html');
+		assert.match(html, /<dialog id="backupModal"[\s\S]*?<div class="modal-body">/);
+		const edit = read('media/js/blocklyEdit.js');
+		assert.match(edit, /if \(!window\.backupManagerV2\?\.handleList\(message\)\)/, 'old list renderer must run when V2 declines');
+	});
+
+	test('the new backup manager only takes over when the host says the setting is on', () => {
+		const v2 = read('media/js/backupManagerV2.js');
+		assert.match(v2, /const enabled = Boolean\(message && message\.blockDiffEnabled\)/);
+		assert.match(v2, /if \(!enabled\) \{[\s\S]*?oldBody\.style\.display = '';[\s\S]*?return false;/);
+	});
+
+	test('the preview compare button starts hidden and only shows when enabled', () => {
+		assert.match(read('media/html/blocklyPreview.html'), /id="previewCompareBtn"[^>]*\bhidden\b/);
+		assert.match(read('media/js/blocklyPreview.js'), /previewCompareBtn'\)\?\.toggleAttribute\('hidden', message\.blockDiffEnabled !== true\)/);
+	});
+
+	test('pages that build HTML escape every text they insert', () => {
+		for (const file of ['media/js/blocklyCompare.js', 'media/js/backupManagerV2.js']) {
+			const src = read(file);
+			const line = src.split('\n').find(l => /const esc = /.test(l));
+			assert.ok(line, `${file} must define esc()`);
+			const body = line.slice(line.indexOf('=') + 1).trim().replace(/;$/, '');
+			const esc = new Function(`return (${body});`)() as (s: string) => string;
+			assert.strictEqual(esc(`<img src=x onerror="a('b')">&`), '&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;');
+		}
+		for (const file of ['media/js/blockDiffRestore.js', 'media/js/blockDiffCore.js']) {
+			assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML|document\.write/, `${file} must not write HTML`);
+		}
+	});
+});

@@ -3670,12 +3670,16 @@ const backupManager = {
 	},
 
 	// 更新自動備份設定界面
-	updateAutoBackupUI: function (minutes) {
+	updateAutoBackupUI: function (minutes, enabled) {
 		// 更新輸入框的值
 		document.getElementById('autoBackupInterval').value = minutes;
 
 		// 更新內部變數
 		this.autoBackupInterval = minutes;
+		// 新版備份管理可以關閉自動備份；舊版沒有這個選項，沒傳時維持原狀
+		if (typeof enabled === 'boolean') {
+			this.autoBackupEnabled = enabled;
+		}
 
 		// 如果計時器已存在，先清除
 		if (this.autoBackupTimer) {
@@ -3690,8 +3694,8 @@ const backupManager = {
 
 	// 開始自動備份計時器
 	startAutoBackupTimer: function () {
-		// 如果間隔為0，則不啟用自動備份
-		if (this.autoBackupInterval <= 0) {
+		// 如果間隔為0或已關閉，則不啟用自動備份
+		if (this.autoBackupInterval <= 0 || this.autoBackupEnabled === false) {
 			return;
 		}
 
@@ -6153,7 +6157,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			// 處理備份列表回應
 			case 'backupListResponse':
-				backupManager.updateBackupListUI(message.backups);
+				// 積木比較實驗功能開啟時改用新版備份管理
+				if (!window.backupManagerV2?.handleList(message)) {
+					backupManager.updateBackupListUI(message.backups);
+				}
 				break;
 
 			// 處理備份建立回應
@@ -6185,7 +6192,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			// 處理自動備份設定回應
 			case 'autoBackupSettingsResponse':
-				backupManager.updateAutoBackupUI(message.interval);
+				backupManager.updateAutoBackupUI(message.interval, message.enabled);
+				window.backupManagerV2?.setAuto(message.interval, message.enabled);
 				break;
 
 			// CyberBrick MicroPython 上傳功能
