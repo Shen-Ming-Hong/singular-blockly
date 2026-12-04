@@ -701,6 +701,31 @@ function placeBadges() {
 	}
 }
 
+/**
+ * 一排積木最右邊的位置：外層積木加上接在它輸入槽裡、跟這一排同高的積木（例如「設為」後面的數字）。
+ * 不算下面接著的積木和 C 形積木裡面的積木。
+ */
+function rowRight(block, cy) {
+	let right = -Infinity;
+	const visit = b => {
+		const path = b.getSvgRoot() && b.getSvgRoot().querySelector(':scope > .blocklyPath');
+		if (path) {
+			const pr = path.getBoundingClientRect();
+			if (pr.top <= cy && cy <= pr.bottom) {
+				right = Math.max(right, pr.right);
+			}
+		}
+		for (const input of b.inputList) {
+			const child = input.connection && input.connection.type === Blockly.INPUT_VALUE && input.connection.targetBlock();
+			if (child) {
+				visit(child);
+			}
+		}
+	};
+	visit(block);
+	return right;
+}
+
 function placeBadgesOn(workspace, host, side) {
 	host.innerHTML = '';
 	if (!workspace || !S.items.length) {
@@ -712,7 +737,21 @@ function placeBadgesOn(workspace, host, side) {
 	// 一塊積木只掛一個標記；同時被搬移又被修改時，兩個符號放在同一個標記裡，點一下輪流選
 	const firstBadge = new Map();
 	const add = (block, html, cls, title, onClick, index) => {
-		const merge = index !== undefined && firstBadge.get(block.id);
+		const svg = block.getSvgRoot();
+		const path = svg && svg.querySelector(':scope > .blocklyPath');
+		if (!path) {
+			return null;
+		}
+		const r = path.getBoundingClientRect();
+		const lr = firstRowRect(block, svg);
+		const cy = lr && lr.height ? lr.top + lr.height / 2 : r.top + Math.min(r.height, 32 * scale) / 2;
+		// 插在輸入槽裡的積木（例如「設為」後面的數字）算在外層積木那一排，標記放在整排右邊
+		let outer = block;
+		while (outer.outputConnection && outer.getParent()) {
+			outer = outer.getParent();
+		}
+		const rowKey = `${outer.id}@${Math.round(cy / (12 * scale))}`;
+		const merge = index !== undefined && firstBadge.get(rowKey);
 		if (merge) {
 			merge.insertAdjacentHTML('beforeend', html);
 			merge.title = `${merge.title} / ${title}`;
@@ -723,21 +762,7 @@ function placeBadgesOn(workspace, host, side) {
 			}
 			return merge;
 		}
-		const svg = block.getSvgRoot();
-		const path = svg && svg.querySelector(':scope > .blocklyPath');
-		if (!path) {
-			return null;
-		}
-		const r = path.getBoundingClientRect();
-		// 插在輸入槽裡的積木（例如角度裡的變數）標記放到外層積木右邊，才不會蓋住外層後面的字
-		let outer = block;
-		while (outer.outputConnection && outer.getParent()) {
-			outer = outer.getParent();
-		}
-		const outerPath = outer === block ? path : outer.getSvgRoot().querySelector(':scope > .blocklyPath');
-		const right = Math.max(r.right, outerPath ? outerPath.getBoundingClientRect().right : r.right);
-		const lr = firstRowRect(block, svg);
-		const cy = lr && lr.height ? lr.top + lr.height / 2 : r.top + Math.min(r.height, 32 * scale) / 2;
+		const right = Math.max(r.right, rowRight(outer, cy));
 		const el = document.createElement('button');
 		el.type = 'button';
 		el.className = `bd-badge ${cls}`;
@@ -761,7 +786,7 @@ function placeBadgesOn(workspace, host, side) {
 		host.appendChild(el);
 		placed.push({ el, right: right - hostRect.left, cy, order: placed.length });
 		if (index !== undefined) {
-			firstBadge.set(block.id, el);
+			firstBadge.set(rowKey, el);
 		}
 		return el;
 	};
