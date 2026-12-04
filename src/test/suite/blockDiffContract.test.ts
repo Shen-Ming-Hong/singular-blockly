@@ -15,10 +15,10 @@ const read = (relativePath: string) => fs.readFileSync(path.join(ROOT, relativeP
  * 積木比較與新版備份管理在實驗設定後面：設定關閉時，舊的備份管理與預覽必須照舊。
  */
 suite('Block diff experimental contract', () => {
-	test('setting is declared and off by default', () => {
+	test('setting is declared and on by default', () => {
 		const pkg = JSON.parse(read('package.json'));
 		const props = pkg.contributes.configuration.properties ?? Object.assign({}, ...pkg.contributes.configuration.map((c: any) => c.properties));
-		assert.strictEqual(props['singular-blockly.experimental.blockDiff'].default, false);
+		assert.strictEqual(props['singular-blockly.experimental.blockDiff'].default, true);
 		assert.strictEqual(props['singular-blockly.experimental.blockDiff'].type, 'boolean');
 	});
 

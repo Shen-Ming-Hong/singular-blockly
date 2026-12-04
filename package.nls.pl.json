@@ -9,7 +9,7 @@
 	"command.installTxtRuntime.title": "Zainstaluj środowisko uruchomieniowe TXT",
 	"singularBlockly.safetyGuard.suppressWarning.description": "Nie pokazuj ostrzeżenia bezpieczeństwa dla projektów innych niż Blockly",
 	"singular-blockly.experimental.blockPacks.markdownDescription": "Funkcja eksperymentalna: pokazuje **pakiety bloków** dla ESP32 DevKit (import własnych bloków z plików `.sbpack.json`). Wciąż testowane na sprzęcie. Po zmianie ustawienia otwórz ponownie edytor Blockly. Gdy jest wyłączone, projekty, które mają już pakiety bloków, nadal działają.",
-	"singular-blockly.experimental.blockDiff.markdownDescription": "Funkcja eksperymentalna: **porównuj programy blok po bloku** i przywracaj tylko potrzebne części, z przeprojektowanym menedżerem kopii zapasowych. Działa od następnego otwarcia menedżera kopii lub porównania. Wciąż w fazie testów.",
+	"singular-blockly.experimental.blockDiff.markdownDescription": "**Porównuj programy blok po bloku** i przywracaj tylko potrzebne części, z przeprojektowanym menedżerem kopii zapasowych. Wyłącz, aby wrócić do klasycznego menedżera kopii. Działa od następnego otwarcia menedżera kopii lub porównania.",
 	"singular-blockly.txt.host.description": "Adres IP sterownika fischertechnik TXT",
 	"singular-blockly.txt.username.description": "Nazwa użytkownika SSH sterownika TXT",
 	"singular-blockly.txt.remotePath.description": "Ścieżka na sterowniku TXT, do której wysyłany jest program",
