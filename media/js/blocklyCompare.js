@@ -730,7 +730,9 @@ function renderChrome() {
 	rb.disabled = nSel === 0 || Boolean(S.pending);
 	rb.innerHTML = `${icon('check')} ${esc(t('BLOCK_DIFF_APPLY', 'Apply {0} changes…', nSel))}`;
 	rb.title = nSel ? '' : t('BLOCK_DIFF_APPLY_HINT', 'Choose changes to restore in the list first. Nothing is written until you apply.');
-	$('bdUndo').disabled = S.undoable === 0 || Boolean(S.pending);
+	// 只有剛套用完、可以撤銷時才出現
+	$('bdUndo').hidden = S.undoable === 0;
+	$('bdUndo').disabled = Boolean(S.pending);
 	$('bdClearStaged').hidden = nSel === 0;
 	$('bdRestoreAll').hidden = !(S.left && S.left.ref.kind === 'backup');
 	const selAll = $('bdSelAll');
@@ -897,16 +899,47 @@ function handleRestoreResult(msg) {
 	renderChrome();
 }
 
+/** 數一份程式裡的積木（不含影子積木） */
+function countBlocks(state) {
+	let n = 0;
+	const walk = b => {
+		for (let block = b; block; block = block.next && block.next.block) {
+			n++;
+			for (const input of Object.values(block.inputs || {})) {
+				if (input && input.block) {
+					walk(input.block);
+				}
+			}
+		}
+	};
+	for (const b of (state && state.blocks && state.blocks.blocks) || []) {
+		walk(b);
+	}
+	return n;
+}
+
 function confirmFullRestore() {
 	if (!canEdit() || S.left.ref.kind !== 'backup') {
 		return;
 	}
 	const dlg = $('bdConfirm');
-	$('bdConfirmTitle').textContent = t('BLOCK_DIFF_CONFIRM_TITLE', 'Replace the current program with "{0}"?', versionLabel({ ref: S.left.ref, date: (S.versions.find(v => refKey(v.ref) === refKey(S.left.ref)) || {}).date }));
-	$('bdConfirmBody').textContent = t('BLOCK_DIFF_CONFIRM_BODY', 'Everything in the current program is replaced by this backup. The current program is backed up automatically first.');
+	// 寫出具體數字，按之前就知道會少掉多少
+	const now = countBlocks(S.right.state);
+	const after = countBlocks(S.left.state);
+	const lost = S.items.filter(it => it.kind === 'add').reduce((n, it) => n + (it.count || 1), 0);
+	const name = versionName(S.left.ref);
+	$('bdConfirmTitle').textContent = t('BLOCK_DIFF_FULL_TITLE', 'The whole current program will be replaced');
+	$('bdConfirmBody').textContent = [
+		t('BLOCK_DIFF_FULL_BODY', 'The current program has {0} blocks. All of it becomes the {2} blocks in "{1}".', now, name, after),
+		lost ? t('BLOCK_DIFF_FULL_LOSS', '{0} blocks that are only in the current program will be gone.', lost) : '',
+		t('BLOCK_DIFF_FULL_BACKUP', 'The current program is backed up automatically first. You can get it back from the backup manager under "Before restore".'),
+	]
+		.filter(Boolean)
+		.join(' ');
 	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
-	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_CONFIRM_OK', 'Restore whole program');
+	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_FULL_OK', 'Replace whole program');
 	dlg.dataset.mode = 'full';
+	dlg.querySelector('[data-a="ok"]').className = 'bd-btn bd-danger';
 	dlg.showModal();
 	dlg.querySelector('[data-a="cancel"]').focus();
 }
@@ -944,6 +977,7 @@ function confirmApply() {
 	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
 	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_APPLY_OK', 'Apply');
 	dlg.dataset.mode = 'apply';
+	dlg.querySelector('[data-a="ok"]').className = 'bd-btn bd-primary';
 	dlg.showModal();
 	dlg.querySelector('[data-a="cancel"]').focus();
 }
@@ -1003,10 +1037,17 @@ function updateTexts() {
 	}
 	$('bdChips').setAttribute('aria-label', t('BLOCK_DIFF_SUMMARY', 'Summary of changes'));
 	$('bdDimLabel').textContent = t('BLOCK_DIFF_DIM', 'Dim unchanged');
-	$('bdUndo').textContent = t('UNDO', 'Undo');
+
 	$('bdClearStaged').textContent = t('BLOCK_DIFF_CLEAR_STAGED', 'Cancel all');
-	$('bdUndo').title = t('BLOCK_DIFF_UNDO_TITLE', 'Undo the last restore (Ctrl+Z)');
-	$('bdRestoreAll').textContent = t('BLOCK_DIFF_RESTORE_ALL', 'Restore whole program…');
+	// 圖示按鈕：文字放在提示和 aria-label
+	for (const [id, label] of [
+		['bdUndo', t('BLOCK_DIFF_UNDO_TITLE', 'Undo the last restore (Ctrl+Z)')],
+		['bdRestoreAll', t('BLOCK_DIFF_RESTORE_ALL_TITLE', 'Replace the whole current program with the backup on the left…')],
+	]) {
+		$(id).removeAttribute('title');
+		$(id).dataset.tip = label;
+		$(id).setAttribute('aria-label', label);
+	}
 	$('bdSelAllLabel').textContent = t('BACKUP_SELECT_ALL', 'Select all');
 	$('bdSplit').setAttribute('aria-label', t('BLOCK_DIFF_SPLITTER', 'Resize change list'));
 	$('bdSide').setAttribute('aria-label', t('BLOCK_DIFF_CHANGE_LIST', 'Changes'));

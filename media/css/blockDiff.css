@@ -796,6 +796,8 @@ body.theme-dark .sb-diff-rest > .blocklyPath {
 	background: var(--diff-notice-bg);
 }
 
+#bdUndo[hidden],
+#bdRestoreAll[hidden],
 #bdClearStaged[hidden] {
 	display: none;
 }
