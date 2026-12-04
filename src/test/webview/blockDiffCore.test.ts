@@ -143,6 +143,12 @@ describe('blockDiffCore.diff', () => {
 		assert.deepStrictEqual(core.diff(v('v1', 'a', { n: 1 }), v('v1', 'a', { n: 2 })).items[0].changes![0].field, '@extraState');
 	});
 
+	it('ignores key order, empty lists and the format version in mutations', () => {
+		const v = (extra: Json) => ws({ type: 'arduino_function_call', id: 'c', x: 0, y: 0, extraState: extra });
+		assert.deepStrictEqual(core.diff(v({ name: 'f', version: 1, arguments: [] }), v({ name: 'f' })).items, []);
+		assert.deepStrictEqual(kinds(core.diff(v({ name: 'f' }), v({ name: 'g' })).items), ['mod:c']);
+	});
+
 	it('handles empty and missing workspaces', () => {
 		assert.deepStrictEqual(core.diff({}, ws()).items, []);
 		assert.deepStrictEqual(kinds(core.diff({}, ws(dl('z', 1))).items), ['add:z']);

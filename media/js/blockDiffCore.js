@@ -54,6 +54,32 @@
 		}
 	}
 
+	/**
+	 * extraState compared by content: keys sorted, empty lists, nulls and the top-level format `version`
+	 * dropped, so the same mutation saved by an older release (no `version`, missing empty `arguments`)
+	 * is not reported as a change.
+	 */
+	function stableJson(value) {
+		const norm = (v, top) => {
+			if (Array.isArray(v)) {
+				return v.map(x => norm(x, false));
+			}
+			if (v && typeof v === 'object') {
+				const out = {};
+				for (const k of Object.keys(v).sort()) {
+					const x = v[k];
+					if (x === null || x === undefined || (Array.isArray(x) && !x.length) || (top && k === 'version')) {
+						continue;
+					}
+					out[k] = norm(x, false);
+				}
+				return out;
+			}
+			return v;
+		};
+		return JSON.stringify(norm(value, true));
+	}
+
 	function blockValues(block, varNames) {
 		const vals = {};
 		for (const [name, value] of Object.entries(block.fields || {})) {
@@ -69,7 +95,7 @@
 			}
 		}
 		if (block.extraState !== undefined) {
-			vals['@extraState'] = JSON.stringify(block.extraState);
+			vals['@extraState'] = stableJson(block.extraState);
 		}
 		if (block.enabled === false || block.disabledReasons) {
 			vals['@disabled'] = 'true';

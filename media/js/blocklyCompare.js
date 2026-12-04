@@ -46,6 +46,7 @@ const ICON_PATHS = {
 	move: '<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>',
 	undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
 	check: '<path d="M20 6 9 17l-5-5"/>',
+	lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
 };
 const icon = (k, size = 14) =>
 	`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k]}</svg>`;
@@ -99,6 +100,15 @@ function formatDate(iso) {
 	} catch {
 		return '';
 	}
+}
+
+// 備份那一邊標上鎖頭：比較頁不會改到備份檔
+function readOnlyTag(ref) {
+	if (!ref || ref.kind !== 'backup') {
+		return '';
+	}
+	const tip = t('BLOCK_DIFF_READONLY_TIP', 'Backups are only read here and never changed.');
+	return ` <span class="bd-ro" title="${esc(tip)}">${icon('lock', 12)}${esc(t('BLOCK_DIFF_READONLY', 'Read-only'))}</span>`;
 }
 
 function versionName(ref) {
@@ -288,27 +298,139 @@ function describe(item) {
 	const name = blockText(block);
 	// 一整組新增或刪除的積木只列一項，後面註明還有幾塊
 	const others = item.count > 1 ? ` ${t('BLOCK_DIFF_MORE_BLOCKS', '(+{0} blocks inside or after it)', item.count - 1)}` : '';
+	// undo：還原時對「目前的程式」做的事，提示用它寫，免得看起來像在改備份
 	if (item.kind === 'add') {
-		return { text: t('BLOCK_DIFF_ITEM_ADD', 'Added {0}', name) + others, where: whereOf(item.to || placeOf(block)) };
+		return { text: t('BLOCK_DIFF_ITEM_ADD', 'Added {0}', name) + others, undo: name + others, where: whereOf(item.to || placeOf(block)) };
 	}
 	if (item.kind === 'del') {
-		return { text: t('BLOCK_DIFF_ITEM_DEL', 'Removed {0}', name) + others, where: whereOf(item.from) };
+		return { text: t('BLOCK_DIFF_ITEM_DEL', 'Removed {0}', name) + others, undo: name + others, where: whereOf(item.from) };
 	}
 	if (item.kind === 'move') {
-		return { text: t('BLOCK_DIFF_ITEM_MOVE', 'Moved {0}', name), where: `${whereOf(item.from)} → ${whereOf(item.to)}` };
+		return { text: t('BLOCK_DIFF_ITEM_MOVE', 'Moved {0}', name), undo: name, where: `${whereOf(item.from)} → ${whereOf(item.to)}` };
 	}
-	const c = item.changes[0];
-	const more = item.changes.length > 1 ? ` ${t('BLOCK_DIFF_MORE_CHANGES', '+{0} more', item.changes.length - 1)}` : '';
-	// 輸入槽裡的積木被換掉時，寫出換掉前後的內容（例如「左踝中位 → 90」），不寫「—」
-	const oldShort = c.oldText || displayValue(block, c.field, c.oldValue);
-	const newShort = c.newText || displayValue(block, c.field, c.newValue);
-	const label = c.inputName ? inputLabel(block, c.inputName) : shortName(block);
+	// 每一處都寫出是哪一格（例如「LED 燈條: R 255 → 0, G 160 → 255」），不寫「還有 N 項」
+	const head = shortName(block);
+	const parts = item.changes.flatMap(c => changeParts(block, c));
+	const tag = p => (p.label && p.label !== head ? `${p.label} ` : '');
+	const first = parts[0] || { label: '', oldText: '', newText: '' };
 	return {
-		text: `${label}: ${oldShort} → ${newShort}${more}`,
+		text: `${head}: ${parts.map(p => `${tag(p)}${p.oldText} → ${p.newText}`).join(', ')}`,
+		undo: `${head}: ${parts.map(p => `${tag(p)}${p.newText} → ${p.oldText}`).join(', ')}`,
 		where: whereOf(placeOf(block)),
-		oldShort,
-		newShort,
+		badgeLabel: first.label && first.label !== head ? first.label : '',
+		oldShort: first.oldText,
+		newShort: first.newText,
+		partCount: parts.length,
 	};
+}
+
+/** 最靠近 index 前面、有字的標籤（例如 LED 燈條的「R」「G」「B」） */
+function labelBefore(fieldRow, index) {
+	for (let i = Math.min(index, fieldRow.length) - 1; i >= 0; i--) {
+		const f = fieldRow[i];
+		const text = !f.EDITABLE && f.getText ? f.getText().trim() : '';
+		if (text) {
+			return text;
+		}
+	}
+	return '';
+}
+
+/** 一處修改是積木上的哪一格：用那一格前面的字，沒有字就寫「第 N 格」 */
+function slotLabel(block, fieldKey) {
+	if (!block) {
+		return '';
+	}
+	const parts = fieldKey.split('.');
+	if (parts.length > 1) {
+		const input = block.getInput(parts[0]);
+		if (!input) {
+			return '';
+		}
+		const slots = block.inputList.filter(i => i.connection && i.connection.type === Blockly.INPUT_VALUE);
+		return labelBefore(input.fieldRow, input.fieldRow.length) || t('BLOCK_DIFF_SLOT', 'slot {0}', slots.indexOf(input) + 1);
+	}
+	let n = 0;
+	for (const input of block.inputList) {
+		const at = input.fieldRow.findIndex(f => f.name === parts[0]);
+		n += input.fieldRow.slice(0, at < 0 ? input.fieldRow.length : at).filter(f => f.EDITABLE).length;
+		if (at >= 0) {
+			return labelBefore(input.fieldRow, at) || t('BLOCK_DIFF_SLOT', 'slot {0}', n + 1);
+		}
+	}
+	return '';
+}
+
+const shortJson = v => {
+	if (v === undefined || v === null || (Array.isArray(v) && !v.length)) {
+		return '—';
+	}
+	if (Array.isArray(v)) {
+		return v.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(', ');
+	}
+	const str = typeof v === 'string' ? v : JSON.stringify(v);
+	return str.length > 24 ? `${str.slice(0, 23)}…` : str;
+};
+
+/** 一筆修改要顯示的內容；積木的內部設定（例如函式呼叫的名稱、參數）拆開寫，不寫「…」 */
+function changeParts(block, c) {
+	if (c.field === '@extraState') {
+		let a = {};
+		let b = {};
+		try {
+			a = c.oldValue ? JSON.parse(c.oldValue) : {};
+			b = c.newValue ? JSON.parse(c.newValue) : {};
+		} catch {
+			return [{ label: '', oldText: '…', newText: '…' }];
+		}
+		a = a && typeof a === 'object' ? a : { value: a };
+		b = b && typeof b === 'object' ? b : { value: b };
+		const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+		const names = { name: t('BLOCK_DIFF_FUNC_NAME', 'Name'), arguments: t('BLOCK_DIFF_PARAMS', 'Parameters') };
+		const shown = keys.filter(k => !(k === 'argumentTypes' && keys.includes('arguments')));
+		const list = shown.map(k => ({ label: names[k] || k, oldText: shortJson(a[k]), newText: shortJson(b[k]) }));
+		return list.length ? list : [{ label: '', oldText: '…', newText: '…' }];
+	}
+	// 輸入槽裡的積木被換掉時，寫出換掉前後的內容（例如「左踝中位 → 90」），不寫「—」
+	return [
+		{
+			label: c.field === '@disabled' ? '' : slotLabel(block, c.inputName ? `${c.inputName}.` : c.field),
+			oldText: c.oldText || displayValue(block, c.field, c.oldValue),
+			newText: c.newText || displayValue(block, c.field, c.newValue),
+		},
+	];
+}
+
+/** 修改的積木上真正改到的那一格：輸入槽裡的積木，或積木自己的欄位 */
+function changedTargets(block, it) {
+	const out = [];
+	for (const c of it.changes || []) {
+		if (c.field.startsWith('@')) {
+			continue;
+		}
+		const parts = c.field.split('.');
+		let target = block;
+		for (let i = 0; i < parts.length - 1 && target; i++) {
+			const input = target.getInput(parts[i]);
+			target = input && input.connection ? input.connection.targetBlock() : null;
+			if (c.inputName && i === 0) {
+				break;
+			}
+		}
+		if (!target) {
+			continue;
+		}
+		if (target !== block) {
+			out.push(target.getSvgRoot());
+			continue;
+		}
+		const field = block.getField(parts[0]);
+		const root = field && field.getSvgRoot && field.getSvgRoot();
+		if (root) {
+			out.push(root);
+		}
+	}
+	return out.filter(Boolean);
 }
 
 function placeOf(block) {
@@ -328,13 +450,14 @@ function placeOf(block) {
 	return conn && input ? { container: parent.id, input: input.name } : null;
 }
 
-const actionVerb = kind =>
+// 還原這一項會對目前的程式做什麼（備份檔只會被讀取）
+const actionText = it =>
 	({
-		add: t('BLOCK_DIFF_ACTION_ADD', 'Remove'),
-		del: t('BLOCK_DIFF_ACTION_DEL', 'Put back'),
-		mod: t('BLOCK_DIFF_ACTION_MOD', 'Change back'),
-		move: t('BLOCK_DIFF_ACTION_MOVE', 'Move back'),
-	})[kind];
+		add: t('BLOCK_DIFF_ACTION_ADD', 'Take out of the current program: {0}', it.undo),
+		del: t('BLOCK_DIFF_ACTION_DEL', 'Put back into the current program: {0}', it.undo),
+		mod: t('BLOCK_DIFF_ACTION_MOD', 'Change the current program back: {0}', it.undo),
+		move: t('BLOCK_DIFF_ACTION_MOVE', 'Move back in the current program: {0}', it.undo),
+	})[it.kind];
 
 const kindName = kind =>
 	({
@@ -603,8 +726,8 @@ function applyLayout(split) {
 	btn.dataset.tip = label;
 	btn.removeAttribute('title');
 	if (split && S.left && S.right) {
-		$('bdPaneLH').innerHTML = `${esc(t('BLOCK_DIFF_LEFT', 'Left (older)'))} <b>${esc(versionName(S.left.ref))}</b>`;
-		$('bdPaneRH').innerHTML = `${esc(t('BLOCK_DIFF_RIGHT', 'Right (newer)'))} <b>${esc(versionName(S.right.ref))}</b>`;
+		$('bdPaneLH').innerHTML = `${esc(t('BLOCK_DIFF_LEFT', 'Left (older)'))} <b>${esc(versionName(S.left.ref))}</b>${readOnlyTag(S.left.ref)}`;
+		$('bdPaneRH').innerHTML = `${esc(t('BLOCK_DIFF_RIGHT', 'Right (newer)'))} <b>${esc(versionName(S.right.ref))}</b>${readOnlyTag(S.right.ref)}`;
 	}
 	if (!split) {
 		$('bdBadgesL').innerHTML = '';
@@ -664,14 +787,46 @@ function decorateOn(workspace, side) {
 			kindsById.get(id).push(it.kind);
 		}
 	}
+	// 修改的積木只框出改到的那一格；外框沿著每個輸入槽走，整塊框起來會分不出是哪一格
+	const hits = new Set();
+	const soft = new Set();
+	for (const it of S.items) {
+		if (it.kind !== 'mod') {
+			continue;
+		}
+		const id = side === 'left' ? S.toLeft(it.id) : it.id;
+		const block = workspace.getBlockById(id);
+		const targets = block ? changedTargets(block, it) : [];
+		if (targets.length) {
+			soft.add(id);
+			targets.forEach(el => hits.add(el));
+		}
+		for (const x of side === 'left' ? it.leftExtra || [] : side === 'right' ? it.rightExtra || [] : [...(it.leftExtra || []), ...(it.rightExtra || [])]) {
+			const xb = workspace.getBlockById(x);
+			if (xb) {
+				hits.add(xb.getSvgRoot());
+			}
+		}
+	}
+	for (const el of hits) {
+		if (el.classList.contains('blocklyEditableField') || !el.querySelector(':scope > .blocklyPath')) {
+			el.classList.add('sb-diff-hit-f');
+		}
+	}
 	for (const b of workspace.getAllBlocks(false)) {
+		const root = b.getSvgRoot();
+		if (hits.has(root)) {
+			root.classList.add('sb-diff-hit');
+			continue;
+		}
 		if (b.isShadow()) {
 			continue;
 		}
-		const root = b.getSvgRoot();
 		const ks = kindsById.get(b.id) || [];
 		const k = ['del', 'add', 'mod', 'move'].find(x => ks.includes(x));
-		if (k) {
+		if (k === 'mod' && soft.has(b.id) && !ks.includes('move')) {
+			root.classList.add('sb-diff-mod-soft');
+		} else if (k) {
 			root.classList.add(`sb-diff-${k}`);
 		} else if (side !== 'left' && S.restored && S.restored.has(b.id)) {
 			root.classList.add('sb-diff-rest');
@@ -794,15 +949,18 @@ function placeBadgesOn(workspace, host, side) {
 		let extra = '';
 		if (it.kind === 'mod') {
 			extra = side === 'left' ? (it.newShort ? `<span>→ ${esc(it.newShort)}</span>` : '') : it.oldShort ? `<s>${esc(it.oldShort)}</s>` : '';
-			// 同一塊改了不只一處：寫第一處，再加「+N」，完整內容在提示裡
-			if (extra && it.changes && it.changes.length > 1) {
-				extra += `<span>+${it.changes.length - 1}</span>`;
+			// 先寫是哪一格（例如「R」）；同一塊改了不只一處：寫第一處，再加「+N」，完整內容在提示裡
+			if (extra && it.badgeLabel) {
+				extra = `<span>${esc(it.badgeLabel)}</span>${extra}`;
+			}
+			if (extra && it.partCount > 1) {
+				extra += `<span>+${it.partCount - 1}</span>`;
 			}
 		}
 		// 待套用的標記外面加一圈；連帶的用虛線，提示寫出是因為哪一項
 		const staged = S.checked.has(it.key) ? ' staged' : S.rel.keys.has(it.key) ? ' rel' : '';
 		const why = S.rel.why.get(it.key);
-		const tip = staged ? `${it.text} (${why || t('BLOCK_DIFF_STAGED', 'To apply')})` : it.text;
+		const tip = staged ? `${actionText(it)} (${why || t('BLOCK_DIFF_STAGED', 'To apply')})` : it.text;
 		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}${staged}`, tip, null, i);
 		// 還原按鈕放在看得到那塊積木的一邊：並排時刪掉的積木只在左邊
 		const inlineHere = side === 'merged' || (side === 'left' ? it.kind === 'del' : it.kind !== 'del');
@@ -818,7 +976,7 @@ function placeBadgesOn(workspace, host, side) {
 			block,
 			icon(staged ? 'check' : 'undo', 16),
 			`inline${staged ? ' staged' : ''}`,
-			staged ? t('BLOCK_DIFF_UNSTAGE_ITEM', 'Remove from the changes to apply: {0}', it.text) : `${actionVerb(it.kind)}: ${it.text}`,
+			staged ? t('BLOCK_DIFF_UNSTAGE_ITEM', 'Marked to apply (click to cancel). {0}', actionText(it)) : actionText(it),
 			() => toggleStaged(it)
 		);
 	}
@@ -1112,7 +1270,7 @@ function confirmApply() {
 	const dlg = $('bdConfirm');
 	$('bdConfirmTitle').textContent = n === 1 ? t('BLOCK_DIFF_APPLY_TITLE_ONE', 'Apply 1 change to the current program?') : t('BLOCK_DIFF_APPLY_TITLE', 'Apply {0} changes to the current program?', n);
 	const related = S.rel.list.length
-		? t('BLOCK_DIFF_RELATED_BODY', 'So the program still works, {0} more go with them: {1}.', S.rel.list.length, S.rel.list.map(it => it.text).join('、'))
+		? t('BLOCK_DIFF_RELATED_BODY', 'So the program still works, {0} more go with them: {1}.', S.rel.list.length, S.rel.list.map(actionText).join('、'))
 		: '';
 	$('bdConfirmBody').textContent = [
 		related,

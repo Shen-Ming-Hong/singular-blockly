@@ -309,6 +309,18 @@ body.theme-dark .bd-btn.bd-danger {
 	font-weight: 600;
 }
 
+.bd-ro {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	margin-inline-start: 6px;
+	padding: 0 6px;
+	border: 1px solid var(--ui-border);
+	border-radius: 999px;
+	color: var(--ui-muted);
+	vertical-align: middle;
+}
+
 .bd-ws {
 	flex: 1;
 	position: relative;
@@ -457,6 +469,30 @@ body.theme-dark .bd-btn.bd-danger {
 .sb-diff-same-main > .blocklyText,
 .sb-diff-same-main > .blocklyNonEditableField {
 	opacity: 0.45;
+}
+
+/* 修改：外層積木不描框（外框會沿著每個輸入槽走，看起來每一格都改了），只框出改到的那一格 */
+.sb-diff-hit > .blocklyPath {
+	stroke: var(--diff-mod) !important;
+	stroke-width: 2.5px !important;
+	stroke-dasharray: none;
+	filter: drop-shadow(0 0 3px var(--diff-mod-glow));
+}
+
+.sb-diff-hit-f > .blocklyFieldRect {
+	stroke: var(--diff-mod) !important;
+	stroke-width: 2.5px !important;
+	fill: var(--diff-mod-field, #ddf4ff) !important;
+	fill-opacity: 1 !important;
+}
+
+body.theme-dark .sb-diff-hit-f > .blocklyFieldRect {
+	fill: #0c2d6b !important;
+}
+
+body.theme-dark .sb-diff-hit > .blocklyPath {
+	stroke-width: 3px !important;
+	filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 4px var(--diff-mod-glow));
 }
 
 /* 深色：亮色線條＋一圈深色細邊，讓線條和中間調的積木底色分得開 */
