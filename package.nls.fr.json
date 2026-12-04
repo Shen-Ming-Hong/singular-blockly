@@ -9,7 +9,7 @@
 	"command.installTxtRuntime.title": "Installer l'environnement d'exécution TXT",
 	"singularBlockly.safetyGuard.suppressWarning.description": "Ne pas afficher l'avertissement de sécurité pour les projets non Blockly",
 	"singular-blockly.experimental.blockPacks.markdownDescription": "Expérimental : affiche les **packs de blocs** pour l’ESP32 DevKit (importer des blocs personnalisés depuis des fichiers `.sbpack.json`). Encore en test sur le matériel. Rouvre l’éditeur Blockly après avoir modifié ce réglage. Lorsqu’il est désactivé, les projets qui contiennent déjà des packs de blocs continuent de fonctionner.",
-	"singular-blockly.experimental.blockDiff.markdownDescription": "Expérimental : **comparer des programmes bloc par bloc** et ne restaurer que les parties nécessaires, avec un gestionnaire de sauvegardes repensé. Prend effet à la prochaine ouverture du gestionnaire de sauvegardes ou d’une comparaison. Encore en test.",
+	"singular-blockly.experimental.blockDiff.markdownDescription": "**Comparer des programmes bloc par bloc** et ne restaurer que les parties nécessaires, avec le gestionnaire de sauvegardes repensé. Désactivez cette option pour revenir à l’ancien gestionnaire de sauvegardes. Prend effet à la prochaine ouverture du gestionnaire de sauvegardes ou d’une comparaison.",
 	"singular-blockly.txt.host.description": "Adresse IP du contrôleur fischertechnik TXT",
 	"singular-blockly.txt.username.description": "Nom d'utilisateur SSH du contrôleur TXT",
 	"singular-blockly.txt.remotePath.description": "Chemin sur le contrôleur TXT où le programme est téléversé",

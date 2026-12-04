@@ -9,7 +9,7 @@
 	"command.installTxtRuntime.title": "TXT ランタイムをインストール",
 	"singularBlockly.safetyGuard.suppressWarning.description": "Blockly 以外のプロジェクトで安全警告を表示しない",
 	"singular-blockly.experimental.blockPacks.markdownDescription": "実験的機能：ESP32 DevKit で**ブロックパック**（`.sbpack.json` ファイルからカスタムブロックを読み込む機能）を表示します。現在ハードウェアで検証中です。変更後は Blockly エディターを開き直してください。オフでも、すでにブロックパックを含むプロジェクトはそのまま使えます。",
-	"singular-blockly.experimental.blockDiff.markdownDescription": "実験的機能：**2 つのプログラムをブロック単位で比較**し、必要な部分だけを元に戻せます。バックアップ管理も新しいデザインになります。次にバックアップ管理または比較を開いたときに有効になります。現在テスト中です。",
+	"singular-blockly.experimental.blockDiff.markdownDescription": "**2 つのプログラムをブロック単位で比較**し、必要な部分だけを元に戻せます。新しいデザインのバックアップ管理を使います。オフにすると従来のバックアップ管理に戻ります。次にバックアップ管理または比較を開いたときに有効になります。",
 	"singular-blockly.txt.host.description": "fischertechnik TXT コントローラーの IP アドレス",
 	"singular-blockly.txt.username.description": "TXT コントローラーの SSH ユーザー名",
 	"singular-blockly.txt.remotePath.description": "プログラムをアップロードする TXT コントローラー上のパス",

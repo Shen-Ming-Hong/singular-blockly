@@ -172,7 +172,7 @@
 				},
 				"singular-blockly.experimental.blockDiff": {
 					"type": "boolean",
-					"default": false,
+					"default": true,
 					"markdownDescription": "%singular-blockly.experimental.blockDiff.markdownDescription%"
 				},
 				"singular-blockly.txt.host": {
