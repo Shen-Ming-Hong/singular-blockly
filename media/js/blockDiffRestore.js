@@ -30,7 +30,7 @@
 	}
 
 	function currentBoard() {
-		return window.currentBoard || document.getElementById('boardSelect')?.value || undefined;
+		return (typeof window.getCurrentBoard === 'function' ? window.getCurrentBoard() : undefined) || document.getElementById('boardSelect')?.value || undefined;
 	}
 
 	/** 開啟比較分頁。left/right 是 { kind: 'current' } 或 { kind: 'backup', name } */
@@ -187,7 +187,7 @@
 	function undoRestore(message) {
 		const { requestId } = message;
 		const ws = mainWorkspace();
-		const stack = ws && (typeof ws.getUndoStack === 'function' ? ws.getUndoStack() : ws.undoStack_);
+		const stack = ws && (typeof ws.getUndoStack === 'function' ? ws.getUndoStack() : null);
 		const top = stack && stack[stack.length - 1];
 		const lastGroup = groups[groups.length - 1];
 		if (!ws || !lastGroup || !top || top.group !== lastGroup) {
