@@ -51,6 +51,26 @@
 		return !anchor.orphan && Boolean(anchor.topLevel);
 	}
 
+	/**
+	 * 把積木單獨拔出來，下面接著的積木接回它原本的上一塊。Blockly 的 unplug(true) 在唯讀工作區
+	 * （比較頁右邊）不會把上下接回去，後面整串會跟著被搬走或刪掉，所以自己接。
+	 */
+	function unplugHealing(block) {
+		const above = block.previousConnection && block.previousConnection.targetConnection;
+		const below = block.getNextBlock();
+		if (below && !below.isShadow()) {
+			below.unplug(false);
+		}
+		block.unplug(false);
+		if (above && below && !below.isShadow() && below.previousConnection && !above.isConnected()) {
+			try {
+				above.connect(below.previousConnection);
+			} catch (error) {
+				warn('Block diff restore could not rejoin a stack', { error: String(error) });
+			}
+		}
+	}
+
 	function setField(block, key, raw) {
 		if (key.startsWith('@shadow.')) {
 			const input = block.getInput(key.slice('@shadow.'.length));
@@ -167,7 +187,7 @@
 						continue;
 					}
 					removing.delete(step.id);
-					block.unplug(true);
+					unplugHealing(block);
 					if (!attach(ws, block, step.anchor, removing) && step.anchor.orphan) {
 						notes.add('orphan');
 					}
@@ -185,7 +205,8 @@
 							notes.add('orphan');
 						}
 					}
-					block.dispose(true);
+					unplugHealing(block);
+					block.dispose(false);
 					done.push(`add:${step.id}`);
 				}
 			} catch (error) {

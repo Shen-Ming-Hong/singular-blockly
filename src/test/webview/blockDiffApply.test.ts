@@ -36,8 +36,9 @@ function shape(state: Json): Json {
 	return strip((state.blocks && state.blocks.blocks) || []);
 }
 
-function applyAll(backup: Json, current: Json): Json {
-	const ws = new Blockly.Workspace();
+function applyAll(backup: Json, current: Json, readOnly = false): Json {
+	// The compare page previews on a read-only workspace; the editor applies on an editable one.
+	const ws = new Blockly.Workspace(readOnly ? new Blockly.Options({ readOnly: true }) : undefined);
 	try {
 		Blockly.serialization.workspaces.load(current, ws);
 		const keys = core.diff(backup, current).items.map((i: Json) => i.key);
@@ -187,5 +188,14 @@ describe('blockDiffApply (headless Blockly)', () => {
 			variables: two,
 		};
 		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+	});
+	it('keeps the blocks below a removed block on a read-only workspace (the compare preview)', () => {
+		const backup = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 0, inputs: { TIMES: num('n', 2), DO: { block: print('a', 'a', print('b', 'b', print('c', 'c'))) } } }] } };
+		const current = {
+			blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 0, inputs: { TIMES: num('n', 2), DO: { block: print('a', 'a', print('x', 'added', print('b', 'b', print('c', 'c')))) } } }] },
+		};
+		assert.deepStrictEqual(shape(applyAll(backup, current, true)), shape(backup));
+		const moved = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 0, inputs: { TIMES: num('n', 2), DO: { block: print('b', 'b', print('a', 'a', print('c', 'c'))) } } }] } };
+		assert.deepStrictEqual(shape(applyAll(backup, moved, true)), shape(backup));
 	});
 });
