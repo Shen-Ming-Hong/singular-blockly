@@ -59,6 +59,7 @@ import {
 	CyberBrickNameValidationCode,
 	validateCyberBrickName,
 } from '../services/cyberbrickNameValidation';
+import { isSafeBackupName } from '../services/backupNames';
 import {
 	CyberBrickCountedProvisioningStep,
 	CyberBrickUploadPanelState,
@@ -86,22 +87,8 @@ import type { CoreEnvironmentManager } from '../services/coreEnvironmentManager'
 const UI_MESSAGE_DELAY_MS = 100;
 const UI_REVEAL_DELAY_MS = 200;
 const BOARD_CONFIG_REQUEST_TIMEOUT_MS = 10000;
-const MAX_BACKUP_NAME_LENGTH = 200;
 // 一次刪除備份的上限，避免一則訊息帶進過多檔名。
 const MAX_BULK_BACKUP_DELETE = 5000;
-// 與 WebView 的 isValidFilename 一致，另外排除控制字元，讓備份名稱只能指向 blockly/backup 內的檔案
-const UNSAFE_BACKUP_NAME_CHARS = /[\\/:*?"<>|\u0000-\u001f\u007f]/;
-
-function isSafeBackupName(name: unknown): name is string {
-	return (
-		typeof name === 'string' &&
-		name.trim().length > 0 &&
-		name.length <= MAX_BACKUP_NAME_LENGTH &&
-		name !== '.' &&
-		name !== '..' &&
-		!UNSAFE_BACKUP_NAME_CHARS.test(name)
-	);
-}
 const CYBERBRICK_COUNTED_PROVISIONING_STEPS = new Set<CyberBrickCountedProvisioningStep>([
 	'detect-usb',
 	'read-device-id',
