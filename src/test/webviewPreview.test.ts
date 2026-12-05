@@ -206,13 +206,20 @@ describe('WebView Preview', () => {
 	});
 
 	it('TXT preview readonly controls should keep keyboard activation guarded', () => {
-		const source = fs.readFileSync(path.join(process.cwd(), 'media/js/blocklyPreview.js'), 'utf8');
+		// 唯讀按鈕的畫法和防護在預覽頁與比較頁共用的 txtControlsView.js
+		const preview = fs.readFileSync(path.join(process.cwd(), 'media/js/blocklyPreview.js'), 'utf8');
+		assert(preview.includes('txtView().guardReadonly(getTxtPreviewElements().canvas);'), 'preview should install the shared readonly guard');
+		// txtView 是 const，要在頂層第一次用到（初始化 txtPreviewState）之前宣告，否則預覽頁一打開就當掉
+		const declaredAt = preview.indexOf('const txtView = () => window.txtControlsView;');
+		assert(declaredAt >= 0, 'preview should declare the shared view helper');
+		assert(declaredAt < preview.indexOf('document: createEmptyTxtPreviewControlsDocument(),'), 'txtView must be declared before the preview state uses it');
+		const source = fs.readFileSync(path.join(process.cwd(), 'media/js/txtControlsView.js'), 'utf8');
 
 		assert(
 			source.includes("['pointerdown', 'click', 'dblclick', 'contextmenu', 'keydown', 'dragstart']"),
 			'preview guard should capture keyboard and pointer activation events'
 		);
-		assert(source.includes('preventTxtPreviewEdit(event);'), 'preview guard should prevent guarded activation events');
+		assert(source.includes('event.preventDefault();'), 'preview guard should prevent guarded activation events');
 		assert(source.includes("button.setAttribute('aria-disabled', 'true');"), 'readonly buttons should expose disabled semantics');
 		assert(source.includes('button.tabIndex = -1;'), 'readonly buttons should stay out of the tab order');
 	});
@@ -350,6 +357,7 @@ describe('WebView Preview', () => {
 			<script src="{txtBlocksUri}"></script>
 			{txtModules}
 			<script src="{txtVirtualControlsContrastUri}"></script>
+			<script src="{txtControlsViewUri}"></script>
 			<script src="{previewJsUri}"></script>
 		</body></html>`;
 		fsMock.addFile(path.join(extensionPath, 'media/html/blocklyPreview.html'), htmlTemplate);
@@ -384,6 +392,10 @@ describe('WebView Preview', () => {
 		assert(
 			html.indexOf('media/js/txtVirtualControlsContrast.js') < html.indexOf('media/js/blocklyPreview.js'),
 			'TXT contrast helper should load before blocklyPreview.js'
+		);
+		assert(
+			html.indexOf('media/js/txtControlsView.js') > 0 && html.indexOf('media/js/txtControlsView.js') < html.indexOf('media/js/blocklyPreview.js'),
+			'shared TXT controls view should load before blocklyPreview.js'
 		);
 	});
 });

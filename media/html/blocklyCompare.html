@@ -193,6 +193,24 @@
                 </div>
                 <div id="bdToast" class="bd-toast" role="status" hidden><span></span><button type="button">Undo</button></div>
             </div>
+            <section id="bdTxt" class="bd-txt" hidden aria-labelledby="bdTxtTitle">
+                <button id="bdTxtToggle" class="bd-txt-toggle" type="button" aria-expanded="true" aria-controls="bdTxtBody"><svg class="bd-txt-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span id="bdTxtTitle">TXT virtual controls</span><span id="bdTxtSum" class="bd-txt-sum"></span></button>
+                <p id="bdTxtNote" class="bd-txt-note"></p>
+                <div id="bdTxtBody" class="bd-txt-body">
+                    <div class="bd-txt-side" id="bdTxtL">
+                        <div class="bd-txt-side-h"></div>
+                        <ul class="txt-preview-warning-list hidden" role="list"></ul>
+                        <div class="txt-virtual-controls-empty-state hidden" role="status"></div>
+                        <div class="txt-virtual-controls-canvas txt-preview-canvas bd-txt-canvas" tabindex="0"></div>
+                    </div>
+                    <div class="bd-txt-side" id="bdTxtR">
+                        <div class="bd-txt-side-h"></div>
+                        <ul class="txt-preview-warning-list hidden" role="list"></ul>
+                        <div class="txt-virtual-controls-empty-state hidden" role="status"></div>
+                        <div class="txt-virtual-controls-canvas txt-preview-canvas bd-txt-canvas" tabindex="0"></div>
+                    </div>
+                </div>
+            </section>
         </div>
     </section>
     <dialog id="bdConfirm" class="bd-dlg" aria-labelledby="bdConfirmTitle" aria-describedby="bdConfirmBody">
@@ -238,6 +256,8 @@
     <script src="{blockDiffCoreUri}"></script>
     <script src="{blockDiffApplyUri}"></script>
     <script src="{sbTooltipUri}"></script>
+    <script src="{txtVirtualControlsContrastUri}"></script>
+    <script src="{txtControlsViewUri}"></script>
     <script src="{compareJsUri}"></script>
     <script src="{guidedTourUri}"></script>
 </body>

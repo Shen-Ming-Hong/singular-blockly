@@ -98,6 +98,31 @@ describe('BlockDiffController', () => {
 		assert.deepStrictEqual(load.versions.map((v: any) => v.ref.kind), ['current', 'backup']);
 	});
 
+	it('sends the TXT virtual controls of each side, reading the current ones from main.json', async () => {
+		const button = (id: string) => ({ stableId: id, displayName: id, identifier: id, kind: 'button', position: { x: 10, y: 10 }, size: { width: 120, height: 48 }, style: { backgroundColor: '#005a9e', textColor: '#ffffff' } });
+		const txtProgram = (blockId: string, ids: string[]) =>
+			JSON.stringify({ workspace: { blocks: { blocks: [{ type: 'controls_if', id: blockId }] } }, board: 'txt', txtVirtualControls: { schemaVersion: 1, canvas: { mode: 'editing' }, controls: ids.map(button) } });
+		files[MAIN] = txtProgram('current', ['a', 'b']);
+		files[backupPath('backup_1')] = txtProgram('old', ['a']);
+		await openReady();
+		let load = panelMessages.find(m => m.command === 'blockDiffLoad');
+		assert.deepStrictEqual(load.left.txt.txtVirtualControls.controls.map((c: any) => c.stableId), ['a']);
+		assert.deepStrictEqual(load.right.txt.txtVirtualControls.controls.map((c: any) => c.stableId), ['a', 'b']);
+		// 主編輯器存檔只帶積木；面板仍從 main.json 讀到最新的
+		controller.onMainSaved({ blocks: { blocks: [] } }, 'txt');
+		files[MAIN] = txtProgram('current', ['a', 'b', 'c']);
+		await controller.handleCompareMessage({ command: 'blockDiffReady' });
+		load = panelMessages.filter(m => m.command === 'blockDiffLoad').pop();
+		assert.deepStrictEqual(load.right.txt.txtVirtualControls.controls.map((c: any) => c.stableId), ['a', 'b', 'c']);
+	});
+
+	it('sends no TXT controls for other boards', async () => {
+		await openReady();
+		const load = panelMessages.find(m => m.command === 'blockDiffLoad');
+		assert.strictEqual(load.left.txt, undefined);
+		assert.strictEqual(load.right.txt, undefined);
+	});
+
 	it('reports a missing backup with the version list', async () => {
 		await openReady({ kind: 'backup', name: 'gone' });
 		const err = panelMessages.find(m => m.command === 'loadError');

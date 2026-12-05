@@ -56,6 +56,17 @@ suite('Block diff experimental contract', () => {
 		assert.match(cmp, /marks\.setAttribute\('aria-pressed', String\(S\.marks\)\)/);
 	});
 
+	test('the compare page shows each side\'s TXT virtual controls, read-only', () => {
+		const html = read('media/html/blocklyCompare.html');
+		assert.match(html, /id="bdTxt" class="bd-txt" hidden/);
+		assert.match(html, /id="bdTxtToggle"[^>]*aria-expanded="true"[^>]*aria-controls="bdTxtBody"/);
+		assert.ok(html.indexOf('{txtControlsViewUri}') > 0 && html.indexOf('{txtControlsViewUri}') < html.indexOf('{compareJsUri}'));
+		const cmp = read('media/js/blocklyCompare.js');
+		assert.match(cmp, /view\.guardReadonly\(canvas\)/);
+		assert.match(cmp, /marks: S\.marks \? marks : null/);
+		assert.doesNotMatch(cmp, /blockDiffApplyTxt|txtVirtualControlsChanged/, 'the compare page must not write TXT controls');
+	});
+
 	test('pages that build HTML escape every text they insert', () => {
 		for (const file of ['media/js/blocklyCompare.js', 'media/js/backupManagerV2.js']) {
 			const src = read(file);

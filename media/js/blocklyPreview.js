@@ -6,6 +6,8 @@
 
 const vscode = acquireVsCodeApi();
 let workspace;
+// 共用的 TXT 虛擬按鈕畫面（media/js/txtControlsView.js）；放最前面，下面初始化狀態時就會用到
+const txtView = () => window.txtControlsView;
 let isLanguageSwitchReloading = false;
 let pendingLanguageReloadTimer = null;
 
@@ -106,27 +108,12 @@ const TXT_PREVIEW_PANEL_MAX_WIDTH = 560;
 const TXT_PREVIEW_MIN_BLOCKLY_WIDTH = 360;
 const TXT_PREVIEW_SPLITTER_WIDTH = 10;
 const TXT_PREVIEW_TOOLBAR_GAP = 12;
-const TXT_PREVIEW_MIN_BUTTON_WIDTH = 72;
-const TXT_PREVIEW_MIN_BUTTON_HEIGHT = 40;
-const TXT_PREVIEW_DEFAULT_BUTTON_STYLE = {
-	backgroundColor: '#005a9e',
-	textColor: '#ffffff',
-};
-const TXT_PREVIEW_DEFAULT_BUTTON_STYLES = {
-	light: TXT_PREVIEW_DEFAULT_BUTTON_STYLE,
-	dark: {
-		backgroundColor: '#ffca28',
-		textColor: '#1f1f1f',
-	},
-};
-
 const txtPreviewState = {
 	document: createEmptyTxtPreviewControlsDocument(),
 	previewWarnings: [],
 	panelOpen: false,
 	panelWidth: TXT_PREVIEW_PANEL_DEFAULT_WIDTH,
 	panelResize: null,
-	readonlyGuardsInitialized: false,
 };
 
 /**
@@ -190,12 +177,10 @@ function formatTxtPreviewMessage(key, fallback, ...args) {
 	return message;
 }
 
+// 按鈕的整理與畫法和比較頁共用，在 media/js/txtControlsView.js
+
 function createEmptyTxtPreviewControlsDocument() {
-	return {
-		schemaVersion: 1,
-		canvas: { mode: 'editing' },
-		controls: [],
-	};
+	return txtView().emptyDocument();
 }
 
 function getTxtPreviewElements() {
@@ -213,161 +198,8 @@ function getTxtPreviewElements() {
 	};
 }
 
-function sanitizePreviewNumber(value, fallback) {
-	return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-function sanitizePreviewString(value, fallback = '') {
-	return typeof value === 'string' ? value : fallback;
-}
-
-function sanitizePreviewColor(value, fallback) {
-	const color = sanitizePreviewString(value, fallback).trim();
-	return /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : fallback;
-}
-
-function getTxtPreviewStyleApi() {
-	return window.txtVirtualControlsContrast || null;
-}
-
-function getTxtPreviewThemeMode(theme = currentTheme) {
-	const styleApi = getTxtPreviewStyleApi();
-	if (styleApi && typeof styleApi.normalizeThemeMode === 'function') {
-		return styleApi.normalizeThemeMode(theme);
-	}
-	return theme === 'dark' ? 'dark' : 'light';
-}
-
-function getTxtPreviewDefaultButtonStyle(theme = currentTheme) {
-	const styleApi = getTxtPreviewStyleApi();
-	if (styleApi && typeof styleApi.getDefaultButtonStyle === 'function') {
-		return styleApi.getDefaultButtonStyle(theme);
-	}
-	const mode = getTxtPreviewThemeMode(theme);
-	return { ...(TXT_PREVIEW_DEFAULT_BUTTON_STYLES[mode] || TXT_PREVIEW_DEFAULT_BUTTON_STYLE) };
-}
-
-function sanitizePreviewThemeColor(value, fallback) {
-	const styleApi = getTxtPreviewStyleApi();
-	if (styleApi && typeof styleApi.normalizeHexColor === 'function') {
-		return styleApi.normalizeHexColor(value, fallback);
-	}
-	return sanitizePreviewColor(value, fallback);
-}
-
-function normalizeTxtPreviewThemeStyle(value, theme) {
-	if (!value || typeof value !== 'object') {
-		return null;
-	}
-
-	const fallback = getTxtPreviewDefaultButtonStyle(theme);
-	return {
-		backgroundColor: sanitizePreviewThemeColor(value.backgroundColor, fallback.backgroundColor),
-		textColor: sanitizePreviewThemeColor(value.textColor, fallback.textColor),
-		customized: value.customized !== false,
-	};
-}
-
-function normalizeTxtPreviewThemeStyles(style, legacyStyle) {
-	const rawThemeStyles = style && typeof style === 'object' && style.themeStyles && typeof style.themeStyles === 'object'
-		? style.themeStyles
-		: null;
-	const themeStyles = {};
-
-	if (rawThemeStyles) {
-		['light', 'dark'].forEach(theme => {
-			const normalized = normalizeTxtPreviewThemeStyle(rawThemeStyles[theme], theme);
-			if (normalized) {
-				themeStyles[theme] = normalized;
-			}
-		});
-		return themeStyles;
-	}
-
-	const lightDefault = getTxtPreviewDefaultButtonStyle('light');
-	const isLegacyCustomized =
-		legacyStyle.backgroundColor !== lightDefault.backgroundColor || legacyStyle.textColor !== lightDefault.textColor;
-	if (isLegacyCustomized) {
-		themeStyles[getTxtPreviewThemeMode(currentTheme)] = {
-			...legacyStyle,
-			customized: true,
-		};
-	}
-
-	return themeStyles;
-}
-
-function getTxtPreviewEffectiveButtonStyle(style, theme = currentTheme) {
-	const styleApi = getTxtPreviewStyleApi();
-	if (styleApi && typeof styleApi.getEffectiveButtonStyle === 'function') {
-		return styleApi.getEffectiveButtonStyle(style, theme);
-	}
-
-	const mode = getTxtPreviewThemeMode(theme);
-	const fallback = getTxtPreviewDefaultButtonStyle(mode);
-	return normalizeTxtPreviewThemeStyle(style?.themeStyles?.[mode], mode) || fallback;
-}
-
-function normalizeTxtPreviewButtonStyle(style) {
-	const rawStyle = style && typeof style === 'object' ? style : {};
-	const lightDefault = getTxtPreviewDefaultButtonStyle('light');
-	const legacyStyle = {
-		backgroundColor: sanitizePreviewThemeColor(rawStyle.backgroundColor, lightDefault.backgroundColor),
-		textColor: sanitizePreviewThemeColor(rawStyle.textColor, lightDefault.textColor),
-	};
-	const themeStyles = normalizeTxtPreviewThemeStyles(rawStyle, legacyStyle);
-	const effectiveStyle = getTxtPreviewEffectiveButtonStyle({ ...legacyStyle, themeStyles }, currentTheme);
-
-	return {
-		...effectiveStyle,
-		themeStyles,
-	};
-}
-
 function normalizeTxtPreviewControlsDocument(document) {
-	if (!document || typeof document !== 'object') {
-		return createEmptyTxtPreviewControlsDocument();
-	}
-
-	const controlsInput = Array.isArray(document.controls) ? document.controls : [];
-	return {
-		schemaVersion: 1,
-		canvas: { mode: 'editing' },
-		controls: controlsInput
-			.map(control => {
-				if (!control || typeof control !== 'object') {
-					return null;
-				}
-
-				const stableId = sanitizePreviewString(control.stableId).trim();
-				if (!stableId) {
-					return null;
-				}
-
-				const displayName = sanitizePreviewString(control.displayName, stableId).trim() || stableId;
-				const identifier = sanitizePreviewString(control.identifier, stableId).trim() || stableId;
-				const position = control.position || {};
-				const size = control.size || {};
-				const style = control.style || {};
-
-				return {
-					stableId,
-					displayName,
-					identifier,
-					kind: 'button',
-					position: {
-						x: Math.max(0, sanitizePreviewNumber(position.x, 24)),
-						y: Math.max(0, sanitizePreviewNumber(position.y, 24)),
-					},
-					size: {
-						width: Math.max(TXT_PREVIEW_MIN_BUTTON_WIDTH, sanitizePreviewNumber(size.width, 120)),
-						height: Math.max(TXT_PREVIEW_MIN_BUTTON_HEIGHT, sanitizePreviewNumber(size.height, 48)),
-					},
-					style: normalizeTxtPreviewButtonStyle(style),
-				};
-			})
-			.filter(Boolean),
-	};
+	return txtView().normalizeDocument(document, currentTheme);
 }
 
 function scheduleTxtPreviewBlocklyResize() {
@@ -475,83 +307,12 @@ function updateTxtPreviewTexts() {
 	renderTxtPreviewWarnings();
 }
 
-function getTxtPreviewWarningText(warning) {
-	const fallbackText = warning?.fallbackText ? ` (${warning.fallbackText})` : '';
-	switch (warning?.code) {
-		case 'legacy-missing-document':
-			return formatTxtPreviewMessage(
-				'TXT_PREVIEW_WARNING_LEGACY_MISSING_DOCUMENT',
-				'This older backup has no TXT virtual controls data yet.'
-			);
-		case 'empty-controls':
-			return formatTxtPreviewMessage('TXT_PREVIEW_WARNING_EMPTY_CONTROLS', 'This backup has no TXT virtual buttons.');
-		case 'invalid-control-shape':
-			return formatTxtPreviewMessage(
-				'TXT_PREVIEW_WARNING_INVALID_CONTROL_SHAPE',
-				'Some virtual button data was incomplete; recoverable values are shown with safe defaults.'
-			) + fallbackText;
-		case 'missing-control-reference':
-			return formatTxtPreviewMessage(
-				'TXT_PREVIEW_WARNING_MISSING_CONTROL_REFERENCE',
-				'A Blockly block references a virtual button that is missing from this backup.'
-			) + fallbackText;
-		default:
-			return formatTxtPreviewMessage('TXT_PREVIEW_WARNING_GENERIC', 'TXT preview data was partially recovered.') + fallbackText;
-	}
-}
-
 function renderTxtPreviewWarnings() {
-	const elements = getTxtPreviewElements();
-	if (!elements.warningList) {
-		return;
-	}
-
-	elements.warningList.replaceChildren();
-	const warnings = Array.isArray(txtPreviewState.previewWarnings) ? txtPreviewState.previewWarnings : [];
-	elements.warningList.classList.toggle('hidden', warnings.length === 0);
-
-	warnings.forEach(warning => {
-		const item = document.createElement('li');
-		item.className = `txt-preview-warning-item ${warning?.severity === 'info' ? 'info' : 'warning'}`;
-		item.textContent = getTxtPreviewWarningText(warning);
-		elements.warningList.appendChild(item);
-	});
-}
-
-function getRecoveredControlIds() {
-	return new Set(
-		(txtPreviewState.previewWarnings || [])
-			.filter(warning => warning?.code === 'invalid-control-shape' && warning.stableId)
-			.map(warning => warning.stableId)
-	);
-}
-
-function preventTxtPreviewEdit(event) {
-	event.preventDefault();
-	event.stopPropagation();
-}
-
-function handleTxtPreviewReadonlyGuard(event) {
-	const target = event.target;
-	if (target && typeof target.closest === 'function' && target.closest('.txt-virtual-control-button')) {
-		preventTxtPreviewEdit(event);
-	}
+	txtView().renderWarnings(getTxtPreviewElements().warningList, txtPreviewState.previewWarnings, formatTxtPreviewMessage);
 }
 
 function initTxtPreviewReadonlyGuards() {
-	if (txtPreviewState.readonlyGuardsInitialized) {
-		return;
-	}
-
-	const elements = getTxtPreviewElements();
-	if (!elements.canvas) {
-		return;
-	}
-
-	['pointerdown', 'click', 'dblclick', 'contextmenu', 'keydown', 'dragstart'].forEach(eventName => {
-		elements.canvas.addEventListener(eventName, handleTxtPreviewReadonlyGuard, true);
-	});
-	txtPreviewState.readonlyGuardsInitialized = true;
+	txtView().guardReadonly(getTxtPreviewElements().canvas);
 }
 
 function renderTxtPreviewControls() {
@@ -559,57 +320,14 @@ function renderTxtPreviewControls() {
 	if (!elements.canvas || !elements.emptyState) {
 		return;
 	}
-
-	const controls = txtPreviewState.document.controls || [];
-	const recoveredControlIds = getRecoveredControlIds();
-	const surface = document.createElement('div');
-	surface.className = 'txt-preview-canvas-surface';
-
-	let maxRight = elements.canvas.clientWidth || 0;
-	let maxBottom = elements.canvas.clientHeight || 0;
-
-	controls.forEach(control => {
-		const effectiveStyle = getTxtPreviewEffectiveButtonStyle(control.style, currentTheme);
-		const button = document.createElement('button');
-		button.type = 'button';
-		button.className = 'txt-virtual-control-button';
-		button.dataset.stableId = control.stableId;
-		button.dataset.identifier = control.identifier;
-		button.textContent = control.displayName;
-		button.setAttribute('aria-disabled', 'true');
-		button.setAttribute(
-			'aria-label',
-			formatTxtPreviewMessage(
-				'TXT_PREVIEW_BUTTON_ARIA_LABEL',
-				'{0}. Identifier {1}. Preview only, cannot be edited or pressed.',
-				control.displayName,
-				control.identifier
-			)
-		);
-		button.setAttribute(
-			'title',
-			formatTxtPreviewMessage('TXT_PREVIEW_BUTTON_READONLY_TITLE', 'Preview only: this virtual button cannot be edited or pressed here.')
-		);
-		button.tabIndex = -1;
-		button.style.left = `${control.position.x}px`;
-		button.style.top = `${control.position.y}px`;
-		button.style.width = `${control.size.width}px`;
-		button.style.height = `${control.size.height}px`;
-		button.style.backgroundColor = effectiveStyle.backgroundColor;
-		button.style.color = effectiveStyle.textColor;
-		button.classList.toggle('recovered', recoveredControlIds.has(control.stableId));
-		surface.appendChild(button);
-
-		maxRight = Math.max(maxRight, control.position.x + control.size.width + 32);
-		maxBottom = Math.max(maxBottom, control.position.y + control.size.height + 32);
+	txtView().render(elements.canvas, {
+		doc: txtPreviewState.document,
+		warnings: txtPreviewState.previewWarnings,
+		theme: currentTheme,
+		fmt: formatTxtPreviewMessage,
+		emptyState: elements.emptyState,
+		warningList: elements.warningList,
 	});
-
-	surface.style.width = `${maxRight}px`;
-	surface.style.height = `${maxBottom}px`;
-	elements.canvas.replaceChildren(surface);
-	elements.canvas.scrollTo({ left: 0, top: 0 });
-	elements.emptyState.classList.toggle('hidden', controls.length > 0);
-	renderTxtPreviewWarnings();
 }
 
 function renderTxtVirtualControlsPreview(txtVirtualControls, previewWarnings = []) {

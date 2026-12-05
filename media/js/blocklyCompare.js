@@ -78,6 +78,7 @@ let leftWorkspace = null; // 並排時左邊的唯讀畫面
 const SPLIT_MIN_WIDTH = 640; // 畫面比這窄時自動改回合併
 const LAYOUT_KEY = 'singular-blockly.compare.layout';
 const MARKS_KEY = 'singular-blockly.compare.marks';
+const TXT_OPEN_KEY = 'singular-blockly.compare.txtOpen';
 let currentTheme = window.initialTheme === 'dark' ? 'dark' : 'light';
 let requestSeq = 0;
 let toastTimer = null;
@@ -716,6 +717,68 @@ function centerRow(ws, id) {
 	}
 }
 
+/**
+ * TXT 虛擬控制面板：任一邊是 TXT 程式時，在下方左右各畫一份唯讀面板。
+ * 只給看；套用變更只改積木，不會改到虛擬按鈕。
+ */
+function renderTxt() {
+	const box = $('bdTxt');
+	const view = window.txtControlsView;
+	const isTxt = v => Boolean(v && v.board === 'txt');
+	if (!box || !view || !S.left || !S.right || !(isTxt(S.left) || isTxt(S.right))) {
+		if (box) {
+			box.hidden = true;
+		}
+		return;
+	}
+	box.hidden = false;
+	const docOf = v => (isTxt(v) ? view.normalizeDocument(v.txt && v.txt.txtVirtualControls, currentTheme) : null);
+	const leftDoc = docOf(S.left);
+	const rightDoc = docOf(S.right);
+	const diff = view.diffControls(leftDoc, rightDoc, currentTheme);
+	$('bdTxtTitle').textContent = t('BLOCK_DIFF_TXT_TITLE', 'TXT virtual controls');
+	$('bdTxtSum').textContent = diff.count
+		? t('BLOCK_DIFF_TXT_DIFF', '{0} buttons differ', diff.count)
+		: t('BLOCK_DIFF_TXT_SAME', 'Same on both sides');
+	$('bdTxtNote').textContent = t('BLOCK_DIFF_TXT_NOTE', 'View only. Applying changes only changes blocks, not the virtual buttons.');
+	const toggle = $('bdTxtToggle');
+	let open = true;
+	try {
+		open = window.localStorage.getItem(TXT_OPEN_KEY) !== 'closed';
+	} catch {
+		// 讀不到就維持展開
+	}
+	toggle.setAttribute('aria-expanded', String(open));
+	const side = (el, v, doc, marks, label) => {
+		el.querySelector('.bd-txt-side-h').innerHTML = `${esc(label)} <b>${esc(versionName(v.ref))}</b>`;
+		const canvas = el.querySelector('.bd-txt-canvas');
+		const empty = el.querySelector('.txt-virtual-controls-empty-state');
+		canvas.setAttribute('aria-label', `${t('BLOCK_DIFF_TXT_TITLE', 'TXT virtual controls')}: ${versionName(v.ref)}`);
+		if (!doc) {
+			canvas.replaceChildren();
+			canvas.hidden = true;
+			empty.textContent = t('BLOCK_DIFF_TXT_NOT_TXT', 'This version is not a TXT program.');
+			empty.classList.remove('hidden');
+			view.renderWarnings(el.querySelector('.txt-preview-warning-list'), [], t);
+			return;
+		}
+		canvas.hidden = false;
+		empty.textContent = t('BLOCK_DIFF_TXT_EMPTY', 'No virtual buttons in this version.');
+		view.render(canvas, {
+			doc,
+			warnings: (v.txt && v.txt.previewWarnings) || [],
+			theme: currentTheme,
+			fmt: t,
+			emptyState: empty,
+			warningList: el.querySelector('.txt-preview-warning-list'),
+			marks: S.marks ? marks : null,
+		});
+		view.guardReadonly(canvas);
+	};
+	side($('bdTxtL'), S.left, leftDoc, diff.left, t('BLOCK_DIFF_LEFT', 'Left (older)'));
+	side($('bdTxtR'), S.right, rightDoc, diff.right, t('BLOCK_DIFF_RIGHT', 'Right (newer)'));
+}
+
 function render(recenter) {
 	if (!S.left || !S.right) {
 		return;
@@ -788,6 +851,7 @@ function render(recenter) {
 	}
 	decorate();
 	renderChrome();
+	renderTxt();
 	requestAnimationFrame(() =>
 		requestAnimationFrame(() => {
 			Blockly.svgResize(workspace);
@@ -1521,6 +1585,8 @@ function updateTheme(theme, notify) {
 		}
 		requestAnimationFrame(placeBadges);
 	}
+	// 虛擬按鈕的顏色跟著主題換
+	renderTxt();
 	if (notify) {
 		vscode.postMessage({ command: 'updateTheme', theme: currentTheme });
 	}
@@ -1649,6 +1715,23 @@ function bindEvents() {
 	}).observe(document.querySelector('.bd-cv'));
 	$('bdLayout').addEventListener('click', () => setLayout(S.layout === 'split' ? 'overlay' : 'split'));
 	$('bdMarks').addEventListener('click', () => setMarks(!S.marks));
+	$('bdTxtToggle').addEventListener('click', () => {
+		const open = $('bdTxtToggle').getAttribute('aria-expanded') !== 'true';
+		$('bdTxtToggle').setAttribute('aria-expanded', String(open));
+		try {
+			window.localStorage.setItem(TXT_OPEN_KEY, open ? 'open' : 'closed');
+		} catch {
+			// 存不進去也不影響使用
+		}
+		// 收合或展開後上面的畫面高度變了
+		requestAnimationFrame(() => {
+			Blockly.svgResize(workspace);
+			if (leftWorkspace) {
+				Blockly.svgResize(leftWorkspace);
+			}
+			placeBadges();
+		});
+	});
 }
 
 window.addEventListener('message', async event => {

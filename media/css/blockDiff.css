@@ -659,3 +659,142 @@ body.theme-dark .sb-diff-rest > .blocklyPath {
 	outline: 2px dashed var(--ui-focus);
 	outline-offset: 2px;
 }
+
+/* TXT 虛擬控制面板：比較頁下方的唯讀區，左右各一份，可以收合 */
+.bd-body {
+	flex-direction: column;
+}
+
+.bd-txt {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	border-top: 2px solid var(--ui-border);
+	background: var(--ui-surface);
+	color: var(--ui-text);
+}
+
+.bd-txt[hidden] {
+	display: none;
+}
+
+.bd-txt-toggle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	padding: 6px 12px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	text-align: start;
+	cursor: pointer;
+}
+
+.bd-txt-toggle:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: -2px;
+}
+
+.bd-txt-toggle[aria-expanded='false'] .bd-txt-chev {
+	transform: rotate(-90deg);
+}
+
+.bd-txt-sum {
+	color: var(--ui-muted);
+	font-weight: 400;
+}
+
+.bd-txt-note {
+	margin: 0;
+	padding: 0 12px 6px 32px;
+	color: var(--ui-muted);
+	font-size: 12px;
+}
+
+.bd-txt-toggle[aria-expanded='false'] ~ .bd-txt-note,
+.bd-txt-toggle[aria-expanded='false'] ~ .bd-txt-body {
+	display: none;
+}
+
+.bd-txt-body {
+	display: flex;
+	height: 220px;
+	min-height: 0;
+}
+
+.bd-txt-side {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+	padding: 0 12px 12px;
+}
+
+.bd-txt-side + .bd-txt-side {
+	border-inline-start: 2px solid var(--ui-border);
+	padding-top: 0;
+}
+
+.bd-txt-side-h {
+	flex: none;
+	color: var(--ui-muted);
+	font-size: 12px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.bd-txt-side-h b {
+	color: var(--ui-text);
+	font-weight: 600;
+}
+
+.bd-txt .txt-preview-warning-list {
+	margin: 0;
+	padding-inline-start: 18px;
+	font-size: 12px;
+}
+
+.bd-txt .txt-preview-warning-list.hidden,
+.bd-txt .txt-virtual-controls-empty-state.hidden {
+	display: none;
+}
+
+.bd-txt .txt-virtual-controls-empty-state {
+	color: var(--ui-muted);
+	font-size: 12px;
+}
+
+/* 蓋過預覽頁畫布的 280/320px 最小高度，讓畫布跟著面板高度捲動 */
+.bd-txt .txt-virtual-controls-canvas.bd-txt-canvas {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	cursor: default;
+}
+
+.bd-txt-canvas:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+/* 按鈕的差異：形狀和線條樣式都不同，不只靠顏色分辨 */
+.bd-txt .txt-virtual-control-button.txt-diff-add {
+	outline: 3px solid var(--diff-add, #2e7d32);
+	outline-offset: 2px;
+}
+
+.bd-txt .txt-virtual-control-button.txt-diff-del {
+	outline: 3px dashed var(--diff-del, #c62828);
+	outline-offset: 2px;
+}
+
+.bd-txt .txt-virtual-control-button.txt-diff-mod {
+	outline: 3px dotted var(--diff-mod, #1565c0);
+	outline-offset: 2px;
+}
