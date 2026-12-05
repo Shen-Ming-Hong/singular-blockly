@@ -5574,13 +5574,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 	};
 
 	/**
-	 * 右鍵選單「橫向整理積木」（快捷鍵 Shift+C）：在目前可見區內由左而右排成數欄，規則見
+	 * 右鍵選單「橫向整理積木」（快捷鍵 Shift+C）：從目前可見區左上角起由左而右排成數欄（欄數與縮放無關），規則見
 	 * media/js/workspaceArrange.js。與 Blockly 內建的「整理積木」（單欄直排、快捷鍵 C）並列，
 	 * 一次整理只佔一個復原步驟。
 	 */
 	const HORIZONTAL_CLEANUP_MENU_ID = 'singularCleanUpHorizontal';
 	const HORIZONTAL_CLEANUP_COLUMN_GAP = 48;
-	const HORIZONTAL_CLEANUP_BAND_GAP = 96;
+	const HORIZONTAL_CLEANUP_ORDER_SPLIT_GAP = 48;
 	const HORIZONTAL_CLEANUP_MARGIN_PX = 16;
 
 	const cleanUpWorkspaceHorizontally = workspace => {
@@ -5603,9 +5603,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 				return { id: block.id, left: rect.left, top: rect.top, bottom: rect.bottom };
 			}),
 			main ? main.id : null,
-			HORIZONTAL_CLEANUP_BAND_GAP / 2
+			HORIZONTAL_CLEANUP_ORDER_SPLIT_GAP
 		);
 
+		// 版面只看積木本身（與縮放、視窗大小無關），擺放起點是目前可見區的左上角、避開工具列。
 		const scale = workspace.scale;
 		const view = workspace.getMetricsManager().getViewMetrics(true);
 		const margin = HORIZONTAL_CLEANUP_MARGIN_PX / scale;
@@ -5616,13 +5617,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				const rect = rects.get(item.id);
 				return { id: item.id, width: rect.right - rect.left, height: rect.bottom - rect.top };
 			}),
-			{
-				availableWidth: Math.max(0, view.width - margin * 2),
-				availableHeight: Math.max(0, view.height - topInset - margin * 2),
-				columnGap: HORIZONTAL_CLEANUP_COLUMN_GAP,
-				rowGap,
-				bandGap: HORIZONTAL_CLEANUP_BAND_GAP,
-			}
+			{ columnGap: HORIZONTAL_CLEANUP_COLUMN_GAP, rowGap }
 		);
 
 		const originX = view.left + margin;

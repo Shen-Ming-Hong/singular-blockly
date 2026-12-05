@@ -14,8 +14,6 @@ interface LayoutPlan {
 	positions: Array<{ id: string; x: number; y: number }>;
 	width: number;
 	height: number;
-	fitsWidth: boolean;
-	fitsHeight: boolean;
 }
 
 interface WorkspaceArrangeApi {
@@ -24,152 +22,88 @@ interface WorkspaceArrangeApi {
 		mainId: string | null,
 		splitGap?: number
 	): Array<{ id: string }>;
-	planColumns(
-		items: LayoutItem[],
-		options: { availableWidth: number; availableHeight: number; columnGap: number; rowGap: number; bandGap?: number }
-	): LayoutPlan;
+	planColumns(items: LayoutItem[], options: { columnGap: number; rowGap: number; ratio?: number }): LayoutPlan;
 }
 
 const repoRoot = path.resolve(__dirname, '../../..');
 const api = require(path.join(repoRoot, 'media/js/workspaceArrange.js')) as WorkspaceArrangeApi;
 
-const GAPS = { columnGap: 40, rowGap: 20, bandGap: 80 };
+const GAPS = { columnGap: 40, rowGap: 20 };
+const SPLIT_GAP = 40;
 const block = (id: string, height: number, width = 200): LayoutItem => ({ id, width, height });
 
 describe('Horizontal workspace clean-up layout', () => {
 	it('returns an empty plan for an empty workspace', () => {
-		const plan = api.planColumns([], { availableWidth: 1000, availableHeight: 600, ...GAPS });
+		const plan = api.planColumns([], GAPS);
 		assert.deepStrictEqual(plan.columns, []);
 		assert.deepStrictEqual(plan.positions, []);
 	});
 
-	it('keeps everything in one column when it already fits the visible height', () => {
-		const plan = api.planColumns([block('main', 200), block('a', 100), block('b', 100)], {
-			availableWidth: 1000,
-			availableHeight: 600,
-			...GAPS,
-		});
-		assert.deepStrictEqual(plan.columns, [['main', 'a', 'b']]);
-		assert.strictEqual(plan.height, 440);
-		assert.ok(plan.fitsHeight && plan.fitsWidth);
+	it('keeps a single column when there is only one block', () => {
+		const plan = api.planColumns([block('main', 300, 900)], GAPS);
+		assert.deepStrictEqual(plan.columns, [['main']]);
 	});
 
-	it('uses the fewest columns that fit the visible height and balances them', () => {
-		// 總高 6×180 + 間距；一欄 600 高最多放 3 個，所以至少要 2 欄，且平均成 3＋3。
-		const items = ['main', 'a', 'b', 'c', 'd', 'e'].map(id => block(id, 180));
-		const plan = api.planColumns(items, { availableWidth: 1000, availableHeight: 600, ...GAPS });
-		assert.deepStrictEqual(plan.columns, [
-			['main', 'a', 'b'],
-			['c', 'd', 'e'],
-		]);
-		assert.ok(plan.fitsHeight && plan.fitsWidth);
-	});
-
-	it('balances column heights instead of filling the first column to the top', () => {
-		// 只靠高度上限切會變成 [4 個]＋[1 個]；平均後兩欄高度接近。
-		const items = ['main', 'a', 'b', 'c', 'd'].map(id => block(id, 100));
-		const plan = api.planColumns(items, { availableWidth: 1000, availableHeight: 500, ...GAPS });
-		assert.strictEqual(plan.columns.length, 2);
+	it('picks the column count whose overall shape is closest to the golden ratio (Ray, 2026-12-05)', () => {
+		// 12 個一樣大的積木：1 欄太高、6 欄太扁；3 欄（4×3）寬 3×200＋2×40＝680、高 4×100＋3×20＝460，比例 1.48 最接近 1.62。
+		const items = Array.from({ length: 12 }, (_, index) => block(index === 0 ? 'main' : `f${index}`, 100));
+		const plan = api.planColumns(items, GAPS);
+		assert.strictEqual(plan.columns.length, 3);
 		assert.deepStrictEqual(
 			plan.columns.map(column => column.length),
-			[3, 2]
+			[4, 4, 4]
 		);
+		assert.strictEqual(plan.width, 680);
+		assert.strictEqual(plan.height, 460);
 	});
 
-	it('drops columns until the layout fits the visible width, growing downward instead', () => {
-		const items = ['main', 'a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => block(id, 250, 300));
-		// 高度 600 一欄只能放 2 個 → 需要 4 欄（寬 4×300＋3×40＝1320），但可視寬只有 1000 → 改成 3 欄。
-		const plan = api.planColumns(items, { availableWidth: 1000, availableHeight: 600, ...GAPS });
-		assert.strictEqual(plan.columns.length, 3);
-		assert.ok(plan.width <= 1000);
-		assert.ok(plan.fitsWidth);
-		assert.ok(!plan.fitsHeight, 'extra height should grow downward');
+	it('does not depend on the screen size or zoom: the same blocks always give the same layout', () => {
+		const items = [block('main', 900, 560), block('calib', 340, 240), block('stand', 260, 400)].concat(
+			Array.from({ length: 8 }, (_, index) => block(`f${index}`, 250 + (index % 3) * 60, 560 + (index % 2) * 90))
+		);
+		const first = api.planColumns(items, GAPS);
+		const again = api.planColumns(
+			items.map(item => ({ ...item })),
+			{ ...GAPS }
+		);
+		assert.deepStrictEqual(again.positions, first.positions);
+		// 主程式加十個函式：排成多欄的方形，不是兩欄的長條（#345 的問題）。
+		assert.ok(first.columns.length >= 3, `expected at least three columns, got ${first.columns.length}`);
+		const shape = first.width / first.height;
+		assert.ok(shape > 1 && shape < 2.6, `layout shape ${shape.toFixed(2)} should be close to the golden ratio`);
 	});
 
-	it('keeps two columns and scrolls sideways when even two columns are too wide (Ray, 2026-12-03)', () => {
-		const plan = api.planColumns([block('main', 500, 700), block('a', 500, 700)], {
-			availableWidth: 1000,
-			availableHeight: 600,
-			...GAPS,
-		});
-		assert.deepStrictEqual(plan.columns, [['main'], ['a']]);
-		assert.strictEqual(plan.fitsWidth, false);
+	it('uses a custom target ratio when given one', () => {
+		const items = Array.from({ length: 12 }, (_, index) => block(`b${index}`, 100));
+		assert.strictEqual(api.planColumns(items, { ...GAPS, ratio: 0.1 }).columns.length, 1);
+		assert.strictEqual(api.planColumns(items, { ...GAPS, ratio: 4 }).columns.length, 4);
 	});
 
 	it('sizes each column by its own widest block', () => {
 		const items = [block('main', 300, 500), block('a', 250, 120), block('b', 300, 150), block('c', 250, 180)];
-		const plan = api.planColumns(items, { availableWidth: 2000, availableHeight: 600, ...GAPS });
-		assert.deepStrictEqual(plan.columns, [
-			['main', 'a'],
-			['b', 'c'],
-		]);
+		const plan = api.planColumns(items, GAPS);
+		assert.deepStrictEqual(plan.columns, [['main'], ['a', 'c'], ['b']]);
 		const xOf = (id: string) => plan.positions.find(position => position.id === id)!.x;
-		assert.strictEqual(xOf('b'), 500 + GAPS.columnGap);
-		assert.strictEqual(plan.width, 500 + GAPS.columnGap + 180);
+		assert.strictEqual(xOf('a'), 500 + GAPS.columnGap);
+		assert.strictEqual(xOf('b'), 500 + GAPS.columnGap + 180 + GAPS.columnGap);
+		assert.strictEqual(plan.width, 500 + 180 + 150 + 2 * GAPS.columnGap);
 	});
 
 	it('fills shorter blocks back into the left columns when a tall block sets the column height', () => {
 		// Ray 2026-12-03 的例子：主程式、很長的函式、兩個短函式。最長的函式決定欄高，
 		// 兩個短函式補回主程式那一欄，排成兩欄的方形，不要變成三欄的 T 形。
 		const items = [block('main', 300, 500), block('longTest', 1100, 520), block('calibrate', 170, 250), block('stand', 220, 340)];
-		const plan = api.planColumns(items, { availableWidth: 1600, availableHeight: 700, ...GAPS });
+		const plan = api.planColumns(items, GAPS);
 		assert.deepStrictEqual(plan.columns, [['main', 'calibrate', 'stand'], ['longTest']]);
 		assert.strictEqual(plan.height, 1100);
 	});
 
-	it('gives a block taller than the visible height its own column', () => {
-		const items = [block('main', 900), block('a', 100), block('b', 100)];
-		const plan = api.planColumns(items, { availableWidth: 2000, availableHeight: 600, ...GAPS });
-		assert.deepStrictEqual(plan.columns, [['main'], ['a', 'b']]);
-	});
-
 	it('stacks blocks inside a column with the row gap', () => {
-		const plan = api.planColumns([block('main', 100), block('a', 50)], {
-			availableWidth: 1000,
-			availableHeight: 600,
-			...GAPS,
-		});
+		const plan = api.planColumns([block('main', 100), block('a', 50)], { ...GAPS, ratio: 0.5 });
 		assert.deepStrictEqual(plan.positions, [
 			{ id: 'main', x: 0, y: 0 },
 			{ id: 'a', x: 0, y: 120 },
 		]);
-	});
-
-	it('starts a new band below when a block is too wide to share the screen with another column', () => {
-		// 寬 900 的積木和任何一欄並排都超出 1000，不分段只能排成一欄（9 個積木疊成一長條）。
-		const items = [
-			block('main', 200),
-			block('a', 200),
-			block('b', 200),
-			block('c', 200),
-			block('wide', 200, 900),
-			block('d', 200),
-			block('e', 200),
-			block('f', 200),
-			block('g', 200),
-		];
-		const plan = api.planColumns(items, { availableWidth: 1000, availableHeight: 450, ...GAPS });
-		assert.deepStrictEqual(plan.columns, [['main', 'a'], ['b', 'c'], ['wide', 'd'], ['e', 'f'], ['g']]);
-		const yOf = (id: string) => plan.positions.find(position => position.id === id)!.y;
-		assert.strictEqual(yOf('wide'), 420 + GAPS.bandGap);
-		assert.strictEqual(yOf('e'), 2 * (420 + GAPS.bandGap));
-		assert.ok(plan.fitsWidth);
-		assert.ok(plan.height < 9 * 200 + 8 * GAPS.rowGap, 'banded layout should be shorter than one column');
-	});
-
-	it('still uses at least two columns when the editor is too narrow for two (preview open beside it)', () => {
-		// 編輯器只剩 520 寬：主程式 420 寬加任何一欄都放不下，以前會退成和直排一樣的單欄。
-		const items = [block('main', 500, 420), ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => block(id, 150, 260))];
-		const plan = api.planColumns(items, { availableWidth: 520, availableHeight: 600, ...GAPS });
-		const xs = new Set(plan.positions.map(position => position.x));
-		assert.ok(xs.size >= 2, `expected at least two columns, got x positions ${[...xs].join(', ')}`);
-		assert.strictEqual(plan.positions.find(position => position.id === 'main')!.x, 0);
-		assert.strictEqual(plan.fitsWidth, false, 'the layout is wider than the editor, so it scrolls sideways');
-	});
-
-	it('keeps a single column when there is only one block', () => {
-		const plan = api.planColumns([block('main', 300, 900)], { availableWidth: 400, availableHeight: 600, ...GAPS });
-		assert.deepStrictEqual(plan.columns, [['main']]);
 	});
 
 	it('puts the main block first and keeps the others in left-to-right, top-to-bottom order', () => {
@@ -182,7 +116,7 @@ describe('Horizontal workspace clean-up layout', () => {
 				{ id: 'below', left: 0, top: 900, bottom: 1000 },
 			],
 			'main',
-			40
+			SPLIT_GAP
 		);
 		assert.deepStrictEqual(
 			ordered.map(item => item.id),
@@ -190,34 +124,28 @@ describe('Horizontal workspace clean-up layout', () => {
 		);
 	});
 
-	for (const [name, availableWidth] of [
-		['single band', 1200],
-		['several bands', 520],
-	] as const) {
-		it(`is stable when a horizontally arranged workspace (${name}) is arranged again`, () => {
-			const items = ['main', 'a', 'b', 'c', 'd', 'e', 'f'].map((id, index) =>
-				block(id, 120 + (index % 3) * 60, index === 4 ? 500 : 220)
-			);
-			const options = { availableWidth, availableHeight: 600, ...GAPS };
-			const first = api.planColumns(items, options);
-			const heightOf = (id: string) => items.find(item => item.id === id)!.height;
-			const again = api.orderItems(
-				first.positions.map(position => ({
-					id: position.id,
-					left: position.x,
-					top: position.y,
-					bottom: position.y + heightOf(position.id),
-				})),
-				'main',
-				GAPS.bandGap / 2
-			);
-			const second = api.planColumns(
-				again.map(item => items.find(candidate => candidate.id === item.id)!),
-				options
-			);
-			assert.deepStrictEqual(second.positions, first.positions);
-		});
-	}
+	it('is stable when a horizontally arranged workspace is arranged again', () => {
+		const items = ['main', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, index) =>
+			block(id, 120 + (index % 3) * 60, index === 4 ? 500 : 220)
+		);
+		const first = api.planColumns(items, GAPS);
+		const heightOf = (id: string) => items.find(item => item.id === id)!.height;
+		const again = api.orderItems(
+			first.positions.map(position => ({
+				id: position.id,
+				left: position.x,
+				top: position.y,
+				bottom: position.y + heightOf(position.id),
+			})),
+			'main',
+			SPLIT_GAP
+		);
+		const second = api.planColumns(
+			again.map(item => items.find(candidate => candidate.id === item.id)!),
+			GAPS
+		);
+		assert.deepStrictEqual(second.positions, first.positions);
+	});
 });
 
 describe('Horizontal workspace clean-up wiring', () => {
@@ -245,12 +173,11 @@ describe('Horizontal workspace clean-up wiring', () => {
 		assert.match(editorJs, /associatedKeyboardShortcut: HORIZONTAL_CLEANUP_MENU_ID/);
 	});
 
-	it('sizes the layout from what is visible at the current zoom (Ray, 2026-12-03)', () => {
+	it('lays out without the visible size or zoom (Ray, 2026-12-05)', () => {
 		const start = editorJs.indexOf('const cleanUpWorkspaceHorizontally');
 		const body = editorJs.slice(start, editorJs.indexOf('const registerHorizontalCleanUpMenu'));
-		assert.match(body, /const view = workspace\.getMetricsManager\(\)\.getViewMetrics\(true\)/);
-		assert.match(body, /availableWidth: Math\.max\(0, view\.width - margin \* 2\)/);
-		assert.match(body, /availableHeight: Math\.max\(0, view\.height - topInset - margin \* 2\)/);
+		assert.match(body, /arrange\.planColumns\([\s\S]*?\{ columnGap: HORIZONTAL_CLEANUP_COLUMN_GAP, rowGap \}\s*\)/);
+		assert.doesNotMatch(body, /availableWidth|availableHeight/);
 	});
 
 	it('groups the moves into a single undo step', () => {
