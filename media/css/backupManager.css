@@ -558,3 +558,12 @@ body.theme-dark #backupManagerV2 {
 	gap: 8px;
 	align-items: center;
 }
+
+/* 說明卡片介紹動作按鈕時，讓第一列的按鈕先顯示出來 */
+#backupManagerV2 .bm-row.tour-show .bm-acts {
+	visibility: visible;
+}
+
+#backupManagerV2 .bm-row.tour-show .bm-sum {
+	visibility: hidden;
+}

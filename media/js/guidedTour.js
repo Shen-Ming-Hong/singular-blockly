@@ -18,6 +18,10 @@
 	const SEEN_KEY = 'singularBlockly.guidedTour.seen.v1';
 	// 第一次打開 CyberBrick 連線設定（齒輪）時的說明卡片，和主導覽分開記錄。
 	const CYBERBRICK_SEEN_KEY = 'singularBlockly.cyberbrickConnectionTour.seen.v1';
+	// 第一次打開新版備份管理時的說明卡片。
+	const BACKUP_SEEN_KEY = 'singularBlockly.backupManagerTour.seen.v1';
+	// 第一次打開積木比較頁時的說明卡片。
+	const COMPARE_SEEN_KEY = 'singularBlockly.compareTour.seen.v1';
 	const AUTO_START_DELAY_MS = 1200;
 	const AUTO_START_MAX_TRIES = 20;
 	const TRACK_INTERVAL_MS = 250;
@@ -216,6 +220,125 @@
 			'Click here and keep the USB cable plugged in until it finishes. After that you can unplug it and upload over Wi-Fi. If the CyberBrick gets a new address, Singular Blockly finds it again.',
 	};
 
+	/**
+	 * 新版備份管理的說明步驟，卡片放在備份管理對話框裡（top layer）。
+	 * 清單是空的時，跟列有關的步驟會自動略過，只介紹篩選與建立備份。
+	 */
+	function buildBackupSteps() {
+		const firstRow = () => document.querySelector('#backupManagerV2 #bmList .bm-row[data-name]');
+		return [
+			{
+				key: 'BACKUP_ROW',
+				fallbackTitle: 'Compare with a backup',
+				target: firstRow,
+				// 列和上面的日期標題貼得很近，圈小一點才不會蓋到標題。
+				padding: 3,
+				manual: true,
+			},
+			{
+				// 動作按鈕平常只在滑過時出現；這一步先讓第一列的按鈕顯示出來。
+				key: 'BACKUP_ACTIONS',
+				fallbackTitle: 'More actions',
+				target: () => firstRow()?.querySelector('.bm-acts'),
+				available: () => isVisible(firstRow()),
+				enter: () => firstRow()?.classList.add('tour-show'),
+				leave: () => document.querySelectorAll('#backupManagerV2 .bm-row.tour-show').forEach((row) => row.classList.remove('tour-show')),
+				manual: true,
+			},
+			{
+				key: 'BACKUP_SELECT',
+				fallbackTitle: 'Select backups',
+				target: () => firstRow()?.querySelector('.bm-cb'),
+				extra: () => [document.getElementById('bmAll')],
+				// 圈起來的是很窄的一欄勾選框，卡片靠左對齊，才不會偏到對話框外面。
+				alignStart: true,
+				manual: true,
+			},
+			{
+				key: 'BACKUP_SORT',
+				fallbackTitle: 'Filter and sort',
+				target: () => document.getElementById('bmFilter'),
+				extra: () => [document.querySelector('#backupManagerV2 .bm-sort')],
+				manual: true,
+			},
+			{
+				key: 'BACKUP_CREATE',
+				fallbackTitle: 'Back up your work',
+				target: () => document.getElementById('bmCreate'),
+				extra: () => [document.querySelector('#backupManagerV2 .bm-auto')],
+				manual: true,
+			},
+		];
+	}
+
+	const BACKUP_FALLBACK_BODIES = {
+		BACKUP_ROW:
+			'Each row is a backup. The numbers on the right show how many blocks were added, changed, removed, or moved compared with your current program. Click a row to compare them block by block.',
+		BACKUP_ACTIONS:
+			'Point at a row to show these buttons: compare with another backup, rename, restore the whole backup, or delete it. Right-click a row, or press Shift+F10, for the same menu with Preview.',
+		BACKUP_SELECT: 'Check two backups to compare them with each other, or check several to delete them at once.',
+		BACKUP_SORT:
+			'Show only your own or automatic backups, and sort by time or name. Numbers in names stay in order, such as lesson 01, 02, 10.',
+		BACKUP_CREATE:
+			'Click here to save a backup with a name. Automatic backups are made on the schedule chosen here; choose Off to stop them. To see these tips again, click the ? button.',
+	};
+
+	/**
+	 * 積木比較頁的說明步驟。只能看、不能還原時（兩邊都是備份或目前的程式在左邊），還原那一步自動略過。
+	 */
+	function buildCompareSteps() {
+		const byId = (id) => document.getElementById(id);
+		const firstMark = () => [...document.querySelectorAll('.bd-badges .bd-badge')].find(isVisible) || null;
+		return [
+			{
+				key: 'COMPARE_VERSIONS',
+				fallbackTitle: 'Choose two programs',
+				target: () => byId('bdVersions'),
+				manual: true,
+			},
+			{
+				key: 'COMPARE_MARKS',
+				fallbackTitle: 'See what changed',
+				target: firstMark,
+				padding: 4,
+				manual: true,
+			},
+			{
+				key: 'COMPARE_NAV',
+				fallbackTitle: 'Go through the changes',
+				target: () => byId('bdPrev'),
+				extra: () => [byId('bdPos'), byId('bdNext')],
+				manual: true,
+			},
+			{
+				key: 'COMPARE_RESTORE',
+				fallbackTitle: 'Restore only what you need',
+				target: () => byId('bdStageAll'),
+				extra: () => [byId('bdRestoreSel')],
+				manual: true,
+			},
+			{
+				key: 'COMPARE_VIEW',
+				fallbackTitle: 'Change the view',
+				target: () => byId('bdMarks'),
+				extra: () => [byId('bdLayout')],
+				manual: true,
+			},
+		];
+	}
+
+	const COMPARE_FALLBACK_BODIES = {
+		COMPARE_VERSIONS:
+			'Pick the two programs to compare: the older one on the left and the newer one on the right. The arrows between them swap the sides.',
+		COMPARE_MARKS:
+			'Marks next to blocks show what changed: + added, ~ changed, − removed, and ↔ moved. A changed block also shows its old value. Point at a mark for details, and click it to select that change.',
+		COMPARE_NAV: 'Jump to the previous or next change here, or press Shift+F7 and F7.',
+		COMPARE_RESTORE:
+			'When the current program is on the right, click a mark, then the restore arrow next to it to mark that change, or use Mark all to apply. Nothing changes until you click Apply, and the current program is backed up first.',
+		COMPARE_VIEW:
+			'Turn off the highlighting to see the plain program, or show the two programs side by side. To see these tips again, click the ? button.',
+	};
+
 	let active = null;
 
 	function unionRect(elements, pad) {
@@ -235,7 +358,7 @@
 		return { top: top - pad, left: left - pad, right: right + pad, bottom: bottom + pad, width: right - left + pad * 2, height: bottom - top + pad * 2 };
 	}
 
-	function placeCard(card, rect, preferAbove = false) {
+	function placeCard(card, rect, preferAbove = false, alignStart = false) {
 		const margin = 12;
 		const edge = 16;
 		const vw = window.innerWidth;
@@ -252,7 +375,7 @@
 			left = rect.right - cw;
 		} else if (rect.bottom + margin + ch <= vh - edge) {
 			top = rect.bottom + margin;
-			left = rect.left + rect.width / 2 - cw / 2;
+			left = alignStart ? rect.left : rect.left + rect.width / 2 - cw / 2;
 		} else if (rect.right + margin + cw <= vw - edge) {
 			top = rect.top;
 			left = rect.right + margin;
@@ -289,7 +412,7 @@
 		const steps = options.steps || buildSteps();
 		const bodies = options.bodies || FALLBACK_BODIES;
 		const seenKey = options.seenKey || SEEN_KEY;
-		const isAvailable = (step) => (step.target ? isVisible(step.target()) : step.when ? step.when() : true);
+		const isAvailable = (step) => (step.available ? step.available() : step.target ? isVisible(step.target()) : step.when ? step.when() : true);
 		const availableIndexes = () => steps.map((step, i) => (isAvailable(step) ? i : -1)).filter((i) => i >= 0);
 
 		const layer = document.createElement('div');
@@ -349,7 +472,7 @@
 				spot.style.width = '0px';
 				spot.style.height = '0px';
 			}
-			placeCard(card, rect, !!step.above);
+			placeCard(card, rect, !!step.above, !!step.alignStart);
 		}
 
 		function renderText() {
@@ -396,8 +519,10 @@
 				return;
 			}
 			if (target < 0) target = index;
+			steps[index]?.leave?.();
 			index = target;
 			const step = steps[index];
+			step.enter?.();
 			baseline = step.snapshot ? step.snapshot() : undefined;
 			doneStep = false;
 			render(true);
@@ -465,6 +590,7 @@
 			returnFocus: options.returnFocus || null,
 			seenKey,
 			cleanup() {
+				steps[index]?.leave?.();
 				clearInterval(tracker);
 				clearTimeout(advanceTimer);
 				workspace?.removeChangeListener(onBlocklyEvent);
@@ -536,6 +662,55 @@
 	}
 
 	/**
+	 * 第一次打開新版備份管理時顯示說明卡片；看過（完成、略過或關掉對話框）就不再自動出現。
+	 * 備份管理右上角的「?」可以隨時重看。主導覽或其他說明正在進行時不插隊。
+	 */
+	function maybeStartBackupTour(options = {}) {
+		const dialog = document.getElementById('backupModal');
+		if (!dialog?.open || !isVisible(document.getElementById('backupManagerV2'))) return false;
+		if (!options.force && (active || hasSeenTour(BACKUP_SEEN_KEY))) return false;
+		return start({
+			container: dialog,
+			steps: buildBackupSteps(),
+			bodies: BACKUP_FALLBACK_BODIES,
+			seenKey: BACKUP_SEEN_KEY,
+			returnFocus: options.returnFocus || null,
+		});
+	}
+
+	/**
+	 * 第一次打開積木比較頁時顯示說明卡片；看過（完成、略過或按 Esc）就不再自動出現。
+	 * 比較頁右上角的「?」可以隨時重看。等兩份程式比較完、畫面畫好才開始。
+	 */
+	function maybeStartCompareTour(options = {}) {
+		if (!window.isCompareMode) return false;
+		if (!options.force && (active || hasSeenTour(COMPARE_SEEN_KEY))) return false;
+		return start({
+			compact: true,
+			steps: buildCompareSteps(),
+			bodies: COMPARE_FALLBACK_BODIES,
+			seenKey: COMPARE_SEEN_KEY,
+			returnFocus: options.returnFocus || null,
+		});
+	}
+
+	function maybeAutoStartCompareTour() {
+		if (hasSeenTour(COMPARE_SEEN_KEY)) return;
+		let tries = 0;
+		const attempt = () => {
+			if (active || hasSeenTour(COMPARE_SEEN_KEY)) return;
+			// 比較結果畫好：有差異標記，或顯示「兩份一樣」之類的說明
+			const ready = document.querySelector('.blocklySvg') && (document.querySelector('.bd-badges .bd-badge') || isVisible(document.getElementById('bdNote')));
+			if (!ready || isBusy()) {
+				if (++tries < AUTO_START_MAX_TRIES) setTimeout(attempt, AUTO_START_DELAY_MS);
+				return;
+			}
+			maybeStartCompareTour();
+		};
+		setTimeout(attempt, AUTO_START_DELAY_MS);
+	}
+
+	/**
 	 * CyberBrick 設定完成、對話框關掉後，圈出上傳按鈕提醒「拔掉 USB 再按上傳就會走 Wi-Fi」。
 	 * 只有一張卡片，按「知道了」結束；用另一個 seenKey，不影響主導覽與連線說明是否看過，每次設定完成都提醒。
 	 */
@@ -560,6 +735,12 @@
 	}
 
 	function updateButtonText() {
+		const compareTips = document.getElementById('bdTips');
+		if (compareTips) {
+			const compareLabel = msg('GUIDED_TOUR_CYBERBRICK_BUTTON', 'Show tips');
+			compareTips.title = compareLabel;
+			compareTips.setAttribute('aria-label', compareLabel);
+		}
 		const tipsButton = document.getElementById('cyberbrickConnectionTourButton');
 		if (tipsButton) {
 			const tipsLabel = msg('GUIDED_TOUR_CYBERBRICK_BUTTON', 'Show tips');
@@ -582,10 +763,19 @@
 		if (tipsButton) {
 			tipsButton.addEventListener('click', () => maybeStartCyberBrickConnectionTour({ force: true, returnFocus: tipsButton }));
 		}
+		const compareTips = document.getElementById('bdTips');
+		if (compareTips) {
+			compareTips.addEventListener('click', () => maybeStartCompareTour({ force: true, returnFocus: compareTips }));
+		}
 		updateButtonText();
 		window.addEventListener('languageChanged', updateButtonText);
 		window.addEventListener('messageLoaded', updateButtonText);
-		maybeAutoStart();
+		// 比較頁只介紹比較，不跑編輯器的新手導覽
+		if (window.isCompareMode) {
+			maybeAutoStartCompareTour();
+		} else {
+			maybeAutoStart();
+		}
 	}
 
 	window.guidedTour = {
@@ -594,6 +784,8 @@
 		go: (i) => active?.go(i),
 		isActive: () => !!active,
 		maybeStartCyberBrickConnectionTour,
+		maybeStartBackupTour,
+		maybeStartCompareTour,
 		showCyberBrickUploadHint,
 	};
 

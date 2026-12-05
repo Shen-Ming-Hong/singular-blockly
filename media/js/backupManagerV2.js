@@ -160,6 +160,8 @@
 				<div class="bm-spacer"></div>
 				<label class="bm-auto">${ico('auto')}<span id="bmAutoLabel"></span><select id="bmAuto"></select></label>
 				<span id="bmAutoSaved" class="bm-saved" role="status"></span>
+				<!-- 重看說明卡片（Lucide circle-help，ISC） -->
+				<button type="button" class="ib bm-tips" id="bmTips"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg></button>
 			</div>
 			<form id="bmNew" class="bm-new" hidden novalidate>
 				<label for="bmName" id="bmNameLabel"></label>
@@ -208,6 +210,9 @@
 		}
 		$('#bmCreate span', root).textContent = t('BACKUP_MGR_CREATE', 'Create backup');
 		$('#bmAutoLabel', root).textContent = t('BACKUP_MGR_TITLE_AUTO', 'Auto backup');
+		const tips = t('GUIDED_TOUR_CYBERBRICK_BUTTON', 'Show tips');
+		$('#bmTips', root).title = tips;
+		$('#bmTips', root).setAttribute('aria-label', tips);
 		$('#bmNameLabel', root).textContent = t('BACKUP_MGR_NAME', 'Name');
 		$('#bmNewOk', root).textContent = t('BACKUP_MGR_CREATE_CONFIRM', 'Create');
 		$('#bmNewCancel', root).textContent = t('BACKUP_CANCEL', 'Cancel');
@@ -788,6 +793,7 @@
 		});
 
 		const form = $('#bmNew', el);
+		$('#bmTips', el).addEventListener('click', e => window.guidedTour?.maybeStartBackupTour?.({ force: true, returnFocus: e.currentTarget }));
 		$('#bmCreate', el).addEventListener('click', () => {
 			form.hidden = false;
 			const input = $('#bmName', el);
@@ -959,6 +965,8 @@
 		recomputeSums();
 		requestStates();
 		render();
+		// 第一次打開新版備份管理時自動顯示說明卡片（清單畫好、對話框開著才開始）
+		setTimeout(() => window.guidedTour?.maybeStartBackupTour?.(), 300);
 		if (S.fresh) {
 			setTimeout(() => {
 				S.fresh = null;
