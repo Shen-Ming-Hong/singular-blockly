@@ -7,7 +7,7 @@
 <!-- 如適用，關聯相關文件 -->
 
 - Spec: `/specs/{NNN}-feature-name/`
-- Issue: #
+- Issue: Closes # <!-- 只做 issue 的一部分時寫 Part of # -->
 
 ## 變更類型 Type of Change
 
@@ -26,6 +26,17 @@
 -
 -
 
+## SDD 判斷與發布門檻 SDD and Release Gate
+
+<!-- 依 maintain-singular-blockly「動手前」第 1 步：碰到哪一項 SDD 觸發條件（或逐項說明為何不符合）、走 No SDD／Lightweight plan／Full SDD；發布門檻類別是一般、新介面或硬體 -->
+
+- SDD：
+- 發布門檻類別：
+
+## 業界參考 Industry References (UI/UX 或提案時)
+
+<!-- 參考了哪些標準或產品做法（附連結）、現況與標準的差距、建議的下一步與取捨 -->
+
 ## 測試計劃 Test Plan
 
 - [ ] `npm run lint` 通過
@@ -33,9 +44,15 @@
 - [ ] `npm run test` 通過 (如適用)
 - [ ] 手動測試：<!-- 描述測試項目 -->
 
+<!-- 每項結果只寫「通過」「失敗」「沒驗到」；工具或環境問題算沒驗到並寫原因 -->
+
 ## 螢幕截圖 Screenshots (if applicable)
 
 <!-- 如有 UI 變更，附上截圖 -->
+
+## 技能回顧 Skill Retrospective
+
+<!-- 依 maintain-singular-blockly「任務收尾：技能回顧」：Ray 有沒有糾正或提醒、是否有技能裡已有卻漏掉的規則、有沒有值得寫回技能的新經驗（附證據）。沒有就寫「無」 -->
 
 ## 檢查清單 Checklist
 

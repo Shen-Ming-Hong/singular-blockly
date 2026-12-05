@@ -20,6 +20,29 @@
 - `docs/`: project documentation and testing coverage notes.
 - `dist/`, `out/`, and `coverage/`: generated outputs.
 
+## Skill Routing
+Load the matching contributor skill before acting; several can apply to one task. If a skill cannot be loaded by name, read `.github/skills/<name>/SKILL.md` directly. `npm run check:skills` fails when a contributor skill is missing from this table.
+
+| When | Skill |
+| --- | --- |
+| Starting any repository write task (bug fix, feature, UI, docs, skills, CI), opening a PR, merging, or finishing a task | `maintain-singular-blockly` (put its stage checkpoints on the task checklist; end with its skill retrospective) |
+| Changing WebView HTML, CSS, JavaScript, or CSP under `media/` or `src/webview` | `modern-web-guidance` |
+| Verifying a branch or PR in a cloud or headless container, including screenshots, drag tests, or README GIFs | `cloud-local-verification` |
+| Touching locales, `package.nls*`, sample titles, or translation strings | `i18n-maintenance` |
+| Editing or reviewing code that handles external input, commands, WebView messages, file paths, AI workspace writes, managed runtime downloads, feedback, or credentials | `security-checker` |
+| Fixing a Dependabot security alert, CodeQL finding, CVE, GHSA, or `npm audit` result | `security-vulnerability-fix` |
+| Triaging or merging Dependabot version-update PRs | `manage-dependabot-prs` |
+| Adding or updating CyberBrick samples in `media/samples/` | `add-cyberbrick-sample` |
+| Changing the feedback Worker under `workers/feedback/` or the extension-side feedback flow | `maintain-feedback-service` |
+| Triaging private user feedback | `triage-user-feedback` |
+| Committing, pushing, or creating a PR | `git-workflow` |
+| Local review, PR review, merging, deciding or running a release | `pr-review-release` |
+| Running a bounded local review-and-fix loop | `local-code-review-loop` |
+| Simplifying or refactoring code without changing behavior | `code-simplifier` |
+| Archiving finished specs into `docs/specifications/` | `specs-consolidation` |
+| Debugging the fischertechnik TXT Controller over SSH | `txt-hardware-debug` |
+| Changes that need full SDD (see below) | `speckit-*` in the order listed under Spec-Driven Development |
+
 ## Build, Test, and Development Commands
 - `npm install`: install dependencies.
 - `npm run watch`: webpack watch for development.
@@ -122,7 +145,5 @@ Setup blocks that must always be emitted should register with `arduinoGenerator.
 - PlatformIO extension is required for hardware upload workflows.
 
 <!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at `specs/077-fast-reupload/plan.md`
+No feature plan is active. `speckit-plan` points this block at the plan it creates; the feature PR resets it to this line before merging so later sessions are not sent to a finished plan.
 <!-- SPECKIT END -->
