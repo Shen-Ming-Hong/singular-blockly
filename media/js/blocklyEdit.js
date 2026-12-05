@@ -2041,6 +2041,17 @@ function applyTxtVirtualControlsDocument(document, options = {}) {
 	renderTxtVirtualControlsPanel();
 }
 
+/**
+ * 給比較頁套用按鈕差異用（media/js/blockDiffRestore.js；規格 specs/084-txt-controls-diff）。
+ * 只提供讀取、整份取代與是否執行中；按鈕的取捨由 txtControlsDiff.plan 算好。
+ */
+window.txtVirtualControlsBridge = Object.freeze({
+	getDocument: () => cloneTxtVirtualControlsDocument(txtVirtualControlsState.document, { forceEditingMode: true }),
+	replaceDocument: document => applyTxtVirtualControlsDocument(document),
+	isRunning: () => txtVirtualControlsState.document.canvas.mode === 'running',
+	isTxtBoard: () => isTxtVirtualBoard(getCurrentBoardId()),
+});
+
 function setTxtVirtualControlsExecutionState(mode, sessionId, operationId = null) {
 	if (mode === 'running' && operationId) {
 		uploadState.activeTxtOperationId = operationId;

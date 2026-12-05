@@ -149,6 +149,34 @@ describe('BlockDiffController', () => {
 		assert.strictEqual(res.backupName, 'auto_restore_1');
 	});
 
+	// 規格 084：按鈕差異和積木一起套用；按鈕內容一律從左邊那份讀
+	it('forwards TXT button ids with the left program\'s controls, backing up first', async () => {
+		const txt = (ids: string[]) =>
+			JSON.stringify({
+				workspace: { blocks: { blocks: [{ type: 'txt_setup', id: 'old' }] } },
+				board: 'txt',
+				txtVirtualControls: { schemaVersion: 1, canvas: { mode: 'editing' }, controls: ids.map(id => ({ stableId: id, displayName: id, identifier: id, kind: 'button', position: { x: 10, y: 10 }, size: { width: 120, height: 48 }, style: {} })) },
+			});
+		files[MAIN] = txt(['a']);
+		files[backupPath('backup_1')] = txt(['a', 'b']);
+		await openReady();
+		await controller.handleCompareMessage({ command: 'blockDiffRestore', requestId: 't1', keys: [], txtIds: ['b', 7, ''] });
+		assert.strictEqual(mainMessages.length, 1);
+		assert.deepStrictEqual(mainMessages[0].txtIds, ['b']);
+		assert.deepStrictEqual(mainMessages[0].baseTxt.controls.map((c: any) => c.stableId), ['a', 'b']);
+		assert.deepStrictEqual(backups, ['auto_restore_1'], 'buttons alone also back up first');
+	});
+
+	it('drops button ids when the left program is not a TXT program, and ignores empty requests', async () => {
+		await openReady();
+		await controller.handleCompareMessage({ command: 'blockDiffRestore', requestId: 't2', keys: [], txtIds: [] });
+		assert.strictEqual(mainMessages.length, 0);
+		assert.deepStrictEqual(backups, []);
+		await controller.handleCompareMessage({ command: 'blockDiffRestore', requestId: 't3', keys: ['a'], txtIds: ['b'] });
+		assert.deepStrictEqual(mainMessages[0].txtIds, []);
+		assert.strictEqual(mainMessages[0].baseTxt, null);
+	});
+
 	it('does not touch the program when the backup before a partial restore fails', async () => {
 		await openReady();
 		backupFails = true;

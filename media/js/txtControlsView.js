@@ -243,29 +243,23 @@
 		canvas.dataset.txtReadonly = '1';
 	}
 
-	/** 兩份面板資料的差異：每顆按鈕是新增、刪除或改了（位置、大小、名稱、識別名稱、顏色） */
+	/**
+	 * 兩份面板資料的差異（用 txtControlsDiff.diff，顏色依目前主題比較）。
+	 * 回傳 { items, left: Map(id→mark), right: Map(id→mark), count }；mark 是 add／mod／del。
+	 */
 	function diffControls(leftDoc, rightDoc, theme) {
-		const key = c =>
-			JSON.stringify([c.displayName, c.identifier, c.position.x, c.position.y, c.size.width, c.size.height, effectiveStyle(c.style, theme)]);
-		const left = new Map(((leftDoc && leftDoc.controls) || []).map(c => [c.stableId, c]));
-		const right = new Map(((rightDoc && rightDoc.controls) || []).map(c => [c.stableId, c]));
-		const leftMarks = new Map();
-		const rightMarks = new Map();
-		for (const [id, c] of left) {
-			const r = right.get(id);
-			if (!r) {
-				leftMarks.set(id, 'del');
-			} else if (key(c) !== key(r)) {
-				leftMarks.set(id, 'mod');
-				rightMarks.set(id, 'mod');
+		const items = window.txtControlsDiff.diff(leftDoc, rightDoc, c => effectiveStyle(c.style, theme));
+		const left = new Map();
+		const right = new Map();
+		for (const it of items) {
+			if (it.kind !== 'add') {
+				left.set(it.id, it.kind);
+			}
+			if (it.kind !== 'del') {
+				right.set(it.id, it.kind);
 			}
 		}
-		for (const id of right.keys()) {
-			if (!left.has(id)) {
-				rightMarks.set(id, 'add');
-			}
-		}
-		return { left: leftMarks, right: rightMarks, count: leftMarks.size + [...rightMarks.values()].filter(m => m === 'add').length };
+		return { items, left, right, count: items.length };
 	}
 
 	window.txtControlsView = { emptyDocument, normalizeDocument, effectiveStyle, warningText, renderWarnings, render, guardReadonly, diffControls };
