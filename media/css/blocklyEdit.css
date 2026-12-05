@@ -3491,6 +3491,7 @@ body.preview-mode .txt-preview-canvas,
 .block-designer-body,
 #functionSearchModal,
 #backupModal .backup-list,
+#backupManagerV2 .bm-list,
 .search-history-container,
 .blocklyToolbox,
 .blocklyToolboxCategoryGroup,
@@ -3518,6 +3519,7 @@ body.preview-mode .txt-preview-canvas,
 	.block-designer-body,
 	#functionSearchModal,
 	#backupModal .backup-list,
+	#backupManagerV2 .bm-list,
 	.search-history-container,
 	.blocklyToolbox,
 	.blocklyToolboxCategoryGroup,
@@ -3546,6 +3548,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
 .block-designer-body::-webkit-scrollbar,
 #functionSearchModal::-webkit-scrollbar,
 #backupModal .backup-list::-webkit-scrollbar,
+#backupManagerV2 .bm-list::-webkit-scrollbar,
 .search-history-container::-webkit-scrollbar,
 .blocklyToolbox::-webkit-scrollbar,
 .blocklyToolboxCategoryGroup::-webkit-scrollbar,
@@ -3572,6 +3575,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
 .block-designer-body::-webkit-scrollbar-track,
 #functionSearchModal::-webkit-scrollbar-track,
 #backupModal .backup-list::-webkit-scrollbar-track,
+#backupManagerV2 .bm-list::-webkit-scrollbar-track,
 .search-history-container::-webkit-scrollbar-track,
 .blocklyToolbox::-webkit-scrollbar-track,
 .blocklyToolboxCategoryGroup::-webkit-scrollbar-track,
@@ -3600,6 +3604,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
 .block-designer-body::-webkit-scrollbar-thumb,
 #functionSearchModal::-webkit-scrollbar-thumb,
 #backupModal .backup-list::-webkit-scrollbar-thumb,
+#backupManagerV2 .bm-list::-webkit-scrollbar-thumb,
 .search-history-container::-webkit-scrollbar-thumb,
 .blocklyToolbox::-webkit-scrollbar-thumb,
 .blocklyToolboxCategoryGroup::-webkit-scrollbar-thumb,
@@ -3628,6 +3633,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
 .block-designer-body::-webkit-scrollbar-thumb:hover,
 #functionSearchModal::-webkit-scrollbar-thumb:hover,
 #backupModal .backup-list::-webkit-scrollbar-thumb:hover,
+#backupManagerV2 .bm-list::-webkit-scrollbar-thumb:hover,
 .search-history-container::-webkit-scrollbar-thumb:hover,
 .blocklyToolbox::-webkit-scrollbar-thumb:hover,
 .blocklyToolboxCategoryGroup::-webkit-scrollbar-thumb:hover,
@@ -5585,30 +5591,36 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 }
 
 /* 清單捲軸和浮動選單一樣用細的半透明滑桿；macOS 浮動捲軸不套用 scrollbar-color，標準屬性要維持 auto。 */
-#backupModal .backup-list {
+#backupModal .backup-list,
+#backupManagerV2 .bm-list {
 	scrollbar-width: auto;
 	scrollbar-color: auto;
 }
 
 @supports not selector(::-webkit-scrollbar) {
-	#backupModal .backup-list {
+	#backupModal .backup-list,
+	#backupManagerV2 .bm-list {
 		scrollbar-width: thin;
 		scrollbar-color: var(--editor-menu-scrollbar-thumb) transparent;
 	}
 }
 
-#backupModal .backup-list::-webkit-scrollbar {
+#backupModal .backup-list::-webkit-scrollbar,
+#backupManagerV2 .bm-list::-webkit-scrollbar {
 	width: 10px;
 	height: 10px;
 }
 
 #backupModal .backup-list::-webkit-scrollbar-track,
-#backupModal .backup-list::-webkit-scrollbar-corner {
+#backupModal .backup-list::-webkit-scrollbar-corner,
+#backupManagerV2 .bm-list::-webkit-scrollbar-track,
+#backupManagerV2 .bm-list::-webkit-scrollbar-corner {
 	background: transparent;
 	box-shadow: none;
 }
 
-#backupModal .backup-list::-webkit-scrollbar-thumb {
+#backupModal .backup-list::-webkit-scrollbar-thumb,
+#backupManagerV2 .bm-list::-webkit-scrollbar-thumb {
 	min-height: 24px;
 	background-color: var(--editor-menu-scrollbar-thumb);
 	background-clip: padding-box;
@@ -5616,11 +5628,13 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	border-radius: 999px;
 }
 
-#backupModal .backup-list::-webkit-scrollbar-thumb:hover {
+#backupModal .backup-list::-webkit-scrollbar-thumb:hover,
+#backupManagerV2 .bm-list::-webkit-scrollbar-thumb:hover {
 	background-color: var(--editor-menu-scrollbar-thumb-hover);
 }
 
-body.theme-dark #backupModal .backup-list {
+body.theme-dark #backupModal .backup-list,
+body.theme-dark #backupManagerV2 .bm-list {
 	--editor-menu-scrollbar-thumb: rgba(255, 255, 255, 0.28);
 	--editor-menu-scrollbar-thumb-hover: rgba(255, 255, 255, 0.45);
 }

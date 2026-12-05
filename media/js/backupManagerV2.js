@@ -17,7 +17,7 @@
 	const core = window.blockDiffCore;
 	const AUTO_CHOICES = [5, 10, 15, 30, 60];
 	const STATE_BATCH = 20;
-	const MAX_COUNTED = 60;
+	const MAX_COUNTED = 200;
 
 	const IC = {
 		plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -41,10 +41,38 @@
 	};
 	const $ = (sel, root = document) => root.querySelector(sel);
 
+	const SORTS = ['new', 'old', 'name', 'name-desc'];
+	const FILTERS = ['all', 'manual', 'auto'];
+	// 篩選和排序的選擇存在 webview 的 localStorage，關掉重開、Reload Window 之後都保留
+	const VIEW_KEY = 'singular-blockly.backupManager.view';
+	const loadView = () => {
+		let saved = null;
+		try {
+			saved = JSON.parse(window.localStorage.getItem(VIEW_KEY) || 'null');
+		} catch {
+			saved = null;
+		}
+		const state = saved || {};
+		return {
+			filter: FILTERS.includes(state.filter) ? state.filter : 'all',
+			sort: SORTS.includes(state.sort) ? state.sort : 'new',
+		};
+	};
+	const saveView = () => {
+		try {
+			window.localStorage.setItem(VIEW_KEY, JSON.stringify({ filter: S.filter, sort: S.sort }));
+		} catch {
+			// 存不進去也不影響使用
+		}
+	};
+	const savedView = loadView();
+	const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 	const S = {
 		active: false,
 		items: [], // { name, date: Date, kind }
-		filter: 'all',
+		filter: savedView.filter,
+		sort: savedView.sort,
 		sel: new Set(),
 		open: new Set(),
 		pick: null,
@@ -147,6 +175,7 @@
 					<button type="button" data-f="manual" aria-pressed="false"><span></span> <i></i></button>
 					<button type="button" data-f="auto" aria-pressed="false"><span></span> <i></i></button>
 				</div>
+				<label class="bm-sort"><span id="bmSortLabel"></span><select id="bmSort"></select></label>
 				<div class="bm-selbar">
 					<span id="bmSelCount" aria-live="polite"></span>
 					<button type="button" class="secondary-btn" id="bmCmpSel">${ico('compare')}<span></span></button>
@@ -188,6 +217,16 @@
 		for (const b of root.querySelectorAll('#bmFilter button')) {
 			$('span', b).textContent = names[b.dataset.f];
 		}
+		$('#bmSortLabel', root).textContent = t('BACKUP_MGR_SORT', 'Sort');
+		const sortNames = {
+			new: t('BACKUP_MGR_SORT_NEWEST', 'Newest first'),
+			old: t('BACKUP_MGR_SORT_OLDEST', 'Oldest first'),
+			name: t('BACKUP_MGR_SORT_NAME', 'Name (A→Z, 1→9)'),
+			'name-desc': t('BACKUP_MGR_SORT_NAME_DESC', 'Name (Z→A, 9→1)'),
+		};
+		const sortSel = $('#bmSort', root);
+		sortSel.innerHTML = SORTS.map(k => `<option value="${k}">${esc(sortNames[k])}</option>`).join('');
+		sortSel.value = S.sort;
 		$('#bmCmpSel span', root).textContent = t('BACKUP_MGR_COMPARE_TWO', 'Compare these two');
 		$('#bmClear', root).textContent = t('BACKUP_MGR_CLEAR', 'Clear selection');
 		$('#bmPick button', root).textContent = t('BACKUP_CANCEL', 'Cancel');
@@ -236,8 +275,12 @@
 	}
 
 	function requestStates() {
-		const wanted = S.items
-			.slice(0, MAX_COUNTED)
+		// 照清單目前的篩選和排序先算畫面上看得到的，其他的接著算
+		const first = shown();
+		const firstNames = new Set(first.map(it => it.name));
+		const counted = [...first, ...S.items.filter(it => !firstNames.has(it.name))].slice(0, MAX_COUNTED);
+		S.counted = new Set(counted.map(it => it.name));
+		const wanted = counted
 			.filter(it => {
 				const cached = S.states.get(it.name);
 				return (!cached || cached.stamp !== it.date.getTime()) && !S.pendingStates.has(it.name);
@@ -287,7 +330,10 @@
 	function sumHtml(name) {
 		const c = S.sums.get(name);
 		if (!c) {
-			return '';
+			// 還在算的留白；讀不到或超過計算上限的放一槓，不要看起來像壞掉（點進去仍可比較）
+			const entry = S.states.get(name);
+			const waiting = S.pendingStates.has(name) || (!entry && S.counted && S.counted.has(name));
+			return waiting ? '' : '<span class="bm-same" aria-hidden="true">—</span>';
 		}
 		const n = c.add + c.mod + c.del + c.move;
 		if (!n) {
@@ -304,7 +350,22 @@
 	}
 
 	// ---------- 清單 ----------
-	const shown = () => S.items.filter(it => S.filter === 'all' || (S.filter === 'manual' ? it.kind === 'manual' : it.kind !== 'manual'));
+	const nameOrder = (a, b) => nameCollator.compare(title(a), title(b)) || b.date - a.date;
+	function sorted(list) {
+		const out = list.slice();
+		if (S.sort === 'old') {
+			out.sort((a, b) => a.date - b.date);
+		} else if (S.sort === 'name') {
+			out.sort(nameOrder);
+		} else if (S.sort === 'name-desc') {
+			out.sort((a, b) => nameOrder(b, a));
+		} else {
+			out.sort((a, b) => b.date - a.date);
+		}
+		return out;
+	}
+	const byDate = () => S.sort === 'new' || S.sort === 'old';
+	const shown = () => sorted(S.items.filter(it => S.filter === 'all' || (S.filter === 'manual' ? it.kind === 'manual' : it.kind !== 'manual')));
 
 	function render() {
 		if (!root || !S.active) {
@@ -336,9 +397,9 @@
 		const out = [];
 		let group = null;
 		const rows = items.map(it => ({ ...it, group: core.dateGroup(it.date, Date.now()) }));
-		const collapsed = S.filter === 'all' ? core.collapseAutoRuns(rows) : rows.map(row => ({ row, hidden: [] }));
+		const collapsed = S.filter === 'all' && byDate() ? core.collapseAutoRuns(rows) : rows.map(row => ({ row, hidden: [] }));
 		for (const { row: it, hidden } of collapsed) {
-			if (it.group !== group) {
+			if (byDate() && it.group !== group) {
 				group = it.group;
 				out.push(`<h3 class="bm-g">${esc(groupName(group))}</h3>`);
 			}
@@ -350,8 +411,8 @@
 					: t('BACKUP_MGR_MORE_AUTOS', '{0} more auto backups', hidden.length);
 				out.push(
 					`<button type="button" class="bm-more-autos" data-run="${esc(it.name)}" aria-expanded="${open}">${ico('chev', 14)}${esc(label)} <span>${esc(
-						hm(hidden[hidden.length - 1].date)
-					)}–${esc(hm(hidden[0].date))}</span></button>`
+						hm(new Date(Math.min(...hidden.map(r => r.date))))
+					)}–${esc(hm(new Date(Math.max(...hidden.map(r => r.date)))))}</span></button>`
 				);
 				if (open) {
 					for (const r of hidden) {
@@ -808,9 +869,17 @@
 		$('#bmFilter', el).addEventListener('click', e => {
 			const b = e.target.closest('button');
 			if (b) {
-				S.filter = b.dataset.f;
+				S.filter = FILTERS.includes(b.dataset.f) ? b.dataset.f : 'all';
+				saveView();
+				requestStates();
 				render();
 			}
+		});
+		$('#bmSort', el).addEventListener('change', e => {
+			S.sort = SORTS.includes(e.target.value) ? e.target.value : 'new';
+			saveView();
+			requestStates();
+			render();
 		});
 		$('#bmAll', el).addEventListener('change', e => {
 			for (const it of shown()) {
@@ -889,8 +958,8 @@
 			}
 		}
 		recomputeSums();
-		render();
 		requestStates();
+		render();
 		if (S.fresh) {
 			setTimeout(() => {
 				S.fresh = null;
@@ -928,5 +997,30 @@
 		render();
 	});
 
-	window.backupManagerV2 = Object.freeze({ handleList, setAuto, isActive: () => S.active });
+	// 程式一變（自己改、整份還原、重新載入），每列的差異數就重算；連續變動時等停下來再算
+	let sumTimer = null;
+	function workspaceChanged() {
+		clearTimeout(sumTimer);
+		sumTimer = setTimeout(() => {
+			if (S.states.size) {
+				recomputeSums();
+				updateSums();
+			}
+		}, 300);
+	}
+	const watched = new WeakSet();
+	function watch(ws) {
+		if (ws && !watched.has(ws) && typeof ws.addChangeListener === 'function') {
+			watched.add(ws);
+			ws.addChangeListener(e => {
+				if (!e.isUiEvent) {
+					workspaceChanged();
+				}
+			});
+		}
+	}
+	window.addEventListener('blocklyWorkspaceCreated', e => watch(e.detail && e.detail.workspace));
+	watch(typeof window.getBlocklyWorkspace === 'function' ? window.getBlocklyWorkspace() : null);
+
+	window.backupManagerV2 = Object.freeze({ handleList, setAuto, workspaceChanged, isActive: () => S.active });
 })();

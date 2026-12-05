@@ -311,6 +311,26 @@ export class WebViewManager {
 		fullRestore: async name => {
 			await this.messageHandler?.handleMessage({ command: 'restoreBackup', name, confirmed: true });
 		},
+		backupBeforeRestore: async () => {
+			const files = this.getBlockDiffFiles();
+			const fs = this.fileService;
+			if (!files || !fs) {
+				throw new Error('No workspace folder');
+			}
+			const mainJson = path.join('blockly', 'main.json');
+			if (!fs.fileExists(mainJson)) {
+				return undefined;
+			}
+			// 和整份還原一樣的命名，備份管理會把它列成「還原前」
+			const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/T/, '_').slice(0, 15);
+			let name = `auto_restore_${stamp}`;
+			for (let n = 2; fs.fileExists(path.join('blockly', 'backup', `${name}.json`)); n++) {
+				name = `auto_restore_${stamp}_${n}`;
+			}
+			await fs.createDirectory(path.join('blockly', 'backup'));
+			await fs.copyFile(mainJson, path.join('blockly', 'backup', `${name}.json`));
+			return name;
+		},
 		getTheme: async () => {
 			const root = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
 			return root ? new SettingsManager(root).getTheme() : 'light';
@@ -904,6 +924,7 @@ export class WebViewManager {
 			for (const [placeholder, relative] of [
 				['{blockDiffCoreUri}', 'media/js/blockDiffCore.js'],
 				['{sbTooltipUri}', 'media/js/sbTooltip.js'],
+				['{blockDiffApplyUri}', 'media/js/blockDiffApply.js'],
 				['{blockDiffRestoreUri}', 'media/js/blockDiffRestore.js'],
 				['{backupManagerV2Uri}', 'media/js/backupManagerV2.js'],
 				['{backupManagerCssUri}', 'media/css/backupManager.css'],
@@ -1295,7 +1316,7 @@ export class WebViewManager {
 
 			// 如果已有該備份的預覽窗口，直接顯示
 			if (this.previewPanels.has(backupPath)) {
-				this.previewPanels.get(backupPath)?.reveal(vscode.ViewColumn.Two);
+				this.previewPanels.get(backupPath)?.reveal(this.compareColumn());
 				return;
 			}
 
@@ -1314,8 +1335,8 @@ export class WebViewManager {
 				'blocklyPreview',
 				previewTitle,
 				{
-					viewColumn: 2,
-					preserveFocus: true,
+					viewColumn: this.compareColumn(),
+					preserveFocus: false,
 				},
 				{
 					enableScripts: true,
@@ -1593,12 +1614,18 @@ export class WebViewManager {
 		};
 	}
 
+	/** 比較與備份預覽分頁和積木編輯器放在同一個分頁群組，不把畫面分成兩半；關掉就回到編輯器。 */
+	private compareColumn(): vscode.ViewColumn {
+		return this.panel?.viewColumn ?? vscode.ViewColumn.Active;
+	}
+
 	private async createBlockDiffPanel(): Promise<BlockDiffPanel> {
 		const title = await this.localeService.getLocalizedMessage('BLOCK_DIFF_WINDOW_TITLE', 'Compare programs');
 		const panel = vscodeApi.window.createWebviewPanel(
 			'blocklyCompare',
 			title,
-			{ viewColumn: vscode.ViewColumn.Two, preserveFocus: false },
+			// 在編輯器同一個分頁群組打開，蓋住編輯畫面；關掉比較分頁就回到編輯器（Ray，2026-12-04）
+			{ viewColumn: this.compareColumn(), preserveFocus: false },
 			{
 				enableScripts: true,
 				retainContextWhenHidden: true,
@@ -1633,7 +1660,7 @@ export class WebViewManager {
 		this.blockDiffPanel = panel;
 		return {
 			webview: panel.webview,
-			reveal: () => panel.reveal(vscode.ViewColumn.Two),
+			reveal: () => panel.reveal(this.compareColumn()),
 			dispose: () => panel.dispose(),
 		};
 	}
@@ -1867,6 +1894,7 @@ export class WebViewManager {
 			const mediaUri = (relative: string) =>
 				tempWebview.asWebviewUri(vscode.Uri.file(path.join(this.context.extensionPath, relative))).toString();
 			htmlContent = htmlContent.replace('{blockDiffCoreUri}', mediaUri('media/js/blockDiffCore.js'));
+			htmlContent = htmlContent.replace('{blockDiffApplyUri}', mediaUri('media/js/blockDiffApply.js'));
 			htmlContent = htmlContent.replace('{sbTooltipUri}', mediaUri('media/js/sbTooltip.js'));
 			htmlContent = htmlContent.replace('{blockDiffCssUri}', mediaUri('media/css/blockDiff.css'));
 			htmlContent = htmlContent.replace('{compareJsUri}', mediaUri('media/js/blocklyCompare.js'));

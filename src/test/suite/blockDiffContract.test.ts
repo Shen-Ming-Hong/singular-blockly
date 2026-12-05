@@ -49,7 +49,7 @@ suite('Block diff experimental contract', () => {
 			const esc = new Function(`return (${body});`)() as (s: string) => string;
 			assert.strictEqual(esc(`<img src=x onerror="a('b')">&`), '&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;');
 		}
-		for (const file of ['media/js/blockDiffRestore.js', 'media/js/blockDiffCore.js']) {
+		for (const file of ['media/js/blockDiffRestore.js', 'media/js/blockDiffApply.js', 'media/js/blockDiffCore.js']) {
 			assert.doesNotMatch(read(file), /innerHTML|insertAdjacentHTML|document\.write/, `${file} must not write HTML`);
 		}
 	});

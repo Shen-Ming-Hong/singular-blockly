@@ -79,7 +79,6 @@ body.compare-mode.theme-dark {
 
 .bd-frame {
 	container-type: inline-size;
-	--list-w: 300px;
 	position: fixed;
 	inset: 0;
 	display: flex;
@@ -179,8 +178,7 @@ body.theme-dark .bd-btn.bd-danger {
 
 .bd-btn svg,
 .bd-chip svg,
-.bd-badge svg,
-.bd-ic svg {
+.bd-badge svg {
 	display: block;
 	flex: none;
 }
@@ -206,29 +204,25 @@ body.theme-dark .bd-btn.bd-danger {
 	opacity: 0.4;
 }
 
-.bd-chip.add,
-.bd-ic.add {
+.bd-chip.add {
 	color: var(--diff-add);
 	border-color: var(--diff-add);
 	background: var(--diff-add-bg);
 }
 
-.bd-chip.mod,
-.bd-ic.mod {
+.bd-chip.mod {
 	color: var(--diff-mod);
 	border-color: var(--diff-mod);
 	background: var(--diff-mod-bg);
 }
 
-.bd-chip.del,
-.bd-ic.del {
+.bd-chip.del {
 	color: var(--diff-del);
 	border-color: var(--diff-del);
 	background: var(--diff-del-bg);
 }
 
-.bd-chip.move,
-.bd-ic.move {
+.bd-chip.move {
 	color: var(--diff-move);
 	border-color: var(--diff-move);
 	background: var(--diff-move-bg);
@@ -238,24 +232,6 @@ body.theme-dark .bd-btn.bd-danger {
 	color: var(--ui-muted);
 	min-width: 3.5em;
 	text-align: center;
-}
-
-.bd-tog,
-.bd-selall {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 28px;
-	cursor: pointer;
-}
-
-.bd-tog input,
-.bd-selall input,
-.bd-item input {
-	width: 18px;
-	height: 18px;
-	margin: 0;
-	accent-color: var(--ui-primary);
 }
 
 .bd-note {
@@ -273,9 +249,7 @@ body.theme-dark .bd-btn.bd-danger {
 	display: none;
 }
 
-.bd-frame.readonly .bd-edit,
-.bd-frame.readonly .bd-item input,
-.bd-frame.readonly .bd-item .bd-rv {
+.bd-frame.readonly .bd-edit {
 	display: none;
 }
 
@@ -294,167 +268,100 @@ body.theme-dark .bd-btn.bd-danger {
 	background: var(--diff-canvas);
 }
 
-#bdBadges {
+.bd-cv {
+	display: flex;
+}
+
+.bd-pane {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.bd-pane[hidden] {
+	display: none;
+}
+
+.bd-pane + .bd-pane {
+	border-inline-start: 2px solid var(--ui-border);
+}
+
+.bd-pane-h {
+	flex: none;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--ui-border);
+	background: var(--ui-surface);
+	color: var(--ui-muted);
+	font-size: 12px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.bd-pane-h[hidden] {
+	display: none;
+}
+
+.bd-pane-h b {
+	color: var(--ui-text);
+	font-weight: 600;
+}
+
+.bd-ro {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	margin-inline-start: 6px;
+	padding: 0 6px;
+	border: 1px solid var(--ui-border);
+	border-radius: 999px;
+	color: var(--ui-muted);
+	vertical-align: middle;
+}
+
+.bd-ws {
+	flex: 1;
+	position: relative;
+	min-height: 0;
+	overflow: hidden;
+}
+
+#blocklyDivL {
+	position: absolute;
+	inset: 0;
+}
+
+.bd-badges {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
 	overflow: hidden;
 }
 
-.bd-split {
-	flex: none;
-	width: 10px;
-	cursor: col-resize;
-	touch-action: none;
-	background: linear-gradient(90deg, transparent 4px, var(--ui-border) 4px, var(--ui-border) 6px, transparent 6px) var(--ui-surface);
-}
-
-.bd-split:hover,
-.bd-frame.resizing .bd-split {
-	background-color: var(--diff-notice-bg);
-	background-image: linear-gradient(90deg, transparent 3px, var(--ui-focus) 3px, var(--ui-focus) 7px, transparent 7px);
-}
-
-.bd-frame.resizing {
-	cursor: col-resize;
-	user-select: none;
-}
-
-.bd-side {
-	width: var(--list-w);
-	flex: none;
-	display: flex;
-	flex-direction: column;
-	background: var(--ui-surface);
-	min-height: 0;
-}
-
-.bd-lh {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 8px 12px;
-	color: var(--ui-muted);
-	font-size: 12px;
-	font-weight: 600;
-}
-
-.bd-selall {
-	font-weight: 400;
-}
-
-.bd-list {
-	list-style: none;
-	margin: 0;
-	padding: 0 8px 8px;
-	overflow: auto;
-	flex: 1;
-}
-
-.bd-item {
-	display: flex;
-	gap: 8px;
-	align-items: flex-start;
-	padding: 8px;
-	border-radius: 6px;
-	border: 1px solid transparent;
-}
-
-.bd-item:hover {
-	background: var(--ui-hover);
-}
-
-.bd-item.cur {
+#bdLayout[aria-pressed='true'] {
+	background: var(--diff-notice-bg);
 	border-color: var(--ui-focus);
-	background: var(--ui-hover);
-}
-
-.bd-item input {
-	margin-top: 3px;
-	flex: none;
-}
-
-.bd-ic {
-	flex: none;
-	width: 24px;
-	height: 24px;
-	border-radius: 50%;
-	display: grid;
-	place-items: center;
-	border: 1.5px solid;
-}
-
-.bd-tx {
-	flex: 1;
-	min-width: 0;
-	text-align: start;
-	background: none;
-	border: 0;
-	padding: 0;
-	cursor: pointer;
-	display: flex;
-	flex-direction: column;
-}
-
-.bd-it {
-	font-weight: 600;
-	overflow-wrap: anywhere;
-}
-
-.bd-wh {
-	color: var(--ui-muted);
-	font-size: 12px;
-	overflow-wrap: anywhere;
-}
-
-.bd-rv {
-	flex: none;
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	min-height: 28px;
-	padding: 0 8px;
-	font-size: 12px;
-	border: 1px solid var(--ui-border);
-	border-radius: 6px;
-	background: var(--ui-surface);
-	cursor: pointer;
-	opacity: 0;
-}
-
-.bd-item:hover .bd-rv,
-.bd-item.cur .bd-rv,
-.bd-item:focus-within .bd-rv {
-	opacity: 1;
-}
-
-.bd-empty {
-	text-align: center;
-	color: var(--ui-muted);
-	padding: 32px 16px;
-	list-style: none;
-}
-
-.bd-empty svg {
-	color: var(--diff-add);
-	margin: auto;
-	display: block;
+	color: var(--ui-focus);
 }
 
 /* 畫面上的標記：只有圖示，跟著工作區縮放 */
 .bd-badge {
 	position: absolute;
+	/* 縮放時以左邊為基準，標記和積木的間距才不會跟著變 */
+	transform-origin: left center;
 	pointer-events: auto;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 4px;
-	height: 22px;
+	height: 24px;
 	min-width: 24px;
-	padding: 0 7px;
-	/* 方形文字標籤：和 Blockly 積木上的圓形 +／− 按鈕區分開 */
-	border-radius: 4px;
-	border: 1px solid;
+	padding: 0 5px;
+	/* 方形：和 Blockly 積木上可以按的圓形 +／− 按鈕區分開 */
+	border-radius: 5px;
+	border: 1.5px solid;
 	background: var(--ui-surface);
 	font: 600 12px/1 system-ui, sans-serif;
 	white-space: nowrap;
@@ -564,6 +471,67 @@ body.theme-dark .bd-btn.bd-danger {
 	opacity: 0.45;
 }
 
+/* 修改：外層積木不描框（外框會沿著每個輸入槽走，看起來每一格都改了），只框出改到的那一格 */
+.sb-diff-hit > .blocklyPath {
+	stroke: var(--diff-mod) !important;
+	stroke-width: 2.5px !important;
+	stroke-dasharray: none;
+	filter: drop-shadow(0 0 3px var(--diff-mod-glow));
+}
+
+.sb-diff-hit-f > .blocklyFieldRect {
+	stroke: var(--diff-mod) !important;
+	stroke-width: 2.5px !important;
+	fill: var(--diff-mod-field, #ddf4ff) !important;
+	fill-opacity: 1 !important;
+}
+
+body.theme-dark .sb-diff-hit-f > .blocklyFieldRect {
+	fill: #0c2d6b !important;
+}
+
+body.theme-dark .sb-diff-hit > .blocklyPath {
+	stroke-width: 3px !important;
+	filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 4px var(--diff-mod-glow));
+}
+
+/* 套用後預覽：被改到或放回的積木用橘色實線，要拿掉的積木淡掉並用橘色虛線 */
+.sb-diff-prev > .blocklyPath {
+	stroke: var(--diff-prev, #bc4c00) !important;
+	stroke-width: 2.5px !important;
+	filter: drop-shadow(0 0 3px rgba(188, 76, 0, 0.5));
+}
+
+.sb-diff-prev-del > .blocklyPath {
+	stroke: var(--diff-prev, #bc4c00) !important;
+	stroke-width: 2.5px !important;
+	stroke-dasharray: 2 4;
+	stroke-linecap: round;
+	fill-opacity: 0.3;
+}
+
+.sb-diff-prev-del > .blocklyText,
+.sb-diff-prev-del > .blocklyEditableField,
+.sb-diff-prev-del > .blocklyNonEditableField,
+.sb-diff-prev-del > .blocklyField {
+	opacity: 0.45;
+}
+
+body.theme-dark .sb-diff-prev > .blocklyPath,
+body.theme-dark .sb-diff-prev-del > .blocklyPath {
+	stroke: #ffa657 !important;
+	stroke-width: 3px !important;
+}
+
+.bd-prev-tag {
+	color: var(--diff-prev, #bc4c00);
+	font-weight: 600;
+}
+
+body.theme-dark .bd-prev-tag {
+	color: #ffa657;
+}
+
 /* 深色：亮色線條＋一圈深色細邊，讓線條和中間調的積木底色分得開 */
 body.theme-dark .sb-diff-add > .blocklyPath,
 body.theme-dark .sb-diff-mod > .blocklyPath,
@@ -660,57 +628,34 @@ body.theme-dark .sb-diff-rest > .blocklyPath {
 	margin-top: 16px;
 }
 
-/* 窄的分割編輯器：清單移到下面，橫向排 */
+/* 窄的分割編輯器 */
 @container (max-width: 760px) {
-	.bd-body {
-		flex-direction: column;
-	}
-
-	.bd-split {
-		display: none;
-	}
-
-	.bd-side {
-		width: auto;
-		height: 170px;
-		border-top: 1px solid var(--ui-border);
-	}
-
-	.bd-lh {
-		padding: 6px 12px;
-	}
-
-	.bd-list {
-		display: flex;
-		gap: 6px;
-		overflow-x: auto;
-		align-items: flex-start;
-	}
-
-	.bd-item {
-		flex: none;
-		width: 260px;
-		display: grid;
-		grid-template-columns: auto auto minmax(0, 1fr);
-		column-gap: 8px;
-		row-gap: 6px;
-		border-color: var(--ui-border);
-	}
-
-	.bd-rv {
-		grid-column: 3;
-		justify-self: start;
-		opacity: 1;
-	}
-
 	.bd-toast {
 		bottom: 12px;
 	}
 }
 
-.bd-badge.add,
-.bd-badge.mod,
-.bd-badge.del,
-.bd-badge.move {
-	background: color-mix(in srgb, currentColor 12%, var(--ui-surface));
+/* 待套用：按「還原」只先標記，按「套用」並確認才寫進程式 */
+
+.bd-badge.inline.staged {
+	color: var(--ui-focus);
+	border-color: var(--ui-focus);
+	background: var(--diff-notice-bg);
+}
+
+#bdUndo[hidden],
+#bdRestoreAll[hidden],
+#bdClearStaged[hidden] {
+	display: none;
+}
+
+/* 待套用的變更：標記外面加一圈；因為別的變更而連帶套用的用虛線 */
+.bd-badge.staged:not(.inline) {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+.bd-badge.rel:not(.inline) {
+	outline: 2px dashed var(--ui-focus);
+	outline-offset: 2px;
 }

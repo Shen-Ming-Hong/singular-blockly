@@ -6143,6 +6143,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 				break;
 			case 'loadWorkspace':
 				await handleWorkspaceLoadMessage(message);
+				// 載入時事件是關掉的，備份管理的差異數要另外通知重算
+				window.backupManagerV2?.workspaceChanged?.();
 				// 還原備份會換掉整個工作區，置中主程式積木；外部檔案變更的重載保留目前視角。
 				if (!message.source && !message.requestId) {
 					scheduleMainBlockCentering();

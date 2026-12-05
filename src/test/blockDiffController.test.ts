@@ -24,6 +24,8 @@ describe('BlockDiffController', () => {
 	let mainOpen: boolean;
 	let fullRestored: string[];
 	let created: number;
+	let backups: string[];
+	let backupFails: boolean;
 	let controller: BlockDiffController;
 
 	beforeEach(() => {
@@ -34,6 +36,8 @@ describe('BlockDiffController', () => {
 		mainOpen = true;
 		fullRestored = [];
 		created = 0;
+		backups = [];
+		backupFails = false;
 		const fileApi: BlockDiffFiles = {
 			fileExists: p => p in files,
 			readFile: async p => files[p],
@@ -56,6 +60,13 @@ describe('BlockDiffController', () => {
 			},
 			fullRestore: async name => {
 				fullRestored.push(name);
+			},
+			backupBeforeRestore: async () => {
+				if (backupFails) {
+					throw new Error('disk full');
+				}
+				backups.push(`auto_restore_${backups.length + 1}`);
+				return backups[backups.length - 1];
 			},
 			getTheme: async () => 'dark',
 		};
@@ -107,6 +118,19 @@ describe('BlockDiffController', () => {
 		assert.strictEqual(mainMessages[0].command, 'blockDiffApplyRestore');
 		assert.deepStrictEqual(mainMessages[0].keys, ['a', 'b']);
 		assert.strictEqual(mainMessages[0].baseState.blocks.blocks[0].id, 'old');
+		assert.deepStrictEqual(backups, ['auto_restore_1'], 'backs up the current program before writing');
+		await controller.handleMainMessage({ command: 'blockDiffRestoreResult', requestId: 'r1', ok: true });
+		const res = panelMessages.find(m => m.command === 'blockDiffRestoreResult');
+		assert.strictEqual(res.backupName, 'auto_restore_1');
+	});
+
+	it('does not touch the program when the backup before a partial restore fails', async () => {
+		await openReady();
+		backupFails = true;
+		await controller.handleCompareMessage({ command: 'blockDiffRestore', requestId: 'r2', keys: ['a'] });
+		assert.strictEqual(mainMessages.length, 0);
+		const res = panelMessages.find(m => m.command === 'blockDiffRestoreResult');
+		assert.deepStrictEqual({ ok: res.ok, error: res.error }, { ok: false, error: 'backupFailed' });
 	});
 
 	it('refuses to restore when the right side is not the current program', async () => {

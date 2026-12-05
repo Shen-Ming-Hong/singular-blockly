@@ -24,7 +24,12 @@ interface BlockDiffCore {
 	dateGroup(date: number | string, now: number): string;
 	collapseAutoRuns(rows: Array<{ kind: string; group: string; name: string }>): Array<{ row: { name: string }; hidden: Array<{ name: string }> }>;
 	mergeGhosts(left: Json, right: Json, items: DiffItem[], opts?: Json): { state: Json; ghosts: Set<string>; orphans: Set<string> };
-	planRestore(left: Json, current: Json, keys: string[]): { steps: Step[]; skipped: Array<{ key: string; reason: string }> };
+	withRelated(left: Json, current: Json, keys: string[], opts?: Json): { keys: string[]; related: Array<{ key: string; keys: string[]; because: string; reason: string; name: string }> };
+	planRestore(
+		left: Json,
+		current: Json,
+		keys: string[]
+	): { steps: Step[]; skipped: Array<{ key: string; reason: string }>; variables: Array<{ name: string; type: string; id: string }> };
 }
 
 const core = require(path.resolve(__dirname, '../../../media/js/blockDiffCore.js')) as BlockDiffCore;
@@ -138,6 +143,12 @@ describe('blockDiffCore.diff', () => {
 		assert.deepStrictEqual(core.diff(v('v1', 'a', { n: 1 }), v('v1', 'a', { n: 2 })).items[0].changes![0].field, '@extraState');
 	});
 
+	it('ignores key order, empty lists and the format version in mutations', () => {
+		const v = (extra: Json) => ws({ type: 'arduino_function_call', id: 'c', x: 0, y: 0, extraState: extra });
+		assert.deepStrictEqual(core.diff(v({ name: 'f', version: 1, arguments: [] }), v({ name: 'f' })).items, []);
+		assert.deepStrictEqual(kinds(core.diff(v({ name: 'f' }), v({ name: 'g' })).items), ['mod:c']);
+	});
+
 	it('handles empty and missing workspaces', () => {
 		assert.deepStrictEqual(core.diff({}, ws()).items, []);
 		assert.deepStrictEqual(kinds(core.diff({}, ws(dl('z', 1))).items), ['add:z']);
@@ -244,10 +255,171 @@ describe('blockDiffCore.planRestore', () => {
 		assert.strictEqual(steps[1].id, 'n');
 	});
 
-	it('moves a block back and skips mutation changes and stale keys', () => {
+	it('moves a block back and skips stale keys', () => {
 		const current = ws(main(dl('s1', 1, dl('s2', 2, dl('b', 1000))), dw('a', '13', 'LOW')));
 		const { steps, skipped } = core.planRestore(left, current, ['move:b', 'del:zzz']);
 		assert.deepStrictEqual(steps, [{ op: 'move', id: 'b', anchor: { afterId: 'a' } }]);
 		assert.deepStrictEqual(skipped, [{ key: 'del:zzz', reason: 'stale' }]);
+	});
+
+	describe('variables the restored blocks use', () => {
+		const servo = (id: string, angle?: Json): Json => ({
+			type: 'servo_move',
+			id,
+			fields: { VAR: 'S1' },
+			inputs: { ANGLE: { shadow: { type: 'math_number', id: `sh_${id}`, fields: { NUM: 90 } }, ...(angle ? { block: angle } : {}) } },
+		});
+		const getter = (id: string, varId: string): Json => ({ type: 'variables_get', id, fields: { VAR: { id: varId } } });
+		const withVars = (state: Json, variables: Json[]) => ({ ...state, variables });
+
+		it('creates a variable the current program no longer has, with the backup name and id', () => {
+			const backup = withVars(ws(main(undefined, servo('s1', getter('g1', 'v_mid')))), [{ name: '左踝中位', id: 'v_mid' }]);
+			const current = withVars(ws(main(undefined, servo('s1'))), [{ name: 'j', id: 'v_j' }]);
+			const plan = core.planRestore(backup, current, ['mod:s1', 'del:g1']);
+			assert.deepStrictEqual(plan.variables, [{ name: '左踝中位', type: '', id: 'v_mid' }]);
+			const insert = plan.steps.find(s => s.op === 'insert')!;
+			assert.deepStrictEqual(insert.state!.fields.VAR, { id: 'v_mid' });
+		});
+
+		it('reuses a current variable with the same name instead of making a second one', () => {
+			const backup = withVars(ws(main(undefined, servo('s1', getter('g1', 'v_old')))), [{ name: '左踝中位', id: 'v_old' }]);
+			const current = withVars(ws(main(undefined, servo('s1'))), [{ name: '左踝中位', id: 'v_new' }]);
+			const plan = core.planRestore(backup, current, ['mod:s1', 'del:g1']);
+			assert.deepStrictEqual(plan.variables, []);
+			assert.deepStrictEqual(plan.steps.find(s => s.op === 'insert')!.state!.fields.VAR, { id: 'v_new' });
+		});
+
+		it('does not reuse a current variable that only shares the id under another name', () => {
+			const backup = withVars(ws(main(undefined, servo('s1', getter('g1', 'cuby84')))), [{ name: '左踝中位', id: 'cuby84' }]);
+			const current = withVars(ws(main(undefined, servo('s1'))), [{ name: 'j', id: 'cuby84' }]);
+			const plan = core.planRestore(backup, current, ['mod:s1', 'del:g1']);
+			assert.deepStrictEqual(plan.variables, [{ name: '左踝中位', type: '', id: 'cuby84_1' }]);
+			assert.deepStrictEqual(plan.steps.find(s => s.op === 'insert')!.state!.fields.VAR, { id: 'cuby84_1' });
+		});
+	});
+});
+
+describe('blockDiffCore.withRelated', () => {
+	const def = (id: string, name: string, body?: Json): Json => ({
+		type: 'arduino_function',
+		id,
+		x: 400,
+		y: 20,
+		fields: { NAME: name },
+		...(body ? { inputs: { STACK: { block: body } } } : {}),
+	});
+	const call = (id: string, name: string, next?: Json): Json => ({
+		type: 'arduino_function_call',
+		id,
+		fields: { NAME: name },
+		extraState: { name },
+		...(next ? { next: { block: next } } : {}),
+	});
+
+	it('puts a renamed call back by its mutation, and mutations that change parameters too', () => {
+		const backup = ws(main(undefined, call('c1', '向右轉')), def('f1', '向右轉'));
+		const current = ws(main(undefined, call('c1', '向左轉')), def('f1', '向左轉'));
+		const keys = core.diff(backup, current).items.map(i => i.key);
+		const plan = core.planRestore(backup, current, keys);
+		const callStep = plan.steps.find(st => st.op === 'setFields' && st.id === 'c1') as { changes: { field: string; raw: Json }[] } | undefined;
+		assert.ok(callStep);
+		const mutation = callStep!.changes.find(c => c.field === '@extraState');
+		assert.deepStrictEqual(mutation && mutation.raw, { name: '向右轉' });
+		assert.deepStrictEqual(plan.skipped, []);
+		const withArgs = (id: string, name: string, args: string[]): Json => ({ type: 'arduino_function_call', id, extraState: { name, arguments: args } });
+		const b2 = ws(main(undefined, withArgs('c1', 'f', ['a'])));
+		const c2 = ws(main(undefined, withArgs('c1', 'f', ['a', 'b'])));
+		const plan2 = core.planRestore(b2, c2, core.diff(b2, c2).items.map(i => i.key));
+		assert.deepStrictEqual(plan2.skipped, []);
+		assert.ok(plan2.steps.some(st => st.op === 'setFields' && (st as Json).changes.some((c: Json) => c.field === '@extraState')));
+	});
+
+	it('brings back the function a restored call needs, with its body, and functions it calls', () => {
+		const backup = ws(main(undefined, call('c1', '收腳')), def('f1', '收腳', call('c2', '站好', dl('w1', 10))), def('f2', '站好', dl('w2', 20)));
+		const current = ws(main(undefined, undefined));
+		const out = core.withRelated(backup, current, ['del:c1']);
+		assert.deepStrictEqual(out.keys.sort(), ['del:c1', 'del:c2', 'del:f1', 'del:f2', 'del:w1', 'del:w2']);
+		assert.deepStrictEqual(
+			out.related.map(r => [r.key, r.reason, r.name]),
+			[
+				['del:f1', 'function', '收腳'],
+				['del:f2', 'function', '站好'],
+			]
+		);
+	});
+
+	it('does not bring back a function the current program still has', () => {
+		const backup = ws(main(undefined, call('c1', '收腳')), def('f1', '收腳', dl('w1', 10)));
+		const current = ws(main(undefined, undefined), def('f1', '收腳', dl('w1', 10)));
+		assert.deepStrictEqual(core.withRelated(backup, current, ['del:c1']).related, []);
+	});
+
+	it('removes added calls together with the added function they use', () => {
+		const backup = ws(main(undefined, dl('w0', 1)));
+		const current = ws(main(undefined, dl('w0', 1, call('c1', '擺左腳'))), def('f1', '擺左腳', dl('w1', 10)));
+		const out = core.withRelated(backup, current, ['add:f1', 'add:w1']);
+		assert.ok(out.keys.includes('add:c1'));
+		assert.deepStrictEqual(out.related.map(r => [r.key, r.reason]), [['add:c1', 'caller']]);
+	});
+
+	it('renames calls back together with their function', () => {
+		const backup = ws(main(undefined, call('c1', '傾斜')), def('f1', '傾斜'));
+		const current = ws(main(undefined, call('c1', '慢慢傾斜')), def('f1', '慢慢傾斜'));
+		const out = core.withRelated(backup, current, ['mod:f1']);
+		assert.deepStrictEqual(out.related.map(r => [r.key, r.reason]), [['mod:c1', 'rename']]);
+	});
+
+	describe('takes along what a single restore needs to land where the backup has it', () => {
+		const get = (id: string): Json => ({ type: 'variables_get', id, fields: { VAR: { id: 'v1' } } });
+		const num1 = (id: string, n: number): Json => ({ shadow: { type: 'math_number', id, fields: { NUM: n } } });
+		const rep = (id: string, times: Json, body?: Json, next?: Json): Json => ({
+			type: 'controls_repeat_ext',
+			id,
+			inputs: { TIMES: times, ...(body ? { DO: { block: body } } : {}) },
+			...(next ? { next: { block: next } } : {}),
+		});
+
+		it('a value that differs only because a block covers it brings that block back', () => {
+			const backup = ws(main(undefined, rep('r', { ...num1('n', 1), block: get('g') })));
+			const current = ws(main(undefined, rep('r', num1('n', 1))));
+			const out = core.withRelated(backup, current, ['mod:r']);
+			assert.ok(out.keys.includes('del:g'), JSON.stringify(out));
+		});
+
+		it('putting a block back into a value slot removes the block that took the slot', () => {
+			const set = (id: string, value: Json): Json => ({ type: 'variables_set', id, fields: { VAR: { id: 'v1' } }, inputs: { VALUE: { block: value } } });
+			const backup = ws(main(undefined, set('s', { type: 'math_number', id: 'a', fields: { NUM: 5 } })));
+			const current = ws(main(undefined, set('s', get('b'))));
+			const out = core.withRelated(backup, current, ['del:a']);
+			assert.ok(out.keys.includes('add:b'), JSON.stringify(out));
+			// A stack input takes more than one block, so nothing else is needed there.
+			const stackBackup = ws(main(undefined, dl('x', 1)));
+			const stackCurrent = ws(main(undefined, dw('y', '13', 'HIGH')));
+			assert.deepStrictEqual(core.withRelated(stackBackup, stackCurrent, ['del:x']).keys, ['del:x']);
+		});
+
+		it('moving a block back into a block the current program lacks brings that block back', () => {
+			const backup = ws(main(undefined, rep('r', num1('n', 2), dl('w', 1))));
+			const current = ws(main(undefined, dl('w', 1)));
+			const out = core.withRelated(backup, current, ['move:w']);
+			assert.ok(out.keys.includes('del:r'), JSON.stringify(out));
+			// Every key taken along is listed in some related entry, so the list can stage each row it sits in.
+			const listed = new Set(out.related.flatMap(r => r.keys));
+			assert.deepStrictEqual(out.keys.filter(k => k !== 'move:w' && !listed.has(k)), []);
+		});
+
+		it('a block of a loose stack brings the block it hangs under', () => {
+			const backup = ws(main(undefined, undefined), { ...dl('a', 1, dl('b', 2)), x: 300, y: 0 });
+			const current = ws(main(undefined, dl('a', 1, dl('b', 2))));
+			const out = core.withRelated(backup, current, ['move:b']);
+			assert.ok(out.keys.includes('move:a'), JSON.stringify(out));
+		});
+
+		it('a moved block skips a block above it that is somewhere else now', () => {
+			const backup = ws(main(undefined, rep('r', num1('n', 2), dl('a', 1, dl('b', 2)))));
+			const current = ws(main(undefined, rep('r', num1('n', 2), undefined, dl('a', 1, dl('b', 2)))));
+			const plan = core.planRestore(backup, current, ['move:b']);
+			assert.deepStrictEqual(plan.steps.find(st => st.op === 'move')!.anchor, { parentId: 'r', input: 'DO' });
+		});
 	});
 });

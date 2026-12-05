@@ -46,6 +46,7 @@ const ICON_PATHS = {
 	move: '<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>',
 	undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
 	check: '<path d="M20 6 9 17l-5-5"/>',
+	lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
 };
 const icon = (k, size = 14) =>
 	`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k]}</svg>`;
@@ -53,8 +54,6 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 const MAIN_BLOCK_TYPES = ['arduino_setup_loop', 'micropython_main', 'txt_setup'];
 const KIND_ORDER = ['add', 'mod', 'del', 'move'];
-const LIST_MIN = 220;
-const LIST_DEFAULT = 300;
 
 const S = {
 	versions: [],
@@ -65,14 +64,18 @@ const S = {
 	items: [],
 	sel: 0,
 	checked: new Set(),
-	dim: true,
 	restored: null, // Set of block ids just restored
 	undoable: 0,
 	pending: null, // requestId waiting for a result
 	loadError: null,
-	listW: LIST_DEFAULT,
+	rel: { keys: new Set(), why: new Map(), list: [] }, // 因為待套用的變更而連帶套用的項目
+	layout: 'split', // split（並排，預設）| overlay（合併）
+	toLeft: id => id,
 };
 let workspace = null;
+let leftWorkspace = null; // 並排時左邊的唯讀畫面
+const SPLIT_MIN_WIDTH = 640; // 畫面比這窄時自動改回合併
+const LAYOUT_KEY = 'singular-blockly.compare.layout';
 let currentTheme = window.initialTheme === 'dark' ? 'dark' : 'light';
 let requestSeq = 0;
 let toastTimer = null;
@@ -97,6 +100,15 @@ function formatDate(iso) {
 	} catch {
 		return '';
 	}
+}
+
+// 備份那一邊標上鎖頭：比較頁不會改到備份檔
+function readOnlyTag(ref) {
+	if (!ref || ref.kind !== 'backup') {
+		return '';
+	}
+	const tip = t('BLOCK_DIFF_READONLY_TIP', 'Backups are only read here and never changed.');
+	return ` <span class="bd-ro" title="${esc(tip)}">${icon('lock', 12)}${esc(t('BLOCK_DIFF_READONLY', 'Read-only'))}</span>`;
 }
 
 function versionName(ref) {
@@ -197,7 +209,8 @@ function blockText(block, max = 40) {
 /** 欄位值的顯示文字：下拉選單顯示選項文字，變數顯示名稱 */
 function displayValue(block, fieldKey, value) {
 	if (value === null || value === undefined || value === '') {
-		return '—';
+		// 那一格沒有東西（例如數字格被拿掉、什麼都沒接）
+		return t('BLOCK_DIFF_EMPTY', '(empty)');
 	}
 	if (fieldKey === '@disabled') {
 		return value === 'true' ? t('BLOCK_DIFF_DISABLED_BLOCK', 'disabled') : t('BLOCK_DIFF_ENABLED_BLOCK', 'enabled');
@@ -208,7 +221,8 @@ function displayValue(block, fieldKey, value) {
 	const str = String(value);
 	if (str.startsWith('var:')) {
 		const v = workspace && workspace.getVariableMap().getVariableById(str.slice(4));
-		return v ? v.getName() : '?';
+		// 這一邊沒有這個變數時，比較結果裡已經是變數名稱
+		return v ? v.getName() : str.slice(4);
 	}
 	try {
 		let target = block;
@@ -279,26 +293,156 @@ function whereOf(place) {
 }
 
 function describe(item) {
-	const block = workspace.getBlockById(item.id);
+	// 並排時被刪掉的積木只在左邊畫面
+	const ws = item.kind === 'del' && isSplit() && leftWorkspace ? leftWorkspace : workspace;
+	const block = ws.getBlockById(item.id);
 	const name = blockText(block);
 	// 一整組新增或刪除的積木只列一項，後面註明還有幾塊
 	const others = item.count > 1 ? ` ${t('BLOCK_DIFF_MORE_BLOCKS', '(+{0} blocks inside or after it)', item.count - 1)}` : '';
+	// undo：還原時對「目前的程式」做的事，提示用它寫，免得看起來像在改備份
 	if (item.kind === 'add') {
-		return { text: t('BLOCK_DIFF_ITEM_ADD', 'Added {0}', name) + others, where: whereOf(item.to || placeOf(block)) };
+		// 套用後預覽裡這塊會不見，標記改掛在它前一塊（或外層）積木旁
+		const anchorIds = [];
+		// 它是一串的第一塊時，標記掛在補上來的下一塊旁；掛在外層積木旁會蓋住那一排的字
+		const parent = block && block.getParent();
+		const next = block && block.getNextBlock();
+		if (next && !(parent && parent.getNextBlock() === block)) {
+			anchorIds.push(next.id);
+		}
+		for (let b = parent; b; b = b.getParent()) {
+			anchorIds.push(b.id);
+		}
+		return { text: t('BLOCK_DIFF_ITEM_ADD', 'Added {0}', name) + others, undo: name + others, where: whereOf(item.to || placeOf(block)), anchorIds };
 	}
 	if (item.kind === 'del') {
-		return { text: t('BLOCK_DIFF_ITEM_DEL', 'Removed {0}', name) + others, where: whereOf(item.from) };
+		return { text: t('BLOCK_DIFF_ITEM_DEL', 'Removed {0}', name) + others, undo: name + others, where: whereOf(item.from) };
 	}
 	if (item.kind === 'move') {
-		return { text: t('BLOCK_DIFF_ITEM_MOVE', 'Moved {0}', name), where: `${whereOf(item.from)} → ${whereOf(item.to)}` };
+		return { text: t('BLOCK_DIFF_ITEM_MOVE', 'Moved {0}', name), undo: name, where: `${whereOf(item.from)} → ${whereOf(item.to)}` };
 	}
-	const c = item.changes[0];
-	const more = item.changes.length > 1 ? ` ${t('BLOCK_DIFF_MORE_CHANGES', '+{0} more', item.changes.length - 1)}` : '';
+	// 每一處都寫出是哪一格（例如「LED 燈條: R 255 → 0, G 160 → 255」），不寫「還有 N 項」
+	const head = shortName(block);
+	const parts = item.changes.flatMap(c => changeParts(block, c));
+	const tag = p => (p.label && p.label !== head ? `${p.label} ` : '');
+	const first = parts[0] || { label: '', oldText: '', newText: '' };
 	return {
-		text: `${shortName(block)}: ${displayValue(block, c.field, c.oldValue)} → ${displayValue(block, c.field, c.newValue)}${more}`,
+		text: `${head}: ${parts.map(p => `${tag(p)}${p.oldText} → ${p.newText}`).join(', ')}`,
+		undo: `${head}: ${parts.map(p => `${tag(p)}${p.newText} → ${p.oldText}`).join(', ')}`,
 		where: whereOf(placeOf(block)),
-		oldShort: displayValue(block, c.field, c.oldValue),
+		badgeLabel: first.label && first.label !== head ? first.label : '',
+		oldShort: first.oldText,
+		newShort: first.newText,
+		partCount: parts.length,
 	};
+}
+
+/** 最靠近 index 前面、有字的標籤（例如 LED 燈條的「R」「G」「B」） */
+function labelBefore(fieldRow, index) {
+	for (let i = Math.min(index, fieldRow.length) - 1; i >= 0; i--) {
+		const f = fieldRow[i];
+		const text = !f.EDITABLE && f.getText ? f.getText().trim() : '';
+		if (text) {
+			return text;
+		}
+	}
+	return '';
+}
+
+/** 一處修改是積木上的哪一格：用那一格前面的字，沒有字就寫「第 N 格」 */
+function slotLabel(block, fieldKey) {
+	if (!block) {
+		return '';
+	}
+	const parts = fieldKey.split('.');
+	if (parts.length > 1) {
+		const input = block.getInput(parts[0]);
+		if (!input) {
+			return '';
+		}
+		const slots = block.inputList.filter(i => i.connection && i.connection.type === Blockly.INPUT_VALUE);
+		return labelBefore(input.fieldRow, input.fieldRow.length) || t('BLOCK_DIFF_SLOT', 'slot {0}', slots.indexOf(input) + 1);
+	}
+	let n = 0;
+	for (const input of block.inputList) {
+		const at = input.fieldRow.findIndex(f => f.name === parts[0]);
+		n += input.fieldRow.slice(0, at < 0 ? input.fieldRow.length : at).filter(f => f.EDITABLE).length;
+		if (at >= 0) {
+			return labelBefore(input.fieldRow, at) || t('BLOCK_DIFF_SLOT', 'slot {0}', n + 1);
+		}
+	}
+	return '';
+}
+
+const shortJson = v => {
+	if (v === undefined || v === null || (Array.isArray(v) && !v.length)) {
+		return '—';
+	}
+	if (Array.isArray(v)) {
+		return v.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(', ');
+	}
+	const str = typeof v === 'string' ? v : JSON.stringify(v);
+	return str.length > 24 ? `${str.slice(0, 23)}…` : str;
+};
+
+/** 一筆修改要顯示的內容；積木的內部設定（例如函式呼叫的名稱、參數）拆開寫，不寫「…」 */
+function changeParts(block, c) {
+	if (c.field === '@extraState') {
+		let a = {};
+		let b = {};
+		try {
+			a = c.oldValue ? JSON.parse(c.oldValue) : {};
+			b = c.newValue ? JSON.parse(c.newValue) : {};
+		} catch {
+			return [{ label: '', oldText: '…', newText: '…' }];
+		}
+		a = a && typeof a === 'object' ? a : { value: a };
+		b = b && typeof b === 'object' ? b : { value: b };
+		const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+		const names = { name: t('BLOCK_DIFF_FUNC_NAME', 'Name'), arguments: t('BLOCK_DIFF_PARAMS', 'Parameters') };
+		const shown = keys.filter(k => !(k === 'argumentTypes' && keys.includes('arguments')));
+		const list = shown.map(k => ({ label: names[k] || k, oldText: shortJson(a[k]), newText: shortJson(b[k]) }));
+		return list.length ? list : [{ label: '', oldText: '…', newText: '…' }];
+	}
+	// 輸入槽裡的積木被換掉時，寫出換掉前後的內容（例如「左踝中位 → 90」），不寫「—」
+	return [
+		{
+			label: c.field === '@disabled' ? '' : slotLabel(block, c.inputName ? `${c.inputName}.` : c.field),
+			oldText: c.oldText || displayValue(block, c.field, c.oldValue),
+			newText: c.newText || displayValue(block, c.field, c.newValue),
+		},
+	];
+}
+
+/** 修改的積木上真正改到的那一格：輸入槽裡的積木，或積木自己的欄位 */
+function changedTargets(block, it) {
+	const out = [];
+	for (const c of it.changes || []) {
+		if (c.field.startsWith('@')) {
+			continue;
+		}
+		const parts = c.field.split('.');
+		let target = block;
+		for (let i = 0; i < parts.length - 1 && target; i++) {
+			const input = target.getInput(parts[i]);
+			target = input && input.connection ? input.connection.targetBlock() : null;
+			if (c.inputName && i === 0) {
+				break;
+			}
+		}
+		if (!target) {
+			continue;
+		}
+		if (target !== block) {
+			out.push(target.getSvgRoot());
+			continue;
+		}
+		const field = block.getField(parts[0]);
+		const root = field && field.getSvgRoot && field.getSvgRoot();
+		if (root) {
+			out.push(root);
+		}
+	}
+	return out.filter(Boolean);
 }
 
 function placeOf(block) {
@@ -318,13 +462,14 @@ function placeOf(block) {
 	return conn && input ? { container: parent.id, input: input.name } : null;
 }
 
-const actionVerb = kind =>
+// 還原這一項會對目前的程式做什麼（備份檔只會被讀取）
+const actionText = it =>
 	({
-		add: t('BLOCK_DIFF_ACTION_ADD', 'Remove'),
-		del: t('BLOCK_DIFF_ACTION_DEL', 'Put back'),
-		mod: t('BLOCK_DIFF_ACTION_MOD', 'Change back'),
-		move: t('BLOCK_DIFF_ACTION_MOVE', 'Move back'),
-	})[kind];
+		add: t('BLOCK_DIFF_ACTION_ADD', 'Take out of the current program: {0}', it.undo),
+		del: t('BLOCK_DIFF_ACTION_DEL', 'Put back into the current program: {0}', it.undo),
+		mod: t('BLOCK_DIFF_ACTION_MOD', 'Change the current program back: {0}', it.undo),
+		move: t('BLOCK_DIFF_ACTION_MOVE', 'Move back in the current program: {0}', it.undo),
+	})[it.kind];
 
 const kindName = kind =>
 	({
@@ -335,21 +480,155 @@ const kindName = kind =>
 	})[kind];
 
 // ---------- 畫面 ----------
-function createWorkspace() {
-	workspace = window.blocklyRuntime.createWorkspace('blocklyDiv', {
-		theme: currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme,
-		renderer: 'thrasos',
-		media: window.BLOCKLY_MEDIA_URL,
-		readOnly: true,
-		move: { scrollbars: true, drag: true, wheel: false },
-		zoom: { controls: true, wheel: true, startScale: 1.0, maxScale: 3, minScale: 0.3, scaleSpeed: 1.2, pinch: true },
-		trashcan: false,
-	});
-	workspace.addChangeListener(e => {
+// 積木第一行文字的位置：用 Blockly 的欄位 API 找第一個看得到的欄位（純文字標籤、下拉、數值都算），
+// 找不到才用 SVG 裡的文字元素，讓差異標記對齊第一行的上下中心。
+function firstRowRect(block, svg) {
+	for (const input of block.inputList || []) {
+		for (const field of input.fieldRow || []) {
+			const root = field.isVisible && field.isVisible() && field.getSvgRoot && field.getSvgRoot();
+			if (root) {
+				const r = root.getBoundingClientRect();
+				if (r.height) {
+					return r;
+				}
+			}
+		}
+	}
+	const label = svg.querySelector(':scope > .blocklyText, :scope > g > .blocklyText');
+	return label ? label.getBoundingClientRect() : null;
+}
+
+const workspaceOptions = () => ({
+	theme: currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme,
+	renderer: 'thrasos',
+	media: window.BLOCKLY_MEDIA_URL,
+	readOnly: true,
+	move: { scrollbars: true, drag: true, wheel: false },
+	zoom: { controls: true, wheel: true, startScale: 1.0, maxScale: 3, minScale: 0.3, scaleSpeed: 1.2, pinch: true },
+	trashcan: false,
+});
+
+// 並排時兩邊一起縮放；同步中不再反過來觸發
+// 左右兩邊各自縮放、捲動（Ray 2026-12-04：不要連動）；畫面變了只要重排標記
+function onViewport() {
+	return e => {
 		if (e.type === Blockly.Events.VIEWPORT_CHANGE) {
 			placeBadges();
+			// 「回到中心」「重設縮放」有半秒的移動動畫，動畫中量到的位置不準，結束後再排一次
+			clearTimeout(S.settleTimer);
+			S.settleTimer = setTimeout(placeBadges, 600);
 		}
-	});
+	};
+}
+
+function createWorkspace() {
+	workspace = window.blocklyRuntime.createWorkspace('blocklyDiv', workspaceOptions());
+	workspace.addChangeListener(onViewport());
+}
+
+function ensureLeftWorkspace() {
+	if (!leftWorkspace) {
+		leftWorkspace = Blockly.inject('blocklyDivL', workspaceOptions());
+		leftWorkspace.addChangeListener(onViewport());
+	}
+	return leftWorkspace;
+}
+
+function disposeLeftWorkspace() {
+	if (leftWorkspace) {
+		leftWorkspace.dispose();
+		leftWorkspace = null;
+	}
+}
+
+/** 選了並排而且畫面夠寬才真的並排 */
+function isSplit() {
+	if (S.layout !== 'split') {
+		return false;
+	}
+	const cv = document.querySelector('.bd-cv');
+	return !cv || cv.clientWidth >= SPLIT_MIN_WIDTH;
+}
+
+function loadInto(ws, state) {
+	const eventsWereEnabled = Blockly.Events.isEnabled();
+	Blockly.Events.disable();
+	try {
+		ws.clear();
+		window.blocklyRuntime.loadWorkspaceState(state, ws);
+	} catch (error) {
+		log.error('Failed to load compare canvas', error && error.message);
+	} finally {
+		if (eventsWereEnabled) {
+			Blockly.Events.enable();
+		}
+	}
+}
+
+/** 某一項在某一邊畫面上的積木 id；那一邊沒有這塊就回傳空陣列 */
+function idsOn(it, side) {
+	const leftExtra = it.leftExtra || [];
+	const rightExtra = it.rightExtra || [];
+	if (side === 'merged') {
+		return [...(it.ids || [it.id]), ...leftExtra, ...rightExtra];
+	}
+	if (side === 'right') {
+		return it.kind === 'del' ? [] : it.kind === 'add' ? it.ids || [it.id] : [it.id, ...rightExtra];
+	}
+	return it.kind === 'add' ? [] : it.kind === 'del' ? it.ids || [it.id] : [S.toLeft(it.id), ...leftExtra];
+}
+
+/**
+ * 輸入槽裡的積木被換掉（例如「角度」從變數「左踝中位」改成數字 90）時，
+ * 不另外列「刪除 左踝中位」，而是併進外層積木的修改：「角度：左踝中位 → 90」。
+ * 還原這一項時，被換掉的積木也一起放回。
+ */
+function foldInputSwaps(items, split) {
+	const folded = new Set();
+	const leftWs = split && leftWorkspace ? leftWorkspace : workspace;
+	const rightParentInput = (id, parentId) => {
+		const b = workspace.getBlockById(id);
+		const parent = b && b.getParent();
+		if (!parent || parent.id !== parentId) {
+			return null;
+		}
+		const input = parent.getInputWithBlock && parent.getInputWithBlock(b);
+		return input ? input.name : null;
+	};
+	for (const mod of items) {
+		if (mod.kind !== 'mod') {
+			continue;
+		}
+		for (const c of mod.changes || []) {
+			const dot = c.field.indexOf('.');
+			if (dot <= 0) {
+				continue;
+			}
+			const inputName = c.field.slice(0, dot);
+			if (c.oldValue === null || c.oldValue === undefined) {
+				const del = items.find(d => d.kind === 'del' && !folded.has(d) && d.from && d.from.container === mod.id && d.from.input === inputName);
+				if (del) {
+					folded.add(del);
+					c.oldText = blockText(leftWs.getBlockById(del.id), 16);
+					mod.keys = [...(mod.keys || [mod.key]), ...(del.keys || [del.key])];
+					mod.leftExtra = [...(mod.leftExtra || []), ...(del.ids || [del.id])];
+				}
+			}
+			if (c.newValue === null || c.newValue === undefined) {
+				const add = items.find(a => a.kind === 'add' && !folded.has(a) && rightParentInput(a.id, mod.id) === inputName);
+				if (add) {
+					folded.add(add);
+					c.newText = blockText(workspace.getBlockById(add.id), 16);
+					mod.keys = [...(mod.keys || [mod.key]), ...(add.keys || [add.key])];
+					mod.rightExtra = [...(mod.rightExtra || []), ...(add.ids || [add.id])];
+				}
+			}
+			if (c.oldText || c.newText) {
+				c.inputName = inputName;
+			}
+		}
+	}
+	return folded.size ? items.filter(it => !folded.has(it)) : items;
 }
 
 function mergedState() {
@@ -367,6 +646,37 @@ function mergedState() {
 	return merged;
 }
 
+/**
+ * 把這一塊捲到畫面中間（上下），左右則盡量讓它所在那一整串從左邊開始看得到，標記也不超出右邊。
+ * Blockly 的 centerOnBlock 預設對準下面接著的整串，長的程式裡這一塊會跑到畫面外；只對準這一塊時
+ * 又會把整串往右推。
+ */
+function centerRow(ws, id) {
+	const block = ws.getBlockById(id);
+	if (!block) {
+		return;
+	}
+	ws.centerOnBlock(id, true);
+	const host = ws.getParentSvg && ws.getParentSvg();
+	const path = block.getSvgRoot && block.getSvgRoot().querySelector(':scope > .blocklyPath');
+	const rootPath = block.getRootBlock().getSvgRoot().querySelector(':scope > .blocklyPath');
+	if (!host || !path || !rootPath) {
+		return;
+	}
+	const view = host.getBoundingClientRect();
+	const row = path.getBoundingClientRect();
+	const rootLeft = rootPath.getBoundingClientRect().left;
+	const margin = 24;
+	const badgeRoom = 72;
+	let dx = view.left + margin - rootLeft;
+	if (row.right + dx > view.right - badgeRoom) {
+		dx = Math.max(view.right - badgeRoom - row.right, view.left + margin - row.left);
+	}
+	if (Math.abs(dx) >= 1) {
+		ws.scroll(ws.scrollX + dx, ws.scrollY);
+	}
+}
+
 function render(recenter) {
 	if (!S.left || !S.right) {
 		return;
@@ -376,39 +686,45 @@ function render(recenter) {
 	if (board && window.setCurrentBoard) {
 		window.setCurrentBoard(board);
 	}
-	S.items = core.groupItems(core.diff(S.left.state, S.right.state));
-	let merged;
-	try {
-		merged = mergedState();
-	} catch (error) {
-		log.error('Failed to merge ghosts', error && error.message);
-		merged = { state: S.right.state };
-	}
+	const result = core.diff(S.left.state, S.right.state);
+	S.toLeft = result.toLeft || (id => id);
+	S.items = core.groupItems(result);
+	const split = isSplit();
+	applyLayout(split);
 	if (!workspace) {
 		createWorkspace();
 	}
-	const eventsWereEnabled = Blockly.Events.isEnabled();
-	Blockly.Events.disable();
-	try {
-		workspace.clear();
-		window.blocklyRuntime.loadWorkspaceState(merged.state, workspace);
-	} catch (error) {
-		log.error('Failed to load compare canvas', error && error.message);
-	} finally {
-		if (eventsWereEnabled) {
-			Blockly.Events.enable();
+	if (split) {
+		const leftWs = ensureLeftWorkspace();
+		if (leftWs.scale !== workspace.scale) {
+			leftWs.setScale(workspace.scale);
 		}
+		loadInto(workspace, S.right.state);
+		// 左右用到同一個 id 但積木種類不同時，左邊換成和比較結果一樣的 id
+		loadInto(leftWs, core.disambiguate(S.left.state, S.right.state));
+	} else {
+		let merged;
+		try {
+			merged = mergedState();
+		} catch (error) {
+			log.error('Failed to merge ghosts', error && error.message);
+			merged = { state: S.right.state };
+		}
+		loadInto(workspace, merged.state);
 	}
-	// 清單依畫面由上到下排序
-	const pos = id => {
-		const b = workspace.getBlockById(id);
+	S.items = foldInputSwaps(S.items, split);
+	// 清單依畫面由上到下排序（並排時刪除的積木看左邊的位置）
+	const pos = it => {
+		const onRight = !split || it.kind !== 'del';
+		const ws = onRight ? workspace : leftWorkspace;
+		const b = ws && ws.getBlockById(onRight ? it.id : idsOn(it, 'left')[0]);
 		if (!b) {
 			return Number.MAX_SAFE_INTEGER;
 		}
 		const xy = b.getRelativeToSurfaceXY();
 		return xy.y * 10000 + xy.x;
 	};
-	S.items.sort((x, y) => pos(x.id) - pos(y.id) || KIND_ORDER.indexOf(x.kind) - KIND_ORDER.indexOf(y.kind));
+	S.items.sort((x, y) => pos(x) - pos(y) || KIND_ORDER.indexOf(x.kind) - KIND_ORDER.indexOf(y.kind));
 	for (const it of S.items) {
 		Object.assign(it, describe(it));
 	}
@@ -421,23 +737,139 @@ function render(recenter) {
 	if (S.sel >= S.items.length) {
 		S.sel = Math.max(0, S.items.length - 1);
 	}
+	updateRelated();
+	if (split) {
+		applyPreview();
+		paneRightHeader();
+	} else {
+		S.prev = null;
+	}
 	decorate();
 	renderChrome();
 	requestAnimationFrame(() =>
 		requestAnimationFrame(() => {
 			Blockly.svgResize(workspace);
+			if (split && leftWorkspace) {
+				Blockly.svgResize(leftWorkspace);
+			}
 			if (keep) {
 				workspace.scroll(keep.x, keep.y);
 			} else {
-				centerMainBlock();
+				centerMainBlock(workspace);
 			}
+			if (split && leftWorkspace && (!keep || !S.leftShown)) {
+				centerMainBlock(leftWorkspace);
+			}
+			S.leftShown = split;
 			placeBadges();
 		})
 	);
 }
 
+/** 切換合併／並排的畫面：左邊窗格、標題列、按鈕狀態 */
+function applyLayout(split) {
+	$('bdPaneL').hidden = !split;
+	$('bdPaneRH').hidden = !split;
+	const btn = $('bdLayout');
+	btn.setAttribute('aria-pressed', String(S.layout === 'split'));
+	const narrow = S.layout === 'split' && !split;
+	const label = narrow
+		? t('BLOCK_DIFF_SIDE_BY_SIDE_NARROW', 'Side by side (window too narrow, showing merged view)')
+		: t('BLOCK_DIFF_SIDE_BY_SIDE', 'Side by side');
+	btn.setAttribute('aria-label', label);
+	btn.dataset.tip = label;
+	btn.removeAttribute('title');
+	if (split && S.left && S.right) {
+		$('bdPaneLH').innerHTML = `${esc(t('BLOCK_DIFF_LEFT', 'Left (older)'))} <b>${esc(versionName(S.left.ref))}</b>${readOnlyTag(S.left.ref)}`;
+		paneRightHeader();
+	}
+	if (!split) {
+		$('bdBadgesL').innerHTML = '';
+	}
+}
+
+function paneRightHeader() {
+	if (!S.right) {
+		return;
+	}
+	const prev = S.prev
+		? ` → <span class="bd-prev-tag" title="${esc(t('BLOCK_DIFF_PREVIEW_TIP', 'The right side shows the program after applying. Nothing is saved until you apply.'))}">${esc(
+				t('BLOCK_DIFF_PREVIEW', 'Preview after applying (not saved)')
+			)}</span>`
+		: '';
+	$('bdPaneRH').innerHTML = `${esc(t('BLOCK_DIFF_RIGHT', 'Right (newer)'))} <b>${esc(versionName(S.right.ref))}</b>${readOnlyTag(S.right.ref)}${prev}`;
+}
+
+/** 待套用（含連帶）的項目 */
+const stagedItems = () => S.items.filter(it => S.checked.has(it.key) || S.rel.keys.has(it.key));
+
+/**
+ * 有待套用的項目時，右邊直接畫出套用後的樣子（Ray 2026-12-04：不加開關）。
+ * 用和主編輯器真正套用時同一套步驟，套在右邊這個唯讀畫面上，不寫回任何檔案。
+ * 要拿掉的積木直接不見；要取消那一項，點它原本前一塊積木旁的「＋」標記。
+ */
+function applyPreview() {
+	S.prev = null;
+	if (!isSplit() || !canEdit() || !window.blockDiffApply) {
+		return;
+	}
+	const staged = stagedItems();
+	if (!staged.length) {
+		return;
+	}
+	const keys = staged.flatMap(it => it.keys || [it.key]);
+	const eventsWereEnabled = Blockly.Events.isEnabled();
+	Blockly.Events.disable();
+	try {
+		const out = window.blockDiffApply.preview(workspace, S.left.state, keys);
+		const changed = new Set(out.touched);
+		for (const it of staged) {
+			if (it.kind === 'del') {
+				(it.ids || [it.id]).forEach(id => changed.add(id));
+			}
+			(it.leftExtra || []).forEach(id => changed.add(id));
+		}
+		S.prev = { keys: new Set(staged.map(it => it.key)), changed, kept: out.kept };
+	} catch (error) {
+		log.warn('Block diff preview failed', error && error.message);
+		loadInto(workspace, S.right.state);
+	} finally {
+		if (eventsWereEnabled) {
+			Blockly.Events.enable();
+		}
+	}
+}
+
+/** 待套用的項目變了：右邊重畫成新的預覽（或回到目前的程式），畫面位置不動 */
+function refreshPreview() {
+	if (!workspace || !isSplit()) {
+		return;
+	}
+	const keep = { x: workspace.scrollX, y: workspace.scrollY };
+	const was = Boolean(S.prev);
+	updateRelated();
+	if (was || stagedItems().length) {
+		loadInto(workspace, S.right.state);
+		applyPreview();
+		decorateOn(workspace, 'right');
+		workspace.scroll(keep.x, keep.y);
+	}
+	paneRightHeader();
+}
+
+function setLayout(layout) {
+	S.layout = layout === 'split' ? 'split' : 'overlay';
+	try {
+		window.localStorage.setItem(LAYOUT_KEY, S.layout);
+	} catch {
+		// 存不進去也不影響使用
+	}
+	render(true);
+}
+
 /** 和預覽、編輯器同一套規則：主程式積木置中；比可見區高時頂端對齊；沒有主程式時置中全部 */
-function centerMainBlock() {
+function centerMainBlock(ws = workspace) {
+	const workspace = ws;
 	const block = workspace.getTopBlocks(false).find(b => MAIN_BLOCK_TYPES.includes(b.type));
 	if (!block) {
 		if (workspace.getTopBlocks(false).length) {
@@ -452,96 +884,271 @@ function centerMainBlock() {
 	const size = block.getHeightWidth();
 	const left = (workspace.RTL ? xy.x - size.width : xy.x) * scale;
 	const top = xy.y * scale;
-	const bw = size.width * scale;
+	// 右邊留出差異標記的寬度，標記才不會被畫面邊緣切掉；放不下就靠左
+	const bw = (size.width + 150) * scale;
 	const bh = size.height * scale;
-	const viewLeft = left + bw / 2 - view.width / 2;
+	const viewLeft = bw + margin * 2 > view.width ? left - margin : left + bw / 2 - view.width / 2;
 	const viewTop = bh + margin * 2 > view.height ? top - margin : top + bh / 2 - view.height / 2;
 	workspace.scroll(-viewLeft, -viewTop);
 }
 
 function decorate() {
+	const split = isSplit();
+	decorateOn(workspace, split ? 'right' : 'merged');
+	if (split && leftWorkspace) {
+		decorateOn(leftWorkspace, 'left');
+	}
+}
+
+function decorateOn(workspace, side) {
+	// 右邊是套用後預覽時，待套用的項目改用預覽的樣式，不再標成差異
+	const prev = side === 'right' && S.prev ? S.prev : null;
+	const shown = prev ? S.items.filter(it => !prev.keys.has(it.key)) : S.items;
 	const kindsById = new Map();
-	for (const it of S.items) {
-		for (const id of it.ids || [it.id]) {
+	for (const it of shown) {
+		for (const id of idsOn(it, side)) {
 			if (!kindsById.has(id)) {
 				kindsById.set(id, []);
 			}
 			kindsById.get(id).push(it.kind);
 		}
 	}
+	// 修改的積木只框出改到的那一格；外框沿著每個輸入槽走，整塊框起來會分不出是哪一格
+	const hits = new Set();
+	const soft = new Set();
+	for (const it of shown) {
+		if (it.kind !== 'mod') {
+			continue;
+		}
+		const id = side === 'left' ? S.toLeft(it.id) : it.id;
+		const block = workspace.getBlockById(id);
+		const targets = block ? changedTargets(block, it) : [];
+		if (targets.length) {
+			soft.add(id);
+			targets.forEach(el => hits.add(el));
+		}
+		for (const x of side === 'left' ? it.leftExtra || [] : side === 'right' ? it.rightExtra || [] : [...(it.leftExtra || []), ...(it.rightExtra || [])]) {
+			const xb = workspace.getBlockById(x);
+			if (xb) {
+				hits.add(xb.getSvgRoot());
+			}
+		}
+	}
+	for (const el of hits) {
+		if (el.classList.contains('blocklyEditableField') || !el.querySelector(':scope > .blocklyPath')) {
+			el.classList.add('sb-diff-hit-f');
+		}
+	}
 	for (const b of workspace.getAllBlocks(false)) {
+		const root = b.getSvgRoot();
+		if (prev && prev.kept.has(b.id)) {
+			root.classList.add('sb-diff-prev-del');
+			continue;
+		}
+		if (prev && prev.changed.has(b.id)) {
+			root.classList.add('sb-diff-prev');
+			continue;
+		}
+		if (hits.has(root)) {
+			root.classList.add('sb-diff-hit');
+			continue;
+		}
 		if (b.isShadow()) {
 			continue;
 		}
-		const root = b.getSvgRoot();
 		const ks = kindsById.get(b.id) || [];
 		const k = ['del', 'add', 'mod', 'move'].find(x => ks.includes(x));
-		if (k) {
+		if (k === 'mod' && soft.has(b.id) && !ks.includes('move')) {
+			root.classList.add('sb-diff-mod-soft');
+		} else if (k) {
 			root.classList.add(`sb-diff-${k}`);
-		} else if (S.restored && S.restored.has(b.id)) {
+		} else if (side !== 'left' && S.restored && S.restored.has(b.id)) {
 			root.classList.add('sb-diff-rest');
-		} else if (S.dim) {
+		} else {
 			root.classList.add(MAIN_BLOCK_TYPES.includes(b.type) ? 'sb-diff-same-main' : 'sb-diff-same');
 		}
 	}
 }
 
+/** 預覽重畫後積木要等下一個畫面才排好，標記晚一點再放 */
+function placeBadgesSoon() {
+	placeBadges();
+	requestAnimationFrame(() => requestAnimationFrame(placeBadges));
+}
+
 function placeBadges() {
-	const host = $('bdBadges');
+	const split = isSplit();
+	placeBadgesOn(workspace, $('bdBadges'), split ? 'right' : 'merged');
+	if (split && leftWorkspace) {
+		placeBadgesOn(leftWorkspace, $('bdBadgesL'), 'left');
+	}
+}
+
+/**
+ * 一排積木最右邊的位置：外層積木加上接在它輸入槽裡、跟這一排同高的積木（例如「設為」後面的數字）。
+ * 不算下面接著的積木和 C 形積木裡面的積木。
+ */
+function rowRight(block, cy) {
+	let right = -Infinity;
+	const visit = b => {
+		const path = b.getSvgRoot() && b.getSvgRoot().querySelector(':scope > .blocklyPath');
+		if (path) {
+			const pr = path.getBoundingClientRect();
+			if (pr.top <= cy && cy <= pr.bottom) {
+				right = Math.max(right, pr.right);
+			}
+		}
+		for (const input of b.inputList) {
+			const child = input.connection && input.connection.type === Blockly.INPUT_VALUE && input.connection.targetBlock();
+			if (child) {
+				visit(child);
+			}
+		}
+	};
+	visit(block);
+	return right;
+}
+
+function placeBadgesOn(workspace, host, side) {
 	host.innerHTML = '';
 	if (!workspace || !S.items.length) {
 		return;
 	}
 	const hostRect = host.getBoundingClientRect();
 	const scale = workspace.scale;
-	const offsets = new Map();
-	const add = (block, html, cls, title, onClick) => {
+	const placed = []; // 先建好全部標記，最後再一排一排排位置，才不會互相疊住
+	// 一塊積木只掛一個標記；同時被搬移又被修改時，兩個符號放在同一個標記裡，點一下輪流選
+	const firstBadge = new Map();
+	const add = (block, html, cls, title, onClick, index) => {
 		const svg = block.getSvgRoot();
 		const path = svg && svg.querySelector(':scope > .blocklyPath');
 		if (!path) {
 			return null;
 		}
 		const r = path.getBoundingClientRect();
-		const label = svg.querySelector(':scope > .blocklyText, :scope > .blocklyNonEditableField, :scope > .blocklyEditableField');
-		const lr = label ? label.getBoundingClientRect() : null;
+		const lr = firstRowRect(block, svg);
 		const cy = lr && lr.height ? lr.top + lr.height / 2 : r.top + Math.min(r.height, 32 * scale) / 2;
-		const off = offsets.get(block.id) || 0;
+		// 插在輸入槽裡的積木（例如「設為」後面的數字）算在外層積木那一排，標記放在整排右邊
+		let outer = block;
+		while (outer.outputConnection && outer.getParent()) {
+			outer = outer.getParent();
+		}
+		const rowKey = `${outer.id}@${Math.round(cy / (12 * scale))}`;
+		const merge = index !== undefined && firstBadge.get(rowKey);
+		if (merge) {
+			merge.insertAdjacentHTML('beforeend', html);
+			merge.title = `${merge.title} / ${title}`;
+			merge.setAttribute('aria-label', merge.title);
+			merge._indices.push(index);
+			for (const c of ['cur', 'staged', 'rel']) {
+				if (new RegExp(`\\b${c}\\b`).test(cls)) {
+					merge.classList.add(c);
+				}
+			}
+			return merge;
+		}
+		const right = Math.max(r.right, rowRight(outer, cy));
 		const el = document.createElement('button');
 		el.type = 'button';
 		el.className = `bd-badge ${cls}`;
 		el.innerHTML = html;
 		el.title = title;
 		el.setAttribute('aria-label', title);
-		el.style.left = `${r.right - hostRect.left + (8 + off) * scale}px`;
 		el.style.top = `${cy - hostRect.top}px`;
 		el.style.transform = `translateY(-50%) scale(${scale})`;
-		if (onClick) {
+		if (index !== undefined) {
+			el._indices = [index];
+			el.addEventListener('click', () => {
+				const list = el._indices;
+				const at = list.indexOf(S.sel);
+				select(list[at >= 0 ? (at + 1) % list.length : 0], false);
+			});
+		} else if (onClick) {
 			el.addEventListener('click', onClick);
 		} else {
 			el.tabIndex = -1;
 		}
 		host.appendChild(el);
-		offsets.set(block.id, off + el.offsetWidth + 6);
+		placed.push({ el, right: right - hostRect.left, cy, order: placed.length });
+		if (index !== undefined) {
+			firstBadge.set(rowKey, el);
+		}
 		return el;
 	};
+	let inlineFor = null;
 	S.items.forEach((it, i) => {
-		const block = workspace.getBlockById(it.id);
+		// 右邊已經是套用後預覽：待套用的項目不再掛差異標記（左邊還有，可以點它取消）。
+		// 只有「會拿掉」的積木在預覽裡已經不見，標記掛在它原本前一塊（或外層）積木旁
+		const previewed = side === 'right' && S.prev && S.prev.keys.has(it.key);
+		if (previewed && it.kind !== 'add') {
+			return;
+		}
+		if (!previewed && !idsOn(it, side).length) {
+			return;
+		}
+		const block = previewed
+			? (it.anchorIds || []).map(id => workspace.getBlockById(id)).find(Boolean)
+			: workspace.getBlockById(side === 'left' && it.kind !== 'del' ? S.toLeft(it.id) : it.id);
 		if (!block) {
 			return;
 		}
-		// 文字標籤（新增／修改／刪除／移動），不用圓形的 +／−，免得看起來像積木本身的加減按鈕
-		const extra = it.kind === 'mod' && it.oldShort ? ` <s>${esc(it.oldShort)}</s>` : '';
-		const el = add(block, `<span>${esc(kindName(it.kind))}</span>${extra}`, `${it.kind}${i === S.sel ? ' cur' : ''}`, it.text, () => select(i, false));
-		if (el && i === S.sel && canEdit()) {
-			add(block, icon('undo', 16), 'inline', `${actionVerb(it.kind)}: ${it.text}`, () => restore([it]));
+		// 方形符號標記；一組變更只掛一個
+		// 修改的標記寫出改了什麼：右邊（和合併畫面）是劃掉的舊值，並排時左邊是「→ 新值」
+		let extra = '';
+		if (it.kind === 'mod') {
+			extra = side === 'left' ? (it.newShort ? `<span>→ ${esc(it.newShort)}</span>` : '') : it.oldShort ? `<s>${esc(it.oldShort)}</s>` : '';
+			// 先寫是哪一格（例如「R」）；同一塊改了不只一處：寫第一處，再加「+N」，完整內容在提示裡
+			if (extra && it.badgeLabel) {
+				extra = `<span>${esc(it.badgeLabel)}</span>${extra}`;
+			}
+			if (extra && it.partCount > 1) {
+				extra += `<span>+${it.partCount - 1}</span>`;
+			}
+		}
+		// 待套用的標記外面加一圈；連帶的用虛線，提示寫出是因為哪一項
+		const staged = S.checked.has(it.key) ? ' staged' : S.rel.keys.has(it.key) ? ' rel' : '';
+		const why = S.rel.why.get(it.key);
+		const tip = staged ? `${actionText(it)} (${why || t('BLOCK_DIFF_STAGED', 'To apply')})` : it.text;
+		const el = add(block, icon(it.kind) + extra, `${it.kind}${i === S.sel ? ' cur' : ''}${staged}`, tip, null, i);
+		// 還原按鈕放在看得到那塊積木的一邊：並排時刪掉的積木只在左邊
+		const inPreview = Boolean(S.prev && S.prev.keys.has(it.key));
+		const inlineHere = side === 'merged' || (side === 'left' ? it.kind === 'del' || (inPreview && it.kind !== 'add') : it.kind !== 'del');
+		if (el && i === S.sel && canEdit() && inlineHere) {
+			inlineFor = { block, it };
 		}
 	});
-	if (S.restored) {
+	// 目前選到那一項的還原按鈕放在標記全部排好之後，才不會被合併的標記蓋住
+	if (inlineFor) {
+		const { block, it } = inlineFor;
+		const staged = S.checked.has(it.key);
+		add(
+			block,
+			icon(staged ? 'check' : 'undo', 16),
+			`inline${staged ? ' staged' : ''}`,
+			staged ? t('BLOCK_DIFF_UNSTAGE_ITEM', 'Marked to apply (click to cancel). {0}', actionText(it)) : actionText(it),
+			() => toggleStaged(it)
+		);
+	}
+	if (S.restored && side !== 'left') {
 		for (const id of S.restored) {
 			const block = workspace.getBlockById(id);
 			if (block && !S.items.some(i => i.id === id)) {
 				add(block, icon('undo'), 'rest', t('BLOCK_DIFF_JUST_RESTORED', 'Just restored'), null);
 			}
+		}
+	}
+	// 同一排（例如外層積木和插在它輸入槽裡的變數）的標記由左到右接著排
+	placed.sort((a, b) => a.right - b.right || a.order - b.order);
+	const rows = [];
+	for (const p of placed) {
+		const row = rows.find(rw => Math.abs(rw.cy - p.cy) < 12 * scale);
+		const left = Math.max(p.right + 8 * scale, row ? row.end + 6 * scale : -Infinity);
+		p.el.style.left = `${left}px`;
+		const end = left + p.el.offsetWidth * scale;
+		if (row) {
+			row.end = end;
+		} else {
+			rows.push({ cy: p.cy, end });
 		}
 	}
 }
@@ -560,21 +1167,52 @@ function renderChrome() {
 		})
 		.join('');
 	$('bdPos').textContent = S.items.length ? `${S.sel + 1} / ${S.items.length}` : '0 / 0';
-	$('bdCount').textContent = S.items.length ? t('BLOCK_DIFF_COUNT', '{0} changes', S.items.length) : t('BLOCK_DIFF_NO_CHANGES_SHORT', 'No changes');
 	$('bdPrev').disabled = $('bdNext').disabled = S.items.length === 0;
-	const nSel = S.checked.size;
+	updateRelated();
+	const nSel = S.checked.size + S.rel.keys.size;
 	const rb = $('bdRestoreSel');
 	rb.disabled = nSel === 0 || Boolean(S.pending);
-	rb.innerHTML = `${icon('undo')} ${esc(t('BLOCK_DIFF_RESTORE_SELECTED', 'Restore {0} selected', nSel))}`;
-	rb.title = nSel ? '' : t('BLOCK_DIFF_RESTORE_SELECTED_HINT', 'Select changes in the list first');
-	$('bdUndo').disabled = S.undoable === 0 || Boolean(S.pending);
+	rb.innerHTML = `${icon('check')} ${esc(t('BLOCK_DIFF_APPLY', 'Apply {0} changes…', nSel))}`;
+	rb.title = nSel ? '' : t('BLOCK_DIFF_APPLY_HINT', 'Choose changes to restore in the list first. Nothing is written until you apply.');
+	const all = $('bdStageAll');
+	all.hidden = !S.items.length || S.items.every(it => S.checked.has(it.key) || S.rel.keys.has(it.key));
+	all.disabled = Boolean(S.pending);
+	// 只有剛套用完、可以撤銷時才出現
+	$('bdUndo').hidden = S.undoable === 0;
+	$('bdUndo').disabled = Boolean(S.pending);
+	$('bdClearStaged').hidden = S.checked.size === 0;
 	$('bdRestoreAll').hidden = !(S.left && S.left.ref.kind === 'backup');
-	const selAll = $('bdSelAll');
-	selAll.checked = nSel > 0 && nSel === S.items.length;
-	selAll.indeterminate = nSel > 0 && nSel < S.items.length;
-	selAll.closest('label').hidden = !S.items.length;
 	renderNote();
-	renderList();
+}
+
+/** 待套用的變更需要的其他變更（例如放回「呼叫 收腳」時一起放回「建立函式 收腳」），也算待套用 */
+function updateRelated() {
+	const rel = { keys: new Set(), why: new Map(), list: [] };
+	S.rel = rel;
+	if (!S.checked.size || !canEdit() || !S.left || !S.right) {
+		return;
+	}
+	const chosen = S.items.filter(it => S.checked.has(it.key));
+	let out;
+	try {
+		out = core.withRelated(S.left.state, S.right.state, chosen.flatMap(it => it.keys || [it.key]), { isStatementInput });
+	} catch (error) {
+		log.warn('Block diff could not work out related changes', error && error.message);
+		return;
+	}
+	const itemOf = k => S.items.find(it => (it.keys || [it.key]).includes(k));
+	// 一組相關變更可能分在清單的好幾列（例如刪掉的函式和它裡面的積木），每一列都要一起勾上
+	for (const r of out.related) {
+		const by = itemOf(r.because);
+		for (const k of r.keys || [r.key]) {
+			const it = itemOf(k);
+			if (it && !S.checked.has(it.key) && !rel.keys.has(it.key)) {
+				rel.keys.add(it.key);
+				rel.list.push(it);
+				rel.why.set(it.key, t('BLOCK_DIFF_RELATED_TIP', 'Goes with "{0}" so the program still works', by ? by.text : r.name));
+			}
+		}
+	}
 }
 
 function renderNote() {
@@ -595,6 +1233,13 @@ function renderNote() {
 			action = { label: t('BLOCK_DIFF_USE_CURRENT', 'Put the current program on the right'), run: () => selectVersions(S.left.ref, { kind: 'current' }) };
 		}
 	}
+	if (!text && S.left && S.right && !S.items.length) {
+		// 沒有清單了，兩份一樣時在這裡說
+		const same = refKey(S.left.ref) === refKey(S.right.ref);
+		text = same
+			? `${t('BLOCK_DIFF_SAME_VERSION', 'Both sides are the same version')}. ${t('BLOCK_DIFF_SAME_VERSION_HINT', 'Pick another version above.')}`
+			: t('BLOCK_DIFF_NO_CHANGES', 'The two programs are the same');
+	}
 	note.hidden = !text;
 	if (!text) {
 		return;
@@ -610,26 +1255,6 @@ function renderNote() {
 	}
 }
 
-function renderList() {
-	const list = $('bdList');
-	if (!S.items.length) {
-		const same = S.left && S.right && refKey(S.left.ref) === refKey(S.right.ref);
-		const title = same ? t('BLOCK_DIFF_SAME_VERSION', 'Both sides are the same version') : t('BLOCK_DIFF_NO_CHANGES', 'The two programs are the same');
-		const hint = same ? t('BLOCK_DIFF_SAME_VERSION_HINT', 'Pick another version above.') : '';
-		list.innerHTML = `<li class="bd-empty">${same ? '' : icon('check', 28)}<p><b>${esc(title)}</b></p>${hint ? `<p>${esc(hint)}</p>` : ''}</li>`;
-		return;
-	}
-	list.innerHTML = S.items
-		.map(
-			(it, i) => `<li class="bd-item${i === S.sel ? ' cur' : ''}" data-i="${i}"${i === S.sel ? ' aria-current="true"' : ''}>
-			<input type="checkbox" data-k="${esc(it.key)}" aria-label="${esc(t('BLOCK_DIFF_SELECT_ITEM', 'Select: {0}', it.text))}"${S.checked.has(it.key) ? ' checked' : ''}>
-			<span class="bd-ic ${it.kind}" title="${esc(kindName(it.kind))}">${icon(it.kind)}<span class="bd-visually-hidden">${esc(kindName(it.kind))}</span></span>
-			<button class="bd-tx" type="button"><span class="bd-it">${esc(it.text)}</span><span class="bd-wh">${esc(it.where || '')}</span></button>
-			<button class="bd-rv" type="button" title="${esc(actionVerb(it.kind))}">${icon('undo')} ${esc(actionVerb(it.kind))}</button></li>`
-		)
-		.join('');
-}
-
 function select(i, center = true) {
 	if (!S.items.length) {
 		return;
@@ -639,12 +1264,16 @@ function select(i, center = true) {
 	placeBadges();
 	const it = S.items[S.sel];
 	if (center && workspace.getBlockById(it.id)) {
-		workspace.centerOnBlock(it.id);
+		centerRow(workspace, it.id);
 	}
-	const li = document.querySelector(`#bdList .bd-item[data-i="${S.sel}"]`);
-	if (li) {
-		li.scrollIntoView({ block: 'nearest' });
+	if (center && isSplit() && leftWorkspace) {
+		const leftId = idsOn(it, 'left')[0];
+		if (leftId && leftWorkspace.getBlockById(leftId)) {
+			centerRow(leftWorkspace, leftId);
+		}
 	}
+	// 給螢幕閱讀器：念出目前這一項
+	$('bdCur').textContent = `${S.sel + 1} / ${S.items.length}: ${it.text}${S.checked.has(it.key) || S.rel.keys.has(it.key) ? ` (${t('BLOCK_DIFF_STAGED', 'To apply')})` : ''}`;
 }
 
 // ---------- 還原 ----------
@@ -684,6 +1313,7 @@ function handleRestoreResult(msg) {
 			noEditor: t('BLOCK_DIFF_ERROR_NO_EDITOR', 'Open the Blockly editor to restore.'),
 			missing: t('BLOCK_DIFF_ERROR_MISSING', 'This backup no longer exists. Pick another version.'),
 			nothingToUndo: t('BLOCK_DIFF_ERROR_NOTHING_TO_UNDO', 'The editor was changed after the restore, so use Undo in the editor instead.'),
+			backupFailed: t('BLOCK_DIFF_ERROR_BACKUP_FAILED', 'Could not back up the current program first, so nothing was changed.'),
 		};
 		toast(errors[msg.error] || t('BLOCK_DIFF_ERROR_FAILED', 'Restore failed. Nothing was changed.'), false);
 		renderChrome();
@@ -707,6 +1337,9 @@ function handleRestoreResult(msg) {
 			count === 1
 				? t('BLOCK_DIFF_RESTORED_ONE', 'Restored 1 change. The editor is updated.')
 				: t('BLOCK_DIFF_RESTORED', 'Restored {0} changes. The editor is updated.', count);
+		if (msg.backupName) {
+			text += ` ${t('BLOCK_DIFF_BACKED_UP_FIRST', 'The program before this was saved under "Before restore" in the backup manager.')}`;
+		}
 		const skipped = Array.isArray(msg.skipped) ? msg.skipped : [];
 		if (skipped.some(s => s.reason === 'extraState')) {
 			text += ` ${t('BLOCK_DIFF_SKIPPED_SHAPE', 'Some changes to block shape can only be restored with Restore whole program.')}`;
@@ -721,15 +1354,87 @@ function handleRestoreResult(msg) {
 	renderChrome();
 }
 
+/** 數一份程式裡的積木（不含影子積木） */
+function countBlocks(state) {
+	let n = 0;
+	const walk = b => {
+		for (let block = b; block; block = block.next && block.next.block) {
+			n++;
+			for (const input of Object.values(block.inputs || {})) {
+				if (input && input.block) {
+					walk(input.block);
+				}
+			}
+		}
+	};
+	for (const b of (state && state.blocks && state.blocks.blocks) || []) {
+		walk(b);
+	}
+	return n;
+}
+
 function confirmFullRestore() {
 	if (!canEdit() || S.left.ref.kind !== 'backup') {
 		return;
 	}
 	const dlg = $('bdConfirm');
-	$('bdConfirmTitle').textContent = t('BLOCK_DIFF_CONFIRM_TITLE', 'Replace the current program with "{0}"?', versionLabel({ ref: S.left.ref, date: (S.versions.find(v => refKey(v.ref) === refKey(S.left.ref)) || {}).date }));
-	$('bdConfirmBody').textContent = t('BLOCK_DIFF_CONFIRM_BODY', 'Everything in the current program is replaced by this backup. The current program is backed up automatically first.');
+	// 寫出具體數字，按之前就知道會少掉多少
+	const now = countBlocks(S.right.state);
+	const after = countBlocks(S.left.state);
+	const lost = S.items.filter(it => it.kind === 'add').reduce((n, it) => n + (it.count || 1), 0);
+	const name = versionName(S.left.ref);
+	$('bdConfirmTitle').textContent = t('BLOCK_DIFF_FULL_TITLE', 'The whole current program will be replaced');
+	$('bdConfirmBody').textContent = [
+		t('BLOCK_DIFF_FULL_BODY', 'The current program has {0} blocks. All of it becomes the {2} blocks in "{1}".', now, name, after),
+		lost ? t('BLOCK_DIFF_FULL_LOSS', '{0} blocks that are only in the current program will be gone.', lost) : '',
+		t('BLOCK_DIFF_FULL_BACKUP', 'The current program is backed up automatically first. You can get it back from the backup manager under "Before restore".'),
+	]
+		.filter(Boolean)
+		.join(' ');
 	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
-	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_CONFIRM_OK', 'Restore whole program');
+	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_FULL_OK', 'Replace whole program');
+	dlg.dataset.mode = 'full';
+	dlg.querySelector('[data-a="ok"]').className = 'bd-btn bd-danger';
+	dlg.showModal();
+	dlg.querySelector('[data-a="cancel"]').focus();
+}
+
+/** 先把一項加進「待套用」或拿掉；不會改到程式，要按「套用」並確認才寫入 */
+function toggleStaged(it) {
+	if (!canEdit() || !it || S.pending) {
+		return;
+	}
+	if (S.checked.has(it.key)) {
+		S.checked.delete(it.key);
+	} else {
+		S.checked.add(it.key);
+	}
+	refreshPreview();
+	renderChrome();
+	placeBadgesSoon();
+}
+
+/** 套用前確認：一次寫進目前的程式，寫入前先自動備份 */
+function confirmApply() {
+	const n = S.checked.size + S.rel.keys.size;
+	if (!canEdit() || !n || S.pending) {
+		return;
+	}
+	const dlg = $('bdConfirm');
+	$('bdConfirmTitle').textContent = n === 1 ? t('BLOCK_DIFF_APPLY_TITLE_ONE', 'Apply 1 change to the current program?') : t('BLOCK_DIFF_APPLY_TITLE', 'Apply {0} changes to the current program?', n);
+	const related = S.rel.list.length
+		? t('BLOCK_DIFF_RELATED_BODY', 'So the program still works, {0} more go with them: {1}.', S.rel.list.length, S.rel.list.map(actionText).join('、'))
+		: '';
+	$('bdConfirmBody').textContent = [
+		related,
+		t('BLOCK_DIFF_APPLY_BODY', 'The current program is backed up automatically first, so you can get it back from the backup manager under "Before restore".'),
+	]
+		.filter(Boolean)
+		.join(' ');
+	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
+	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_APPLY_OK', 'Apply');
+	dlg.dataset.mode = 'apply';
+	dlg.querySelector('[data-a="ok"]').className = 'bd-btn bd-primary';
 	dlg.showModal();
 	dlg.querySelector('[data-a="cancel"]').focus();
 }
@@ -760,6 +1465,9 @@ function updateTheme(theme, notify) {
 	$('darkIcon').style.display = currentTheme === 'dark' ? 'block' : 'none';
 	if (workspace) {
 		workspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
+		if (leftWorkspace) {
+			leftWorkspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
+		}
 		requestAnimationFrame(placeBadges);
 	}
 	if (notify) {
@@ -774,6 +1482,7 @@ function updateTexts() {
 	$('bdVersions').setAttribute('aria-label', t('BLOCK_DIFF_VERSIONS', 'Choose two programs to compare'));
 	$('bdLeftLabel').textContent = t('BLOCK_DIFF_LEFT', 'Left (older)');
 	$('bdRightLabel').textContent = t('BLOCK_DIFF_RIGHT', 'Right (newer)');
+	applyLayout(isSplit());
 	for (const [id, key, fallback] of [
 		['bdSwap', 'BLOCK_DIFF_SWAP', 'Swap sides'],
 		['bdPrev', 'BLOCK_DIFF_PREV', 'Previous change (Shift+F7)'],
@@ -784,13 +1493,18 @@ function updateTexts() {
 		$(id).setAttribute('aria-label', t(key, fallback));
 	}
 	$('bdChips').setAttribute('aria-label', t('BLOCK_DIFF_SUMMARY', 'Summary of changes'));
-	$('bdDimLabel').textContent = t('BLOCK_DIFF_DIM', 'Dim unchanged');
-	$('bdUndo').textContent = t('UNDO', 'Undo');
-	$('bdUndo').title = t('BLOCK_DIFF_UNDO_TITLE', 'Undo the last restore (Ctrl+Z)');
-	$('bdRestoreAll').textContent = t('BLOCK_DIFF_RESTORE_ALL', 'Restore whole program…');
-	$('bdSelAllLabel').textContent = t('BACKUP_SELECT_ALL', 'Select all');
-	$('bdSplit').setAttribute('aria-label', t('BLOCK_DIFF_SPLITTER', 'Resize change list'));
-	$('bdSide').setAttribute('aria-label', t('BLOCK_DIFF_CHANGE_LIST', 'Changes'));
+
+	$('bdClearStaged').textContent = t('BLOCK_DIFF_CLEAR_STAGED', 'Cancel all');
+	// 圖示按鈕：文字放在提示和 aria-label
+	for (const [id, label] of [
+		['bdUndo', t('BLOCK_DIFF_UNDO_TITLE', 'Undo the last restore (Ctrl+Z)')],
+		['bdRestoreAll', t('BLOCK_DIFF_RESTORE_ALL_TITLE', 'Replace the whole current program with the backup on the left…')],
+	]) {
+		$(id).removeAttribute('title');
+		$(id).dataset.tip = label;
+		$(id).setAttribute('aria-label', label);
+	}
+	$('bdStageAll').textContent = t('BLOCK_DIFF_STAGE_ALL', 'Mark all to apply');
 	if (S.versions.length) {
 		fillSelects();
 	}
@@ -804,11 +1518,8 @@ window.rebuildBlocklyForLanguage = async () => {
 	Blockly.Events.disable();
 	try {
 		workspace = window.blocklyRuntime.recreateWorkspace();
-		workspace.addChangeListener(e => {
-			if (e.type === Blockly.Events.VIEWPORT_CHANGE) {
-				placeBadges();
-			}
-		});
+		workspace.addChangeListener(onViewport());
+		disposeLeftWorkspace();
 		workspace.setTheme(currentTheme === 'dark' ? SingularBlocklyDarkTheme : SingularBlocklyTheme);
 	} finally {
 		if (eventsWereEnabled) {
@@ -819,89 +1530,30 @@ window.rebuildBlocklyForLanguage = async () => {
 	render(true);
 };
 
-// ---------- 分隔線 ----------
-function setListWidth(w) {
-	const frame = $('frame');
-	const max = Math.max(LIST_MIN + 40, frame.clientWidth * 0.55);
-	S.listW = Math.round(Math.min(max, Math.max(LIST_MIN, w)));
-	frame.style.setProperty('--list-w', `${S.listW}px`);
-	$('bdSplit').setAttribute('aria-valuenow', String(S.listW));
-	vscode.setState({ ...(vscode.getState() || {}), listW: S.listW });
-	if (workspace) {
-		Blockly.svgResize(workspace);
-		placeBadges();
+function loadLayout() {
+	try {
+		// 預設左右並排；選過合併就記住
+		S.layout = window.localStorage.getItem(LAYOUT_KEY) === 'overlay' ? 'overlay' : 'split';
+	} catch {
+		S.layout = 'split';
 	}
-}
-
-function initSplitter() {
-	const split = $('bdSplit');
-	const frame = $('frame');
-	split.addEventListener('pointerdown', e => {
-		split.setPointerCapture(e.pointerId);
-		frame.classList.add('resizing');
-		const right = frame.querySelector('.bd-body').getBoundingClientRect().right;
-		const move = ev => setListWidth(right - ev.clientX - 5);
-		const up = () => {
-			frame.classList.remove('resizing');
-			split.removeEventListener('pointermove', move);
-			split.removeEventListener('pointerup', up);
-		};
-		split.addEventListener('pointermove', move);
-		split.addEventListener('pointerup', up);
-	});
-	split.addEventListener('keydown', e => {
-		const step = e.shiftKey ? 50 : 10;
-		const actions = {
-			ArrowLeft: () => setListWidth(S.listW + step),
-			ArrowRight: () => setListWidth(S.listW - step),
-			Home: () => setListWidth(LIST_MIN),
-			End: () => setListWidth(9999),
-		};
-		if (actions[e.key]) {
-			e.preventDefault();
-			actions[e.key]();
-		}
-	});
-	split.addEventListener('dblclick', () => setListWidth(LIST_DEFAULT));
-	const saved = (vscode.getState() || {}).listW;
-	S.listW = saved || LIST_DEFAULT;
-	frame.style.setProperty('--list-w', `${S.listW}px`);
-	split.setAttribute('aria-valuenow', String(S.listW));
 }
 
 // ---------- 事件 ----------
 function bindEvents() {
-	$('bdList').addEventListener('click', e => {
-		const li = e.target.closest('.bd-item');
-		if (!li) {
-			return;
-		}
-		const i = Number(li.dataset.i);
-		if (e.target.closest('.bd-rv')) {
-			restore([S.items[i]]);
-			return;
-		}
-		if (e.target.matches('input')) {
-			const k = e.target.dataset.k;
-			if (e.target.checked) {
-				S.checked.add(k);
-			} else {
-				S.checked.delete(k);
-			}
-			renderChrome();
-			const box = document.querySelector(`#bdList input[data-k="${CSS.escape(k)}"]`);
-			if (box) {
-				box.focus();
-			}
-			return;
-		}
-		select(i);
-	});
-	$('bdSelAll').addEventListener('change', e => {
-		S.checked = new Set(e.target.checked ? S.items.map(i => i.key) : []);
+	$('bdStageAll').addEventListener('click', () => {
+		S.checked = new Set(S.items.map(i => i.key));
+		refreshPreview();
 		renderChrome();
+		placeBadgesSoon();
 	});
-	$('bdRestoreSel').addEventListener('click', () => restore(S.items.filter(i => S.checked.has(i.key))));
+	$('bdRestoreSel').addEventListener('click', confirmApply);
+	$('bdClearStaged').addEventListener('click', () => {
+		S.checked.clear();
+		refreshPreview();
+		renderChrome();
+		placeBadgesSoon();
+	});
 	$('bdPrev').addEventListener('click', () => select(S.sel - 1));
 	$('bdNext').addEventListener('click', () => select(S.sel + 1));
 	$('bdUndo').addEventListener('click', undo);
@@ -909,15 +1561,15 @@ function bindEvents() {
 		hideToast();
 		undo();
 	});
-	$('bdDim').addEventListener('change', e => {
-		S.dim = e.target.checked;
-		render(false);
-	});
 	$('bdRestoreAll').addEventListener('click', confirmFullRestore);
 	const dlg = $('bdConfirm');
 	dlg.querySelector('[data-a="cancel"]').addEventListener('click', () => dlg.close());
 	dlg.querySelector('[data-a="ok"]').addEventListener('click', () => {
 		dlg.close();
+		if (dlg.dataset.mode === 'apply') {
+			restore(S.items.filter(i => S.checked.has(i.key) || S.rel.keys.has(i.key)));
+			return;
+		}
 		S.pending = { requestId: 'full', type: 'full' };
 		renderChrome();
 		vscode.postMessage({ command: 'blockDiffFullRestore', name: S.left.ref.name });
@@ -935,12 +1587,23 @@ function bindEvents() {
 			undo();
 		}
 	});
+	let wasSplit = isSplit();
 	new ResizeObserver(() => {
-		if (workspace) {
-			Blockly.svgResize(workspace);
-			placeBadges();
+		if (!workspace) {
+			return;
 		}
+		if (isSplit() !== wasSplit) {
+			wasSplit = isSplit();
+			render(true);
+			return;
+		}
+		Blockly.svgResize(workspace);
+		if (leftWorkspace && wasSplit) {
+			Blockly.svgResize(leftWorkspace);
+		}
+		placeBadges();
 	}).observe(document.querySelector('.bd-cv'));
+	$('bdLayout').addEventListener('click', () => setLayout(S.layout === 'split' ? 'overlay' : 'split'));
 }
 
 window.addEventListener('message', async event => {
@@ -1026,7 +1689,7 @@ window.addEventListener('languageChanged', updateTexts);
 document.addEventListener('DOMContentLoaded', () => {
 	updateTheme(currentTheme, false);
 	updateTexts();
-	initSplitter();
+	loadLayout();
 	bindEvents();
 	window.sbTooltip?.attach(document.body);
 	createWorkspace();

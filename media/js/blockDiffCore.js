@@ -54,6 +54,32 @@
 		}
 	}
 
+	/**
+	 * extraState compared by content: keys sorted, empty lists, nulls and the top-level format `version`
+	 * dropped, so the same mutation saved by an older release (no `version`, missing empty `arguments`)
+	 * is not reported as a change.
+	 */
+	function stableJson(value) {
+		const norm = (v, top) => {
+			if (Array.isArray(v)) {
+				return v.map(x => norm(x, false));
+			}
+			if (v && typeof v === 'object') {
+				const out = {};
+				for (const k of Object.keys(v).sort()) {
+					const x = v[k];
+					if (x === null || x === undefined || (Array.isArray(x) && !x.length) || (top && k === 'version')) {
+						continue;
+					}
+					out[k] = norm(x, false);
+				}
+				return out;
+			}
+			return v;
+		};
+		return JSON.stringify(norm(value, true));
+	}
+
 	function blockValues(block, varNames) {
 		const vals = {};
 		for (const [name, value] of Object.entries(block.fields || {})) {
@@ -69,7 +95,7 @@
 			}
 		}
 		if (block.extraState !== undefined) {
-			vals['@extraState'] = JSON.stringify(block.extraState);
+			vals['@extraState'] = stableJson(block.extraState);
 		}
 		if (block.enabled === false || block.disabledReasons) {
 			vals['@disabled'] = 'true';
@@ -305,9 +331,14 @@
 		drain();
 
 		// Last pass: a block that moved to another place and got a new id. Pair it only when its
-		// type and field values are unique among the leftovers on both sides.
-		const leftA = [...A.values()].filter(a => !matchedA(a.id));
-		const leftB = [...B.values()].filter(b => !A.has(b.id) && !remap.has(b.id));
+		// type and field values are unique among the leftovers on both sides, and only when the
+		// place it sits in is itself matched (or it is top level). Blocks inside a function or loop
+		// that was deleted or added as a whole go with it, instead of being paired with look-alikes
+		// elsewhere (restoring such a pair would pull blocks out of another part of the program).
+		const placedA = a => a.container === null || matchedA(a.container);
+		const placedB = b => b.container === null || A.has(b.container) || remap.has(b.container);
+		const leftA = [...A.values()].filter(a => !matchedA(a.id) && placedA(a));
+		const leftB = [...B.values()].filter(b => !A.has(b.id) && !remap.has(b.id) && placedB(b));
 		const count = (list, sig) => list.filter(x => headSignature(x) === sig).length;
 		for (const b of leftB) {
 			const sig = headSignature(b);
@@ -330,7 +361,97 @@
 	 * Item ids are right-side ids for add/mod/move and left-side ids for del.
 	 * DiffItem: { key, kind: 'add'|'mod'|'del'|'move', id, type, changes?, from?, to? }
 	 */
+	/**
+	 * Lessons saved separately can reuse the same block id for unrelated blocks (cuby00640 is an LED
+	 * block in one file and a function in another). An id only means "the same block" when the type
+	 * matches too, so left blocks whose id is used by a different type on the right get a new id
+	 * (`<id>~<n>`). Deterministic and idempotent: every entry point calls it, and the compare page
+	 * shows the left side with the same ids.
+	 */
+	function disambiguate(leftState, rightState) {
+		const rightTypes = new Map();
+		const rightShadows = new Set(); // ids used only by shadows on the right
+		const rightReal = new Set();
+		const asShadow = (input, blk) => Boolean(input && input.shadow && blk && input.shadow.id === blk.id);
+		const collect = (blk, shadow) => {
+			if (!blk || typeof blk !== 'object') {
+				return;
+			}
+			if (typeof blk.id === 'string') {
+				rightTypes.set(blk.id, blk.type);
+				(shadow ? rightShadows : rightReal).add(blk.id);
+			}
+			for (const input of Object.values(blk.inputs || {})) {
+				collect(input && input.block, asShadow(input, input && input.block));
+				collect(input && input.shadow, true);
+			}
+			collect(blk.next && blk.next.block, false);
+		};
+		for (const top of topBlocks(rightState)) {
+			collect(top, false);
+		}
+		// A real block whose id is only a shadow on the right is a different block too (a number typed
+		// into a slot vs. the slot's default value); restoring it under that id would clash with the shadow.
+		const clash = (blk, shadow) =>
+			blk &&
+			typeof blk.id === 'string' &&
+			rightTypes.has(blk.id) &&
+			(rightTypes.get(blk.id) !== blk.type || (!shadow && rightShadows.has(blk.id) && !rightReal.has(blk.id)));
+		let any = false;
+		const leftIds = new Set();
+		const scan = (blk, shadow) => {
+			if (!blk || typeof blk !== 'object') {
+				return;
+			}
+			if (typeof blk.id === 'string') {
+				leftIds.add(blk.id);
+			}
+			any = any || clash(blk, shadow);
+			for (const input of Object.values(blk.inputs || {})) {
+				scan(input && input.block, asShadow(input, input && input.block));
+				scan(input && input.shadow, true);
+			}
+			scan(blk.next && blk.next.block, false);
+		};
+		for (const top of topBlocks(leftState)) {
+			scan(top, false);
+		}
+		if (!any) {
+			return leftState;
+		}
+		const copy = clone(leftState);
+		const rename = (blk, shadow) => {
+			if (!blk || typeof blk !== 'object') {
+				return;
+			}
+			if (clash(blk, shadow)) {
+				let n = 1;
+				while (leftIds.has(`${blk.id}~${n}`) || rightTypes.has(`${blk.id}~${n}`)) {
+					n++;
+				}
+				blk.id = `${blk.id}~${n}`;
+				leftIds.add(blk.id);
+			}
+			for (const input of Object.values(blk.inputs || {})) {
+				const same = input && input.shadow && input.block && input.shadow.id === input.block.id;
+				rename(input && input.block, asShadow(input, input && input.block));
+				if (same) {
+					// the block is the shadow itself: keep both ids in step
+					input.shadow.id = input.block.id;
+				} else {
+					rename(input && input.shadow, true);
+				}
+			}
+			rename(blk.next && blk.next.block, false);
+		};
+		for (const top of topBlocks(copy)) {
+			rename(top, false);
+		}
+		return copy;
+	}
+
 	function diff(leftState, rightState) {
+		leftState = disambiguate(leftState, rightState);
 		const A = flatten(leftState);
 		const Braw = flatten(rightState);
 		const remap = matchUnpaired(A, Braw);
@@ -618,6 +739,7 @@
 	 * is missing, an input counts as a stack if either block in it has a next chain.
 	 */
 	function mergeGhosts(leftState, rightState, items, opts) {
+		leftState = disambiguate(leftState, rightState);
 		const isStatementInputFn = opts && typeof opts.isStatementInput === 'function' ? opts.isStatementInput : null;
 		const { left: A, toRight } = diff(leftState, rightState);
 		const merged = clone(rightState) || {};
@@ -694,8 +816,19 @@
 	 * Where a left block should go in `willExist` (ids present after earlier steps).
 	 * Anchor: { afterId } | { parentId, input } | { topLevel: true, x, y }
 	 */
-	function anchorFor(a, willExist, A, toRight) {
+	function anchorFor(a, willExist, A, toRight, inPlace) {
 		const live = toRight || (id => id);
+		if (inPlace && a.container && willExist.has(a.container)) {
+			// Go after the nearest block above it (in the backup) that is already in the backup's place.
+			// A block above it that sits elsewhere in the current program (it was moved too) would drag
+			// this block along to the wrong place, so skip it; with none left, go first in the input.
+			for (let p = a.prevId ? A.get(a.prevId) : null; p; p = p.prevId ? A.get(p.prevId) : null) {
+				if (willExist.has(p.id) && inPlace(p.id, a)) {
+					return { afterId: live(p.id) };
+				}
+			}
+			return { parentId: live(a.container), input: a.input };
+		}
 		if (a.prevId && willExist.has(a.prevId)) {
 			return { afterId: live(a.prevId) };
 		}
@@ -723,9 +856,10 @@
 	 * matches the left version for those items only.
 	 * Step: { op: 'remove', id } | { op: 'setFields', id, changes:[{field,value}] }
 	 *     | { op: 'insert', key, state, anchor } | { op: 'move', id, anchor }
-	 * Returns { steps, skipped: [{ key, reason }] } — reason 'extraState' when a mutation changed.
+	 * Returns { steps, skipped: [{ key, reason }] } — reason 'stale' when a key is no longer in the diff.
 	 */
 	function planRestore(leftState, currentState, keys) {
+		leftState = disambiguate(leftState, currentState);
 		const { items, left: A, right: B, toLeft, toRight } = diff(leftState, currentState);
 		const wanted = new Set(keys || []);
 		const chosen = items.filter(i => wanted.has(i.key));
@@ -753,8 +887,42 @@
 			const changes = [];
 			for (const c of it.changes) {
 				if (c.field === '@extraState') {
-					skipped.push({ key: it.key, reason: 'extraState' });
+					// Reload the backup's mutation (a renamed call, "else if" count, parameters...). Blocks in
+					// inputs the reshaped block still has are plugged back; the rest are moved or removed below.
+					changes.push({ field: '@extraState', value: c.oldValue, raw: clone(A.get(toLeft(it.id)).state.extraState) });
 					continue;
+				}
+				// The backup's value sits in a shadow the current program no longer has (a block was plugged in
+				// without one, e.g. "repeat 3" → "repeat <steps>"): put the shadow back instead of setting a field.
+				const dot = c.field.indexOf('.');
+				if (dot > 0) {
+					const input = c.field.slice(0, dot);
+					const leftIn = A.get(toLeft(it.id)).state.inputs && A.get(toLeft(it.id)).state.inputs[input];
+					const live = B.get(it.id) && B.get(it.id).state;
+					const liveIn = live && live.inputs && live.inputs[input];
+					const covered = inp => Boolean(inp && inp.block && !(inp.shadow && inp.shadow.id === inp.block.id));
+					// Also when the current shadow is hidden under a block that is taken away later: setting a
+					// field would reach that block, not the shadow.
+					if (
+						leftIn &&
+						leftIn.shadow &&
+						!covered(leftIn) &&
+						!(liveIn && liveIn.shadow && liveIn.shadow.type === leftIn.shadow.type && !covered(liveIn))
+					) {
+						if (!changes.some(x => x.field === `@shadow.${input}`)) {
+							changes.push({ field: `@shadow.${input}`, value: null, raw: clone(leftIn.shadow) });
+						}
+						continue;
+					}
+					// The other way round: the backup has no shadow in this input (a block was dropped in with
+					// none, e.g. a servo angle set to a formula), but the current one keeps one under the block.
+					// Setting a field cannot express "no shadow", so take the shadow away.
+					if (!(leftIn && leftIn.shadow) && liveIn && liveIn.shadow) {
+						if (!changes.some(x => x.field === `@shadow.${input}`)) {
+							changes.push({ field: `@shadow.${input}`, value: null, raw: null });
+						}
+						continue;
+					}
 				}
 				changes.push({ field: c.field, value: A.get(toLeft(it.id)).vals[c.field] ?? null, raw: rawFieldValue(A.get(toLeft(it.id)).state, c.field) });
 			}
@@ -763,29 +931,313 @@
 			}
 		}
 
-		// 2. Put deleted blocks back, parents and earlier blocks first.
+		// A block taken out of a value input (removed, or moved back elsewhere) uncovers the shadow under
+		// it. When the backup has no shadow there (e.g. "angle <formula>" with no default number), take
+		// the shadow away too, or a stray default value appears.
+		for (const it of chosen.filter(i => i.kind === 'add' || i.kind === 'move')) {
+			const b = B.get(it.id);
+			const parentLeft = b && b.container ? A.get(toLeft(b.container)) : null;
+			const parentLive = b && b.container ? B.get(b.container) : null;
+			const liveIn = parentLive && parentLive.state.inputs && parentLive.state.inputs[b.input];
+			const leftIn = parentLeft && parentLeft.state.inputs && parentLeft.state.inputs[b.input];
+			if (!parentLeft || !liveIn || !liveIn.shadow || (leftIn && leftIn.shadow)) {
+				continue;
+			}
+			const field = `@shadow.${b.input}`;
+			let step = steps.find(st => st.op === 'setFields' && st.id === b.container);
+			if (!step) {
+				step = { op: 'setFields', id: b.container, changes: [] };
+				steps.push(step);
+			}
+			if (!step.changes.some(c => c.field === field)) {
+				step.changes.push({ field, value: null, raw: null });
+			}
+		}
+
+		// 2. Put deleted blocks back and move blocks back, together in the left file's order, so a
+		// block is always placed after the block it follows there (a restored block that goes after a
+		// moved one must wait until that one is back in place).
 		const placedNow = new Set(liveIds);
 		for (const id of removing) {
 			placedNow.delete(id);
 		}
-		for (const a of restoringDel) {
+		// Left ids that already sit where the backup has them (same input or stack), or are put there by an
+		// earlier step of this plan.
+		const settled = new Set();
+		const slotKey = x => (x.container === null || x.container === undefined ? x.slot : `${x.container}/${x.input}`);
+		const inPlace = (leftId, a) => {
+			if (settled.has(leftId)) {
+				return true;
+			}
+			const b = B.get(toRight(leftId));
+			if (!b || removing.has(toRight(leftId))) {
+				return false;
+			}
+			const liveSlot = b.container === null ? `top:${toLeft(b.slot.slice(4))}` : `${toLeft(b.container)}/${b.input}`;
+			return liveSlot === slotKey(a);
+		};
+		const placing = [
+			...restoringDel.map(a => ({ a, move: null })),
+			...chosen.filter(i => i.kind === 'move').map(it => ({ a: A.get(toLeft(it.id)), move: it })),
+		].sort((x, y) => x.a.order - y.a.order);
+		for (const { a, move } of placing) {
+			if (move) {
+				steps.push({ op: 'move', id: move.id, anchor: anchorFor(a, placedNow, A, toRight, inPlace) });
+				settled.add(a.id);
+				continue;
+			}
 			const state = prunedCopy(A, a.id, () => false);
 			reidShadows(state, `sbrestore${a.id}:`);
-			steps.push({ op: 'insert', key: `del:${a.id}`, id: a.id, state, anchor: anchorFor(a, placedNow, A, toRight) });
+			steps.push({ op: 'insert', key: `del:${a.id}`, id: a.id, state, anchor: anchorFor(a, placedNow, A, toRight, inPlace) });
 			placedNow.add(a.id);
+			settled.add(a.id);
 		}
 
-		// 3. Moves back to the left position.
-		for (const it of chosen.filter(i => i.kind === 'move')) {
-			steps.push({ op: 'move', id: it.id, anchor: anchorFor(A.get(toLeft(it.id)), placedNow, A, toRight) });
-		}
-
-		// 4. Remove added blocks last so anchors above still resolve.
+		// 3. Remove added blocks last so anchors above still resolve.
 		for (const it of chosen.filter(i => i.kind === 'add')) {
 			steps.push({ op: 'remove', id: it.id });
 		}
-		return { steps, skipped };
+		return { steps, skipped, variables: variablesForSteps(steps, leftState, currentState) };
 	}
+
+	/**
+	 * Variables the restored blocks use that the current program no longer has.
+	 * A variable with the same name and type in the current program is reused (the step's
+	 * reference is rewritten to its id); otherwise it is returned so it can be created first,
+	 * keeping the left file's name, type and id. Without this Blockly picks some other variable.
+	 */
+	function variablesForSteps(steps, leftState, currentState) {
+		const leftVars = new Map((leftState.variables || []).map(v => [v.id, v]));
+		const current = currentState.variables || [];
+		const currentById = new Map(current.map(v => [v.id, v]));
+		const keyOf = v => `${v.type || ''}\u0000${v.name}`;
+		const byName = new Map(current.map(v => [keyOf(v), v.id]));
+		const usedIds = new Set(current.map(v => v.id));
+		const create = new Map(); // left id -> variable to create
+		const fix = ref => {
+			if (!ref || typeof ref !== 'object' || typeof ref.id !== 'string') {
+				return;
+			}
+			const v = leftVars.get(ref.id);
+			const live = currentById.get(ref.id);
+			if (!v) {
+				return;
+			}
+			// Files made separately can reuse the same variable id for different names; match by name.
+			if (live && keyOf(live) === keyOf(v)) {
+				return;
+			}
+			const same = byName.get(keyOf(v));
+			if (same) {
+				ref.id = same;
+				return;
+			}
+			if (!create.has(v.id)) {
+				let id = v.id;
+				for (let n = 1; usedIds.has(id); n++) {
+					id = `${v.id}_${n}`;
+				}
+				usedIds.add(id);
+				create.set(v.id, { name: v.name, type: v.type || '', id });
+			}
+			ref.id = create.get(v.id).id;
+		};
+		const walk = blk => {
+			if (!blk || typeof blk !== 'object') {
+				return;
+			}
+			for (const value of Object.values(blk.fields || {})) {
+				fix(value);
+			}
+			for (const input of Object.values(blk.inputs || {})) {
+				walk(input.block);
+				walk(input.shadow);
+			}
+			if (blk.next) {
+				walk(blk.next.block);
+				walk(blk.next.shadow);
+			}
+		};
+		for (const step of steps) {
+			if (step.op === 'insert') {
+				walk(step.state);
+			} else if (step.op === 'setFields') {
+				for (const c of step.changes) {
+					fix(c.raw);
+				}
+			}
+		}
+		return [...create.values()];
+	}
+
+	const STATEMENT_INPUT = /^(DO|ELSE|STACK|SUBSTACK|SETUP|LOOP|STATEMENT)/i;
+	const FUNCTION_DEF = 'arduino_function';
+	const FUNCTION_CALL = 'arduino_function_call';
+	const funcName = state => {
+		if (!state) {
+			return null;
+		}
+		const field = state.fields && state.fields.NAME;
+		if (typeof field === 'string' && field) {
+			return field;
+		}
+		return state.extraState && typeof state.extraState.name === 'string' ? state.extraState.name : null;
+	};
+
+	/**
+	 * Items that must go with `keys` so the restored program still works:
+	 * - putting back a function call whose function the current program lacks brings back that function
+	 *   (and, in turn, functions it calls);
+	 * - removing an added function that added calls still use removes those calls too;
+	 * - renaming a function back renames the calls that were renamed with it.
+	 * Returns { keys: all keys to restore, related: [{ key, because, reason, name }] } — whole add/del
+	 * groups are added, so a function comes back with its body.
+	 */
+	function withRelated(leftState, currentState, keys, opts) {
+		leftState = disambiguate(leftState, currentState);
+		const result = diff(leftState, currentState);
+		const { items, left: A, right: B } = result;
+		const isStatementInput =
+			opts && typeof opts.isStatementInput === 'function' ? opts.isStatementInput : (type, input) => STATEMENT_INPUT.test(input || '');
+		const toRight = id => (typeof result.toRight === 'function' ? result.toRight(id) : id);
+		// The item that puts a left block back (del) or moves it back (move), and the item that removes
+		// (add) or moves away a current block.
+		const itemForLeft = leftId => items.find(i => (i.kind === 'del' && i.id === leftId) || (i.kind === 'move' && toLeftId(result, i.id) === leftId));
+		const itemForRight = rightId => items.find(i => (i.kind === 'add' || i.kind === 'move') && i.id === rightId);
+		const realIn = (state, input) => {
+			const inp = state && state.inputs && state.inputs[input];
+			return inp && inp.block && !(inp.shadow && inp.shadow.id === inp.block.id) ? inp.block.id : null;
+		};
+		const groupOf = new Map();
+		for (const g of groupItems(result)) {
+			for (const k of g.keys) {
+				groupOf.set(k, g);
+			}
+		}
+		const byKey = new Map(items.map(i => [i.key, i]));
+		const set = new Set((keys || []).filter(k => byKey.has(k)));
+		const related = [];
+		const take = (key, because, reason, name) => {
+			const g = groupOf.get(key);
+			let added = false;
+			for (const k of g ? g.keys : [key]) {
+				if (!set.has(k)) {
+					set.add(k);
+					added = true;
+				}
+			}
+			if (added) {
+				related.push({ key: g ? g.key : key, keys: g ? [...g.keys] : [key], because, reason, name });
+			}
+			return added;
+		};
+		const blockOf = it => (it.kind === 'del' ? A.get(it.id) : B.get(it.id));
+		for (let changed = true, guard = 0; changed && guard < 100; guard++) {
+			changed = false;
+			// Function names the program will have after restoring the chosen items.
+			const defs = new Set();
+			for (const b of B.values()) {
+				if (b.type === FUNCTION_DEF && !set.has(`add:${b.id}`)) {
+					defs.add(funcName(b.state));
+				}
+			}
+			for (const k of set) {
+				const it = byKey.get(k);
+				if (it.kind === 'del' && it.type === FUNCTION_DEF) {
+					defs.add(funcName(A.get(it.id).state));
+				}
+				if (it.kind === 'mod' && it.type === FUNCTION_DEF) {
+					const left = A.get(toLeftId(result, it.id));
+					defs.delete(funcName(B.get(it.id).state));
+					defs.add(funcName(left && left.state));
+				}
+			}
+			for (const k of [...set]) {
+				const it = byKey.get(k);
+				// A value that differs only because a block is plugged over it ("by 1" vs "by <deg>"): the
+				// change is really that block coming back or going away, so take that item along.
+				if (it.kind === 'mod') {
+					const leftBlock = A.get(toLeftId(result, it.id));
+					for (const c of it.changes || []) {
+						const dot = c.field.indexOf('.');
+						if (dot <= 0) {
+							continue;
+						}
+						const input = c.field.slice(0, dot);
+						const lid = realIn(leftBlock && leftBlock.state, input);
+						const rid = realIn(B.get(it.id) && B.get(it.id).state, input);
+						for (const other of [lid && itemForLeft(lid), rid && itemForRight(rid)]) {
+							if (other && other.key !== k && take(other.key, k, 'input', null)) {
+								changed = true;
+							}
+						}
+					}
+				}
+				// Putting a block back into a value input takes that input from whatever holds it now, which
+				// would end up loose; move that block back too (or remove it, if it was added).
+				if (it.kind === 'del' || it.kind === 'move') {
+					const a = A.get(it.kind === 'del' ? it.id : toLeftId(result, it.id));
+					const parent = a && a.container ? A.get(a.container) : null;
+					// Going back into a block the current program no longer has (e.g. a removed function):
+					// that block has to come back first, or this one would end up loose.
+					const home = parent && items.find(i => i.kind === 'del' && i.id === parent.id);
+					if (home && home.key !== k && take(home.key, k, 'container', null)) {
+						changed = true;
+					}
+					// A loose stack in the backup: the block it hangs under has to go back to that stack too.
+					const above = a && !a.container && a.prevId ? itemForLeft(a.prevId) : null;
+					if (above && above.key !== k && take(above.key, k, 'stack', null)) {
+						changed = true;
+					}
+					if (parent && !isStatementInput(parent.type, a.input)) {
+						const live = B.get(toRight(a.container));
+						const rid = realIn(live && live.state, a.input);
+						const other = rid && rid !== it.id && itemForRight(rid);
+						if (other && other.key !== k && take(other.key, k, 'input', null)) {
+							changed = true;
+						}
+					}
+				}
+				// A call that comes back (or is renamed back) needs its function.
+				let needed = null;
+				if (it.kind === 'del' && it.type === FUNCTION_CALL) {
+					needed = funcName(A.get(it.id).state);
+				} else if (it.kind === 'mod' && it.type === FUNCTION_CALL) {
+					const left = A.get(toLeftId(result, it.id));
+					needed = funcName(left && left.state);
+				}
+				if (needed && !defs.has(needed)) {
+					const def = items.find(d => d.kind === 'del' && d.type === FUNCTION_DEF && funcName(A.get(d.id).state) === needed);
+					if (def && take(def.key, k, 'function', needed)) {
+						changed = true;
+					}
+				}
+				// Removing an added function: added calls to it go too.
+				if (it.kind === 'add' && it.type === FUNCTION_DEF) {
+					const name = funcName(blockOf(it).state);
+					if (!defs.has(name)) {
+						for (const c of items) {
+							if (c.kind === 'add' && c.type === FUNCTION_CALL && !set.has(c.key) && funcName(B.get(c.id).state) === name && take(c.key, k, 'caller', name)) {
+								changed = true;
+							}
+						}
+					}
+				}
+				// Renaming a function back: calls renamed with it are renamed back too.
+				if (it.kind === 'mod' && it.type === FUNCTION_DEF) {
+					const newName = funcName(B.get(it.id).state);
+					for (const c of items) {
+						if (c.kind === 'mod' && c.type === FUNCTION_CALL && !set.has(c.key) && funcName(B.get(c.id).state) === newName && take(c.key, k, 'rename', newName)) {
+							changed = true;
+						}
+					}
+				}
+			}
+		}
+		return { keys: [...set], related };
+	}
+
+	const toLeftId = (result, id) => (typeof result.toLeft === 'function' ? result.toLeft(id) : id);
 
 	/** The serialized value for a field key ('NAME', 'INPUT.FIELD', '@disabled') on a left block. */
 	function rawFieldValue(state, key) {
@@ -806,6 +1258,7 @@
 	}
 
 	return Object.freeze({
+		disambiguate,
 		flatten,
 		diff,
 		summarize,
@@ -815,6 +1268,7 @@
 		collapseAutoRuns,
 		mergeGhosts,
 		planRestore,
+		withRelated,
 		rawFieldValue,
 		fieldValue,
 	});

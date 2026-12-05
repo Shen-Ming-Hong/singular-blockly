@@ -194,7 +194,19 @@ body.theme-dark #backupManagerV2 {
 	min-height: 28px;
 }
 
-#backupManagerV2 .bm-tools.selecting .bm-filter {
+#backupManagerV2 .bm-sort {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-inline-start: auto;
+	color: var(--ui-muted);
+}
+
+#backupManagerV2 .bm-sort select {
+	min-height: 28px;
+}
+
+#backupManagerV2 .bm-tools.selecting :is(.bm-filter, .bm-sort) {
 	display: none;
 }
 

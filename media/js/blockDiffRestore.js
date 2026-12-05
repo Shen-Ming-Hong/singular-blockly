@@ -38,119 +38,7 @@
 		post({ command: 'openBlockDiff', left, right, currentState: currentState(), board: currentBoard() });
 	}
 
-	/** 把積木接到 anchor 指的位置；接不上時放在原本的座標，回傳 false */
-	function attach(ws, block, anchor) {
-		const conn = block.previousConnection || block.outputConnection;
-		if (anchor.afterId) {
-			const prev = ws.getBlockById(anchor.afterId);
-			if (prev && prev.nextConnection && block.previousConnection) {
-				prev.nextConnection.connect(block.previousConnection);
-				return true;
-			}
-		}
-		if (anchor.parentId) {
-			const parent = ws.getBlockById(anchor.parentId);
-			const input = parent && parent.getInput(anchor.input);
-			const target = input && input.connection;
-			if (target && conn) {
-				const occupant = target.targetBlock();
-				const isValue = target.type === Blockly.ConnectionType.INPUT_VALUE;
-				// 值輸入已經接了別的積木時，不把它擠掉
-				if (!(isValue && occupant && !occupant.isShadow())) {
-					target.connect(conn);
-					return true;
-				}
-			}
-		}
-		const x = Number.isFinite(anchor.x) ? anchor.x : 40;
-		const y = Number.isFinite(anchor.y) ? anchor.y : 40;
-		const xy = block.getRelativeToSurfaceXY();
-		block.moveBy(x - xy.x, y - xy.y);
-		return !anchor.orphan && Boolean(anchor.topLevel);
-	}
-
-	function setField(block, key, raw) {
-		if (key === '@disabled') {
-			block.setDisabledReason(Boolean(raw), Blockly.constants?.MANUALLY_DISABLED || 'MANUALLY_DISABLED');
-			return true;
-		}
-		const parts = key.split('.');
-		let target = block;
-		for (let i = 0; i < parts.length - 1 && target; i++) {
-			const input = target.getInput(parts[i]);
-			target = input && input.connection ? input.connection.targetBlock() : null;
-		}
-		const field = target && target.getField(parts[parts.length - 1]);
-		if (!field) {
-			return false;
-		}
-		if (typeof field.loadState === 'function' && raw !== null && typeof raw === 'object') {
-			field.loadState(raw);
-		} else {
-			field.setValue(raw);
-		}
-		return true;
-	}
-
-	function applySteps(ws, steps) {
-		const notes = new Set();
-		const done = [];
-		const removing = new Set(steps.filter(s => s.op === 'remove').map(s => s.id));
-		for (const step of steps) {
-			try {
-				if (step.op === 'setFields') {
-					const block = ws.getBlockById(step.id);
-					if (!block) {
-						continue;
-					}
-					let ok = false;
-					for (const c of step.changes) {
-						ok = setField(block, c.field, c.raw) || ok;
-					}
-					if (ok) {
-						done.push(`mod:${step.id}`);
-					}
-				} else if (step.op === 'insert') {
-					if (ws.getBlockById(step.id)) {
-						continue;
-					}
-					const block = Blockly.serialization.blocks.append(step.state, ws, { recordUndo: true });
-					if (!attach(ws, block, step.anchor) && step.anchor.orphan) {
-						notes.add('orphan');
-					}
-					done.push(step.key);
-				} else if (step.op === 'move') {
-					const block = ws.getBlockById(step.id);
-					if (!block) {
-						continue;
-					}
-					block.unplug(true);
-					if (!attach(ws, block, step.anchor) && step.anchor.orphan) {
-						notes.add('orphan');
-					}
-					done.push(`move:${step.id}`);
-				} else if (step.op === 'remove') {
-					const block = ws.getBlockById(step.id);
-					if (!block) {
-						continue;
-					}
-					// 裡面接著的、不是這次要拿掉的積木留下來，放成獨立積木
-					for (const input of block.inputList) {
-						const child = input.connection && input.connection.targetBlock();
-						if (child && !child.isShadow() && !removing.has(child.id)) {
-							child.unplug(false);
-							notes.add('orphan');
-						}
-					}
-					block.dispose(true);
-					done.push(`add:${step.id}`);
-				}
-			} catch (error) {
-				warn('Block diff restore step failed', { op: step.op, error: String(error) });
-			}
-		}
-		return { done, notes: [...notes] };
-	}
+	const { applySteps, withTimerFrames, revertShadows } = window.blockDiffApply;
 
 	function applyRestore(message) {
 		const { requestId } = message;
@@ -169,12 +57,20 @@
 			const group = Blockly.Events.getGroup();
 			let result;
 			try {
-				result = applySteps(ws, plan.steps);
+				result = withTimerFrames(() => {
+					// 還原的積木用到目前程式已經沒有的變數時，先照備份的名稱建回來
+					for (const v of plan.variables || []) {
+						if (!ws.getVariableMap().getVariableById(v.id)) {
+							ws.getVariableMap().createVariable(v.name, v.type, v.id);
+						}
+					}
+					return applySteps(ws, plan.steps);
+				});
 			} finally {
 				Blockly.Events.setGroup(false);
 			}
 			if (result.done.length) {
-				groups.push(group);
+				groups.push({ group, shadows: result.shadows });
 			}
 			window.saveBlocklyWorkspaceState?.();
 			post({ command: 'blockDiffRestoreResult', requestId, ok: true, restoredKeys: result.done, skipped: plan.skipped, notes: result.notes });
@@ -190,12 +86,15 @@
 		const stack = ws && (typeof ws.getUndoStack === 'function' ? ws.getUndoStack() : null);
 		const top = stack && stack[stack.length - 1];
 		const lastGroup = groups[groups.length - 1];
-		if (!ws || !lastGroup || !top || top.group !== lastGroup) {
+		if (!ws || !lastGroup || !top || top.group !== lastGroup.group) {
 			groups.length = 0;
 			post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'nothingToUndo' });
 			return;
 		}
-		ws.undo(false);
+		withTimerFrames(() => {
+			ws.undo(false);
+			revertShadows(ws, lastGroup.shadows);
+		});
 		groups.pop();
 		window.saveBlocklyWorkspaceState?.();
 		post({ command: 'blockDiffRestoreResult', requestId, ok: true, restoredKeys: [] });
