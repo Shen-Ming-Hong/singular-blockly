@@ -37,6 +37,21 @@ function shape(state: Json): Json {
 	return strip((state.blocks && state.blocks.blocks) || []);
 }
 
+/**
+ * The backup as Blockly itself saves it. Other test files may load the project's block definitions
+ * into the same Blockly (e.g. a print block with an extra "new line" field), so compare against a
+ * round trip instead of the hand-written JSON.
+ */
+function roundTrip(state: Json): Json {
+	const ws = new Blockly.Workspace();
+	try {
+		Blockly.serialization.workspaces.load(state, ws);
+		return Blockly.serialization.workspaces.save(ws);
+	} finally {
+		ws.dispose();
+	}
+}
+
 function applyAll(backup: Json, current: Json, readOnly = false): Json {
 	// The compare page previews on a read-only workspace; the editor applies on an editable one.
 	const ws = new Blockly.Workspace(readOnly ? new Blockly.Options({ readOnly: true }) : undefined);
@@ -80,7 +95,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 			},
 			variables: vars,
 		};
-		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(roundTrip(backup)));
 	});
 
 	it('puts a plugged-in number block back where a variable was', () => {
@@ -98,7 +113,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 			},
 			variables: vars,
 		};
-		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(roundTrip(backup)));
 	});
 
 	const change = (id: string, n: number, next?: Json, plain = false, v = 'v1'): Json => ({
@@ -120,7 +135,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 		};
 		const kinds = core.diff(backup, current).items.map((i: Json) => i.kind);
 		assert.ok(!kinds.includes('move'), 'blocks inside a deleted function must not be paired with blocks elsewhere');
-		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(roundTrip(backup)));
 	});
 
 	it('places restored blocks after blocks that are moved back first', () => {
@@ -128,7 +143,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 			blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 300, inputs: { DO: { block: change('a', 1, change('w', 3)) } } }] },
 			variables: vars,
 		};
-		assert.deepStrictEqual(shape(applyAll(backupWithFunction, current)), shape(backupWithFunction));
+		assert.deepStrictEqual(shape(applyAll(backupWithFunction, current)), shape(roundTrip(backupWithFunction)));
 	});
 
 	it('treats the same id on a different kind of block as two different blocks', () => {
@@ -145,7 +160,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 		};
 		const items = core.diff(backupWithFunction, current).items as Json[];
 		assert.ok(!items.some(i => i.id === 'a' && i.kind === 'mod'), 'blocks of different kinds must not be compared as one');
-		assert.deepStrictEqual(shape(applyAll(backupWithFunction, current)), shape(backupWithFunction));
+		assert.deepStrictEqual(shape(applyAll(backupWithFunction, current)), shape(roundTrip(backupWithFunction)));
 	});
 	it('puts back an "else if" count and plugs the branches back in', () => {
 		const bool = (id: string, v: string): Json => ({ block: { type: 'logic_boolean', id, fields: { BOOL: v } } });
@@ -173,7 +188,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 		};
 		const plan = core.planRestore(backup, current, core.diff(backup, current).items.map((i: Json) => i.key));
 		assert.deepStrictEqual(plan.skipped, []);
-		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(roundTrip(backup)));
 	});
 
 	it('frees a number slot held by a block that is moved elsewhere later', () => {
@@ -188,16 +203,16 @@ describe('blockDiffApply (headless Blockly)', () => {
 			blocks: { languageVersion: 0, blocks: [{ ...sum('s', get('g2', 'v2'), get('g1', 'v1')), x: 0, y: 0 }] },
 			variables: two,
 		};
-		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(backup));
+		assert.deepStrictEqual(shape(applyAll(backup, current)), shape(roundTrip(backup)));
 	});
 	it('keeps the blocks below a removed block on a read-only workspace (the compare preview)', () => {
 		const backup = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 0, inputs: { TIMES: num('n', 2), DO: { block: print('a', 'a', print('b', 'b', print('c', 'c'))) } } }] } };
 		const current = {
 			blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 0, inputs: { TIMES: num('n', 2), DO: { block: print('a', 'a', print('x', 'added', print('b', 'b', print('c', 'c')))) } } }] },
 		};
-		assert.deepStrictEqual(shape(applyAll(backup, current, true)), shape(backup));
+		assert.deepStrictEqual(shape(applyAll(backup, current, true)), shape(roundTrip(backup)));
 		const moved = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 0, inputs: { TIMES: num('n', 2), DO: { block: print('b', 'b', print('a', 'a', print('c', 'c'))) } } }] } };
-		assert.deepStrictEqual(shape(applyAll(backup, moved, true)), shape(backup));
+		assert.deepStrictEqual(shape(applyAll(backup, moved, true)), shape(roundTrip(backup)));
 	});
 
 	it('takes away a default number the backup does not have once the block over it is removed', () => {
@@ -209,7 +224,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 			variables: vars,
 		};
 		const empty = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'r', x: 0, y: 0 }] }, variables: vars };
-		assert.deepStrictEqual(core.diff(empty, applyAll(empty, covered)).items, []);
+		assert.deepStrictEqual(core.diff(roundTrip(empty), applyAll(empty, covered)).items, []);
 	});
 
 	it('restores a default number that is hidden under a block taken away later', () => {
@@ -223,7 +238,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 		};
 		const out = applyAll(backup, current);
 		assert.strictEqual(out.blocks.blocks[0].inputs.TIMES.shadow.fields.NUM, 3);
-		assert.deepStrictEqual(core.diff(backup, out).items, []);
+		assert.deepStrictEqual(core.diff(roundTrip(backup), out).items, []);
 	});
 
 	it('puts a typed number back even when its id is a default number elsewhere in the current program', () => {
@@ -234,7 +249,7 @@ describe('blockDiffApply (headless Blockly)', () => {
 			variables: vars,
 		};
 		const out = applyAll(backup, current);
-		assert.deepStrictEqual(core.diff(backup, out).items, []);
+		assert.deepStrictEqual(core.diff(roundTrip(backup), out).items, []);
 	});
 
 	it('puts default numbers back when a restore is undone', () => {
