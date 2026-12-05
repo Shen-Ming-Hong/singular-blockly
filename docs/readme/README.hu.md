@@ -30,6 +30,10 @@ A felvételek egy valódi VS Code-ablakban készültek, a bővítmény jelenlegi
 
 ![A szerkesztő átváltása hagyományos kínai nyelvre és sötét témára](../images/readme/switch-language-and-theme.gif)
 
+**4. Hasonlítsd össze egy mentéssel, és csak azt állítsd vissza, ami kell.** Nyisd meg az eszköztárról a **Mentés kezelő** ablakot, és kattints egy mentésre, hogy blokkonként összehasonlítsd a jelenlegi programmal. A blokkok melletti jelölések mutatják, mi került hozzáadásra, módosult, törlődött vagy mozdult el. Kattints egy jelölésre és a mellette lévő visszaállító nyílra a változás kiválasztásához, majd az **Alkalmazás** gombra; előbb mentés készül a jelenlegi programról. A mentéskezelő vagy egy összehasonlítás első megnyitásakor tippkártyák mutatják, hová kattints, a **?** gombbal pedig újra megnézheted őket.
+
+![Mentés megnyitása a mentéskezelőből, blokkonkénti összehasonlítás és egyetlen módosított várakozás visszaállítása](../images/readme/compare-and-restore-backups.gif)
+
 ## Visszajelzés, online szolgáltatások és adatkezelés
 
 Használd a Blockly szerkesztő „Visszajelzés küldése” gombját, futtasd a **Singular Blockly: Visszajelzés küldése** parancsot a parancspalettáról, vagy használd a VS Code hibabejelentőjét. GitHub-fiók nem szükséges. Az űrlap megnyitása vagy kitöltése nem küld hálózati kérést; küldés előtt az űrlap megmutatja a teljes tartalmat, és kifejezett megerősítést kér.

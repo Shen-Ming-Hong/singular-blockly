@@ -30,6 +30,10 @@ Queste registrazioni sono state fatte in una vera finestra di VS Code con la bui
 
 ![Passare l’editor al cinese tradizionale e al tema scuro](../images/readme/switch-language-and-theme.gif)
 
+**4. Confronta un backup e ripristina solo ciò che serve.** Apri la **Gestione backup** dalla barra degli strumenti e fai clic su un backup per confrontarlo blocco per blocco con il programma attuale. I segni accanto ai blocchi mostrano cosa è stato aggiunto, modificato, rimosso o spostato. Fai clic su un segno e sulla sua freccia di ripristino per scegliere una modifica, poi su **Applica**; prima viene fatto il backup del programma attuale. La prima volta che apri la gestione backup o un confronto, delle schede di suggerimenti mostrano dove fare clic, e il pulsante **?** le mostra di nuovo.
+
+![Aprire un backup dalla gestione backup, confrontarlo blocco per blocco e ripristinare una sola attesa modificata](../images/readme/compare-and-restore-backups.gif)
+
 ## Feedback, servizi online e uso dei dati
 
 Usa il pulsante «Invia un feedback» nell’editor Blockly, esegui **Singular Blockly: Invia un feedback** dal riquadro comandi oppure usa lo strumento di segnalazione problemi di VS Code. Non serve un account GitHub. Aprire o compilare il modulo non effettua richieste di rete; prima dell’invio il modulo mostra tutto il contenuto e chiede una conferma esplicita.

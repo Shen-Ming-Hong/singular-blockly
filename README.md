@@ -38,6 +38,10 @@ These recordings were captured in a real VS Code window with the current extensi
 
 ![Switch the editor to Traditional Chinese and the dark theme](docs/images/readme/switch-language-and-theme.gif)
 
+**4. Compare a backup and restore only what you need.** Open **Backup Manager** from the toolbar and click a backup to compare it with your current program block by block. Marks next to the blocks show what was added, changed, removed, or moved. Click a mark and its restore arrow to pick a change, then click **Apply**; your current program is backed up first. The first time you open the backup manager or a comparison, tip cards show where to click, and the **?** button shows them again.
+
+![Open a backup from Backup Manager, compare it block by block, and restore one changed delay](docs/images/readme/compare-and-restore-backups.gif)
+
 ## Feedback, Online Services, and Data Use
 
 Use the clearly labeled **Provide Feedback** button inside the Blockly editor, run **Singular Blockly: Provide Feedback** from the Command Palette, or use VS Code's issue reporter. No GitHub account is required. Opening or filling the form makes no network request; before sending, the form shows the complete payload and asks for explicit confirmation.

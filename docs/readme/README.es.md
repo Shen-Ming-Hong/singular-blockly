@@ -30,6 +30,10 @@ Estas grabaciones se hicieron en una ventana real de VS Code con la versión act
 
 ![Cambiar el editor a chino tradicional y al tema oscuro](../images/readme/switch-language-and-theme.gif)
 
+**4. Compara una copia y restaura solo lo necesario.** Abre el **Gestor de copias de seguridad** desde la barra de herramientas y haz clic en una copia para compararla bloque a bloque con tu programa actual. Las marcas junto a los bloques indican qué se añadió, cambió, eliminó o movió. Haz clic en una marca y en su flecha de restaurar para elegir un cambio y luego en **Aplicar**; antes se guarda una copia de tu programa actual. La primera vez que abres el administrador de copias o una comparación, unas tarjetas de ayuda muestran dónde hacer clic, y el botón **?** las vuelve a mostrar.
+
+![Abrir una copia desde el administrador, compararla bloque a bloque y restaurar solo una espera cambiada](../images/readme/compare-and-restore-backups.gif)
+
 ## Comentarios, servicios en línea y uso de datos
 
 Usa el botón «Enviar comentarios» del editor Blockly, ejecuta **Singular Blockly: Enviar comentarios** desde la paleta de comandos o usa el informador de problemas de VS Code. No necesitas una cuenta de GitHub. Abrir o rellenar el formulario no realiza ninguna solicitud de red; antes de enviar, el formulario muestra todo el contenido y pide una confirmación explícita.

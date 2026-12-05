@@ -30,6 +30,10 @@ Tyto záznamy vznikly ve skutečném okně VS Code s aktuálním sestavením roz
 
 ![Přepnutí editoru do tradiční čínštiny a tmavého motivu](../images/readme/switch-language-and-theme.gif)
 
+**4. Porovnej se zálohou a obnov jen to, co potřebuješ.** Na panelu nástrojů otevři **Správce záloh** a kliknutím na zálohu ji porovnáš s aktuálním programem blok po bloku. Značky vedle bloků ukazují, co bylo přidáno, změněno, odebráno nebo přesunuto. Klikni na značku a její šipku obnovení, vyber tak změnu, a pak klikni na **Použít**; aktuální program se nejdřív zálohuje. Když poprvé otevřeš správu záloh nebo porovnání, karty s tipy ukážou, kam kliknout, a tlačítko **?** je zobrazí znovu.
+
+![Otevření zálohy ze správy záloh, porovnání blok po bloku a obnovení jen jedné změněné prodlevy](../images/readme/compare-and-restore-backups.gif)
+
 ## Zpětná vazba, online služby a použití dat
 
 Použijte tlačítko „Odeslat zpětnou vazbu“ v editoru Blockly, spusťte **Singular Blockly: Odeslat zpětnou vazbu** z palety příkazů nebo použijte nástroj pro hlášení problémů ve VS Code. Účet na GitHubu není potřeba. Otevření ani vyplňování formuláře neodesílá žádný síťový požadavek; před odesláním formulář zobrazí celý obsah a požádá o výslovné potvrzení.

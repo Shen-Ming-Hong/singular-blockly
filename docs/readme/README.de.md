@@ -30,6 +30,10 @@ Diese Aufnahmen entstanden in einem echten VS-Code-Fenster mit dem aktuellen Bui
 
 ![Editor auf traditionelles Chinesisch und das dunkle Design umstellen](../images/readme/switch-language-and-theme.gif)
 
+**4. Mit einer Sicherung vergleichen und nur Nötiges wiederherstellen.** Öffne die **Backup-Verwaltung** in der Werkzeugleiste und klicke auf eine Sicherung, um sie Block für Block mit deinem aktuellen Programm zu vergleichen. Markierungen neben den Blöcken zeigen, was hinzugefügt, geändert, entfernt oder verschoben wurde. Klicke auf eine Markierung und ihren Wiederherstellen-Pfeil, um eine Änderung auszuwählen, und dann auf **Übernehmen**; dein aktuelles Programm wird vorher gesichert. Beim ersten Öffnen der Sicherungsverwaltung oder eines Vergleichs zeigen Tippkarten, wo du klicken musst; mit der Schaltfläche **?** siehst du sie erneut.
+
+![Eine Sicherung aus der Sicherungsverwaltung öffnen, Block für Block vergleichen und eine geänderte Wartezeit wiederherstellen](../images/readme/compare-and-restore-backups.gif)
+
 ## Feedback, Onlinedienste und Datennutzung
 
 Nutze die deutlich beschriftete Schaltfläche „Feedback geben“ im Blockly-Editor, führe **Singular Blockly: Feedback geben** in der Befehlspalette aus oder verwende den Problembericht von VS Code. Ein GitHub-Konto ist nicht nötig. Das Öffnen oder Ausfüllen des Formulars sendet keine Netzwerkanfrage; vor dem Senden zeigt das Formular den vollständigen Inhalt an und bittet um ausdrückliche Bestätigung.

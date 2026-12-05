@@ -3,11 +3,13 @@
 // 用 ffmpeg x11grab 錄影後轉成小檔 GIF。工作區上會畫一個假游標，因為 Playwright 的合成滑鼠事件不會移動 X 游標。
 //
 // 用法（repo 根目錄，先完成 `npm run compile`、`npm run compile-tests` 與一次 `xvfb-run -a npm run test:unit:ci`）：
-//   for s in open build language; do
+//   for s in open build language compare; do
 //     NODE_PATH=/tmp/sb-pw/node_modules xvfb-run -a -s "-screen 0 1280x760x24" \
 //       node .github/skills/cloud-local-verification/scripts/record-readme-gifs.mjs --scene $s --out /tmp/sb-gifs
 //   done
 // language 場景會讀 build 場景存下的 blink.json，所以 build 要先跑。
+// compare 場景（積木比較與備份管理）自備閃爍程式，不依賴其他場景：先建一份備份，再把延遲改短，
+// 錄「開備份管理 → 點一筆開比較 → 點標記還原其中一項 → 套用」。
 // 輸出 <out>/<scene>.mp4 與 <scene>.gif；確認畫面後，依 README 的檔名複製到 docs/images/readme/。
 import { execFileSync, spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -178,11 +180,17 @@ for (let i = 2; i < process.argv.length; i++) {
 const repo = path.resolve(args.repo || process.cwd());
 const scene = args.scene;
 const outDir = path.resolve(args.out || path.join(os.tmpdir(), "singular-blockly-gifs"));
-if (!["open", "build", "language"].includes(scene)) throw new Error("--scene must be open, build or language");
+if (!["open", "build", "language", "compare"].includes(scene)) throw new Error("--scene must be open, build, language or compare");
 fs.mkdirSync(outDir, { recursive: true });
 
-const startBoard = { open: "none", build: "uno", language: "uno" }[scene];
-const blink = scene === "language" ? JSON.parse(fs.readFileSync(path.join(outDir, "blink.json"), "utf8")) : null;
+const startBoard = { open: "none", build: "uno", language: "uno", compare: "uno" }[scene];
+// compare 場景用的閃爍程式（D13 亮暗，delay 是兩段延遲的毫秒數）。
+function blinkState(delay) {
+  const write = (level, next) => ({ type: "arduino_digital_write", fields: { PIN: "13" }, inputs: { VALUE: { block: { type: "arduino_level", fields: { LEVEL: level } } } }, next: { block: next } });
+  const wait = (ms, next) => ({ type: "arduino_delay", fields: { TIME: ms }, ...(next ? { next: { block: next } } : {}) });
+  return { blocks: { languageVersion: 0, blocks: [{ type: "arduino_setup_loop", x: 40, y: 40, inputs: { LOOP: { block: write("HIGH", wait(delay, write("LOW", wait(delay)))) } } }] } };
+}
+const blink = scene === "language" ? JSON.parse(fs.readFileSync(path.join(outDir, "blink.json"), "utf8")) : scene === "compare" ? blinkState(1000) : null;
 const { app, win, temp } = await launch({ repo, board: startBoard, workspaceState: blink });
 
 let ffmpeg;
@@ -380,6 +388,85 @@ try {
     await stopRecording();
   }
 
+  if (scene === "compare") {
+    await win.keyboard.press("F1");
+    await win.waitForSelector(".quick-input-widget input");
+    await win.keyboard.type("Singular Blockly: Open Blockly Edit");
+    await win.waitForTimeout(600);
+    await win.keyboard.press("Enter");
+    frame = await findBlocklyFrame(win);
+    await win.waitForTimeout(3000);
+    await win.keyboard.press("Control+B");
+    await win.waitForTimeout(1500);
+    // 先把目前「延遲 1 秒」的程式建成備份，再把兩段延遲改成 0.2 秒；積木編號不變，比較時才是「修改」。
+    await frame.evaluate(() => {
+      localStorage.setItem("singularBlockly.backupManagerTour.seen.v1", "1");
+      // 第一次開編輯器的新手導覽也先關掉
+      window.guidedTour?.stop();
+      const ws = Blockly.getMainWorkspace();
+      vscode.postMessage({ command: "createBackup", name: "Blink 1 second", state: Blockly.serialization.workspaces.save(ws), board: "uno", theme: "light" });
+    });
+    await win.waitForTimeout(2000);
+    await frame.evaluate(() => {
+      for (const b of Blockly.getMainWorkspace().getAllBlocks(false).filter((x) => x.type === "arduino_delay")) b.setFieldValue(200, "TIME");
+    });
+    await win.waitForTimeout(2000);
+    // 比較頁的說明卡片記在比較頁自己的 webview 儲存區：先開一次比較頁記成看過再關掉，錄影時就不會蓋住畫面。
+    const openCompare = async () => {
+      await frame.evaluate(() => document.getElementById("backupButton").click());
+      await frame.waitForSelector("#bmList .bm-row[data-name] .bm-open", { timeout: 15000 });
+      await win.waitForTimeout(800);
+      await frame.evaluate(() => document.querySelector("#bmList .bm-row[data-name] .bm-open").click());
+    };
+    const findCompare = async () => {
+      for (let i = 0; i < 60; i++) {
+        for (const f of win.frames()) {
+          try { if (await f.$(".bd-badges .bd-badge")) return f; } catch {}
+        }
+        await win.waitForTimeout(500);
+      }
+      throw new Error("no compare frame");
+    };
+    await openCompare();
+    const warm = await findCompare();
+    await win.waitForTimeout(1500);
+    await warm.evaluate(() => { localStorage.setItem("singularBlockly.compareTour.seen.v1", "1"); window.guidedTour?.stop(); });
+    await win.keyboard.press("Control+W");
+    await win.waitForTimeout(1500);
+    startRecording();
+    await win.waitForTimeout(1000);
+    const backup = await centerOf(frame, "#backupButton");
+    await mouse.click(backup.x, backup.y, 800);
+    await frame.waitForSelector("#bmList .bm-row[data-name] .bm-n", { timeout: 15000 });
+    await win.waitForTimeout(1500);
+    const row = await centerOf(frame, "#bmList .bm-row[data-name] .bm-open");
+    await mouse.move(row.x, row.y, 800);
+    await win.waitForTimeout(900);
+    await mouse.click(row.x, row.y, 200);
+    const cmp = await findCompare();
+    const tourShown = await cmp.evaluate(() => !!document.querySelector("#guidedTour"));
+    if (tourShown) throw new Error("compare tips showed again after being marked as seen");
+    await win.waitForTimeout(2500);
+    const mark = await centerOf(cmp, ".bd-badges .bd-badge.mod");
+    await mouse.move(mark.x, mark.y, 900);
+    await win.waitForTimeout(1200);
+    await mouse.click(mark.x, mark.y, 200);
+    await cmp.waitForSelector(".bd-badges .bd-badge.inline", { timeout: 10000 });
+    await win.waitForTimeout(900);
+    const restore = await centerOf(cmp, ".bd-badges .bd-badge.inline");
+    await mouse.click(restore.x, restore.y, 700);
+    await win.waitForTimeout(1500);
+    const apply = await centerOf(cmp, "#bdRestoreSel");
+    await mouse.click(apply.x, apply.y, 900);
+    await cmp.waitForSelector("#bdConfirm[open]", { timeout: 10000 });
+    await win.waitForTimeout(1500);
+    const ok = await centerOf(cmp, '#bdConfirm [data-a="ok"]');
+    await mouse.click(ok.x, ok.y, 700);
+    await win.waitForTimeout(3000);
+    await stopRecording();
+    frame = cmp;
+  }
+
   if (scene === "build") fs.writeFileSync(path.join(outDir, "blink.json"), JSON.stringify(await frame.evaluate(() => Blockly.serialization.workspaces.save(Blockly.getMainWorkspace()))));
   console.log("blocks:", frame && (await frame.evaluate(() => Blockly.getMainWorkspace().getAllBlocks(false).map((b) => b.type))));
   await win.screenshot({ path: path.join(outDir, `${scene}-final.png`) });
@@ -393,12 +480,14 @@ try {
   fs.rmSync(temp, { recursive: true, force: true });
 }
 
-// 15 fps 錄影 → 960px、10 fps、128 色 GIF，控制檔案大小。
+// 15 fps 錄影 → 960px GIF（一般 10 fps、128 色），控制檔案大小。
 if (!process.exitCode) {
   const mp4 = path.join(outDir, `${scene}.mp4`);
   const palette = path.join(outDir, `${scene}-palette.png`);
-  const filter = "fps=10,scale=960:-1:flags=lanczos";
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-vf", `${filter},palettegen=max_colors=128:stats_mode=diff`, palette]);
+  // compare 場景較長（約 20 秒），降到 7 fps、64 色，README 四張 GIF 合計維持在約 1.6 MB。
+  const [fps, colors] = scene === "compare" ? [7, 64] : [10, 128];
+  const filter = `fps=${fps},scale=960:-1:flags=lanczos`;
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-vf", `${filter},palettegen=max_colors=${colors}:stats_mode=diff`, palette]);
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-i", palette, "-lavfi",
     `${filter}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`, path.join(outDir, `${scene}.gif`)]);
   fs.rmSync(palette);
