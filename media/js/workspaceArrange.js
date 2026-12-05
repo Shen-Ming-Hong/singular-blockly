@@ -5,23 +5,17 @@
  *
  * 橫向整理積木的版面規則（純計算，不碰 Blockly）。
  *
- * 規則（Ray，2026-12-03 選定「少欄優先、不超出畫面寬」）：
- * 1. 主程式積木固定在第一欄最上面，其他積木依原本由左到右、由上到下的順序放。
- * 2. 先找「一頁高度放得下」的最少欄數，再把各欄高度平均分配。欄高上限是一個畫面高，
- *    有積木比畫面還高時以它為準；放積木時優先補進左邊還有空間的欄（Ray，2026-12-03：
- *    排成方形，不要排成 T 形）。
- * 3. 這個欄數會超出可視寬度時，減少欄數直到放得下，多出來的高度往下長，
- *    使用者只需要上下捲動。但結果不能變成一條直排：可視寬度連兩欄都放不下時（例如旁邊
- *    開著備份預覽、編輯器只剩一半寬），改用「最寬的兩個積木並排」的寬度重排，需要時左右
- *    捲動（Ray，2026-12-03：至少排兩欄）。
- * 4. 每欄寬度跟著該欄最寬的積木。
- * 5. 有積木寬到讓兩欄並排就超出畫面時，上面的做法會退回單欄。這時改用「分段」：
- *    由上往下一段一段排，每段最高一個畫面、最寬一個畫面，放不下就開新的一段，
- *    寬積木自成一段，其他積木仍然併成多欄。兩種排法取總高度較矮的。
- *
- * 6. 「一個畫面」是目前縮放下看得到的範圍：縮小後再整理會排出更多欄、填滿畫面寬，放大後欄數變少，
- *    但都不超出畫面寬（Ray，2026-12-03）。2026-12-05 曾改成不看縮放（#345），縮小檢視時只排兩欄、
- *    右邊大片空白，Ray 認為太糟，已改回；不要再改成與縮放無關。
+ * 規則：
+ * 1. 主程式積木固定在第一欄最上面，其他積木依原本由左到右、由上到下的順序放（Ray，2026-12-03）。
+ * 2. 放積木時優先補進左邊還有空間的欄，各欄高度盡量平均，排成方形、不要排成 T 形（Ray，2026-12-03）。
+ * 3. 每欄寬度跟著該欄最寬的積木。
+ * 4. 欄數只看積木本身，與縮放、視窗大小都無關（Ray，2026-12-05 選定 MakeCode 做法）：
+ *    MakeCode「Format Code」用積木總面積決定版面寬度；這裡把每種欄數都試一次，挑整體長寬比
+ *    最接近黃金比例 1.62（約等於 16:10 螢幕）的那個，所以同一支程式不論怎麼縮放都排出同樣結果，
+ *    縮放到看得到全部時也會接近填滿畫面。
+ *    歷史：12/3 起依「目前縮放下看得到的範圍」排（同一支程式縮放不同就排得不同）；12/5 #345 改成
+ *    固定用 100% 畫面換算，縮小檢視時只排兩欄、右邊大片空白，#348 改回；之後 Ray 選定本規則。
+ *    不要再改回依畫面大小排列。
  *
  * 用 UMD 包裝，讓 WebView 與 Node 測試共用同一份規則。
  */
@@ -89,8 +83,21 @@
 		return best;
 	}
 
-	function planSingleBand(items, options) {
-		const { availableWidth, availableHeight, columnGap, rowGap } = options;
+	const GOLDEN_RATIO = 1.62;
+
+	/**
+	 * 計算橫向整理的版面（與縮放、視窗大小無關）。
+	 * @param {Array<{id: string, width: number, height: number}>} items 已排好順序的積木外框（工作區座標）
+	 * @param {{columnGap: number, rowGap: number, ratio?: number}} options ratio 是目標長寬比，預設黃金比例
+	 * @returns {{columns: string[][], positions: Array<{id: string, x: number, y: number}>, width: number, height: number}}
+	 *   positions 是相對於版面左上角的座標。
+	 */
+	function planColumns(items, options) {
+		if (!Array.isArray(items) || items.length === 0) {
+			return { columns: [], positions: [], width: 0, height: 0 };
+		}
+		const { columnGap, rowGap } = options;
+		const ratio = options.ratio > 0 ? options.ratio : GOLDEN_RATIO;
 		const heights = items.map(item => item.height);
 		const tallest = Math.max(...heights);
 		const total = heights.reduce((sum, height) => sum + height, 0) + rowGap * (heights.length - 1);
@@ -99,126 +106,38 @@
 			return { columns, size: measureColumns(items, columns, columnGap, rowGap) };
 		};
 
-		// 1. 欄高上限是一個畫面高；有積木比畫面還高時，就以最高的積木為準，其他積木往左補。
-		const pageCap = Math.max(availableHeight, tallest);
-		const fewestColumns = layoutFor(pageCap).columns.length;
-		// 2. 欄數不變的前提下，把欄高壓到最矮，讓各欄高度接近。
-		let plan = smallestCap(tallest, pageCap, layoutFor, layout => layout.columns.length <= fewestColumns);
-		// 3. 超出可視寬度時，放寬欄高（往下長）直到寬度放得下；單欄還是太寬就維持單欄。
-		if (plan.size.width > availableWidth) {
-			plan = smallestCap(pageCap, total, layoutFor, layout => layout.size.width <= availableWidth);
+		// 每種欄數都試一次：先用最矮的欄高上限把各欄拉平，再挑長寬比最接近目標的；一樣接近時取欄數少的。
+		let best = null;
+		let bestScore = Infinity;
+		let previousCount = 0;
+		for (let count = 1; count <= items.length; count++) {
+			const layout = smallestCap(tallest, total, layoutFor, candidate => candidate.columns.length <= count);
+			if (layout.columns.length <= previousCount) {
+				continue;
+			}
+			previousCount = layout.columns.length;
+			const score = Math.abs(Math.log(layout.size.width / layout.size.height / ratio));
+			if (score < bestScore - 1e-9) {
+				best = layout;
+				bestScore = score;
+			}
 		}
-		const chosen = plan.columns;
-		const size = plan.size;
 
 		const positions = [];
 		let x = 0;
-		chosen.forEach((column, columnIndex) => {
+		best.columns.forEach((column, columnIndex) => {
 			let y = 0;
 			column.forEach(index => {
 				positions.push({ id: items[index].id, x, y });
 				y += items[index].height + rowGap;
 			});
-			x += size.widths[columnIndex] + columnGap;
+			x += best.size.widths[columnIndex] + columnGap;
 		});
-		return { columns: chosen, positions, width: size.width, height: size.height };
-	}
-
-	/**
-	 * 分段排法：依順序一段一段往下排，每段的高與寬都不超過一個畫面。
-	 * 放得進目前這欄就放（不能把這段撐到超出畫面寬），否則開新欄，新欄也放不下就開新的一段。
-	 */
-	function planBands(items, options) {
-		const { availableWidth, availableHeight, columnGap, rowGap, bandGap } = options;
-		const bands = [];
-		let band = null;
-		const bandWidth = target => target.widths.reduce((sum, value) => sum + value, 0) + columnGap * (target.widths.length - 1);
-
-		items.forEach((item, index) => {
-			if (!band) {
-				band = { columns: [[index]], widths: [item.width], heights: [item.height] };
-				bands.push(band);
-				return;
-			}
-			const last = band.columns.length - 1;
-			const currentWidth = bandWidth(band);
-			const widened = currentWidth - band.widths[last] + Math.max(band.widths[last], item.width);
-			if (
-				band.heights[last] + rowGap + item.height <= availableHeight &&
-				(widened <= availableWidth || widened <= currentWidth)
-			) {
-				band.columns[last].push(index);
-				band.widths[last] = Math.max(band.widths[last], item.width);
-				band.heights[last] += rowGap + item.height;
-				return;
-			}
-			if (currentWidth + columnGap + item.width <= availableWidth) {
-				band.columns.push([index]);
-				band.widths.push(item.width);
-				band.heights.push(item.height);
-				return;
-			}
-			band = { columns: [[index]], widths: [item.width], heights: [item.height] };
-			bands.push(band);
-		});
-
-		const positions = [];
-		const columns = [];
-		let top = 0;
-		let width = 0;
-		bands.forEach((current, bandIndex) => {
-			let x = 0;
-			current.columns.forEach((column, columnIndex) => {
-				let y = top;
-				column.forEach(index => {
-					positions.push({ id: items[index].id, x, y });
-					y += items[index].height + rowGap;
-				});
-				columns.push(column);
-				x += current.widths[columnIndex] + columnGap;
-			});
-			width = Math.max(width, bandWidth(current));
-			top += Math.max(...current.heights) + (bandIndex < bands.length - 1 ? bandGap : 0);
-		});
-		return { columns, positions, width, height: top };
-	}
-
-	/**
-	 * 計算橫向整理的版面。
-	 * @param {Array<{id: string, width: number, height: number}>} items 已排好順序的積木外框
-	 * @param {{availableWidth: number, availableHeight: number, columnGap: number, rowGap: number, bandGap?: number}} options
-	 * @returns {{columns: string[][], positions: Array<{id: string, x: number, y: number}>, width: number, height: number, fitsWidth: boolean, fitsHeight: boolean}}
-	 *   positions 是相對於版面左上角的座標。
-	 */
-	function planColumns(items, options) {
-		const { availableWidth, availableHeight } = options;
-		if (!Array.isArray(items) || items.length === 0) {
-			return { columns: [], positions: [], width: 0, height: 0, fitsWidth: true, fitsHeight: true };
-		}
-		const bandGap = options.bandGap ?? options.columnGap * 2;
-		const planFor = width => {
-			const resolved = { ...options, availableWidth: width, bandGap };
-			const single = planSingleBand(items, resolved);
-			const banded = planBands(items, resolved);
-			return banded.height < single.height ? banded : single;
-		};
-		let plan = planFor(availableWidth);
-		// 排出來全部疊在同一條直線上，就和內建的直排一樣；改用最寬兩個積木並排的寬度再排一次。
-		const allStacked = plan.positions.every(position => position.x === 0);
-		if (allStacked && items.length > 1) {
-			const widest = items.map(item => item.width).sort((a, b) => b - a);
-			const twoColumnWidth = widest[0] + options.columnGap + widest[1];
-			if (twoColumnWidth > availableWidth) {
-				plan = planFor(twoColumnWidth);
-			}
-		}
 		return {
-			columns: plan.columns.map(column => column.map(index => items[index].id)),
-			positions: plan.positions,
-			width: plan.width,
-			height: plan.height,
-			fitsWidth: plan.width <= availableWidth,
-			fitsHeight: plan.height <= availableHeight,
+			columns: best.columns.map(column => column.map(index => items[index].id)),
+			positions,
+			width: best.size.width,
+			height: best.size.height,
 		};
 	}
 
@@ -251,5 +170,5 @@
 		return main.concat(ordered.filter(item => item.id !== mainId));
 	}
 
-	return Object.freeze({ fillLeftFirst, orderItems, planBands, planColumns });
+	return Object.freeze({ fillLeftFirst, orderItems, planColumns });
 });
