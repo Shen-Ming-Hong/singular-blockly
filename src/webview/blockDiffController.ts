@@ -114,11 +114,15 @@ export class BlockDiffController {
 		this.ready = false;
 	}
 
-	/** 主編輯器存檔後呼叫：比較的是目前的程式時即時更新 */
-	onMainSaved(state: unknown, board?: string): void {
+	/**
+	 * 主編輯器存檔後呼叫：比較的是目前的程式時即時更新。
+	 * TXT 程式的存檔會帶著虛擬按鈕（txtVirtualControls），一起送過去，畫布才不會停在舊的樣子。
+	 */
+	onMainSaved(state: unknown, board?: string, txtVirtualControls?: unknown): void {
 		this.current = { state, board };
 		if (this.panel && this.ready && (this.left.kind === 'current' || this.right.kind === 'current')) {
-			void this.panel.webview.postMessage({ command: 'blockDiffCurrentChanged', state, board });
+			const txt = board === 'txt' && txtVirtualControls !== undefined ? buildTxtPreviewPayload(txtVirtualControls, state) : undefined;
+			void this.panel.webview.postMessage({ command: 'blockDiffCurrentChanged', state, board, ...(txt ? { txt } : {}) });
 		}
 	}
 

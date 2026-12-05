@@ -1760,16 +1760,19 @@ window.addEventListener('message', async event => {
 			render(!sameRefs);
 			break;
 		}
-		case 'blockDiffCurrentChanged':
+		case 'blockDiffCurrentChanged': {
+			// 存檔帶著 TXT 虛擬按鈕時一起換掉；沒帶（其他板子）就拿掉舊的
+			const next = v => ({ ...v, state: msg.state, board: msg.board || v.board, txt: msg.txt || (msg.board && msg.board !== 'txt' ? undefined : v.txt) });
 			if (S.right && S.right.ref.kind === 'current') {
-				S.right = { ...S.right, state: msg.state, board: msg.board || S.right.board };
+				S.right = next(S.right);
 			} else if (S.left && S.left.ref.kind === 'current') {
-				S.left = { ...S.left, state: msg.state, board: msg.board || S.left.board };
+				S.left = next(S.left);
 			} else {
 				break;
 			}
 			render(false);
 			break;
+		}
 		case 'blockDiffRestoreResult':
 			handleRestoreResult(msg);
 			break;
