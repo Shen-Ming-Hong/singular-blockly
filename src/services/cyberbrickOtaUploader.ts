@@ -568,6 +568,10 @@ export class CyberBrickOtaUploader {
 
 	private buildHeaders(deviceId: string, token: string, extra?: Record<string, string>): Record<string, string> {
 		return {
+			// agent 每個請求處理完就關掉連線，回應卻沒說 Connection: close；不講明的話 fetch 會把這條已被關的連線
+			// 留著重用，緊接在 health 後面的上傳就拿到被重設的連線而失敗（UND_ERR_SOCKET／ECONNRESET）。
+			// 板子跑程式時 agent 關得慢，最容易碰到（Ray 2026-12-05 實測日誌：上傳 11 毫秒就失敗）。
+			Connection: 'close',
 			Authorization: `Bearer ${token}`,
 			'X-CyberBrick-Device-Id': deviceId,
 			'X-CyberBrick-Protocol-Version': String(CYBERBRICK_OTA_PROTOCOL_VERSION),
@@ -896,6 +900,7 @@ export class CyberBrickOtaUploader {
 			|| errorCode === 'ECONNREFUSED'
 			|| errorCode === 'ENETUNREACH'
 			|| errorCode === 'ECONNRESET'
+			|| errorCode === 'UND_ERR_SOCKET'
 			|| errorCode === 'ETIMEDOUT';
 	}
 
