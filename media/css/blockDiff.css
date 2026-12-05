@@ -645,7 +645,6 @@ body.theme-dark .sb-diff-rest > .blocklyPath {
 }
 
 #bdUndo[hidden],
-#bdRestoreAll[hidden],
 #bdClearStaged[hidden] {
 	display: none;
 }

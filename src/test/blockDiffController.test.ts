@@ -22,7 +22,6 @@ describe('BlockDiffController', () => {
 	let panelMessages: any[];
 	let mainMessages: any[];
 	let mainOpen: boolean;
-	let fullRestored: string[];
 	let created: number;
 	let backups: string[];
 	let backupFails: boolean;
@@ -34,7 +33,6 @@ describe('BlockDiffController', () => {
 		panelMessages = [];
 		mainMessages = [];
 		mainOpen = true;
-		fullRestored = [];
 		created = 0;
 		backups = [];
 		backupFails = false;
@@ -57,9 +55,6 @@ describe('BlockDiffController', () => {
 				}
 				mainMessages.push(m);
 				return true;
-			},
-			fullRestore: async name => {
-				fullRestored.push(name);
 			},
 			backupBeforeRestore: async () => {
 				if (backupFails) {
@@ -136,9 +131,7 @@ describe('BlockDiffController', () => {
 	it('refuses to restore when the right side is not the current program', async () => {
 		await openReady({ kind: 'current' }, { kind: 'backup', name: 'backup_1' });
 		await controller.handleCompareMessage({ command: 'blockDiffRestore', requestId: 'r1', keys: ['a'] });
-		await controller.handleCompareMessage({ command: 'blockDiffFullRestore' });
 		assert.strictEqual(mainMessages.length, 0);
-		assert.strictEqual(fullRestored.length, 0);
 	});
 
 	it('tells the page when the setting is turned off', async () => {
@@ -167,15 +160,4 @@ describe('BlockDiffController', () => {
 		assert.strictEqual(res.restored, 2);
 	});
 
-	it('runs the full restore flow and reloads from main.json', async () => {
-		await openReady();
-		controller.onMainSaved({ blocks: { blocks: [{ type: 'x', id: 'stale' }] } });
-		files[MAIN] = program('restored');
-		await controller.handleCompareMessage({ command: 'blockDiffFullRestore' });
-		assert.deepStrictEqual(fullRestored, ['backup_1']);
-		const loads = panelMessages.filter(m => m.command === 'blockDiffLoad');
-		const last = loads[loads.length - 1];
-		assert.strictEqual(last.fullRestored, true);
-		assert.strictEqual(last.right.state.blocks.blocks[0].id, 'restored');
-	});
 });

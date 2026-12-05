@@ -552,12 +552,49 @@ function isSplit() {
 	return !cv || cv.clientWidth >= SPLIT_MIN_WIDTH;
 }
 
+/**
+ * 備份裡存的位置可能疊在一起（主程式後來變長，壓到下面的函式），套用後預覽放回的函式也可能落在別的積木上。
+ * 比較頁只是拿來看，所以把疊住的頂層積木往下移到不重疊為止，不會寫回任何檔案。
+ */
+function separateOverlaps(ws, keep) {
+	const gap = 24;
+	// 剛放進去的積木要畫好才量得到大小
+	if (Blockly.renderManagement && Blockly.renderManagement.triggerQueuedRenders) {
+		Blockly.renderManagement.triggerQueuedRenders(ws);
+	}
+	// 主程式先放、原本就在的積木其次，都不動；只移動後來疊上去的積木，往下或往右挑移動比較少的方向
+	const rank = b => (MAIN_BLOCK_TYPES.includes(b.type) ? 0 : !keep || keep.has(b.id) ? 1 : 2);
+	const xy = b => b.getRelativeToSurfaceXY();
+	const tops = ws.getTopBlocks(false).filter(b => b.rendered !== false);
+	tops.sort((a, b) => rank(a) - rank(b) || xy(a).y - xy(b).y || xy(a).x - xy(b).x);
+	const placed = [];
+	for (const b of tops) {
+		let r = b.getBoundingRectangle();
+		for (let guard = 0; guard <= tops.length; guard++) {
+			const hits = placed.filter(p => r.left < p.right + gap && p.left < r.right + gap && r.top < p.bottom + gap && p.top < r.bottom + gap);
+			if (!hits.length) {
+				break;
+			}
+			const dy = Math.max(...hits.map(p => p.bottom)) + gap - r.top;
+			const dx = Math.max(...hits.map(p => p.right)) + gap - r.left;
+			if (dx < dy) {
+				b.moveBy(dx, 0);
+			} else {
+				b.moveBy(0, dy);
+			}
+			r = b.getBoundingRectangle();
+		}
+		placed.push(r);
+	}
+}
+
 function loadInto(ws, state) {
 	const eventsWereEnabled = Blockly.Events.isEnabled();
 	Blockly.Events.disable();
 	try {
 		ws.clear();
 		window.blocklyRuntime.loadWorkspaceState(state, ws);
+		separateOverlaps(ws);
 	} catch (error) {
 		log.error('Failed to load compare canvas', error && error.message);
 	} finally {
@@ -833,7 +870,9 @@ function applyPreview() {
 	const eventsWereEnabled = Blockly.Events.isEnabled();
 	Blockly.Events.disable();
 	try {
+		const before = new Set(workspace.getTopBlocks(false).map(b => b.id));
 		const out = window.blockDiffApply.preview(workspace, S.left.state, keys);
+		separateOverlaps(workspace, before);
 		const changed = new Set(out.touched);
 		for (const it of staged) {
 			if (it.kind === 'del') {
@@ -1036,6 +1075,16 @@ function rowRight(block, cy) {
 		}
 	};
 	visit(block);
+	// C 形積木（例如「主程式」）第一排的右邊是接在裡面的第一塊積木，標記要放在它後面，才不會蓋住字
+	for (const d of block.getDescendants(false)) {
+		const path = d !== block && d.getSvgRoot() && d.getSvgRoot().querySelector(':scope > .blocklyPath');
+		if (path) {
+			const pr = path.getBoundingClientRect();
+			if (pr.top <= cy && cy <= pr.top + Math.min(pr.height, 40 * (block.workspace.scale || 1))) {
+				right = Math.max(right, pr.right);
+			}
+		}
+	}
 	return right;
 }
 
@@ -1211,7 +1260,6 @@ function renderChrome() {
 	$('bdUndo').hidden = S.undoable === 0;
 	$('bdUndo').disabled = Boolean(S.pending);
 	$('bdClearStaged').hidden = S.checked.size === 0;
-	$('bdRestoreAll').hidden = !(S.left && S.left.ref.kind === 'backup');
 	renderNote();
 }
 
@@ -1403,32 +1451,6 @@ function countBlocks(state) {
 	return n;
 }
 
-function confirmFullRestore() {
-	if (!canEdit() || S.left.ref.kind !== 'backup') {
-		return;
-	}
-	const dlg = $('bdConfirm');
-	// 寫出具體數字，按之前就知道會少掉多少
-	const now = countBlocks(S.right.state);
-	const after = countBlocks(S.left.state);
-	const lost = S.items.filter(it => it.kind === 'add').reduce((n, it) => n + (it.count || 1), 0);
-	const name = versionName(S.left.ref);
-	$('bdConfirmTitle').textContent = t('BLOCK_DIFF_FULL_TITLE', 'The whole current program will be replaced');
-	$('bdConfirmBody').textContent = [
-		t('BLOCK_DIFF_FULL_BODY', 'The current program has {0} blocks. All of it becomes the {2} blocks in "{1}".', now, name, after),
-		lost ? t('BLOCK_DIFF_FULL_LOSS', '{0} blocks that are only in the current program will be gone.', lost) : '',
-		t('BLOCK_DIFF_FULL_BACKUP', 'The current program is backed up automatically first. You can get it back from the backup manager under "Before restore".'),
-	]
-		.filter(Boolean)
-		.join(' ');
-	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
-	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_FULL_OK', 'Replace whole program');
-	dlg.dataset.mode = 'full';
-	dlg.querySelector('[data-a="ok"]').className = 'bd-btn bd-danger';
-	dlg.showModal();
-	dlg.querySelector('[data-a="cancel"]').focus();
-}
-
 /** 先把一項加進「待套用」或拿掉；不會改到程式，要按「套用」並確認才寫入 */
 function toggleStaged(it) {
 	if (!canEdit() || !it || S.pending) {
@@ -1463,7 +1485,6 @@ function confirmApply() {
 		.join(' ');
 	dlg.querySelector('[data-a="cancel"]').textContent = t('BACKUP_CANCEL', 'Cancel');
 	dlg.querySelector('[data-a="ok"]').textContent = t('BLOCK_DIFF_APPLY_OK', 'Apply');
-	dlg.dataset.mode = 'apply';
 	dlg.querySelector('[data-a="ok"]').className = 'bd-btn bd-primary';
 	dlg.showModal();
 	dlg.querySelector('[data-a="cancel"]').focus();
@@ -1528,7 +1549,6 @@ function updateTexts() {
 	// 圖示按鈕：文字放在提示和 aria-label
 	for (const [id, label] of [
 		['bdUndo', t('BLOCK_DIFF_UNDO_TITLE', 'Undo the last restore (Ctrl+Z)')],
-		['bdRestoreAll', t('BLOCK_DIFF_RESTORE_ALL_TITLE', 'Replace the whole current program with the backup on the left…')],
 	]) {
 		$(id).removeAttribute('title');
 		$(id).dataset.tip = label;
@@ -1592,18 +1612,11 @@ function bindEvents() {
 		hideToast();
 		undo();
 	});
-	$('bdRestoreAll').addEventListener('click', confirmFullRestore);
 	const dlg = $('bdConfirm');
 	dlg.querySelector('[data-a="cancel"]').addEventListener('click', () => dlg.close());
 	dlg.querySelector('[data-a="ok"]').addEventListener('click', () => {
 		dlg.close();
-		if (dlg.dataset.mode === 'apply') {
-			restore(S.items.filter(i => S.checked.has(i.key) || S.rel.keys.has(i.key)));
-			return;
-		}
-		S.pending = { requestId: 'full', type: 'full' };
-		renderChrome();
-		vscode.postMessage({ command: 'blockDiffFullRestore', name: S.left.ref.name });
+		restore(S.items.filter(i => S.checked.has(i.key) || S.rel.keys.has(i.key)));
 	});
 	$('bdFrom').addEventListener('change', e => selectVersions(keyToRef(e.target.value), S.right.ref));
 	$('bdTo').addEventListener('change', e => selectVersions(S.left.ref, keyToRef(e.target.value)));
@@ -1655,20 +1668,11 @@ window.addEventListener('message', async event => {
 				S.checked.clear();
 				S.sel = 0;
 			}
-			if (msg.pendingFull && S.pending && S.pending.type === 'full') {
-				S.pending = null;
-			}
 			if (msg.theme && msg.theme !== currentTheme) {
 				updateTheme(msg.theme, false);
 			}
 			fillSelects();
 			render(!sameRefs);
-			if (msg.fullRestored) {
-				S.pending = null;
-				S.undoable = 0;
-				toast(t('BLOCK_DIFF_FULL_RESTORED', 'The program was replaced with the backup. The previous program was backed up automatically.'), false);
-				renderChrome();
-			}
 			break;
 		}
 		case 'blockDiffCurrentChanged':
