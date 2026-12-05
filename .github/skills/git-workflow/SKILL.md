@@ -48,6 +48,7 @@ PR 描述與發布說明以同樣模式另外檢查一次。逐一看命中的�
 
 - 先閱讀 [pr-review-release](../pr-review-release/SKILL.md)，完成其本地 review、必要修正與驗證，再進入遠端步驟。只有發布 PR 需要版本、雙語 CHANGELOG 版本區段與 Phase 3.5 發布核准；非發布 PR 依該技能的「非發布 PR 的自主合併」與整合佇列文件進行。單純本地 commit 不會自動觸發 push 或 PR。
 - 分支命名依 [並行開發工作目錄](../maintain-singular-blockly/references/parallel-worktrees.md)：Codex 用 `codex/`，Claude Code 用 `claude/`，雲端工作階段沿用系統指定分支；若 Spec Kit 或使用者指定分支名稱，沿用該名稱。不得直接 push `master`。
-- 建立 PR 時，從實際 diff、測試與相關 spec 撰寫描述，用 `gh pr create --body-file`（雲端工作階段用 GitHub MCP `create_pull_request`）。開 PR 前依並行開發文件檢查與其他開啟中 PR 的重疊。合併順序與條件依整合佇列文件；tag 與 Actions 發布條件以 `pr-review-release` 為準。
+- PR 處理 issue 時在描述寫關聯：做完 issue 的全部項目寫 `Closes #N`，只做一部分寫 `Part of #N`，由做完最後一部分的 PR 寫 `Closes #N`；合併後確認 issue 已關閉。#331 由 #333、#335、#336 做完，但都沒寫 `Closes`，issue 開到 Ray 來問才關。
+- 建立 PR 時，從實際 diff、測試與相關 spec 撰寫描述，段落照 `.github/pull_request_template.md`（或 `.github/PULL_REQUEST_TEMPLATE/` 的對應模板），包含 SDD 判斷、發布門檻類別與技能回顧，用 `gh pr create --body-file`（雲端工作階段用 GitHub MCP `create_pull_request`）。開 PR 前依並行開發文件檢查與其他開啟中 PR 的重疊。合併順序與條件依整合佇列文件；tag 與 Actions 發布條件以 `pr-review-release` 為準。
 - PR 依 session 規定加 Ray 為 assignee 並請 Ray review。PR 是以 Ray 的帳號建立時，GitHub 不允許作者審自己的 PR，請求會失敗；設好 assignee 即可，不重試、也不用回報這個失敗。
 - CI 或 review 出現新 finding 時，在本任務範圍內修正；超出範圍或需要產品決策時，依該技能的評估流程問使用者，不自行擴大修正。

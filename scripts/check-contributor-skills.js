@@ -9,7 +9,9 @@
  * - .claude/skills/speckit-* 指向 .agents/skills/speckit-*
  * - SKILL.md frontmatter 的 name 等於資料夾名，description 非空且不超過 1024 字元
  * - 技能 Markdown 內的相對連結都存在
- * - SKILL.md 與 references/lessons.md 不超過大小上限，lessons.md 沒有重複標題
+ * - description 寫出觸發時機（「…時使用」「Use when …」這類句子），代理才知道何時載入
+ * - 每個貢獻者技能都列在 AGENTS.md 的「Skill Routing」表，新技能不會沒有入口
+ * - SKILL.md 與 references/lessons.md 不超過大小上限，lessons.md 沒有重複標題、每條都有證據
  *
  * symlink 以 git index 判斷（mode 120000 與 blob 內容），因此在不支援 symlink 的
  * checkout（例如 Windows、或連結沒有被建立的雲端容器）也能檢查。
@@ -25,6 +27,10 @@ const LINK_DIRS = ['.agents/skills', '.claude/skills'];
 const MAX_DESCRIPTION = 1024;
 const MAX_SKILL_BYTES = 32 * 1024;
 const MAX_LESSONS_BYTES = 20 * 1024;
+const ROUTING_FILE = 'AGENTS.md';
+const ROUTING_HEADING = '## Skill Routing';
+// description 要說明什麼情況載入技能；只描述內容、沒寫觸發時機的技能常被略過。
+const TRIGGER_PATTERN = /時使用|時啟用|時自動啟用|之前|\bUse (?:when|for|before)\b/i;
 
 function git(args) {
 	return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
@@ -51,13 +57,39 @@ function parseFrontmatter(text) {
 		return null;
 	}
 	const fields = {};
-	for (const line of match[1].split(/\r?\n/)) {
-		const field = /^([A-Za-z-]+):\s*(.*)$/.exec(line);
-		if (field) {
-			fields[field[1]] = field[2].replace(/^(['"])(.*)\1$/, '$2').trim();
+	const lines = match[1].split(/\r?\n/);
+	for (let i = 0; i < lines.length; i++) {
+		const field = /^([A-Za-z-]+):\s*(.*)$/.exec(lines[i]);
+		if (!field) {
+			continue;
 		}
+		let value = field[2];
+		if (/^[>|][+-]?$/.test(value)) {
+			// YAML 區塊字串（description: > 或 |）：收集後面縮排的行。
+			const block = [];
+			while (i + 1 < lines.length && (/^\s+\S/.test(lines[i + 1]) || lines[i + 1].trim() === '')) {
+				block.push(lines[++i].trim());
+			}
+			value = block.filter(Boolean).join(value.startsWith('>') ? ' ' : '\n');
+		}
+		fields[field[1]] = value.replace(/^(['"])(.*)\1$/, '$2').trim();
 	}
 	return fields;
+}
+
+function readRoutingSection() {
+	const file = path.join(ROOT, ROUTING_FILE);
+	if (!fs.existsSync(file)) {
+		return null;
+	}
+	const text = fs.readFileSync(file, 'utf8');
+	const start = text.indexOf(`\n${ROUTING_HEADING}`);
+	if (start < 0) {
+		return null;
+	}
+	const rest = text.slice(start + 1);
+	const end = rest.indexOf('\n## ', ROUTING_HEADING.length);
+	return end < 0 ? rest : rest.slice(0, end);
 }
 
 function stripCode(text) {
@@ -100,6 +132,11 @@ function checkSkills() {
 		.map(entry => entry.name)
 		.sort();
 
+	const routing = readRoutingSection();
+	if (routing === null) {
+		errors.push(`${ROUTING_FILE}: 缺少「${ROUTING_HEADING}」段落`);
+	}
+
 	const agentsIndex = readIndexEntries('.agents/skills');
 	const linkIndexes = new Map(LINK_DIRS.map(dir => [dir, dir === '.agents/skills' ? agentsIndex : readIndexEntries(dir)]));
 
@@ -136,10 +173,16 @@ function checkSkills() {
 				errors.push(`${SOURCE_DIR}/${skill}/SKILL.md: description 不可為空`);
 			} else if ([...description].length > MAX_DESCRIPTION) {
 				errors.push(`${SOURCE_DIR}/${skill}/SKILL.md: description 超過 ${MAX_DESCRIPTION} 字元`);
+			} else if (!TRIGGER_PATTERN.test(description)) {
+				errors.push(`${SOURCE_DIR}/${skill}/SKILL.md: description 要寫出觸發時機（例如「…時使用」或「Use when …」）`);
 			}
 		}
 		if (Buffer.byteLength(text) > MAX_SKILL_BYTES) {
 			errors.push(`${SOURCE_DIR}/${skill}/SKILL.md: ${Buffer.byteLength(text)} bytes，超過 ${MAX_SKILL_BYTES}；把細節移到 references/`);
+		}
+
+		if (routing !== null && !routing.includes(`\`${skill}\``)) {
+			errors.push(`${ROUTING_FILE}: 「${ROUTING_HEADING}」沒有列出 \`${skill}\``);
 		}
 
 		const lessonsFile = path.join(skillDir, 'references', 'lessons.md');
@@ -155,6 +198,11 @@ function checkSkills() {
 					errors.push(`${SOURCE_DIR}/${skill}/references/lessons.md: 重複標題「${key}」`);
 				}
 				seen.add(key);
+			}
+			for (const entry of lessons.split(/^(?=##\s)/m).filter(part => part.startsWith('##'))) {
+				if (!/\*\*證據[：:]\*\*/.test(entry)) {
+					errors.push(`${SOURCE_DIR}/${skill}/references/lessons.md: 「${entry.split('\n')[0].trim()}」缺少「**證據：**」`);
+				}
 			}
 		}
 
@@ -208,4 +256,4 @@ if (require.main === module) {
 	process.stdout.write(`✓ ${skills.length} 個貢獻者技能、${speckitSkills.length} 個 Spec Kit 連結檢查通過\n`);
 }
 
-module.exports = { checkSkills, findRelativeLinks, parseFrontmatter };
+module.exports = { checkSkills, findRelativeLinks, parseFrontmatter, readRoutingSection };

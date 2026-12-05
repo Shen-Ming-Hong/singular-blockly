@@ -113,6 +113,7 @@ Ray 於 2026-10-20 授權：不改版號、不含 CHANGELOG 版本區段、不�
 - 預定的 `vX.Y.Z`。
 - 雙語 CHANGELOG 草稿；不得只提供中文或英文。
 - CHANGELOG 對照：`npm run release:changes` 標為「進 VSIX」的每個 PR，在發布 PR 描述寫出它對應的 CHANGELOG 條目，或不寫入的理由（例如只改開發依賴的 lockfile、使用者感受不到的內部重構）；不能有沒交代的 PR。解衝突後重新核對一次，避免條目被弄丟。
+- 新功能的引導對照：每一項新的使用者可見功能，列出有沒有第一次使用的說明卡片（`media/js/guidedTour.js`，附「?」可重看）與 README 操作 GIF（`cloud-local-verification`「README 操作說明 GIF」）。缺的先補；說明卡片是新介面，要 Ray 確認外觀。不補就在發布 PR 寫理由。0.98.0 的積木比較與新版備份管理兩項都缺，分別等 Ray 提醒才補（#349、#353）。
 - 依 `git-workflow`「公開內容的隱私檢查」看過 CHANGELOG 草稿與發布說明。
 - 會改動的 `package.json`、`package-lock.json` 與 `CHANGELOG.md`。
 
