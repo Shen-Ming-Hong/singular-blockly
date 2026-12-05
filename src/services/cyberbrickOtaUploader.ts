@@ -5,6 +5,7 @@
  */
 
 import * as crypto from 'crypto';
+import * as net from 'net';
 import { log } from './logging';
 import { CyberBrickUploadSettingsService } from './cyberbrickUploadSettingsService';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from './cyberbrickUploadErrors';
@@ -94,6 +95,29 @@ export interface CyberBrickOtaUploaderOptions {
 	operationIdFactory?: () => string;
 	/** 舊 IP 連不到時在區網重新尋找同一台板子（spec 081）；沒注入就不尋找。 */
 	lanDiscovery?: CyberBrickOtaAddressFinder;
+	/** 只做 TCP 連線、不送任何資料，確認 agent 的連接埠有沒有接聽（狀態確認用，測試可替換）。 */
+	portProbe?: CyberBrickPortProbe;
+}
+
+export type CyberBrickPortProbe = (host: string, port: number, timeoutMs: number) => Promise<boolean>;
+
+function probeTcpPort(host: string, port: number, timeoutMs: number): Promise<boolean> {
+	return new Promise(resolve => {
+		const socket = net.connect({ host, port });
+		let settled = false;
+		const finish = (open: boolean) => {
+			if (settled) {
+				return;
+			}
+			settled = true;
+			clearTimeout(timer);
+			socket.destroy();
+			resolve(open);
+		};
+		const timer = setTimeout(() => finish(false), timeoutMs);
+		socket.once('connect', () => finish(true));
+		socket.once('error', () => finish(false));
+	});
 }
 
 interface HealthResponse {
@@ -130,6 +154,7 @@ export class CyberBrickOtaUploader {
 	private readonly postUpgradeRecoveryTimeoutMs: number;
 	private readonly operationIdFactory: () => string;
 	private readonly lanDiscovery?: CyberBrickOtaAddressFinder;
+	private readonly portProbe: CyberBrickPortProbe;
 
 	constructor(private readonly settingsService: CyberBrickUploadSettingsService, options: CyberBrickOtaUploaderOptions = {}) {
 		this.now = options.now ?? (() => new Date());
@@ -140,6 +165,25 @@ export class CyberBrickOtaUploader {
 		this.postUpgradeRecoveryTimeoutMs = options.postUpgradeRecoveryTimeoutMs ?? 15000;
 		this.operationIdFactory = options.operationIdFactory ?? (() => `cyberbrick-ota-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`);
 		this.lanDiscovery = options.lanDiscovery;
+		this.portProbe = options.portProbe ?? probeTcpPort;
+	}
+
+	/**
+	 * health 逾時的時候用：板子在跑使用者程式時 agent 可能好幾秒才回 health，但網路堆疊仍會接受 TCP 連線。
+	 * 連得上就代表板子在這個 IP 上、agent 在接聽，只是在忙（Ray 2026-12-05 實測：跑程式時 health 常超過 1.5 秒）。
+	 * 不送任何資料、不帶 token；只給畫面的連線狀態用，不影響上傳前的檢查。
+	 */
+	async isAgentPortOpen(deviceId: string, timeoutMs = 1500): Promise<boolean> {
+		const settings = await this.settingsService.loadSettings();
+		const device = settings.pairedDevices.find(item => item.deviceId === deviceId);
+		if (!device?.lastKnownIp) {
+			return false;
+		}
+		try {
+			return await this.portProbe(device.lastKnownIp, device.otaPort || 8266, timeoutMs);
+		} catch {
+			return false;
+		}
 	}
 
 	/** healthTimeoutMs：畫面上的連線狀態確認用較短的逾時，板子斷電時能更快顯示找不到。 */

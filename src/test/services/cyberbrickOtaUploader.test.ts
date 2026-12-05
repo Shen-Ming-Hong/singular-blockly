@@ -1,3 +1,4 @@
+import * as net from 'net';
 import assert = require('assert');
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
@@ -106,6 +107,38 @@ suite('CyberBrickOtaUploader', () => {
 		assert(readiness.blockingReasons.includes('timeout'));
 		assert(Date.now() - startedAt < 2000, 'the check ends at the health timeout instead of hanging');
 		assert.strictEqual(signal?.aborted, true, 'the half-open request is aborted');
+	});
+
+	test('probes the saved OTA address and port without sending a token (Ray 2026-12-05)', async () => {
+		const device = await seedReadyDevice();
+		const probes: Array<[string, number, number]> = [];
+		const uploader = new CyberBrickOtaUploader(settingsService, {
+			fetch: fetchStub as unknown as CyberBrickFetch,
+			portProbe: async (host, port, timeoutMs) => {
+				probes.push([host, port, timeoutMs]);
+				return true;
+			},
+		});
+
+		assert.strictEqual(await uploader.isAgentPortOpen(device.deviceId, 1500), true);
+		assert.strictEqual(await uploader.isAgentPortOpen('cyberbrick-not-paired', 1500), false);
+		assert.deepStrictEqual(probes, [['192.168.1.50', 8266, 1500]]);
+		assert.strictEqual(fetchStub.called, false);
+	});
+
+	test('the default port probe connects for real and reports a closed port', async () => {
+		const server = net.createServer(socket => socket.destroy());
+		await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+		const openPort = (server.address() as net.AddressInfo).port;
+		const device = createCyberBrickDevice({ lastKnownIp: '127.0.0.1', otaPort: openPort });
+		configuration.values.set('singular-blockly.cyberbrick.uploadSettings', createCyberBrickUploadSettings({ pairedDevices: [device], primaryDeviceId: device.deviceId }));
+		const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch });
+		try {
+			assert.strictEqual(await uploader.isAgentPortOpen(device.deviceId, 1000), true);
+		} finally {
+			await new Promise<void>(resolve => server.close(() => resolve()));
+		}
+		assert.strictEqual(await uploader.isAgentPortOpen(device.deviceId, 1000), false, 'nothing listens after close');
 	});
 
 	test('detects identity mismatch during health validation', async () => {

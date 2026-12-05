@@ -2475,15 +2475,23 @@ export class WebViewMessageHandler {
 		}
 		try {
 			// 區網裡 health 通常幾十毫秒就回；1.5 秒沒回就當這次沒找到，由畫面再重試
-			const readiness = await this.getCyberBrickOtaUploader().checkReadiness(deviceId, { healthTimeoutMs: 1500 });
+			const uploader = this.getCyberBrickOtaUploader();
+			const readiness = await uploader.checkReadiness(deviceId, { healthTimeoutMs: 1500 });
+			let reachable = readiness.ready;
 			if (!readiness.ready) {
 				const failed = readiness.checks.filter(check => !check.ok).map(check => check.code);
-				log('CyberBrick Wi-Fi status check could not reach the board', 'info', { deviceId, codes: failed });
+				// 只有逾時時才看連接埠：板子跑程式時 health 會慢，但連得上就是在線、只是在忙
+				const busy = failed.length === 1 && failed[0] === 'timeout' && (await uploader.isAgentPortOpen(deviceId, 1500));
+				reachable = busy;
+				log(busy ? 'CyberBrick answered slowly but its OTA port is open; treating it as online' : 'CyberBrick Wi-Fi status check could not reach the board', 'info', {
+					deviceId,
+					codes: failed,
+				});
 			}
 			const panelState = await this.getCyberBrickUploadSettingsService().buildPanelState();
 			this.postCyberBrickResponse('cyberbrickWifiStatusCheckResult', message, true, {
 				deviceId,
-				reachable: readiness.ready,
+				reachable,
 				panelState: sanitizeCyberBrickProvisioningPanelState(panelState),
 			});
 		} catch (error) {
