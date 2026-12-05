@@ -5574,7 +5574,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	};
 
 	/**
-	 * 右鍵選單「橫向整理積木」（快捷鍵 Shift+C）：在目前可見區內由左而右排成數欄，規則見
+	 * 右鍵選單「橫向整理積木」（快捷鍵 Shift+C）：從目前可見區左上角起由左而右排成數欄（欄數只看視窗大小、不看縮放），規則見
 	 * media/js/workspaceArrange.js。與 Blockly 內建的「整理積木」（單欄直排、快捷鍵 C）並列，
 	 * 一次整理只佔一個復原步驟。
 	 */
@@ -5608,17 +5608,27 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 		const scale = workspace.scale;
 		const view = workspace.getMetricsManager().getViewMetrics(true);
+		const viewPx = workspace.getMetricsManager().getViewMetrics(false);
+		const topInsetPx = getToolbarTopInset(workspace).topInset;
 		const margin = HORIZONTAL_CLEANUP_MARGIN_PX / scale;
-		const topInset = getToolbarTopInset(workspace).topInset / scale;
+		const topInset = topInsetPx / scale;
 		const rowGap = Math.max(workspace.getRenderer().getConstants().MIN_BLOCK_HEIGHT || 0, 24);
+		// 排版大小只看視窗、不看縮放：像素用初始縮放換算，同樣的視窗寬放大縮小都排出同樣結果。
+		const area = arrange.layoutArea({
+			widthPx: viewPx.width,
+			heightPx: viewPx.height,
+			topInsetPx,
+			marginPx: HORIZONTAL_CLEANUP_MARGIN_PX,
+			referenceScale: workspace.options?.zoomOptions?.startScale || 1,
+		});
 		const plan = arrange.planColumns(
 			ordered.map(item => {
 				const rect = rects.get(item.id);
 				return { id: item.id, width: rect.right - rect.left, height: rect.bottom - rect.top };
 			}),
 			{
-				availableWidth: Math.max(0, view.width - margin * 2),
-				availableHeight: Math.max(0, view.height - topInset - margin * 2),
+				availableWidth: area.availableWidth,
+				availableHeight: area.availableHeight,
 				columnGap: HORIZONTAL_CLEANUP_COLUMN_GAP,
 				rowGap,
 				bandGap: HORIZONTAL_CLEANUP_BAND_GAP,

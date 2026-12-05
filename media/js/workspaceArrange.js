@@ -19,6 +19,10 @@
  *    由上往下一段一段排，每段最高一個畫面、最寬一個畫面，放不下就開新的一段，
  *    寬積木自成一段，其他積木仍然併成多欄。兩種排法取總高度較矮的。
  *
+ * 6. 「一個畫面」的大小只看視窗，不看縮放（Ray，2026-12-05）：可視區的像素一律用固定的
+ *    基準縮放（工作區的初始縮放 100%）換算成工作區座標，同樣的視窗寬度不論放大縮小，
+ *    都排出同樣的欄數與分組。放大檢視時結果可能比畫面寬，需要左右捲動。
+ *
  * 用 UMD 包裝，讓 WebView 與 Node 測試共用同一份規則。
  */
 
@@ -180,6 +184,21 @@
 	}
 
 	/**
+	 * 把可視區（像素）換算成排版可用的寬高（工作區座標），只看視窗大小、不看目前縮放。
+	 * @param {{widthPx: number, heightPx: number, topInsetPx?: number, marginPx?: number, referenceScale?: number}} viewport
+	 * @returns {{availableWidth: number, availableHeight: number}}
+	 */
+	function layoutArea(viewport) {
+		const reference = viewport.referenceScale > 0 ? viewport.referenceScale : 1;
+		const margin = viewport.marginPx || 0;
+		const topInset = viewport.topInsetPx || 0;
+		return {
+			availableWidth: Math.max(0, (viewport.widthPx - margin * 2) / reference),
+			availableHeight: Math.max(0, (viewport.heightPx - topInset - margin * 2) / reference),
+		};
+	}
+
+	/**
 	 * 計算橫向整理的版面。
 	 * @param {Array<{id: string, width: number, height: number}>} items 已排好順序的積木外框
 	 * @param {{availableWidth: number, availableHeight: number, columnGap: number, rowGap: number, bandGap?: number}} options
@@ -247,5 +266,5 @@
 		return main.concat(ordered.filter(item => item.id !== mainId));
 	}
 
-	return Object.freeze({ fillLeftFirst, orderItems, planBands, planColumns });
+	return Object.freeze({ fillLeftFirst, layoutArea, orderItems, planBands, planColumns });
 });
