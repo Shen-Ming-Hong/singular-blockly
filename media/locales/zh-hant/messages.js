@@ -1840,6 +1840,7 @@ window.languageManager.loadMessages('zh-hant', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "沒辦法先備份目前的程式，所以沒有改動任何東西。",
 	BLOCK_DIFF_BACKED_UP_FIRST: "套用前的程式已經存在備份管理的「還原前」。",
 	BLOCK_DIFF_SIDE_BY_SIDE: "並排比較",
+	BLOCK_DIFF_SHOW_CHANGES: "標示差異",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "並排比較（視窗太窄，暫時用合併畫面）",
 	BLOCK_DIFF_SAME_VERSION: "兩邊選了同一份",
 	BLOCK_DIFF_SAME_VERSION_HINT: "請在上方換一份來比較。",

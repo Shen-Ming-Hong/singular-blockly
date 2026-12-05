@@ -1857,6 +1857,7 @@ window.languageManager.loadMessages('it', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Non è stato possibile fare prima il backup del programma attuale, quindi non è stato cambiato nulla.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "Il programma di prima è stato salvato nella gestione dei backup, in «Prima del ripristino».",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Affiancati",
+	BLOCK_DIFF_SHOW_CHANGES: "Evidenzia modifiche",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Affiancati (finestra troppo stretta, viene mostrata la vista unita)",
 	BLOCK_DIFF_SAME_VERSION: "Entrambi i lati sono la stessa versione",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Scegli un'altra versione qui sopra.",

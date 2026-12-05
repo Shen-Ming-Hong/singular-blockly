@@ -1859,6 +1859,7 @@ window.languageManager.loadMessages('es', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "No se pudo hacer antes la copia del programa actual, así que no se cambió nada.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "El programa de antes se guardó en el gestor de copias, en «Antes de restaurar».",
 	BLOCK_DIFF_SIDE_BY_SIDE: "En paralelo",
+	BLOCK_DIFF_SHOW_CHANGES: "Resaltar cambios",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "En paralelo (ventana demasiado estrecha; se muestra la vista combinada)",
 	BLOCK_DIFF_SAME_VERSION: "Los dos lados son la misma versión",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Elige otra versión arriba.",

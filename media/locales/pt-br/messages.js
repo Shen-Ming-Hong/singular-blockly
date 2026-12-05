@@ -1856,6 +1856,7 @@ window.languageManager.loadMessages('pt-br', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Não foi possível fazer antes o backup do programa atual, então nada foi alterado.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "O programa de antes foi salvo no gerenciador de backups, em \"Antes de restaurar\".",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Lado a lado",
+	BLOCK_DIFF_SHOW_CHANGES: "Destacar alterações",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Lado a lado (janela estreita demais; mostrando a visualização combinada)",
 	BLOCK_DIFF_SAME_VERSION: "Os dois lados são a mesma versão",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Escolha outra versão acima.",

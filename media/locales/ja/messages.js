@@ -1852,6 +1852,7 @@ window.languageManager.loadMessages('ja', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "今のプログラムを先にバックアップできなかったため、何も変更していません。",
 	BLOCK_DIFF_BACKED_UP_FIRST: "適用前のプログラムはバックアップ管理の「復元前」に保存しました。",
 	BLOCK_DIFF_SIDE_BY_SIDE: "左右に並べて比較",
+	BLOCK_DIFF_SHOW_CHANGES: "差分を表示",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "左右に並べて比較（ウィンドウが狭いため、まとめた表示にしています）",
 	BLOCK_DIFF_SAME_VERSION: "左右に同じバージョンを選んでいます",
 	BLOCK_DIFF_SAME_VERSION_HINT: "上で別のバージョンを選んでください。",

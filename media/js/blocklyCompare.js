@@ -70,12 +70,14 @@ const S = {
 	loadError: null,
 	rel: { keys: new Set(), why: new Map(), list: [] }, // 因為待套用的變更而連帶套用的項目
 	layout: 'split', // split（並排，預設）| overlay（合併）
+	marks: true, // 標示差異；關掉時只看兩份程式本身
 	toLeft: id => id,
 };
 let workspace = null;
 let leftWorkspace = null; // 並排時左邊的唯讀畫面
 const SPLIT_MIN_WIDTH = 640; // 畫面比這窄時自動改回合併
 const LAYOUT_KEY = 'singular-blockly.compare.layout';
+const MARKS_KEY = 'singular-blockly.compare.marks';
 let currentTheme = window.initialTheme === 'dark' ? 'dark' : 'light';
 let requestSeq = 0;
 let toastTimer = null;
@@ -702,6 +704,9 @@ function render(recenter) {
 		loadInto(workspace, S.right.state);
 		// 左右用到同一個 id 但積木種類不同時，左邊換成和比較結果一樣的 id
 		loadInto(leftWs, core.disambiguate(S.left.state, S.right.state));
+	} else if (!S.marks) {
+		// 不標示差異時合併畫面只放目前的程式，不疊上刪掉的積木
+		loadInto(workspace, S.right.state);
 	} else {
 		let merged;
 		try {
@@ -779,6 +784,13 @@ function applyLayout(split) {
 	btn.setAttribute('aria-label', label);
 	btn.dataset.tip = label;
 	btn.removeAttribute('title');
+	const marks = $('bdMarks');
+	const marksLabel = t('BLOCK_DIFF_SHOW_CHANGES', 'Highlight changes');
+	marks.setAttribute('aria-pressed', String(S.marks));
+	marks.setAttribute('aria-label', marksLabel);
+	marks.dataset.tip = marksLabel;
+	marks.removeAttribute('title');
+	$('frame').classList.toggle('bd-plain', !S.marks);
 	if (split && S.left && S.right) {
 		$('bdPaneLH').innerHTML = `${esc(t('BLOCK_DIFF_LEFT', 'Left (older)'))} <b>${esc(versionName(S.left.ref))}</b>${readOnlyTag(S.left.ref)}`;
 		paneRightHeader();
@@ -857,6 +869,16 @@ function refreshPreview() {
 	paneRightHeader();
 }
 
+function setMarks(on) {
+	S.marks = Boolean(on);
+	try {
+		window.localStorage.setItem(MARKS_KEY, S.marks ? 'on' : 'off');
+	} catch {
+		// 存不進去也不影響使用
+	}
+	render(false);
+}
+
 function setLayout(layout) {
 	S.layout = layout === 'split' ? 'split' : 'overlay';
 	try {
@@ -901,6 +923,9 @@ function decorate() {
 }
 
 function decorateOn(workspace, side) {
+	if (!S.marks) {
+		return;
+	}
 	// 右邊是套用後預覽時，待套用的項目改用預覽的樣式，不再標成差異
 	const prev = side === 'right' && S.prev ? S.prev : null;
 	const shown = prev ? S.items.filter(it => !prev.keys.has(it.key)) : S.items;
@@ -977,6 +1002,11 @@ function placeBadgesSoon() {
 }
 
 function placeBadges() {
+	if (!S.marks) {
+		$('bdBadges').innerHTML = '';
+		$('bdBadgesL').innerHTML = '';
+		return;
+	}
 	const split = isSplit();
 	placeBadgesOn(workspace, $('bdBadges'), split ? 'right' : 'merged');
 	if (split && leftWorkspace) {
@@ -1534,6 +1564,7 @@ function loadLayout() {
 	try {
 		// 預設左右並排；選過合併就記住
 		S.layout = window.localStorage.getItem(LAYOUT_KEY) === 'overlay' ? 'overlay' : 'split';
+		S.marks = window.localStorage.getItem(MARKS_KEY) !== 'off';
 	} catch {
 		S.layout = 'split';
 	}
@@ -1604,6 +1635,7 @@ function bindEvents() {
 		placeBadges();
 	}).observe(document.querySelector('.bd-cv'));
 	$('bdLayout').addEventListener('click', () => setLayout(S.layout === 'split' ? 'overlay' : 'split'));
+	$('bdMarks').addEventListener('click', () => setMarks(!S.marks));
 }
 
 window.addEventListener('message', async event => {

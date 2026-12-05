@@ -1849,6 +1849,7 @@ window.languageManager.loadMessages('fr', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Impossible de sauvegarder d'abord le programme actuel, rien n'a donc été modifié.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "Le programme d'avant a été enregistré dans le gestionnaire de sauvegardes sous « Avant restauration ».",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Côte à côte",
+	BLOCK_DIFF_SHOW_CHANGES: "Mettre en évidence les modifications",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Côte à côte (fenêtre trop étroite, vue fusionnée affichée)",
 	BLOCK_DIFF_SAME_VERSION: "Les deux côtés sont la même version",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Choisissez une autre version ci-dessus.",

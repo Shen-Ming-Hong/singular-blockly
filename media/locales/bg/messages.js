@@ -1864,6 +1864,7 @@ window.languageManager.loadMessages('bg', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Не успяхме първо да запазим копие на текущата програма, затова нищо не е променено.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "Програмата отпреди е запазена в управлението на копия под „Преди възстановяване“.",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Една до друга",
+	BLOCK_DIFF_SHOW_CHANGES: "Открояване на промените",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Една до друга (прозорецът е твърде тесен, показва се обединеният изглед)",
 	BLOCK_DIFF_SAME_VERSION: "И от двете страни е една и съща версия",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Изберете друга версия по-горе.",

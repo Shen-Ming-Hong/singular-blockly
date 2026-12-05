@@ -1858,6 +1858,7 @@ window.languageManager.loadMessages('ru', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Не удалось сначала сохранить копию текущей программы, поэтому ничего не изменено.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "Программа до изменений сохранена в менеджере копий в разделе «Перед восстановлением».",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Рядом",
+	BLOCK_DIFF_SHOW_CHANGES: "Выделять изменения",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Рядом (окно слишком узкое, показан объединённый вид)",
 	BLOCK_DIFF_SAME_VERSION: "С обеих сторон одна и та же версия",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Выберите другую версию выше.",

@@ -1859,6 +1859,7 @@ window.languageManager.loadMessages('cs', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Aktuální program se nepodařilo nejdřív zazálohovat, proto se nic nezměnilo.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "Program z doby předtím je uložený ve správci záloh v části „Před obnovením“.",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Vedle sebe",
+	BLOCK_DIFF_SHOW_CHANGES: "Zvýraznit změny",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Vedle sebe (okno je příliš úzké, zobrazuje se sloučený pohled)",
 	BLOCK_DIFF_SAME_VERSION: "Na obou stranách je stejná verze",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Nahoře vyberte jinou verzi.",

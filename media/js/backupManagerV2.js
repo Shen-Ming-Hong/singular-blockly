@@ -475,7 +475,6 @@
 			<div class="bm-main">${head}</div>
 			<span class="bm-sum" title="${esc(t('BACKUP_MGR_SUM_TITLE', 'Compared with the current program'))}">${sumHtml(it.name)}</span>
 			<div class="bm-acts" role="group" aria-label="${esc(t('BACKUP_MGR_ACTIONS', 'Actions for {0}', name))}">
-				${btn('pv', 'eye', t('BACKUP_PREVIEW_BTN', 'Preview'))}
 				${btn('pick', 'compare', t('BACKUP_MGR_COMPARE_OTHER', 'Compare with another…'))}
 				${btn('ren', it.kind === 'manual' ? 'pencil' : 'manual', renameLabel)}
 				${btn('restore', 'restore', t('BACKUP_MGR_RESTORE_TITLE', 'Restore: replace the current program with this backup'))}
