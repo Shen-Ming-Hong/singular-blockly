@@ -565,6 +565,41 @@ suite('MessageHandler – CyberBrick Wi-Fi status over USB', () => {
 		assert.strictEqual(reply.payload.reachable, true);
 		assert.strictEqual(reply.payload.deviceId, device.deviceId);
 	});
+
+	test('treats a board whose health times out but whose OTA port answers as online and busy (Ray 2026-12-05)', async () => {
+		const { handler, webviewPostMessage, settingsSvcStub } = makeHandlerHarness(sandbox, vscodeMock);
+		const device = makeDevice();
+		settingsSvcStub.buildPanelState.resolves({ settings: makeSettings({ pairedDevices: [device] }), secretPresence: {} });
+		const timedOut = { ready: false, device, checks: [{ code: 'timeout', ok: false, message: '', nextActions: [] }], blockingReasons: ['timeout'], nextActions: [] };
+		const checkReadiness = sandbox.stub().resolves(timedOut);
+		const isAgentPortOpen = sandbox.stub().resolves(true);
+		(handler as any).cyberBrickOtaUploader = { checkReadiness, isAgentPortOpen };
+
+		await handler.handleMessage({ command: 'cyberbrickWifiStatusCheckRequest', requestId: 'wifi-check-busy', payload: { deviceId: device.deviceId } } as any);
+
+		assert.ok(isAgentPortOpen.calledOnceWith(device.deviceId, 1500));
+		const reply = webviewPostMessage.getCalls().map(call => call.args[0]).find(msg => msg.command === 'cyberbrickWifiStatusCheckResult');
+		assert.strictEqual(reply.payload.reachable, true);
+	});
+
+	test('does not probe the port when the board refused instantly or the port is closed', async () => {
+		const { handler, webviewPostMessage, settingsSvcStub } = makeHandlerHarness(sandbox, vscodeMock);
+		const device = makeDevice();
+		settingsSvcStub.buildPanelState.resolves({ settings: makeSettings({ pairedDevices: [device] }), secretPresence: {} });
+		const failed = (code: string) => ({ ready: false, device, checks: [{ code, ok: false, message: '', nextActions: [] }], blockingReasons: [code], nextActions: [] });
+		const checkReadiness = sandbox.stub();
+		checkReadiness.onFirstCall().resolves(failed('offline'));
+		checkReadiness.onSecondCall().resolves(failed('timeout'));
+		const isAgentPortOpen = sandbox.stub().resolves(false);
+		(handler as any).cyberBrickOtaUploader = { checkReadiness, isAgentPortOpen };
+
+		await handler.handleMessage({ command: 'cyberbrickWifiStatusCheckRequest', requestId: 'wifi-check-off', payload: { deviceId: device.deviceId } } as any);
+		await handler.handleMessage({ command: 'cyberbrickWifiStatusCheckRequest', requestId: 'wifi-check-closed', payload: { deviceId: device.deviceId } } as any);
+
+		assert.strictEqual(isAgentPortOpen.callCount, 1, 'only a timeout is worth a port probe');
+		const replies = webviewPostMessage.getCalls().map(call => call.args[0]).filter(msg => msg.command === 'cyberbrickWifiStatusCheckResult');
+		assert.deepStrictEqual(replies.map(reply => reply.payload.reachable), [false, false]);
+	});
 });
 
 

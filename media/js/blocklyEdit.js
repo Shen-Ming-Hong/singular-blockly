@@ -7852,6 +7852,9 @@ let cyberBrickToolbarLastWifiCheckAt = 0;
 let cyberBrickToolbarLastKey = '';
 let cyberBrickUploadPercent = null;
 const cyberBrickLostSince = new Map();
+// 上一次 Wi-Fi 確認是不是幾乎立刻失敗（作業系統直接擋下、沒有真的送出探測）
+const cyberBrickWifiRefusedInstantly = new Map();
+const CYBERBRICK_WIFI_INSTANT_REFUSAL_MS = 300;
 
 // 上傳實際會走哪條路：插著 CyberBrick 的 USB 就一定用 USB 傳到那塊板子（Host 取第一個偵測到的連接埠），
 // 沒插才用 Wi-Fi 傳到 Wi-Fi 上傳目標。畫面要標出「這次會收到的那台」，而不是只標記住的 Wi-Fi 目標
@@ -7978,7 +7981,7 @@ function isCyberBrickToolbarWatchActive() {
 }
 
 // 設定對話框關著時的背景確認：只在選 CyberBrick、編輯器分頁看得到時才問；上傳、序列埠監看與設定 Wi-Fi 時暫停。
-// USB 每 1 秒列一次連接埠（只讀系統清單，不開序列埠）；Wi-Fi 在線 4 秒一次，找不到時前 1 分鐘每 2 秒、之後每 10 秒。
+// USB 每 1 秒列一次連接埠（只讀系統清單，不開序列埠）；Wi-Fi 在線 4 秒一次，找不到時前 1 分鐘每 2 秒、之後每 10 秒；作業系統當場擋下的失敗不算數，2 秒後再問。
 // health 只回幾十毫秒的小 JSON，板子端負擔很小（Ray 2026-12-01 要求狀態更即時）。
 function tickCyberBrickToolbarStatus(force = false) {
 	if (!isCyberBrickToolbarWatchActive()) {
@@ -8000,7 +8003,7 @@ function tickCyberBrickToolbarStatus(force = false) {
 	let interval = CYBERBRICK_TOOLBAR_WIFI_ONLINE_MS;
 	if (status.key === 'lost') {
 		const lostFor = now - (cyberBrickLostSince.get(status.target.deviceId) || now);
-		interval = lostFor < CYBERBRICK_TOOLBAR_LOST_FAST_WINDOW_MS ? CYBERBRICK_TOOLBAR_WIFI_LOST_FAST_MS : CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS;
+		interval = getCyberBrickLostCheckInterval(lostFor, cyberBrickWifiRefusedInstantly.get(status.target.deviceId) === true);
 	} else if (status.key === 'checking' && !cyberBrickLiveConnection.has(status.target.deviceId)) {
 		interval = 0;
 	}
@@ -8016,6 +8019,16 @@ function tickCyberBrickToolbarStatus(force = false) {
 			}
 		}
 	}
+}
+
+// 找不到板子時多久再問一次。macOS 問不到某個 IP 的 ARP 之後，接下來 20 秒（net.link.ether.inet.host_down_time）
+// 連那個 IP 都會被系統當場擋下、封包根本沒送出去；這種幾毫秒就回來的失敗不算真的問過，2 秒後再試，
+// 系統一放行就馬上真的問到。否則慢速模式約 30 秒才真的問一次，板子重連後要等很久（Ray 2026-12-05 回報）。
+function getCyberBrickLostCheckInterval(lostForMs, refusedInstantly) {
+	if (refusedInstantly || lostForMs < CYBERBRICK_TOOLBAR_LOST_FAST_WINDOW_MS) {
+		return CYBERBRICK_TOOLBAR_WIFI_LOST_FAST_MS;
+	}
+	return CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS;
 }
 
 function startCyberBrickToolbarStatusWatch() {
@@ -9008,18 +9021,29 @@ window.addEventListener('focus', () => {
 	}
 });
 
-function hasPendingCyberBrickWifiCheck(deviceId) {
-	for (const pending of cyberBrickWifiCheckRequests.values()) {
-		if (pending.deviceId === deviceId) {
-			return true;
+// 擴充功能那邊 1.5 秒沒回就算這次沒找到；超過這個時間還沒收到結果，就當這次確認遺失，下一輪照常再問。
+// 少了這個上限，一次沒回來的確認會讓工具列永遠不再問這塊板子，重連後仍顯示找不到（2026-12-05 Ray 回報）。
+const CYBERBRICK_WIFI_CHECK_STALE_MS = 8000;
+
+function hasPendingCyberBrickWifiCheck(deviceId, now) {
+	const at = typeof now === 'number' ? now : Date.now();
+	let pending = false;
+	for (const [requestId, request] of cyberBrickWifiCheckRequests) {
+		if (request.deviceId !== deviceId) {
+			continue;
 		}
+		if (at - (request.requestedAt || 0) >= CYBERBRICK_WIFI_CHECK_STALE_MS) {
+			cyberBrickWifiCheckRequests.delete(requestId);
+			continue;
+		}
+		pending = true;
 	}
-	return false;
+	return pending;
 }
 
 function requestCyberBrickWifiStatusCheck(deviceId, attempt = 0) {
 	const requestId = createCyberBrickUploadRequestId('cyberbrick-wifi-check');
-	cyberBrickWifiCheckRequests.set(requestId, { deviceId, attempt });
+	cyberBrickWifiCheckRequests.set(requestId, { deviceId, attempt, requestedAt: Date.now() });
 	vscode.postMessage({ command: 'cyberbrickWifiStatusCheckRequest', requestId, payload: { deviceId } });
 }
 
@@ -9042,6 +9066,10 @@ function scheduleCyberBrickWifiRecheck(deviceId, attempt) {
 	return true;
 }
 
+function isCyberBrickWifiInstantRefusal(reachable, requestedAt, now) {
+	return !reachable && typeof requestedAt === 'number' && now - requestedAt < CYBERBRICK_WIFI_INSTANT_REFUSAL_MS;
+}
+
 function handleCyberBrickWifiStatusCheckResult(message) {
 	const pending = cyberBrickWifiCheckRequests.get(message?.requestId);
 	if (!pending) {
@@ -9049,6 +9077,10 @@ function handleCyberBrickWifiStatusCheckResult(message) {
 	}
 	cyberBrickWifiCheckRequests.delete(message.requestId);
 	const { deviceId, attempt } = pending;
+	cyberBrickWifiRefusedInstantly.set(
+		deviceId,
+		isCyberBrickWifiInstantRefusal(message.success && message.payload?.reachable === true, pending.requestedAt, Date.now())
+	);
 	if (message.success && message.payload?.panelState) {
 		cyberBrickUploadSettingsState.wifiStatus =
 			message.payload.panelState.wifiStatus && typeof message.payload.panelState.wifiStatus === 'object'

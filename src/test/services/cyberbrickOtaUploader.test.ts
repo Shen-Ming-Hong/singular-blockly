@@ -1,3 +1,4 @@
+import * as net from 'net';
 import assert = require('assert');
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
@@ -89,6 +90,81 @@ suite('CyberBrickOtaUploader', () => {
 		assert.deepStrictEqual(settingsService.getDeviceWifiStatuses([device.deviceId]), {});
 	});
 
+	test('times out a health answer whose body never arrives and aborts the request (2026-12-05)', async () => {
+		await seedReadyDevice();
+		let signal: AbortSignal | undefined;
+		fetchStub.callsFake(async (_url: string, init?: { signal?: AbortSignal }) => {
+			signal = init?.signal;
+			// 板子回應到一半斷線：標頭到了，內容永遠不來
+			return { ok: true, status: 200, json: () => new Promise(() => undefined), text: () => new Promise(() => undefined) };
+		});
+		const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch });
+
+		const startedAt = Date.now();
+		const readiness = await uploader.checkReadiness(undefined, { healthTimeoutMs: 50 });
+
+		assert.strictEqual(readiness.ready, false);
+		assert(readiness.blockingReasons.includes('timeout'));
+		assert(Date.now() - startedAt < 2000, 'the check ends at the health timeout instead of hanging');
+		assert.strictEqual(signal?.aborted, true, 'the half-open request is aborted');
+	});
+
+	test('probes the saved OTA address and port without sending a token (Ray 2026-12-05)', async () => {
+		const device = await seedReadyDevice();
+		const probes: Array<[string, number, number]> = [];
+		const uploader = new CyberBrickOtaUploader(settingsService, {
+			fetch: fetchStub as unknown as CyberBrickFetch,
+			portProbe: async (host, port, timeoutMs) => {
+				probes.push([host, port, timeoutMs]);
+				return true;
+			},
+		});
+
+		assert.strictEqual(await uploader.isAgentPortOpen(device.deviceId, 1500), true);
+		assert.strictEqual(await uploader.isAgentPortOpen('cyberbrick-not-paired', 1500), false);
+		assert.deepStrictEqual(probes, [['192.168.1.50', 8266, 1500]]);
+		assert.strictEqual(fetchStub.called, false);
+	});
+
+	test('the default port probe connects for real and reports a closed port', async () => {
+		const server = net.createServer(socket => socket.destroy());
+		await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+		const openPort = (server.address() as net.AddressInfo).port;
+		const device = createCyberBrickDevice({ lastKnownIp: '127.0.0.1', otaPort: openPort });
+		configuration.values.set('singular-blockly.cyberbrick.uploadSettings', createCyberBrickUploadSettings({ pairedDevices: [device], primaryDeviceId: device.deviceId }));
+		const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch });
+		try {
+			assert.strictEqual(await uploader.isAgentPortOpen(device.deviceId, 1000), true);
+		} finally {
+			await new Promise<void>(resolve => server.close(() => resolve()));
+		}
+		assert.strictEqual(await uploader.isAgentPortOpen(device.deviceId, 1000), false, 'nothing listens after close');
+	});
+
+	test('back-to-back requests survive an agent that closes each connection without saying so (Ray 2026-12-05)', async () => {
+		// 跟板子上的 agent 一樣：HTTP/1.1 回應、沒有 Connection: close，送完稍後才關掉連線
+		const server = net.createServer(socket => {
+			socket.once('data', () => {
+				const body = JSON.stringify({ deviceId: CYBERBRICK_TEST_DEVICE_ID, agentVersion: CYBERBRICK_OTA_AGENT_TARGET_VERSION, protocolVersion: 2, appPath: CYBERBRICK_OTA_REMOTE_PATH });
+				socket.write(`HTTP/1.1 200 OK\r\nContent-Length:${Buffer.byteLength(body)}\r\n\r\n${body}`);
+				setTimeout(() => socket.destroy(), 30);
+			});
+		});
+		await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+		const device = createCyberBrickDevice({ lastKnownIp: '127.0.0.1', otaPort: (server.address() as net.AddressInfo).port });
+		configuration.values.set('singular-blockly.cyberbrick.uploadSettings', createCyberBrickUploadSettings({ pairedDevices: [device], primaryDeviceId: device.deviceId }));
+		await settingsService.storeDeviceSecret(device.deviceId, 'otaToken', CYBERBRICK_TEST_TOKEN);
+		const uploader = new CyberBrickOtaUploader(settingsService);
+		try {
+			for (let i = 0; i < 5; i++) {
+				const readiness = await uploader.checkReadiness(device.deviceId, { healthTimeoutMs: 2000 });
+				assert.strictEqual(readiness.ready, true, `request ${i + 1} must not reuse a connection the agent closed`);
+			}
+		} finally {
+			await new Promise<void>(resolve => server.close(() => resolve()));
+		}
+	});
+
 	test('detects identity mismatch during health validation', async () => {
 		await seedReadyDevice();
 		fetchStub.resolves(jsonResponse(200, {
@@ -143,6 +219,8 @@ suite('CyberBrickOtaUploader', () => {
 		assert.strictEqual(fetchStub.secondCall.args[0], 'http://192.168.1.50:8266/api/v1/upload');
 		assert.strictEqual(fetchStub.secondCall.args[1].headers.Authorization.includes(CYBERBRICK_TEST_TOKEN), true);
 		assert.strictEqual(fetchStub.secondCall.args[1].headers['Content-Type'], 'application/octet-stream');
+		assert.strictEqual(fetchStub.firstCall.args[1].headers.Connection, 'close', 'health must not leave a connection the agent already closed');
+		assert.strictEqual(fetchStub.secondCall.args[1].headers.Connection, 'close', 'upload must open its own connection');
 		const uploadedCode = Buffer.from(fetchStub.secondCall.args[1].body).toString('utf8');
 		assert.ok(uploadedCode.startsWith(CYBERBRICK_OTA_RC_MAIN_BOOTSTRAP_START));
 		assert.ok(uploadedCode.includes('_singular_blockly_ota_agent.start_background(False)'));

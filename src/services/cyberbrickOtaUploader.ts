@@ -5,6 +5,7 @@
  */
 
 import * as crypto from 'crypto';
+import * as net from 'net';
 import { log } from './logging';
 import { CyberBrickUploadSettingsService } from './cyberbrickUploadSettingsService';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from './cyberbrickUploadErrors';
@@ -94,6 +95,29 @@ export interface CyberBrickOtaUploaderOptions {
 	operationIdFactory?: () => string;
 	/** 舊 IP 連不到時在區網重新尋找同一台板子（spec 081）；沒注入就不尋找。 */
 	lanDiscovery?: CyberBrickOtaAddressFinder;
+	/** 只做 TCP 連線、不送任何資料，確認 agent 的連接埠有沒有接聽（狀態確認用，測試可替換）。 */
+	portProbe?: CyberBrickPortProbe;
+}
+
+export type CyberBrickPortProbe = (host: string, port: number, timeoutMs: number) => Promise<boolean>;
+
+function probeTcpPort(host: string, port: number, timeoutMs: number): Promise<boolean> {
+	return new Promise(resolve => {
+		const socket = net.connect({ host, port });
+		let settled = false;
+		const finish = (open: boolean) => {
+			if (settled) {
+				return;
+			}
+			settled = true;
+			clearTimeout(timer);
+			socket.destroy();
+			resolve(open);
+		};
+		const timer = setTimeout(() => finish(false), timeoutMs);
+		socket.once('connect', () => finish(true));
+		socket.once('error', () => finish(false));
+	});
 }
 
 interface HealthResponse {
@@ -130,6 +154,7 @@ export class CyberBrickOtaUploader {
 	private readonly postUpgradeRecoveryTimeoutMs: number;
 	private readonly operationIdFactory: () => string;
 	private readonly lanDiscovery?: CyberBrickOtaAddressFinder;
+	private readonly portProbe: CyberBrickPortProbe;
 
 	constructor(private readonly settingsService: CyberBrickUploadSettingsService, options: CyberBrickOtaUploaderOptions = {}) {
 		this.now = options.now ?? (() => new Date());
@@ -140,6 +165,25 @@ export class CyberBrickOtaUploader {
 		this.postUpgradeRecoveryTimeoutMs = options.postUpgradeRecoveryTimeoutMs ?? 15000;
 		this.operationIdFactory = options.operationIdFactory ?? (() => `cyberbrick-ota-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`);
 		this.lanDiscovery = options.lanDiscovery;
+		this.portProbe = options.portProbe ?? probeTcpPort;
+	}
+
+	/**
+	 * health 逾時的時候用：板子在跑使用者程式時 agent 可能好幾秒才回 health，但網路堆疊仍會接受 TCP 連線。
+	 * 連得上就代表板子在這個 IP 上、agent 在接聽，只是在忙（Ray 2026-12-05 實測：跑程式時 health 常超過 1.5 秒）。
+	 * 不送任何資料、不帶 token；只給畫面的連線狀態用，不影響上傳前的檢查。
+	 */
+	async isAgentPortOpen(deviceId: string, timeoutMs = 1500): Promise<boolean> {
+		const settings = await this.settingsService.loadSettings();
+		const device = settings.pairedDevices.find(item => item.deviceId === deviceId);
+		if (!device?.lastKnownIp) {
+			return false;
+		}
+		try {
+			return await this.portProbe(device.lastKnownIp, device.otaPort || 8266, timeoutMs);
+		} catch {
+			return false;
+		}
 	}
 
 	/** healthTimeoutMs：畫面上的連線狀態確認用較短的逾時，板子斷電時能更快顯示找不到。 */
@@ -458,21 +502,29 @@ export class CyberBrickOtaUploader {
 	}
 
 	private async fetchHealth(device: PairedCyberBrickDevice, token: string, timeoutMs = this.healthTimeoutMs): Promise<HealthResponse> {
-		const response = await this.withTimeout(
-			this.fetchImpl(`${this.getBaseUrl(device)}/health`, {
-				method: 'GET',
-				headers: this.buildHeaders(device.deviceId, token),
-			}),
+		// 逾時要涵蓋讀完回應內容：板子在回應途中斷線時，標頭到了、內容卻可能好幾分鐘都不來，
+		// 只等標頭的話這次確認會一直掛著，工具列也就不再重問（2026-12-05 Ray 回報重連後仍顯示未連線）。
+		// 逾時就中止連線，不留半開的 socket。
+		const controller = new AbortController();
+		const health = await this.withTimeout(
+			(async () => {
+				const response = await this.fetchImpl(`${this.getBaseUrl(device)}/health`, {
+					method: 'GET',
+					headers: this.buildHeaders(device.deviceId, token),
+					signal: controller.signal,
+				});
+				if (response.status === 401 || response.status === 403) {
+					throw createCyberBrickUploadError('token-rejected', `CyberBrick OTA health check rejected the saved token with HTTP ${response.status}.`);
+				}
+				if (!response.ok) {
+					throw createCyberBrickUploadError('agent-health-failed', `CyberBrick OTA health check failed with HTTP ${response.status}.`);
+				}
+				return (await response.json()) as HealthResponse;
+			})(),
 			timeoutMs,
-			'timeout'
+			'timeout',
+			() => controller.abort()
 		);
-		if (response.status === 401 || response.status === 403) {
-			throw createCyberBrickUploadError('token-rejected', `CyberBrick OTA health check rejected the saved token with HTTP ${response.status}.`);
-		}
-		if (!response.ok) {
-			throw createCyberBrickUploadError('agent-health-failed', `CyberBrick OTA health check failed with HTTP ${response.status}.`);
-		}
-		const health = (await response.json()) as HealthResponse;
 		if (health && health.deviceId === device.deviceId) {
 			await this.rememberWifiFromHealth(device, health);
 		}
@@ -516,6 +568,10 @@ export class CyberBrickOtaUploader {
 
 	private buildHeaders(deviceId: string, token: string, extra?: Record<string, string>): Record<string, string> {
 		return {
+			// agent 每個請求處理完就關掉連線，回應卻沒說 Connection: close；不講明的話 fetch 會把這條已被關的連線
+			// 留著重用，緊接在 health 後面的上傳就拿到被重設的連線而失敗（UND_ERR_SOCKET／ECONNRESET）。
+			// 板子跑程式時 agent 關得慢，最容易碰到（Ray 2026-12-05 實測日誌：上傳 11 毫秒就失敗）。
+			Connection: 'close',
 			Authorization: `Bearer ${token}`,
 			'X-CyberBrick-Device-Id': deviceId,
 			'X-CyberBrick-Protocol-Version': String(CYBERBRICK_OTA_PROTOCOL_VERSION),
@@ -523,11 +579,16 @@ export class CyberBrickOtaUploader {
 		};
 	}
 
-	private async withTimeout<T>(promise: Promise<T>, timeoutMs: number, code: CyberBrickUploadErrorCode): Promise<T> {
+	private async withTimeout<T>(promise: Promise<T>, timeoutMs: number, code: CyberBrickUploadErrorCode, onTimeout?: () => void): Promise<T> {
 		let timeoutId: NodeJS.Timeout | undefined;
 		const timeout = new Promise<T>((_resolve, reject) => {
-			timeoutId = setTimeout(() => reject(createCyberBrickUploadError(code)), timeoutMs);
+			timeoutId = setTimeout(() => {
+				onTimeout?.();
+				reject(createCyberBrickUploadError(code));
+			}, timeoutMs);
 		});
+		// 逾時後原本的請求可能隨後才失敗（例如被中止），不讓它變成未處理的 rejection
+		promise.catch(() => undefined);
 		try {
 			return await Promise.race([promise, timeout]);
 		} finally {
@@ -839,6 +900,7 @@ export class CyberBrickOtaUploader {
 			|| errorCode === 'ECONNREFUSED'
 			|| errorCode === 'ENETUNREACH'
 			|| errorCode === 'ECONNRESET'
+			|| errorCode === 'UND_ERR_SOCKET'
 			|| errorCode === 'ETIMEDOUT';
 	}
 
