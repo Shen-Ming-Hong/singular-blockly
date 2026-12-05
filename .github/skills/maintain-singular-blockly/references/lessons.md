@@ -9,7 +9,7 @@
 ## [工作區] 候選資料先通過真實 Blockly 驗證
 
 - **問題：** 外部程式可直接寫入 `blockly/main.json`，JSON 語法正確仍可能含未知積木、錯誤連線或不適用板型。
-- **規則：** 保留 `WorkspaceCandidateService` 與 WebView disposable workspace 的 load/save 驗證及復原流程；不要只靠 JSON schema 就提交到正式工作區，也不要以空白狀態覆蓋有效備份。
+- **規則：** 保留 `WorkspaceCandidateService` 與 WebView disposable workspace 的 load/save 驗證及復原流程；不要只靠 JSON schema 就提交到正式工作區，也不要以空白狀態覆蓋有效備份。驗證通道還沒就緒（`CHANNEL_UNAVAILABLE`）是「現在不能驗」，延後到編輯器載入後再驗，不能當成檔案壞掉而隔離（#342：開專案時把正常的 `main.json` 另存成 `main.invalid.json`）。
 - **證據：** `src/services/workspaceCandidateService.ts`、`src/test/services/workspaceCandidateService.test.ts`、`src/test/suite/workspaceValidation.contract.test.ts`。
 
 ## [專案 Skill] 修改來源後重建契約與 manifest
@@ -118,5 +118,11 @@
 ## [UX] 改 Ray 定過的規則前，先讀當時的討論串
 
 - **問題：** Ray 問 Shift+C 為何隨縮放改變排列，#345 就改成與縮放無關；但 12/3 的討論串裡，「依目前縮放算畫面大小、縮小再整理可排更多欄」是 Ray 選規則時就說明過的用法。合併後縮小檢視只排兩欄、右邊大片空白，當天就改回。
-- **規則：** 「為什麼會這樣」的問題先查原本的 PR 與討論串，找出當時的決定與它解決的情境；提出改法時寫明會破壞哪個既有決定，放進決策卡的後果。改回時在程式註解與測試裡記下這個決定。
-- **證據：** PR #327、#345、#348；之後 Ray 改選 MakeCode 式固定比例（與縮放無關、版面接近黃金比例），以新 PR 實作並更新規則註解。
+- **規則：** 「為什麼會這樣」的問題先查原本的 PR 與討論串，找出當時的決定與它解決的情境；提出改法時寫明會破壞哪個既有決定，放進決策卡的後果。改回時在程式註解與測試裡記下這個決定。排版類改動用和 Ray 截圖同樣規模的專案驗證（主程式加十幾個函式），在 Ray 實際用的縮放下截圖；#345 只用 14 個小積木驗，看不出寬畫面只排兩欄。
+- **證據：** PR #327、#345、#348；最後 Ray 選 MakeCode 式固定比例（#352：每種欄數都試，挑整體長寬比最接近 1.62 的，與縮放和視窗都無關），一天內改了三次方向。
+
+## [CyberBrick / Wi-Fi] 連線狀態要分清「沒問到」與「問不到」
+
+- **問題：** #351 Ray 回報板子重連、程式也在跑，工具列卻一直顯示未連線，直到打開 Wi-Fi 設定才變。Mac 日誌顯示三個原因：macOS 一次問不到某個 IP 後 20 秒內直接擋掉連線，背景慢速確認約 30 秒才真的問到一次；板子跑程式時 health 回應常超過 1.5 秒；板子回完請求就關連線卻沒說，下一次上傳重用了已關的連線而失敗。
+- **規則：** 作業系統當場擋下的失敗不算探測過，短間隔重試；health 逾時時再看 agent 連接埠有沒有接聽，有就當在線；每次連板子都開新連線。改 Wi-Fi 狀態或上傳連線時，在 Ray 的 Mac 測「跑程式中」與「斷電再上電」兩種情況，並用日誌核對。
+- **證據：** PR #351（`src/services/cyberbrickOtaUploader.ts`、`media/js/blocklyEdit.js` 與其測試），Ray 實測重連約 9 秒、跑程式時連續上傳 4 次成功。

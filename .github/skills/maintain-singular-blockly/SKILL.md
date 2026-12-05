@@ -27,11 +27,12 @@ description: 在 Singular Blockly 儲存庫進行寫入型維護時，先隔離�
 
 - 本專案在 Mac 上測試時，預設使用背景日誌、CLI 與不搶焦點的受控驗證。即使測試需要有畫面，也保持在背景；不得呼叫 activate／focus／bring-to-front，或反覆開啟 Extension Development Host 打斷使用者操作其他程式。例外只有下方「真人測試的開法」：compile 好之後替 Ray 開**一個**開發模式視窗給 Ray 測。
 - 先確認目前工具有文件支援且已實測能保持背景；`open -g` 等啟動參數不能保證子視窗不搶焦點。無法保證背景時，不啟動該測試；說明尚待驗證的項目，若必須前景操作，先告知並等使用者同意適當時段後再進行。
-- **需要 Ray 親自確認的修改併進本機整合分支，替 Ray 開一個開發模式的 VS Code 視窗確認（開法見下方「真人測試的開法」）。** 範圍依 `pr-review-release`「發布門檻」：涉及硬體行為的改動，Ray 實測通過後才開 PR；新的使用者可見介面可以先開 PR 跑 CI，但 Ray 在 F5 中確認外觀後才合併。Ray 的 Mac 主資料夾 `/Users/user/Documents/singular-blockly` 固定停在本機整合分支 `local/integration`，開發模式視窗永遠載入這個資料夾的程式，多個任務的改動都在這裡一起測：
+- **需要 Ray 親自確認的修改併進本機整合分支，替 Ray 開一個開發模式的 VS Code 視窗確認（開法見下方「真人測試的開法」）。** 範圍依 `pr-review-release`「發布門檻」：涉及硬體行為的改動，Ray 實測通過後才開 PR；新的使用者可見介面可以先開 PR 跑 CI，但 Ray 在 F5 中確認外觀後才合併。不碰上傳或硬體的介面改動，開發與視覺互動驗證都在雲端做完，最後只同步一次給 Ray 看外觀（Ray，2026-12-05）。Ray 的 Mac 主資料夾 `/Users/user/Documents/singular-blockly` 固定停在本機整合分支 `local/integration`，開發模式視窗永遠載入這個資料夾的程式，多個任務的改動都在這裡一起測：
   - 每個任務仍在自己的分支開發與開 PR。需要 Ray 實測時，先看主資料夾的 `git status`；有 Ray 未提交的改動就不動，先告訴 Ray 並等 Ray 決定。乾淨時推送任務分支，在主資料夾 `git fetch` 後切到 `local/integration`（不存在就從最新 `origin/master` 建立），以 `git merge --no-ff origin/<任務分支>` 併入；不要 rebase、不要 force，也不要改寫整合分支上其他任務的 merge。
   - 衝突由該任務自行解決，並確認沒有吃掉其他任務已併入的改動；解決不了就停止、還原這次 merge（`git merge --abort`），回報 Ray。
   - 併入後依需要跑 `npm install`（依賴有變時）與 `npm run compile`，確認 F5 會載入新版本。雲端工作階段透過 Remote Control 在該資料夾執行這些命令；桌面工作階段可直接在該資料夾操作。
   - **Remote Control 的起始目錄不一定是要求的資料夾**（2026-11-15、11-16 幾次都開在 Ray 另一個已核准的資料夾）。給它的指令第一步一律 `cd /Users/user/Documents/singular-blockly`，並確認 `package.json` 的 `name` 是 `singular-blockly` 才往下做；不要寫「在這個資料夾」。
+  - **Mac 上會改 repo 的步驟，要 Ray 在討論串親手打字同意**（2026-12-05 #351）：Ray Mac 上 Claude Code 的自動權限只接受 Ray 在討論串打的文字，決策卡的選擇不算；同意只涵蓋文字裡點名的分支與動作，別的討論串的分支要另外取得。需要時直接給 Ray 一句可照打的同意文字，寫明分支與動作，例如「同意在 Mac 上把 origin/master 和 origin/claude/xxx merge 進 local/integration 並 npm run compile」，不要先發決策卡。唯讀的查日誌、`git status`、`pgrep` 不需要。
   - 每次併入前先看 `git log --oneline origin/master..local/integration`：上面有已合併進 `master` 的任務 merge 時，先依下方步驟重建再併入，不要疊在舊 merge 上（2026-11-16 導覽分支併入時就因此在兩個檔案衝突）。
   - 收到 Remote Control 回報 compile 成功後才請 Ray 測，請求連線時先說「編譯好會通知」。只在雲端截圖的原型（例如注入編輯器的樣式或腳本）還沒進 Ray 的整合分支，給 Ray 看時直接說明本機還看不到。
   - **真人測試的開法：用終端機直接開一個開發模式視窗，不先開 repo 視窗再按 F5**（Ray，2026-12-03）。compile 成功後，Remote Control 在 Mac 上執行：
@@ -39,7 +40,7 @@ description: 在 Singular Blockly 儲存庫進行寫入型維護時，先隔離�
     code-insiders --extensionDevelopmentPath=/Users/user/Documents/singular-blockly --inspect-extensions=9229 /Users/user/Documents/singular-blockly/extension_test/<測試專案>
     ```
     - Ray 的 Mac 只裝 VS Code Insiders（`/opt/homebrew/bin/code-insiders`），沒有一般版的 `code`。
-    - 測試專案放在 `extension_test/` 底下（例如 `CAR`、`REMOTE`），依這次要測的內容選一個，避免開出空視窗。
+    - 測試專案放在 `extension_test/` 底下（例如 `CAR`、`REMOTE`），依這次要測的內容選一個，避免開出空視窗；先確認專案的板子用得到這次的功能（TXT 功能要開 TXT 專案，CAR 不是），沒有合適的就告訴 Ray 要開哪一種。
     - 不加 `--new-window`。先用 `pgrep -fl extensionDevelopmentPath` 確認：已經有開發模式視窗時不要再開一個，請 Ray 在那個視窗執行「Developer: Reload Window」載入新編譯的版本；Ctrl+R 在 Mac 上不會重新載入（Ray 2026-11-16 用 Ctrl+R 看到的仍是舊版）。
     - 不關閉、不結束 Ray 其他的 VS Code 視窗或程序。
     - 開完用 `pgrep -fl extensionDevelopmentPath` 確認程序帶著 `--extensionDevelopmentPath`，再回報。
@@ -47,9 +48,10 @@ description: 在 Singular Blockly 儲存庫進行寫入型維護時，先隔離�
   - 測試說明先寫怎麼開啟：要測的是積木包這類仍在預設關閉設定後的既有功能時，第一步是打開哪個設定；會刪檔或不能復原的動作，先指出哪些不能復原並建議用測試專案或先備份（#333 的 CAR 專案有 521 份自動備份）。
   - 準備好就主動通知 Ray 可以測了，說明併入了哪個分支、開了哪個測試專案、要看哪些畫面（亮色／深色主題、受影響的互動）或要測哪些板子與流程，以及更新後怎麼重新載入。
   - 同時有幾件事在等 Ray、Ray 只回「OK」時，先問是指哪一項、在哪塊板子或哪個平台測的，再當成門檻證據（#322、#330）。
+  - 硬體問題先用 Remote Control 唯讀抽 Mac 上擴充功能的日誌（`~/Library/Application Support/Code - Insiders/logs/` 底下含 Singular Blockly 的輸出）找時間軸，再猜原因；Ray 回報硬體測試結果後，也先抽同一段時間的日誌核對再記錄。#351 第一次從日誌找到 macOS 擋連線 20 秒；Ray 回「正常」後日誌裡還有兩次失敗的上傳，因此找到第三個根因。
   - Ray 回報通過後，在 PR 描述記錄 Ray 的回報（時間與內容摘要）作為「發布門檻」的外觀確認或硬體測試證據，硬體改動此時才開 PR；發現問題就在任務分支修正，再 merge 一次、再通知 Ray。
   - `local/integration` 只在本機，不推上遠端、不從它開 PR，也不在上面直接改檔。
-  - 某個 PR 合併後，或整合分支累積太多已過時的 merge 時，從最新 `origin/master` 重建：先確認沒有 Ray 未提交的改動，`git switch -C local/integration origin/master`，再把仍在等測試的任務分支一個個 merge 回來，重新 compile 並告訴 Ray。
+  - 某個 PR 合併後，或整合分支累積太多已過時的 merge 時，從最新 `origin/master` 重建：先確認沒有 Ray 未提交的改動，把舊分支改名保留（`git branch -m local/integration local/integration-old-$(date +%s)`）再 `git switch -c local/integration origin/master`；Mac 的自動權限會擋 `git switch -C` 這種重設，改名不會丟東西。再把仍在等測試的任務分支一個個 merge 回來，重新 compile 並告訴 Ray。
   - 不要把未提交的檔案留在 `master` 或整合分支上；測試用的改動一律先提交到任務分支再併入。
 - **Windows 專屬的問題**（路徑或命令列長度、PlatformIO 在 Windows 的速度、COM 埠與驅動）不在 Mac 的整合分支測，改照 [Windows 實機測試](references/windows-testing.md)：CI 的 runtime e2e 驗下載與編譯，Ray 的 Windows 測試機驗上傳與秒數，PR 版 VSIX 從雲端打包後由 Remote Control 安裝。
 - 不得停止使用者正在工作的進程，也不得為了測試更動全域安全設定。需清理本次測試時，先確認實例屬於自己的隔離測試；使用者要求停止搶焦點操作後，立即停止相關 UI／F5 動作，並轉為背景檢查。
