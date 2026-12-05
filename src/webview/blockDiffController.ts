@@ -39,7 +39,6 @@ export interface BlockDiffHost {
 	/** 轉送給主編輯器；主編輯器沒開時回傳 false */
 	postToMain(message: unknown): boolean;
 	/** 走既有的整份還原流程（含還原前自動備份） */
-	fullRestore(name: string): Promise<void>;
 	/** 局部還原寫入前，先把目前的 main.json 存成「還原前」備份；回傳備份名稱，沒有 main.json 時回傳 undefined，失敗就丟錯 */
 	backupBeforeRestore(): Promise<string | undefined>;
 	getTheme(): Promise<string>;
@@ -203,16 +202,6 @@ export class BlockDiffController {
 				}
 				this.backupNames.set(requestId, backupName);
 				this.forwardToMain({ command: 'blockDiffApplyRestore', requestId, baseState: base.state, keys }, requestId);
-				return;
-			}
-			case 'blockDiffFullRestore': {
-				if (!this.host.isEnabled() || this.right.kind !== 'current' || this.left.kind !== 'backup') {
-					return;
-				}
-				await this.host.fullRestore(this.left.name);
-				// 整份還原後重新讀取 main.json，不用等主編輯器存檔
-				this.current = undefined;
-				await this.sendLoad({ fullRestored: true });
 				return;
 			}
 			default:

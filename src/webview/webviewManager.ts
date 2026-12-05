@@ -308,9 +308,6 @@ export class WebViewManager {
 			void this.panel.webview.postMessage(message);
 			return true;
 		},
-		fullRestore: async name => {
-			await this.messageHandler?.handleMessage({ command: 'restoreBackup', name, confirmed: true });
-		},
 		backupBeforeRestore: async () => {
 			const files = this.getBlockDiffFiles();
 			const fs = this.fileService;
