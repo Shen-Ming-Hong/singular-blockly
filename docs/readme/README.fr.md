@@ -30,6 +30,10 @@ Ces enregistrements ont été réalisés dans une vraie fenêtre VS Code avec la
 
 ![Passer l’éditeur en chinois traditionnel et en thème sombre](../images/readme/switch-language-and-theme.gif)
 
+**4. Comparer une sauvegarde et restaurer seulement l’utile.** Ouvre le **Gestionnaire de sauvegardes** depuis la barre d’outils et clique sur une sauvegarde pour la comparer bloc par bloc à ton programme actuel. Les marques à côté des blocs indiquent ce qui a été ajouté, modifié, supprimé ou déplacé. Clique sur une marque puis sur sa flèche de restauration pour choisir un changement, puis sur **Appliquer** ; ton programme actuel est d’abord sauvegardé. La première fois que tu ouvres le gestionnaire de sauvegardes ou une comparaison, des cartes de conseils montrent où cliquer, et le bouton **?** les réaffiche.
+
+![Ouvrir une sauvegarde depuis le gestionnaire, comparer bloc par bloc et restaurer une seule attente modifiée](../images/readme/compare-and-restore-backups.gif)
+
 ## Avis, services en ligne et utilisation des données
 
 Utilisez le bouton « Donner votre avis » de l’éditeur Blockly, exécutez **Singular Blockly: Donner votre avis** depuis la palette de commandes, ou utilisez le rapporteur de problèmes de VS Code. Aucun compte GitHub n’est nécessaire. Ouvrir ou remplir le formulaire n’envoie aucune requête réseau ; avant l’envoi, le formulaire affiche l’intégralité du contenu et demande une confirmation explicite.

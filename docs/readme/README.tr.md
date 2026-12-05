@@ -30,6 +30,10 @@ Bu kayıtlar, eklentinin güncel derlemesiyle gerçek bir VS Code penceresinde y
 
 ![Düzenleyiciyi Geleneksel Çince ve koyu temaya geçirmek](../images/readme/switch-language-and-theme.gif)
 
+**4. Bir yedekle karşılaştırın ve yalnızca gerekeni geri yükleyin.** Araç çubuğundan **Yedek Yöneticisi**'ni açın ve geçerli programınızla blok blok karşılaştırmak için bir yedeğe tıklayın. Blokların yanındaki işaretler neyin eklendiğini, değiştiğini, kaldırıldığını veya taşındığını gösterir. Bir değişikliği seçmek için işarete ve yanındaki geri yükleme okuna, ardından **Uygula**'ya tıklayın; önce geçerli program yedeklenir. Yedek yöneticisini veya bir karşılaştırmayı ilk açtığınızda ipucu kartları nereye tıklanacağını gösterir, **?** düğmesi onları yeniden gösterir.
+
+![Yedek yöneticisinden bir yedeği açıp blok blok karşılaştırma ve yalnızca değişen bir beklemeyi geri yükleme](../images/readme/compare-and-restore-backups.gif)
+
 ## Geri bildirim, çevrim içi hizmetler ve veri kullanımı
 
 Blockly düzenleyicisindeki "Geri bildirim gönder" düğmesini kullanın, komut paletinden **Singular Blockly: Geri bildirim gönder** komutunu çalıştırın ya da VS Code'un sorun bildirme aracını kullanın. GitHub hesabı gerekmez. Formu açmak veya doldurmak hiçbir ağ isteği göndermez; göndermeden önce form, gönderilecek içeriğin tamamını gösterir ve açık onay ister.

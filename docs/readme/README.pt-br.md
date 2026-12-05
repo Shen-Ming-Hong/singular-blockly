@@ -30,6 +30,10 @@ Estas gravações foram feitas em uma janela real do VS Code com a versão atual
 
 ![Trocar o editor para chinês tradicional e para o tema escuro](../images/readme/switch-language-and-theme.gif)
 
+**4. Compare um backup e restaure só o necessário.** Abra o **Gerenciador de backup** pela barra de ferramentas e clique em um backup para compará-lo bloco a bloco com o programa atual. As marcas ao lado dos blocos mostram o que foi adicionado, alterado, removido ou movido. Clique em uma marca e na seta de restaurar ao lado para escolher uma alteração e depois em **Aplicar**; antes é feito um backup do programa atual. Na primeira vez que você abre o gerenciador de backups ou uma comparação, cartões de dicas mostram onde clicar, e o botão **?** os mostra de novo.
+
+![Abrir um backup no gerenciador, comparar bloco a bloco e restaurar só uma espera alterada](../images/readme/compare-and-restore-backups.gif)
+
 ## Feedback, serviços on-line e uso de dados
 
 Use o botão "Enviar feedback" no editor Blockly, execute **Singular Blockly: Enviar feedback** na paleta de comandos ou use o relator de problemas do VS Code. Não é preciso ter conta no GitHub. Abrir ou preencher o formulário não faz nenhuma requisição de rede; antes do envio, o formulário mostra todo o conteúdo e pede uma confirmação explícita.

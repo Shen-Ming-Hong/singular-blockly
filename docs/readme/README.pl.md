@@ -30,6 +30,10 @@ Nagrania wykonano w prawdziwym oknie VS Code z bieżącą wersją rozszerzenia.
 
 ![Przełączanie edytora na chiński tradycyjny i ciemny motyw](../images/readme/switch-language-and-theme.gif)
 
+**4. Porównaj z kopią i przywróć tylko to, co trzeba.** Otwórz **Menedżer kopii zapasowych** z paska narzędzi i kliknij kopię, aby porównać ją blok po bloku z bieżącym programem. Znaczniki obok bloków pokazują, co dodano, zmieniono, usunięto lub przeniesiono. Kliknij znacznik i jego strzałkę przywracania, aby wybrać zmianę, a potem **Zastosuj**; bieżący program najpierw trafi do kopii. Przy pierwszym otwarciu menedżera kopii lub porównania karty ze wskazówkami pokazują, gdzie kliknąć, a przycisk **?** wyświetla je ponownie.
+
+![Otwarcie kopii z menedżera, porównanie blok po bloku i przywrócenie tylko jednego zmienionego opóźnienia](../images/readme/compare-and-restore-backups.gif)
+
 ## Opinie, usługi online i wykorzystanie danych
 
 Użyj przycisku „Prześlij opinię” w edytorze Blockly, uruchom **Singular Blockly: Prześlij opinię** z palety poleceń albo skorzystaj z narzędzia zgłaszania problemów VS Code. Konto GitHub nie jest potrzebne. Otwarcie ani wypełnianie formularza nie wysyła żadnych żądań sieciowych; przed wysłaniem formularz pokazuje całą treść i prosi o wyraźne potwierdzenie.
