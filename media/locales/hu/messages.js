@@ -1758,6 +1758,8 @@ window.languageManager.loadMessages('hu', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Itt léphetsz az előző vagy a következő változásra, vagy nyomd meg a Shift+F7 és az F7 billentyűt.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Csak azt állítsd vissza, ami kell",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Ha a jelenlegi program jobb oldalon van, kattints egy jelölésre, majd a mellette lévő visszaállító nyílra a változás megjelöléséhez, vagy használd a „Mind megjelölése alkalmazásra” gombot. Az Alkalmazás gomb előtt semmi sem változik, és előbb mentés készül a jelenlegi programról.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Hasonlítsd össze a virtuális gombokat",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Megmutatja mindkét program TXT virtuális gombjait. A jelölések mutatják, mely gombok kerültek hozzá, változtak vagy törlődtek; kattints egy jelölésre, hogy azt a gombot a blokkokkal együtt alkalmazd. Kattints újra, hogy visszatérj a blokkokhoz.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Válts nézetet",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Kapcsold ki a kiemelést, hogy csak a programot lásd, vagy tedd a két programot egymás mellé. A tippeket a ? gombbal nézheted meg újra.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Feltöltés Wi-Fi-n",

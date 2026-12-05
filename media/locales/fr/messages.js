@@ -1743,6 +1743,8 @@ window.languageManager.loadMessages('fr', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Passe au changement précédent ou suivant ici, ou appuie sur Maj+F7 et F7.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Restaurer seulement l’utile",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Quand le programme actuel est à droite, clique sur une marque puis sur la flèche de restauration à côté pour marquer ce changement, ou utilise « Tout marquer à appliquer ». Rien ne change avant de cliquer sur Appliquer, et le programme actuel est d’abord sauvegardé.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Comparer les boutons virtuels",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Affiche les boutons virtuels TXT des deux programmes. Les marques indiquent les boutons ajoutés, modifiés ou supprimés ; cliquez sur une marque pour appliquer ce bouton avec vos blocs. Cliquez à nouveau pour revenir aux blocs.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Changer l’affichage",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Désactive la mise en évidence pour voir le programme seul, ou affiche les deux programmes côte à côte. Pour revoir ces conseils, clique sur le bouton ?.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Téléverser par Wi-Fi",

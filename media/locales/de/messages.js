@@ -1755,6 +1755,8 @@ window.languageManager.loadMessages('de', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Springe hier zur vorherigen oder nächsten Änderung oder drücke Umschalt+F7 und F7.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Nur Nötiges wiederherstellen",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Steht das aktuelle Programm rechts, klicke auf eine Markierung und dann auf den Wiederherstellen-Pfeil daneben, um die Änderung zu markieren, oder nutze „Alle zum Übernehmen markieren“. Erst mit „Übernehmen“ ändert sich etwas, und das aktuelle Programm wird vorher gesichert.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Virtuelle Tasten vergleichen",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Zeigt die virtuellen TXT-Tasten beider Programme. Markierungen zeigen, welche Tasten hinzugefügt, geändert oder entfernt wurden; klicke auf eine Markierung, um diese Taste zusammen mit deinen Blöcken zu übernehmen. Klicke erneut, um zu den Blöcken zurückzukehren.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Ansicht ändern",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Schalte die Hervorhebung aus, um nur das Programm zu sehen, oder zeige beide Programme nebeneinander. Mit der Schaltfläche ? siehst du diese Tipps erneut.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Über WLAN hochladen",

@@ -1756,6 +1756,8 @@ window.languageManager.loadMessages('pl', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Tutaj przejdziesz do poprzedniej lub następnej zmiany; możesz też nacisnąć Shift+F7 i F7.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Przywróć tylko to, co trzeba",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Gdy bieżący program jest po prawej, kliknij znacznik, a potem strzałkę przywracania obok, aby oznaczyć tę zmianę, albo użyj „Oznacz wszystko do zastosowania”. Nic się nie zmieni, dopóki nie klikniesz Zastosuj, a bieżący program najpierw trafi do kopii.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Porównaj wirtualne przyciski",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Pokazuje wirtualne przyciski TXT obu programów. Znaczniki pokazują, które przyciski dodano, zmieniono lub usunięto; kliknij znacznik, aby zastosować ten przycisk razem z blokami. Kliknij ponownie, aby wrócić do bloków.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Zmień widok",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Wyłącz wyróżnianie, aby widzieć sam program, albo pokaż oba programy obok siebie. Aby ponownie zobaczyć te wskazówki, kliknij przycisk ?.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Prześlij przez Wi-Fi",

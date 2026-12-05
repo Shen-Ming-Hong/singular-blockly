@@ -662,7 +662,8 @@ body.theme-dark .sb-diff-rest > .blocklyPath {
 }
 
 #bdUndo[hidden],
-#bdClearStaged[hidden] {
+#bdClearStaged[hidden],
+#bdTxtView[hidden] {
 	display: none;
 }
 

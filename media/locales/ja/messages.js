@@ -1746,6 +1746,8 @@ window.languageManager.loadMessages('ja', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "ここで前や次の変更に移動できます。Shift+F7 と F7 でも移動できます。",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "必要な部分だけ復元",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "今のプログラムが右にあるとき、印をクリックしてから横の復元の矢印を押すと、その変更を適用待ちにできます。「すべて適用待ちにする」も使えます。「適用」を押すまでプログラムは変わらず、先に今のプログラムが自動でバックアップされます。",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "仮想ボタンを比べる",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "2 つのプログラムの TXT 仮想ボタンを表示します。マークは追加・変更・削除されたボタンを示します。マークをクリックすると、そのボタンをブロックと一緒に適用できます。もう一度クリックするとブロックに戻ります。",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "表示を切り替える",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "「差分を表示」をオフにすると元のプログラムだけを表示でき、2 つのプログラムを左右に並べることもできます。このヒントをもう一度見るには ? ボタンをクリックします。",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Wi-Fi でアップロード",

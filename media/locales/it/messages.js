@@ -1751,6 +1751,8 @@ window.languageManager.loadMessages('it', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Vai alla modifica precedente o successiva da qui, oppure premi Maiusc+F7 e F7.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Ripristina solo ciò che serve",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Quando il programma attuale è a destra, fai clic su un segno e poi sulla freccia di ripristino accanto per segnare quella modifica, oppure usa «Segna tutto da applicare». Nulla cambia finché non fai clic su Applica, e prima viene fatto il backup del programma attuale.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Confronta i pulsanti virtuali",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Mostra i pulsanti virtuali TXT dei due programmi. I segni indicano quali pulsanti sono stati aggiunti, modificati o rimossi; fai clic su un segno per applicare quel pulsante insieme ai blocchi. Fai di nuovo clic per tornare ai blocchi.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Cambia la vista",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Disattiva l’evidenziazione per vedere solo il programma, oppure affianca i due programmi. Per rivedere questi suggerimenti, fai clic sul pulsante ?.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Carica via Wi-Fi",

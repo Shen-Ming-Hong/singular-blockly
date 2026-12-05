@@ -68,6 +68,8 @@ suite('Block diff experimental contract', () => {
 		assert.match(cmp, /view\.guardReadonly\(canvas\)/);
 		assert.match(cmp, /if \(S\.marks\) \{\s*drawTxtOverlay\(/, 'TXT marks follow the show-marks toggle');
 		assert.match(cmp, /toggle\.hidden = !data;/);
+		// .bd-btn 設了 display，hidden 屬性要另外蓋掉，否則非 TXT 程式也看得到切換鈕
+		assert.match(read('media/css/blockDiff.css'), /#bdTxtView\[hidden\] \{\s*display: none;/);
 		assert.match(cmp, /toggle\.setAttribute\('aria-pressed', String\(showTxt\)\)/);
 		assert.doesNotMatch(cmp, /blockDiffApplyTxt|txtVirtualControlsChanged/, 'the compare page must not write TXT controls');
 	});

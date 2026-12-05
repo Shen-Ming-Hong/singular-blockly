@@ -1756,6 +1756,8 @@ window.languageManager.loadMessages('tr', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Buradan önceki veya sonraki değişikliğe atlayın ya da Shift+F7 ve F7'ye basın.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Yalnızca gerekeni geri yükleyin",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Geçerli program sağdayken bir işarete, ardından yanındaki geri yükleme okuna tıklayarak o değişikliği işaretleyin ya da Tümünü uygulanacak olarak işaretle'yi kullanın. Uygula'ya tıklayana kadar hiçbir şey değişmez ve önce geçerli program yedeklenir.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Sanal düğmeleri karşılaştır",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "İki programın TXT sanal düğmelerini gösterir. İşaretler hangi düğmelerin eklendiğini, değiştiğini veya silindiğini gösterir; o düğmeyi bloklarınla birlikte uygulamak için bir işarete tıkla. Bloklara dönmek için yeniden tıkla.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Görünümü değiştirin",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Yalnızca programı görmek için vurgulamayı kapatın ya da iki programı yan yana gösterin. Bu ipuçlarını yeniden görmek için ? düğmesine tıklayın.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Wi-Fi ile yükle",
