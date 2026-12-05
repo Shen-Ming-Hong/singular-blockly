@@ -1864,6 +1864,7 @@ window.languageManager.loadMessages('hu', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Nem sikerült előbb menteni az aktuális programot, ezért semmi sem változott.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "A korábbi program a mentéskezelőben, a „Visszaállítás előtt” részben van.",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Egymás mellett",
+	BLOCK_DIFF_SHOW_CHANGES: "Változások kiemelése",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Egymás mellett (az ablak túl keskeny, az egyesített nézet látható)",
 	BLOCK_DIFF_SAME_VERSION: "Mindkét oldalon ugyanaz a verzió",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Fent válassz másik verziót.",

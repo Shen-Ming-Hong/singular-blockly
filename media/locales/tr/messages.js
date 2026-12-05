@@ -1862,6 +1862,7 @@ window.languageManager.loadMessages('tr', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Mevcut program önce yedeklenemedi, bu yüzden hiçbir şey değiştirilmedi.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "Önceki program yedek yöneticisinde \"Geri yüklemeden önce\" altına kaydedildi.",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Yan yana",
+	BLOCK_DIFF_SHOW_CHANGES: "Değişiklikleri vurgula",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Yan yana (pencere çok dar, birleşik görünüm gösteriliyor)",
 	BLOCK_DIFF_SAME_VERSION: "İki tarafta da aynı sürüm var",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Yukarıdan başka bir sürüm seçin.",

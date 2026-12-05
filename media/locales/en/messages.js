@@ -1861,6 +1861,7 @@ window.languageManager.loadMessages('en', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Could not back up the current program first, so nothing was changed.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "The program before this was saved under \"Before restore\" in the backup manager.",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Side by side",
+	BLOCK_DIFF_SHOW_CHANGES: "Highlight changes",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Side by side (window too narrow, showing merged view)",
 	BLOCK_DIFF_SAME_VERSION: "Both sides are the same version",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Pick another version above.",

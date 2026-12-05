@@ -1852,6 +1852,7 @@ window.languageManager.loadMessages('ko', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "현재 프로그램을 먼저 백업하지 못해 아무것도 바꾸지 않았습니다.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "적용 전 프로그램은 백업 관리의 \"복원 전\"에 저장했습니다.",
 	BLOCK_DIFF_SIDE_BY_SIDE: "나란히 비교",
+	BLOCK_DIFF_SHOW_CHANGES: "변경 사항 표시",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "나란히 비교 (창이 좁아 합친 보기로 표시 중)",
 	BLOCK_DIFF_SAME_VERSION: "양쪽에 같은 버전을 선택했습니다",
 	BLOCK_DIFF_SAME_VERSION_HINT: "위에서 다른 버전을 선택하세요.",

@@ -40,6 +40,22 @@ suite('Block diff experimental contract', () => {
 		assert.match(read('media/js/blocklyPreview.js'), /previewCompareBtn'\)\?\.toggleAttribute\('hidden', message\.blockDiffEnabled !== true\)/);
 	});
 
+	test('preview lives in the row menu only; clicking a row already opens the compare page', () => {
+		const v2 = read('media/js/backupManagerV2.js');
+		const acts = v2.slice(v2.indexOf('class="bm-acts"'), v2.indexOf('</div></div>`;'));
+		assert.doesNotMatch(acts, /btn\('pv'/, 'rows must not carry a preview button');
+		assert.match(v2, /\['eye', t\('BACKUP_PREVIEW_BTN', 'Preview'\), 'pv'\]/, 'the row menu keeps Preview');
+	});
+
+	test('the compare page can hide its change marks, and remembers the choice', () => {
+		assert.match(read('media/html/blocklyCompare.html'), /id="bdMarks"[^>]*aria-pressed="true"/);
+		const cmp = read('media/js/blocklyCompare.js');
+		assert.match(cmp, /function decorateOn\(workspace, side\) \{\s*if \(!S\.marks\) \{\s*return;/);
+		assert.match(cmp, /function placeBadges\(\) \{\s*if \(!S\.marks\)/);
+		assert.match(cmp, /S\.marks = window\.localStorage\.getItem\(MARKS_KEY\) !== 'off'/);
+		assert.match(cmp, /marks\.setAttribute\('aria-pressed', String\(S\.marks\)\)/);
+	});
+
 	test('pages that build HTML escape every text they insert', () => {
 		for (const file of ['media/js/blocklyCompare.js', 'media/js/backupManagerV2.js']) {
 			const src = read(file);

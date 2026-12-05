@@ -340,7 +340,8 @@ body.theme-dark .bd-btn.bd-danger {
 	overflow: hidden;
 }
 
-#bdLayout[aria-pressed='true'] {
+#bdLayout[aria-pressed='true'],
+#bdMarks[aria-pressed='true'] {
 	background: var(--diff-notice-bg);
 	border-color: var(--ui-focus);
 	color: var(--ui-focus);

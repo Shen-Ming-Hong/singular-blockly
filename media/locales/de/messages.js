@@ -1861,6 +1861,7 @@ window.languageManager.loadMessages('de', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Das aktuelle Programm konnte nicht vorher gesichert werden, daher wurde nichts geändert.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "Das Programm von vorher wurde in der Sicherungsverwaltung unter „Vor Wiederherstellung“ gespeichert.",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Nebeneinander",
+	BLOCK_DIFF_SHOW_CHANGES: "Änderungen hervorheben",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Nebeneinander (Fenster zu schmal, zusammengeführte Ansicht wird angezeigt)",
 	BLOCK_DIFF_SAME_VERSION: "Beide Seiten sind dieselbe Version",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Wähle oben eine andere Version.",

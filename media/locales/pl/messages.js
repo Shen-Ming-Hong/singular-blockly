@@ -1862,6 +1862,7 @@ window.languageManager.loadMessages('pl', {
 	BLOCK_DIFF_ERROR_BACKUP_FAILED: "Nie udało się najpierw utworzyć kopii bieżącego programu, więc nic nie zostało zmienione.",
 	BLOCK_DIFF_BACKED_UP_FIRST: "Program sprzed zmian zapisano w menedżerze kopii w sekcji „Przed przywróceniem”.",
 	BLOCK_DIFF_SIDE_BY_SIDE: "Obok siebie",
+	BLOCK_DIFF_SHOW_CHANGES: "Wyróżnij zmiany",
 	BLOCK_DIFF_SIDE_BY_SIDE_NARROW: "Obok siebie (okno jest za wąskie, pokazywany jest widok scalony)",
 	BLOCK_DIFF_SAME_VERSION: "Po obu stronach ta sama wersja",
 	BLOCK_DIFF_SAME_VERSION_HINT: "Wybierz powyżej inną wersję.",
