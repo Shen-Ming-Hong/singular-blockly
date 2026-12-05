@@ -24,6 +24,13 @@ interface WorkspaceArrangeApi {
 		mainId: string | null,
 		splitGap?: number
 	): Array<{ id: string }>;
+	layoutArea(viewport: {
+		widthPx: number;
+		heightPx: number;
+		topInsetPx?: number;
+		marginPx?: number;
+		referenceScale?: number;
+	}): { availableWidth: number; availableHeight: number };
 	planColumns(
 		items: LayoutItem[],
 		options: { availableWidth: number; availableHeight: number; columnGap: number; rowGap: number; bandGap?: number }
@@ -243,6 +250,32 @@ describe('Horizontal workspace clean-up wiring', () => {
 			/createSerializedKey\(Blockly\.utils\.KeyCodes\.C, \[Blockly\.utils\.KeyCodes\.SHIFT\]\)/
 		);
 		assert.match(editorJs, /associatedKeyboardShortcut: HORIZONTAL_CLEANUP_MENU_ID/);
+	});
+
+	it('sizes the layout from the window in pixels, not from the current zoom', () => {
+		const area = api.layoutArea({ widthPx: 1032, heightPx: 700, topInsetPx: 60, marginPx: 16, referenceScale: 1 });
+		assert.deepStrictEqual(area, { availableWidth: 1000, availableHeight: 608 });
+		// 同樣的視窗、同樣的積木，不論目前縮放多少都排出同樣的欄。
+		const items = ['main', 'a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => block(id, 180, 260));
+		const plan = api.planColumns(items, { ...area, ...GAPS });
+		assert.ok(plan.columns.length > 1);
+		const start = editorJs.indexOf('const cleanUpWorkspaceHorizontally');
+		const body = editorJs.slice(start, editorJs.indexOf('const registerHorizontalCleanUpMenu'));
+		assert.match(body, /getViewMetrics\(false\)/);
+		assert.match(body, /arrange\.layoutArea\(/);
+		assert.match(body, /referenceScale: workspace\.options\?\.zoomOptions\?\.startScale/);
+		assert.doesNotMatch(body, /availableWidth: Math\.max\(0, view\.width/);
+	});
+
+	it('falls back to a reference scale of 1 and never returns a negative area', () => {
+		assert.deepStrictEqual(api.layoutArea({ widthPx: 20, heightPx: 10, marginPx: 16, referenceScale: 0 }), {
+			availableWidth: 0,
+			availableHeight: 0,
+		});
+		assert.deepStrictEqual(api.layoutArea({ widthPx: 800, heightPx: 600, referenceScale: 2 }), {
+			availableWidth: 400,
+			availableHeight: 300,
+		});
 	});
 
 	it('groups the moves into a single undo step', () => {
