@@ -303,7 +303,13 @@ function describe(item) {
 	if (item.kind === 'add') {
 		// 套用後預覽裡這塊會不見，標記改掛在它前一塊（或外層）積木旁
 		const anchorIds = [];
-		for (let b = block && block.getParent(); b; b = b.getParent()) {
+		// 它是一串的第一塊時，標記掛在補上來的下一塊旁；掛在外層積木旁會蓋住那一排的字
+		const parent = block && block.getParent();
+		const next = block && block.getNextBlock();
+		if (next && !(parent && parent.getNextBlock() === block)) {
+			anchorIds.push(next.id);
+		}
+		for (let b = parent; b; b = b.getParent()) {
 			anchorIds.push(b.id);
 		}
 		return { text: t('BLOCK_DIFF_ITEM_ADD', 'Added {0}', name) + others, undo: name + others, where: whereOf(item.to || placeOf(block)), anchorIds };
@@ -638,6 +644,37 @@ function mergedState() {
 		merged.state.variables = [...vars.values()];
 	}
 	return merged;
+}
+
+/**
+ * 把這一塊捲到畫面中間（上下），左右則盡量讓它所在那一整串從左邊開始看得到，標記也不超出右邊。
+ * Blockly 的 centerOnBlock 預設對準下面接著的整串，長的程式裡這一塊會跑到畫面外；只對準這一塊時
+ * 又會把整串往右推。
+ */
+function centerRow(ws, id) {
+	const block = ws.getBlockById(id);
+	if (!block) {
+		return;
+	}
+	ws.centerOnBlock(id, true);
+	const host = ws.getParentSvg && ws.getParentSvg();
+	const path = block.getSvgRoot && block.getSvgRoot().querySelector(':scope > .blocklyPath');
+	const rootPath = block.getRootBlock().getSvgRoot().querySelector(':scope > .blocklyPath');
+	if (!host || !path || !rootPath) {
+		return;
+	}
+	const view = host.getBoundingClientRect();
+	const row = path.getBoundingClientRect();
+	const rootLeft = rootPath.getBoundingClientRect().left;
+	const margin = 24;
+	const badgeRoom = 72;
+	let dx = view.left + margin - rootLeft;
+	if (row.right + dx > view.right - badgeRoom) {
+		dx = Math.max(view.right - badgeRoom - row.right, view.left + margin - row.left);
+	}
+	if (Math.abs(dx) >= 1) {
+		ws.scroll(ws.scrollX + dx, ws.scrollY);
+	}
 }
 
 function render(recenter) {
@@ -1224,13 +1261,12 @@ function select(i, center = true) {
 	placeBadges();
 	const it = S.items[S.sel];
 	if (center && workspace.getBlockById(it.id)) {
-		// 只對準這一塊；不加 true 會對準它下面接著的整串，長的程式裡這一塊會跑到畫面外
-		workspace.centerOnBlock(it.id, true);
+		centerRow(workspace, it.id);
 	}
 	if (center && isSplit() && leftWorkspace) {
 		const leftId = idsOn(it, 'left')[0];
 		if (leftId && leftWorkspace.getBlockById(leftId)) {
-			leftWorkspace.centerOnBlock(leftId, true);
+			centerRow(leftWorkspace, leftId);
 		}
 	}
 	// 給螢幕閱讀器：念出目前這一項
