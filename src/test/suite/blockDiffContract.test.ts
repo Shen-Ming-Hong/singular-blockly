@@ -66,10 +66,27 @@ suite('Block diff experimental contract', () => {
 		assert.ok(html.indexOf('{txtControlsViewUri}') > 0 && html.indexOf('{txtControlsViewUri}') < html.indexOf('{compareJsUri}'));
 		const cmp = read('media/js/blocklyCompare.js');
 		assert.match(cmp, /view\.guardReadonly\(canvas\)/);
-		assert.match(cmp, /marks: S\.marks \? marks : null/);
-		assert.match(cmp, /toggle\.hidden = !available;/);
+		assert.match(cmp, /if \(S\.marks\) \{\s*drawTxtOverlay\(/, 'TXT marks follow the show-marks toggle');
+		assert.match(cmp, /toggle\.hidden = !data;/);
 		assert.match(cmp, /toggle\.setAttribute\('aria-pressed', String\(showTxt\)\)/);
 		assert.doesNotMatch(cmp, /blockDiffApplyTxt|txtVirtualControlsChanged/, 'the compare page must not write TXT controls');
+	});
+
+	test('TXT button differences can be marked and applied by id only, never while the controls run', () => {
+		const cmp = read('media/js/blocklyCompare.js');
+		// 標記是真的按鈕、有名稱、可用鍵盤聚焦
+		assert.match(cmp, /const badge = document\.createElement\('button'\);\s*badge\.type = 'button';/);
+		assert.match(cmp, /badge\.setAttribute\('aria-label', tip\);/);
+		assert.match(cmp, /badge\.setAttribute\('aria-pressed', String\(S\.checked\.has\(it\.key\)\)\);/);
+		// 比較頁只送按鈕 id，按鈕內容由主程式從備份讀
+		assert.match(cmp, /vscode\.postMessage\(\{ command: 'blockDiffRestore', requestId, keys, txtIds \}\);/);
+		assert.match(cmp, /const txtIds = canApplyTxt\(\) \? txt\.map\(it => it\.id\) : \[\];/);
+		const restore = read('media/js/blockDiffRestore.js');
+		assert.match(restore, /if \(message\.baseTxt && bridge && bridge\.isTxtBoard\(\) && bridge\.isRunning\(\)\) \{\s*post\(\{ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'txtRunning' \}\);/);
+		for (const file of ['media/html/blocklyCompare.html', 'media/html/blocklyEdit.html']) {
+			const html = read(file);
+			assert.ok(html.indexOf('{txtControlsDiffUri}') > html.indexOf('{blockDiffCoreUri}'), `${file} loads txtControlsDiff after blockDiffCore`);
+		}
 	});
 
 	test('pages that build HTML escape every text they insert', () => {

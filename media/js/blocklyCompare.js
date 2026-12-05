@@ -716,51 +716,185 @@ function centerRow(ws, id) {
 	}
 }
 
-/**
- * TXT 虛擬控制面板：任一邊是 TXT 程式時，工具列多一顆切換鈕；按下去積木區換成左右兩份唯讀畫布，再按一下切回積木。
- * 只給看；套用變更只改積木，不會改到虛擬按鈕。
- */
+// ---------- TXT 虛擬按鈕（規格 specs/084-txt-controls-diff） ----------
+// 任一邊是 TXT 程式時，工具列多一顆切換鈕；按下去積木區換成左右兩份虛擬畫布，再按一下切回積木。
+// 打開時，摘要數字、上一個／下一個（F7）和「待套用」都作用在按鈕的差異上；待套用的按鈕和積木一起套用。
 let showTxt = false;
+let txtSel = 0;
+let txtMemo = null;
+const isTxtV = v => Boolean(v && v.board === 'txt');
+const TXT_PARTS = {
+	name: ['BLOCK_DIFF_TXT_PART_NAME', 'name'],
+	identifier: ['BLOCK_DIFF_TXT_PART_IDENTIFIER', 'identifier'],
+	position: ['BLOCK_DIFF_TXT_PART_POSITION', 'position'],
+	size: ['BLOCK_DIFF_TXT_PART_SIZE', 'size'],
+	style: ['BLOCK_DIFF_TXT_PART_STYLE', 'color'],
+};
+
+/** 兩邊的按鈕文件與差異；同一組版本和主題只算一次 */
+function txtData() {
+	const view = window.txtControlsView;
+	if (!view || !window.txtControlsDiff || !S.left || !S.right || !(isTxtV(S.left) || isTxtV(S.right))) {
+		return null;
+	}
+	if (txtMemo && txtMemo.l === S.left && txtMemo.r === S.right && txtMemo.theme === currentTheme) {
+		return txtMemo.data;
+	}
+	const docOf = v => (isTxtV(v) ? view.normalizeDocument(v.txt && v.txt.txtVirtualControls, currentTheme) : null);
+	const leftDoc = docOf(S.left);
+	const rightDoc = docOf(S.right);
+	const diff = view.diffControls(leftDoc, rightDoc, currentTheme);
+	const data = { leftDoc, rightDoc, items: diff.items };
+	txtMemo = { l: S.left, r: S.right, theme: currentTheme, data };
+	return data;
+}
+
+const txtItems = () => (txtData() || { items: [] }).items;
+/** 兩邊都是 TXT 程式、右邊是目前的程式時，按鈕差異才能套用 */
+const canApplyTxt = () => canEdit() && isTxtV(S.left) && isTxtV(S.right);
+const isStaged = key => S.checked.has(key) || S.rel.keys.has(key);
+const stagedTxtIds = () => txtItems().filter(it => isStaged(it.key)).map(it => it.id);
+
+function txtPartsText(it) {
+	return (it.parts || []).map(p => t(TXT_PARTS[p][0], TXT_PARTS[p][1])).join('、');
+}
+
+/** 念出或提示一項按鈕差異：「修改：往後（名稱、位置）」 */
+function txtItemText(it) {
+	const c = it.right || it.left;
+	if (it.kind !== 'mod') {
+		return `${kindName(it.kind)}: ${c.displayName}`;
+	}
+	const was = it.parts.includes('name') ? ` ${t('BLOCK_DIFF_TXT_WAS', 'was "{0}"', it.left.displayName)}` : '';
+	return `${kindName(it.kind)}: ${c.displayName} (${txtPartsText(it)})${was}`;
+}
+
+/** 套用這一項會對目前的程式做什麼 */
+function txtActionText(it) {
+	const name = (it.left || it.right).displayName;
+	return {
+		add: t('BLOCK_DIFF_TXT_ACTION_ADD', 'Delete this button from the current program: {0}', name),
+		del: t('BLOCK_DIFF_TXT_ACTION_DEL', 'Put this button back into the current program: {0}', name),
+		mod: t('BLOCK_DIFF_TXT_ACTION_MOD', 'Change this button back: {0}', name),
+	}[it.kind];
+}
+
+function toggleTxtStaged(it) {
+	if (!canApplyTxt() || !it || S.pending) {
+		return;
+	}
+	if (S.checked.has(it.key)) {
+		S.checked.delete(it.key);
+	} else {
+		S.checked.add(it.key);
+	}
+	refreshPreview();
+	renderChrome();
+	placeBadgesSoon();
+	renderTxt();
+}
+
+/** 在一邊的畫布上畫差異：有那顆按鈕就在右上角放標記，沒有就畫淡化的幽靈 */
+function drawTxtOverlay(canvas, side, shown) {
+	const surface = canvas.querySelector('.txt-preview-canvas-surface') || canvas;
+	const items = txtItems();
+	const editable = canApplyTxt();
+	items.forEach((it, i) => {
+		const here = shown.get(it.id);
+		// 這一邊沒有這顆：另一邊（或預覽前）的樣子畫成幽靈
+		const ghostOf = here ? null : side === 'left' ? it.right : it.right || it.left;
+		if (!here && !ghostOf) {
+			return;
+		}
+		const c = here || ghostOf;
+		if (!here) {
+			const ghost = document.createElement('div');
+			ghost.className = 'bd-tghost';
+			ghost.setAttribute('aria-hidden', 'true');
+			ghost.textContent = c.displayName;
+			Object.assign(ghost.style, { left: `${c.position.x}px`, top: `${c.position.y}px`, width: `${c.size.width}px`, height: `${c.size.height}px` });
+			surface.appendChild(ghost);
+		} else {
+			const btn = canvas.querySelector(`.txt-virtual-control-button[data-stable-id="${CSS.escape(it.id)}"]`);
+			if (btn) {
+				btn.classList.add(`txt-diff-${it.kind}`);
+			}
+		}
+		const staged = S.checked.has(it.key) ? ' staged' : S.rel.keys.has(it.key) ? ' rel' : '';
+		const badge = document.createElement('button');
+		badge.type = 'button';
+		badge.className = `bd-tbadge ${it.kind}${i === txtSel ? ' cur' : ''}${staged}`;
+		badge.dataset.key = it.key;
+		badge.dataset.side = side;
+		badge.innerHTML = icon(staged ? 'check' : it.kind, 14);
+		const why = S.rel.why.get(it.key);
+		const tip = editable
+			? S.checked.has(it.key)
+				? t('BLOCK_DIFF_UNSTAGE_ITEM', 'Marked to apply (click to cancel). {0}', txtActionText(it))
+				: why
+					? `${txtActionText(it)} (${why})`
+					: `${txtItemText(it)}. ${txtActionText(it)}`
+			: txtItemText(it);
+		badge.title = tip;
+		badge.setAttribute('aria-label', tip);
+		badge.setAttribute('aria-pressed', String(S.checked.has(it.key)));
+		Object.assign(badge.style, { left: `${c.position.x + c.size.width - 12}px`, top: `${Math.max(0, c.position.y - 12)}px` });
+		badge.addEventListener('click', () => {
+			txtSel = i;
+			if (editable) {
+				toggleTxtStaged(it);
+				// 重畫後焦點留在同一個標記，鍵盤可以連續操作
+				document.querySelector(`#bdTxt .bd-tbadge[data-key="${CSS.escape(it.key)}"][data-side="${side}"]`)?.focus();
+			} else {
+				renderChrome();
+				renderTxt();
+			}
+		});
+		surface.appendChild(badge);
+	});
+}
 
 function renderTxt() {
 	const box = $('bdTxt');
 	const toggle = $('bdTxtView');
 	const view = window.txtControlsView;
-	const isTxt = v => Boolean(v && v.board === 'txt');
-	const available = Boolean(box && view && S.left && S.right && (isTxt(S.left) || isTxt(S.right)));
+	const data = txtData();
 	if (toggle) {
-		toggle.hidden = !available;
+		toggle.hidden = !data;
 	}
-	if (!available) {
+	if (!data) {
 		showTxt = false;
 		if (box) {
 			box.hidden = true;
 		}
 		return;
 	}
-	const docOf = v => (isTxt(v) ? view.normalizeDocument(v.txt && v.txt.txtVirtualControls, currentTheme) : null);
-	const leftDoc = docOf(S.left);
-	const rightDoc = docOf(S.right);
-	const diff = view.diffControls(leftDoc, rightDoc, currentTheme);
+	const items = data.items;
+	txtSel = Math.min(txtSel, Math.max(0, items.length - 1));
 	const title = t('BLOCK_DIFF_TXT_TITLE', 'TXT virtual controls');
-	const sum = diff.count ? t('BLOCK_DIFF_TXT_DIFF', '{0} buttons differ', diff.count) : t('BLOCK_DIFF_TXT_SAME', 'Same on both sides');
+	const sum = items.length ? t('BLOCK_DIFF_TXT_DIFF', '{0} buttons differ', items.length) : t('BLOCK_DIFF_TXT_SAME', 'Same on both sides');
 	const label = t('BLOCK_DIFF_TXT_VIEW', 'Compare virtual buttons');
 	toggle.setAttribute('aria-pressed', String(showTxt));
 	toggle.setAttribute('aria-label', `${label} (${sum})`);
 	toggle.dataset.tip = `${label} · ${sum}`;
-	toggle.classList.toggle('bd-has-diff', diff.count > 0);
+	toggle.classList.toggle('bd-has-diff', items.length > 0);
 	box.hidden = !showTxt;
 	if (!showTxt) {
 		return;
 	}
 	$('bdTxtTitle').textContent = title;
 	$('bdTxtSum').textContent = sum;
-	$('bdTxtNote').textContent = t('BLOCK_DIFF_TXT_NOTE', 'View only. Applying changes only changes blocks, not the virtual buttons.');
-	const side = (el, v, doc, marks, label) => {
+	$('bdTxtNote').textContent = canApplyTxt()
+		? t('BLOCK_DIFF_TXT_NOTE_EDIT', 'Click a mark to mark that button to apply. Buttons are applied together with blocks.')
+		: t('BLOCK_DIFF_TXT_NOTE', 'View only. Applying changes only changes blocks, not the virtual buttons.');
+	// 有待套用的按鈕時，右邊畫成套用後的樣子（不寫入任何東西）
+	const ids = canApplyTxt() ? stagedTxtIds() : [];
+	const rightShown = ids.length ? window.txtControlsDiff.plan(data.leftDoc, data.rightDoc, ids).document : data.rightDoc;
+	const side = (el, v, doc, which, label) => {
 		el.querySelector('.bd-txt-side-h').innerHTML = `${esc(label)} <b>${esc(versionName(v.ref))}</b>`;
 		const canvas = el.querySelector('.bd-txt-canvas');
 		const empty = el.querySelector('.txt-virtual-controls-empty-state');
-		canvas.setAttribute('aria-label', `${t('BLOCK_DIFF_TXT_TITLE', 'TXT virtual controls')}: ${versionName(v.ref)}`);
+		canvas.setAttribute('aria-label', `${title}: ${versionName(v.ref)}`);
 		if (!doc) {
 			canvas.replaceChildren();
 			canvas.hidden = true;
@@ -771,6 +905,8 @@ function renderTxt() {
 		}
 		canvas.hidden = false;
 		empty.textContent = t('BLOCK_DIFF_TXT_EMPTY', 'No virtual buttons in this version.');
+		// 重畫時保留捲動位置（標記待套用不該讓畫面跳回左上角）
+		const keep = { left: canvas.scrollLeft, top: canvas.scrollTop };
 		view.render(canvas, {
 			doc,
 			warnings: (v.txt && v.txt.previewWarnings) || [],
@@ -778,12 +914,51 @@ function renderTxt() {
 			fmt: t,
 			emptyState: empty,
 			warningList: el.querySelector('.txt-preview-warning-list'),
-			marks: S.marks ? marks : null,
+			marks: null,
 		});
+		if (S.marks) {
+			drawTxtOverlay(canvas, which, new Map(doc.controls.map(c => [c.stableId, c])));
+		}
+		canvas.scrollTo(keep);
 		view.guardReadonly(canvas);
 	};
-	side($('bdTxtL'), S.left, leftDoc, diff.left, t('BLOCK_DIFF_LEFT', 'Left (older)'));
-	side($('bdTxtR'), S.right, rightDoc, diff.right, t('BLOCK_DIFF_RIGHT', 'Right (newer)'));
+	side($('bdTxtL'), S.left, data.leftDoc, 'left', t('BLOCK_DIFF_LEFT', 'Left (older)'));
+	side($('bdTxtR'), S.right, data.rightDoc ? rightShown : null, 'right', t('BLOCK_DIFF_RIGHT', 'Right (newer)'));
+	// 右邊正在預覽套用後的樣子時，在標題後面註明（和積木的預覽同一個寫法）
+	if (ids.length && data.rightDoc) {
+		$('bdTxtR').querySelector('.bd-txt-side-h').insertAdjacentHTML(
+			'beforeend',
+			` → <span class="bd-prev-tag" title="${esc(t('BLOCK_DIFF_PREVIEW_TIP', 'The right side shows the program after applying. Nothing is saved until you apply.'))}">${esc(t('BLOCK_DIFF_TXT_PREVIEW_TAG', 'after applying'))}</span>`
+		);
+	}
+}
+
+/** 虛擬按鈕畫面裡跳到第 i 項按鈕差異：捲到那顆按鈕並聚焦它的標記 */
+function selectTxt(i, focus = true) {
+	const items = txtItems();
+	if (!items.length) {
+		return;
+	}
+	txtSel = (i + items.length) % items.length;
+	renderChrome();
+	renderTxt();
+	const it = items[txtSel];
+	const badges = [...document.querySelectorAll(`#bdTxt .bd-tbadge[data-key="${CSS.escape(it.key)}"]`)];
+	badges.forEach(b => b.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+	const target = badges.find(b => b.dataset.side === 'right') || badges[0];
+	if (focus && target) {
+		target.focus({ preventScroll: true });
+	}
+	$('bdCur').textContent = `${txtSel + 1} / ${items.length}: ${txtItemText(it)}${isStaged(it.key) ? ` (${t('BLOCK_DIFF_STAGED', 'To apply')})` : ''}`;
+}
+
+/** 上一個／下一個：看虛擬按鈕時跳按鈕，否則跳積木 */
+function step(delta) {
+	if (showTxt) {
+		selectTxt(txtSel + delta);
+	} else {
+		select(S.sel + delta);
+	}
 }
 
 function render(recenter) {
@@ -1309,15 +1484,21 @@ function renderChrome() {
 	const frame = $('frame');
 	const edit = canEdit();
 	frame.classList.toggle('readonly', !edit);
-	const n = k => S.items.filter(i => i.kind === k).length;
+	// 看虛擬按鈕時，摘要數字和位置是按鈕的差異（沒有「移動」）
+	const list = showTxt ? txtItems() : S.items;
+	if (showTxt) {
+		txtSel = Math.min(txtSel, Math.max(0, list.length - 1));
+	}
+	const sel = showTxt ? txtSel : S.sel;
+	const n = k => list.filter(i => i.kind === k).length;
 	$('bdChips').innerHTML = KIND_ORDER.filter(k => k !== 'move' || n('move'))
 		.map(k => {
 			const title = `${kindName(k)} ${n(k)}`;
 			return `<span class="bd-chip ${k}${n(k) ? '' : ' zero'}" title="${esc(title)}" aria-label="${esc(title)}">${icon(k)}${n(k)}</span>`;
 		})
 		.join('');
-	$('bdPos').textContent = S.items.length ? `${S.sel + 1} / ${S.items.length}` : '0 / 0';
-	$('bdPrev').disabled = $('bdNext').disabled = S.items.length === 0;
+	$('bdPos').textContent = list.length ? `${sel + 1} / ${list.length}` : '0 / 0';
+	$('bdPrev').disabled = $('bdNext').disabled = list.length === 0;
 	updateRelated();
 	const nSel = S.checked.size + S.rel.keys.size;
 	const rb = $('bdRestoreSel');
@@ -1325,7 +1506,8 @@ function renderChrome() {
 	rb.innerHTML = `${icon('check')} ${esc(t('BLOCK_DIFF_APPLY', 'Apply {0} changes…', nSel))}`;
 	rb.title = nSel ? '' : t('BLOCK_DIFF_APPLY_HINT', 'Choose changes to restore in the list first. Nothing is written until you apply.');
 	const all = $('bdStageAll');
-	all.hidden = !S.items.length || S.items.every(it => S.checked.has(it.key) || S.rel.keys.has(it.key));
+	const stageable = [...S.items, ...(canApplyTxt() ? txtItems() : [])];
+	all.hidden = !stageable.length || stageable.every(it => isStaged(it.key));
 	all.disabled = Boolean(S.pending);
 	// 只有剛套用完、可以撤銷時才出現
 	$('bdUndo').hidden = S.undoable === 0;
@@ -1338,6 +1520,13 @@ function renderChrome() {
 function updateRelated() {
 	const rel = { keys: new Set(), why: new Map(), list: [] };
 	S.rel = rel;
+	// 按鈕差異重算後已經不存在的待套用項目拿掉（例如主編輯器剛存檔）
+	const txtKeys = new Set(canApplyTxt() ? txtItems().map(it => it.key) : []);
+	for (const k of [...S.checked]) {
+		if (k.startsWith('txt:') && !txtKeys.has(k)) {
+			S.checked.delete(k);
+		}
+	}
 	if (!S.checked.size || !canEdit() || !S.left || !S.right) {
 		return;
 	}
@@ -1360,6 +1549,25 @@ function updateRelated() {
 				rel.list.push(it);
 				rel.why.set(it.key, t('BLOCK_DIFF_RELATED_TIP', 'Goes with "{0}" so the program still works', by ? by.text : r.name));
 			}
+		}
+	}
+	updateRelatedTxt(rel);
+}
+
+/** 待放回的積木用到、目前卻沒有的按鈕，一起列為待套用（規格 084 FR-015） */
+function updateRelatedTxt(rel) {
+	const data = canApplyTxt() ? txtData() : null;
+	if (!data) {
+		return;
+	}
+	const blockKeys = S.items.filter(it => isStaged(it.key)).flatMap(it => it.keys || [it.key]);
+	const byId = new Map(data.items.map(it => [it.id, it]));
+	for (const r of window.txtControlsDiff.related(S.left.state, data.leftDoc, data.rightDoc, blockKeys)) {
+		const it = byId.get(r.id);
+		if (it && !S.checked.has(it.key) && !rel.keys.has(it.key)) {
+			rel.keys.add(it.key);
+			rel.list.push(it);
+			rel.why.set(it.key, t('BLOCK_DIFF_TXT_RELATED_TIP', 'A block you are putting back reads this button'));
 		}
 	}
 }
@@ -1387,7 +1595,9 @@ function renderNote() {
 		const same = refKey(S.left.ref) === refKey(S.right.ref);
 		text = same
 			? `${t('BLOCK_DIFF_SAME_VERSION', 'Both sides are the same version')}. ${t('BLOCK_DIFF_SAME_VERSION_HINT', 'Pick another version above.')}`
-			: t('BLOCK_DIFF_NO_CHANGES', 'The two programs are the same');
+			: txtItems().length
+				? t('BLOCK_DIFF_TXT_ONLY', 'The blocks are the same. Only the virtual buttons differ.')
+				: t('BLOCK_DIFF_NO_CHANGES', 'The two programs are the same');
 	}
 	note.hidden = !text;
 	if (!text) {
@@ -1409,11 +1619,6 @@ function select(i, center = true) {
 		return;
 	}
 	S.sel = (i + S.items.length) % S.items.length;
-	// 跳到某個積木變更時，看的是積木，先從虛擬按鈕畫面切回來
-	if (showTxt) {
-		showTxt = false;
-		renderTxt();
-	}
 	renderChrome();
 	placeBadges();
 	const it = S.items[S.sel];
@@ -1433,15 +1638,22 @@ function select(i, center = true) {
 // ---------- 還原 ----------
 /** 還原清單上的幾項；一項可能包含整組新增或刪除的積木 */
 function restore(entries) {
-	const keys = entries.flatMap(it => it.keys || [it.key]);
-	if (!canEdit() || !keys.length || S.pending) {
+	// 按鈕差異（txt: 開頭）只送 stableId，按鈕的內容由 Host 從左邊那份讀
+	const txt = entries.filter(it => String(it.key).startsWith('txt:'));
+	const blocks = entries.filter(it => !String(it.key).startsWith('txt:'));
+	const keys = blocks.flatMap(it => it.keys || [it.key]);
+	const txtIds = canApplyTxt() ? txt.map(it => it.id) : [];
+	if (!canEdit() || (!keys.length && !txtIds.length) || S.pending) {
 		return;
 	}
 	const requestId = `r${Date.now()}-${++requestSeq}`;
-	S.pending = { requestId, keys, count: entries.length, type: 'restore' };
+	S.pending = { requestId, keys, txtKeys: txt.map(it => it.key), count: entries.length, type: 'restore' };
 	renderChrome();
-	vscode.postMessage({ command: 'blockDiffRestore', requestId, keys });
+	vscode.postMessage({ command: 'blockDiffRestore', requestId, keys, txtIds });
 }
+
+/** 所有待套用的項目（積木和按鈕） */
+const stagedEntries = () => [...S.items, ...(canApplyTxt() ? txtItems() : [])].filter(it => isStaged(it.key));
 
 function undo() {
 	if (!canEdit() || !S.undoable || S.pending) {
@@ -1468,6 +1680,7 @@ function handleRestoreResult(msg) {
 			missing: t('BLOCK_DIFF_ERROR_MISSING', 'This backup no longer exists. Pick another version.'),
 			nothingToUndo: t('BLOCK_DIFF_ERROR_NOTHING_TO_UNDO', 'The editor was changed after the restore, so use Undo in the editor instead.'),
 			backupFailed: t('BLOCK_DIFF_ERROR_BACKUP_FAILED', 'Could not back up the current program first, so nothing was changed.'),
+			txtRunning: t('BLOCK_DIFF_ERROR_TXT_RUNNING', 'The virtual buttons are running. Stop the program in the editor first, then apply. Nothing was changed.'),
 		};
 		toast(errors[msg.error] || t('BLOCK_DIFF_ERROR_FAILED', 'Restore failed. Nothing was changed.'), false);
 		renderChrome();
@@ -1481,12 +1694,15 @@ function handleRestoreResult(msg) {
 		S.undoable++;
 		const restoredKeys = Array.isArray(msg.restoredKeys) ? msg.restoredKeys : [];
 		S.restored = new Set(restoredKeys.filter(k => !k.startsWith('add:')).map(k => k.slice(k.indexOf(':') + 1)));
-		for (const k of pending.keys) {
+		for (const k of [...pending.keys, ...(pending.txtKeys || [])]) {
 			S.checked.delete(k);
 		}
+		const restoredTxt = Array.isArray(msg.restoredTxt) ? msg.restoredTxt : [];
 		// 以清單上的項目數計算（一項可能是一整組積木）
 		const done = new Set(restoredKeys);
-		const count = S.items.filter(it => (it.keys || [it.key]).some(k => done.has(k))).length || Math.min(restoredKeys.length, pending.count || restoredKeys.length);
+		const count =
+			S.items.filter(it => (it.keys || [it.key]).some(k => done.has(k))).length + restoredTxt.length ||
+			Math.min(restoredKeys.length, pending.count || restoredKeys.length);
 		let text =
 			count === 1
 				? t('BLOCK_DIFF_RESTORED_ONE', 'Restored 1 change. The editor is updated.')
@@ -1499,6 +1715,14 @@ function handleRestoreResult(msg) {
 			text += ` ${t('BLOCK_DIFF_SKIPPED_SHAPE', 'Some changes to block shape can only be restored with Restore whole program.')}`;
 		} else if (skipped.some(s => s.reason === 'stale')) {
 			text += ` ${t('BLOCK_DIFF_SKIPPED_STALE', 'Some changes were already gone.')}`;
+		}
+		// 建回的按鈕換了位置或改了名（避開重疊或同名）
+		const adjusted = Array.isArray(msg.adjustedTxt) ? msg.adjustedTxt : [];
+		if (adjusted.some(a => a && a.moved)) {
+			text += ` ${t('BLOCK_DIFF_TXT_MOVED_NOTE', 'Some buttons were placed in a free spot so they do not cover other buttons.')}`;
+		}
+		if (adjusted.some(a => a && a.renamed)) {
+			text += ` ${t('BLOCK_DIFF_TXT_RENAMED_NOTE', 'Some buttons got a new name because another button already uses it.')}`;
 		}
 		if (Array.isArray(msg.notes) && msg.notes.includes('orphan')) {
 			text += ` ${t('BLOCK_DIFF_ORPHAN_NOTE', 'Some blocks went back as separate blocks because their old place is gone. Attach them again.')}`;
@@ -1540,6 +1764,7 @@ function toggleStaged(it) {
 	refreshPreview();
 	renderChrome();
 	placeBadgesSoon();
+	renderTxt();
 }
 
 /** 套用前確認：一次寫進目前的程式，寫入前先自動備份 */
@@ -1551,10 +1776,20 @@ function confirmApply() {
 	const dlg = $('bdConfirm');
 	$('bdConfirmTitle').textContent = n === 1 ? t('BLOCK_DIFF_APPLY_TITLE_ONE', 'Apply 1 change to the current program?') : t('BLOCK_DIFF_APPLY_TITLE', 'Apply {0} changes to the current program?', n);
 	const related = S.rel.list.length
-		? t('BLOCK_DIFF_RELATED_BODY', 'So the program still works, {0} more go with them: {1}.', S.rel.list.length, S.rel.list.map(actionText).join('、'))
+		? t(
+				'BLOCK_DIFF_RELATED_BODY',
+				'So the program still works, {0} more go with them: {1}.',
+				S.rel.list.length,
+				S.rel.list.map(it => (String(it.key).startsWith('txt:') ? txtActionText(it) : actionText(it))).join('、')
+			)
 		: '';
+	// 刪掉目前多出來的按鈕時，還在用它的積木會失去對應
+	const removing = canApplyTxt() ? txtItems().filter(it => it.kind === 'add' && isStaged(it.key)) : [];
+	const orphaned = removing.reduce((sum, it) => sum + window.txtControlsDiff.countReferences(S.right.state, it.id), 0);
+	const orphanText = orphaned ? t('BLOCK_DIFF_TXT_ORPHAN_BODY', 'After deleting the buttons, {0} blocks will no longer have a button to read. Choose another button for them in the editor.', orphaned) : '';
 	$('bdConfirmBody').textContent = [
 		related,
+		orphanText,
 		t('BLOCK_DIFF_APPLY_BODY', 'The current program is backed up automatically first, so you can get it back from the backup manager under "Before restore".'),
 	]
 		.filter(Boolean)
@@ -1671,20 +1906,22 @@ function loadLayout() {
 // ---------- 事件 ----------
 function bindEvents() {
 	$('bdStageAll').addEventListener('click', () => {
-		S.checked = new Set(S.items.map(i => i.key));
+		S.checked = new Set([...S.items.map(i => i.key), ...(canApplyTxt() ? txtItems().map(i => i.key) : [])]);
 		refreshPreview();
 		renderChrome();
 		placeBadgesSoon();
+		renderTxt();
 	});
 	$('bdRestoreSel').addEventListener('click', confirmApply);
 	$('bdClearStaged').addEventListener('click', () => {
 		S.checked.clear();
 		refreshPreview();
 		renderChrome();
+		renderTxt();
 		placeBadgesSoon();
 	});
-	$('bdPrev').addEventListener('click', () => select(S.sel - 1));
-	$('bdNext').addEventListener('click', () => select(S.sel + 1));
+	$('bdPrev').addEventListener('click', () => step(-1));
+	$('bdNext').addEventListener('click', () => step(1));
 	$('bdUndo').addEventListener('click', undo);
 	$('bdToast').querySelector('button').addEventListener('click', () => {
 		hideToast();
@@ -1694,7 +1931,7 @@ function bindEvents() {
 	dlg.querySelector('[data-a="cancel"]').addEventListener('click', () => dlg.close());
 	dlg.querySelector('[data-a="ok"]').addEventListener('click', () => {
 		dlg.close();
-		restore(S.items.filter(i => S.checked.has(i.key) || S.rel.keys.has(i.key)));
+		restore(stagedEntries());
 	});
 	$('bdFrom').addEventListener('change', e => selectVersions(keyToRef(e.target.value), S.right.ref));
 	$('bdTo').addEventListener('change', e => selectVersions(S.left.ref, keyToRef(e.target.value)));
@@ -1703,7 +1940,7 @@ function bindEvents() {
 	document.addEventListener('keydown', e => {
 		if (e.key === 'F7') {
 			e.preventDefault();
-			select(S.sel + (e.shiftKey ? -1 : 1));
+			step(e.shiftKey ? -1 : 1);
 		} else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input[type="text"], textarea')) {
 			e.preventDefault();
 			undo();
@@ -1729,6 +1966,7 @@ function bindEvents() {
 	$('bdMarks').addEventListener('click', () => setMarks(!S.marks));
 	$('bdTxtView').addEventListener('click', () => {
 		showTxt = !showTxt;
+		renderChrome();
 		renderTxt();
 		if (showTxt) {
 			$('bdTxt').querySelector('.bd-txt-canvas:not([hidden])')?.focus({ preventScroll: true });

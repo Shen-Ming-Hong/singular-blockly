@@ -40,6 +40,37 @@
 
 	const { applySteps, withTimerFrames, revertShadows } = window.blockDiffApply;
 
+	const txtLib = () => window.txtControlsDiff;
+	const txtBridge = () => window.txtVirtualControlsBridge;
+	// 只比按鈕本身；畫布捲動位置（canvas.lastViewport）會隨畫面更新，不算修改
+	const sameDoc = (a, b) => JSON.stringify(a && a.controls) === JSON.stringify(b && b.controls);
+
+	/**
+	 * TXT 虛擬按鈕（規格 specs/084-txt-controls-diff）：在放回積木之前先寫好按鈕，
+	 * 積木的「讀取虛擬按鈕」下拉選單才選得到它。要寫的按鈕 = 比較頁選的 + 待放回的積木用到、目前沒有的。
+	 * 回傳 { before, after, plan } 或 null（沒有要寫的）。
+	 */
+	function applyTxt(message, keys) {
+		const lib = txtLib();
+		const bridge = txtBridge();
+		if (!lib || !bridge || !message.baseTxt || !bridge.isTxtBoard()) {
+			return null;
+		}
+		const before = bridge.getDocument();
+		const chosen = Array.isArray(message.txtIds) ? message.txtIds.filter(id => typeof id === 'string') : [];
+		const needed = lib.related(message.baseState, message.baseTxt, before, keys).map(r => r.id);
+		const ids = [...new Set([...chosen, ...needed])];
+		if (!ids.length) {
+			return null;
+		}
+		const plan = lib.plan(message.baseTxt, before, ids);
+		if (!plan.applied.length) {
+			return null;
+		}
+		bridge.replaceDocument(plan.document);
+		return { before, after: bridge.getDocument(), plan };
+	}
+
 	function applyRestore(message) {
 		const { requestId } = message;
 		const ws = mainWorkspace();
@@ -47,34 +78,58 @@
 			post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'noEditor' });
 			return;
 		}
+		const bridge = txtBridge();
+		// 虛擬按鈕正在執行（和 TXT 連線、可以按）時不改程式，避免畫面和正在跑的程式不一致
+		if (message.baseTxt && bridge && bridge.isTxtBoard() && bridge.isRunning()) {
+			post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'txtRunning' });
+			return;
+		}
+		let txt = null;
 		try {
-			const plan = core.planRestore(message.baseState, Blockly.serialization.workspaces.save(ws), message.keys);
-			if (!plan.steps.length) {
+			const plan = message.keys.length ? core.planRestore(message.baseState, Blockly.serialization.workspaces.save(ws), message.keys) : { steps: [], skipped: [], variables: [] };
+			txt = applyTxt(message, message.keys);
+			if (!plan.steps.length && !txt) {
 				post({ command: 'blockDiffRestoreResult', requestId, ok: true, restoredKeys: [], skipped: plan.skipped, notes: [] });
 				return;
 			}
-			Blockly.Events.setGroup(true);
-			const group = Blockly.Events.getGroup();
-			let result;
-			try {
-				result = withTimerFrames(() => {
-					// 還原的積木用到目前程式已經沒有的變數時，先照備份的名稱建回來
-					for (const v of plan.variables || []) {
-						if (!ws.getVariableMap().getVariableById(v.id)) {
-							ws.getVariableMap().createVariable(v.name, v.type, v.id);
+			let result = { done: [], notes: [], shadows: [] };
+			let group = null;
+			if (plan.steps.length) {
+				Blockly.Events.setGroup(true);
+				group = Blockly.Events.getGroup();
+				try {
+					result = withTimerFrames(() => {
+						// 還原的積木用到目前程式已經沒有的變數時，先照備份的名稱建回來
+						for (const v of plan.variables || []) {
+							if (!ws.getVariableMap().getVariableById(v.id)) {
+								ws.getVariableMap().createVariable(v.name, v.type, v.id);
+							}
 						}
-					}
-					return applySteps(ws, plan.steps);
-				});
-			} finally {
-				Blockly.Events.setGroup(false);
+						return applySteps(ws, plan.steps);
+					});
+				} finally {
+					Blockly.Events.setGroup(false);
+				}
 			}
-			if (result.done.length) {
-				groups.push({ group, shadows: result.shadows });
+			if (result.done.length || txt) {
+				groups.push({ group: result.done.length ? group : null, shadows: result.shadows, txt: txt ? { before: txt.before, after: txt.after } : null });
 			}
 			window.saveBlocklyWorkspaceState?.();
-			post({ command: 'blockDiffRestoreResult', requestId, ok: true, restoredKeys: result.done, skipped: plan.skipped, notes: result.notes });
+			post({
+				command: 'blockDiffRestoreResult',
+				requestId,
+				ok: true,
+				restoredKeys: result.done,
+				skipped: plan.skipped,
+				notes: result.notes,
+				restoredTxt: txt ? txt.plan.applied : [],
+				adjustedTxt: txt ? txt.plan.adjusted : [],
+			});
 		} catch (error) {
+			// 積木沒放成功時，按鈕也退回去，這次什麼都不留
+			if (txt && bridge) {
+				bridge.replaceDocument(txt.before);
+			}
 			warn('Block diff restore failed', String(error));
 			post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'failed' });
 		}
@@ -85,16 +140,25 @@
 		const ws = mainWorkspace();
 		const stack = ws && (typeof ws.getUndoStack === 'function' ? ws.getUndoStack() : null);
 		const top = stack && stack[stack.length - 1];
-		const lastGroup = groups[groups.length - 1];
-		if (!ws || !lastGroup || !top || top.group !== lastGroup.group) {
+		const last = groups[groups.length - 1];
+		const bridge = txtBridge();
+		const blocksOk = last && (!last.group || (top && top.group === last.group));
+		// 按鈕在套用後又被改過，就不撤回，免得蓋掉之後的修改
+		const txtOk = last && (!last.txt || (bridge && sameDoc(bridge.getDocument(), last.txt.after)));
+		if (!ws || !last || !blocksOk || !txtOk) {
 			groups.length = 0;
 			post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'nothingToUndo' });
 			return;
 		}
-		withTimerFrames(() => {
-			ws.undo(false);
-			revertShadows(ws, lastGroup.shadows);
-		});
+		if (last.group) {
+			withTimerFrames(() => {
+				ws.undo(false);
+				revertShadows(ws, last.shadows);
+			});
+		}
+		if (last.txt) {
+			bridge.replaceDocument(last.txt.before);
+		}
 		groups.pop();
 		window.saveBlocklyWorkspaceState?.();
 		post({ command: 'blockDiffRestoreResult', requestId, ok: true, restoredKeys: [] });

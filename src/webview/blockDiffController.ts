@@ -193,6 +193,11 @@ export class BlockDiffController {
 					return;
 				}
 				const keys = Array.isArray(message.keys) ? message.keys.filter((k): k is string => typeof k === 'string').slice(0, 2000) : [];
+				// 要套用的 TXT 虛擬按鈕（stableId）；按鈕的內容一律從左邊那份讀，不收比較頁送來的
+				const txtIds = Array.isArray(message.txtIds) ? message.txtIds.filter((k): k is string => typeof k === 'string' && k.length > 0).slice(0, 500) : [];
+				if (!keys.length && !txtIds.length) {
+					return;
+				}
 				const base = await this.readVersion(this.left);
 				if (!base) {
 					this.post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'missing' });
@@ -208,7 +213,8 @@ export class BlockDiffController {
 					return;
 				}
 				this.backupNames.set(requestId, backupName);
-				this.forwardToMain({ command: 'blockDiffApplyRestore', requestId, baseState: base.state, keys }, requestId);
+				const baseTxt = base.board === 'txt' && base.txt ? base.txt.txtVirtualControls : null;
+				this.forwardToMain({ command: 'blockDiffApplyRestore', requestId, baseState: base.state, keys, txtIds: baseTxt ? txtIds : [], baseTxt }, requestId);
 				return;
 			}
 			default:

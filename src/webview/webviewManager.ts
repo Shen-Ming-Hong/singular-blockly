@@ -764,6 +764,7 @@ export class WebViewManager {
 			htmlContent = htmlContent.replace('{jsUri}', jsUri.toString());
 			for (const [placeholder, relative] of [
 				['{blockDiffCoreUri}', 'media/js/blockDiffCore.js'],
+				['{txtControlsDiffUri}', 'media/js/txtControlsDiff.js'],
 				['{sbTooltipUri}', 'media/js/sbTooltip.js'],
 				['{blockDiffApplyUri}', 'media/js/blockDiffApply.js'],
 				['{blockDiffRestoreUri}', 'media/js/blockDiffRestore.js'],
@@ -1735,6 +1736,7 @@ export class WebViewManager {
 			const mediaUri = (relative: string) =>
 				tempWebview.asWebviewUri(vscode.Uri.file(path.join(this.context.extensionPath, relative))).toString();
 			htmlContent = htmlContent.replace('{blockDiffCoreUri}', mediaUri('media/js/blockDiffCore.js'));
+			htmlContent = htmlContent.replace('{txtControlsDiffUri}', mediaUri('media/js/txtControlsDiff.js'));
 			htmlContent = htmlContent.replace('{blockDiffApplyUri}', mediaUri('media/js/blockDiffApply.js'));
 			htmlContent = htmlContent.replace('{sbTooltipUri}', mediaUri('media/js/sbTooltip.js'));
 			htmlContent = htmlContent.replace('{blockDiffCssUri}', mediaUri('media/css/blockDiff.css'));
