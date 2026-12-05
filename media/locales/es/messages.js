@@ -1753,6 +1753,8 @@ window.languageManager.loadMessages('es', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Salta al cambio anterior o siguiente aquí, o pulsa Mayús+F7 y F7.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Restaura solo lo necesario",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Cuando el programa actual está a la derecha, haz clic en una marca y luego en la flecha de restaurar junto a ella para marcar ese cambio, o usa «Marcar todo para aplicar». Nada cambia hasta que pulses Aplicar, y antes se hace una copia del programa actual.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Comparar los botones virtuales",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Muestra los botones virtuales TXT de los dos programas. Las marcas indican qué botones se añadieron, cambiaron o eliminaron; haz clic en una marca para aplicar ese botón junto con tus bloques. Vuelve a hacer clic para volver a los bloques.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Cambia la vista",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Desactiva el resaltado para ver solo el programa, o muestra los dos programas en paralelo. Para volver a ver esta ayuda, haz clic en el botón ?.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Subir por Wi-Fi",

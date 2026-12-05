@@ -1753,6 +1753,8 @@ window.languageManager.loadMessages('cs', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Tady přejdeš na předchozí nebo další změnu, případně stiskni Shift+F7 a F7.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Obnov jen to, co potřebuješ",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Když je aktuální program vpravo, klikni na značku a pak na šipku obnovení vedle ní a označíš tu změnu, nebo použij „Označit vše k použití“. Dokud neklikneš na Použít, nic se nezmění, a aktuální program se nejdřív zálohuje.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Porovnej virtuální tlačítka",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Zobrazí virtuální tlačítka TXT obou programů. Značky ukazují, která tlačítka přibyla, změnila se nebo zmizela; kliknutím na značku použiješ to tlačítko spolu s bloky. Dalším kliknutím se vrátíš k blokům.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Změň zobrazení",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Vypni zvýraznění a uvidíš jen samotný program, nebo zobraz oba programy vedle sebe. Tyto tipy znovu zobrazíš tlačítkem ?.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Nahrát přes Wi-Fi",

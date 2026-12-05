@@ -1734,6 +1734,8 @@ window.languageManager.loadMessages('zh-hant', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "在這裡跳到上一項或下一項變更，也可以按 Shift+F7 和 F7。",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "只還原需要的部分",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "目前的程式在右邊時，點一個標記，再按旁邊的還原箭頭，就能把那項變更標成待套用；也可以按「全部標成待套用」。按「套用」之前不會改到程式，而且會先自動備份目前的程式。",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "比較虛擬按鈕",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "切換到兩份程式的 TXT 虛擬按鈕。標記會標出新增、修改或刪除的按鈕；點標記就能把那顆按鈕和積木一起套用。再按一次回到積木。",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "切換檢視",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "關掉「標示差異」可以只看乾淨的程式，也可以把兩份程式並排比較。想再看一次這些說明，按「?」按鈕。",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "用 Wi-Fi 上傳",

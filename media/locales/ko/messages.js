@@ -1746,6 +1746,8 @@ window.languageManager.loadMessages('ko', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "여기서 이전 또는 다음 변경으로 이동하거나 Shift+F7, F7을 누르세요.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "필요한 부분만 복원",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "현재 프로그램이 오른쪽에 있을 때 표시를 클릭한 뒤 옆의 복원 화살표를 누르면 그 변경이 적용 대기로 표시됩니다. \"모두 적용 대기로 표시\"도 쓸 수 있습니다. \"적용\"을 누르기 전에는 프로그램이 바뀌지 않으며, 현재 프로그램이 먼저 자동 백업됩니다.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "가상 버튼 비교하기",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "두 프로그램의 TXT 가상 버튼을 보여 줍니다. 표시는 추가, 변경, 삭제된 버튼을 알려 줍니다. 표시를 클릭하면 그 버튼을 블록과 함께 적용할 수 있습니다. 다시 클릭하면 블록으로 돌아갑니다.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "보기 바꾸기",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "\"변경 사항 표시\"를 끄면 깨끗한 프로그램만 보이고, 두 프로그램을 나란히 비교할 수도 있습니다. 이 도움말을 다시 보려면 ? 버튼을 클릭하세요.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Wi-Fi로 업로드",

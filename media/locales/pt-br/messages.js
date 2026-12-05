@@ -1750,6 +1750,8 @@ window.languageManager.loadMessages('pt-br', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Vá para a alteração anterior ou seguinte aqui, ou pressione Shift+F7 e F7.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Restaure só o necessário",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "Quando o programa atual está à direita, clique em uma marca e depois na seta de restaurar ao lado para marcar essa alteração, ou use \"Marcar tudo para aplicar\". Nada muda até você clicar em Aplicar, e antes é feito um backup do programa atual.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Comparar os botões virtuais",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Mostra os botões virtuais TXT dos dois programas. As marcas indicam quais botões foram adicionados, alterados ou removidos; clique em uma marca para aplicar esse botão junto com os blocos. Clique de novo para voltar aos blocos.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Mude a visualização",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Desligue o destaque para ver só o programa, ou mostre os dois programas lado a lado. Para ver estas dicas de novo, clique no botão ?.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Enviar por Wi-Fi",

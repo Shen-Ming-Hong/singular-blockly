@@ -318,6 +318,13 @@
 				manual: true,
 			},
 			{
+				// 只有 TXT 程式才有這個按鈕，其他開發板自動略過這一步
+				key: 'COMPARE_TXT',
+				fallbackTitle: 'Compare the virtual buttons',
+				target: () => byId('bdTxtView'),
+				manual: true,
+			},
+			{
 				key: 'COMPARE_VIEW',
 				fallbackTitle: 'Change the view',
 				target: () => byId('bdMarks'),
@@ -335,6 +342,8 @@
 		COMPARE_NAV: 'Jump to the previous or next change here, or press Shift+F7 and F7.',
 		COMPARE_RESTORE:
 			'When the current program is on the right, click a mark, then the restore arrow next to it to mark that change, or use Mark all to apply. Nothing changes until you click Apply, and the current program is backed up first.',
+		COMPARE_TXT:
+			'Show the TXT virtual buttons of both programs. Marks show which buttons were added, changed, or removed; click a mark to apply that button together with your blocks. Click again to go back to the blocks.',
 		COMPARE_VIEW:
 			'Turn off the highlighting to see the plain program, or show the two programs side by side. To see these tips again, click the ? button.',
 	};

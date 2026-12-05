@@ -1755,6 +1755,8 @@ window.languageManager.loadMessages('en', {
 	GUIDED_TOUR_COMPARE_NAV_BODY: "Jump to the previous or next change here, or press Shift+F7 and F7.",
 	GUIDED_TOUR_COMPARE_RESTORE_TITLE: "Restore only what you need",
 	GUIDED_TOUR_COMPARE_RESTORE_BODY: "When the current program is on the right, click a mark, then the restore arrow next to it to mark that change, or use Mark all to apply. Nothing changes until you click Apply, and the current program is backed up first.",
+	GUIDED_TOUR_COMPARE_TXT_TITLE: "Compare the virtual buttons",
+	GUIDED_TOUR_COMPARE_TXT_BODY: "Show the TXT virtual buttons of both programs. Marks show which buttons were added, changed, or removed; click a mark to apply that button together with your blocks. Click again to go back to the blocks.",
 	GUIDED_TOUR_COMPARE_VIEW_TITLE: "Change the view",
 	GUIDED_TOUR_COMPARE_VIEW_BODY: "Turn off the highlighting to see the plain program, or show the two programs side by side. To see these tips again, click the ? button.",
 	GUIDED_TOUR_CYBERBRICK_UPLOAD_TITLE: "Upload over Wi-Fi",
