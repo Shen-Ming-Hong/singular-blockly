@@ -8,6 +8,22 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.99.0] - 2026-12-05
+
+### ✨ 新功能 Features
+
+- TXT 虛擬按鈕比較：比較 TXT 程式時，工具列多一個「比較虛擬按鈕」切換鈕，按下去左右兩邊改成顯示兩份程式的虛擬控制面板，再按一下回到積木。有差異時切換鈕會亮一個點；名稱、識別名稱、位置、大小或顏色不同的按鈕會標出新增、修改或刪除，另一邊沒有的按鈕畫成淡化的虛線。主編輯器改了按鈕時，比較頁會跟著更新
+  TXT virtual button comparison: when comparing TXT programs, a new "Compare virtual buttons" toggle in the toolbar switches both sides to the two programs' virtual control panels, and clicking it again returns to the blocks. A dot on the toggle shows when buttons differ; buttons whose name, identifier, position, size, or color differ are marked as added, changed, or removed, and buttons missing on one side are drawn as faded outlines. The comparison updates when buttons are changed in the editor
+- 虛擬按鈕差異也能套用：右側是目前的程式時，點按鈕旁的標記就能標成待套用，右邊立即顯示套用後的樣子，再和積木一起按「套用」；套用前一樣先自動備份，「復原」會連按鈕一起撤回。F7／Shift+F7 可以在不同的按鈕之間跳。還原的積木讀取的按鈕目前不存在時，會自動把那顆按鈕建回來；原本的位置被佔就放到空位，名稱重複就改成「名稱 (2)」。虛擬按鈕執行中（和 TXT 連線）時不會套用，程式完全不變
+  Virtual button differences can be applied: when the current program is on the right, click the mark next to a button to mark it to apply, see the result on the right right away, and apply it together with blocks. The current program is still backed up first, and Undo reverts the buttons too. F7/Shift+F7 jump between differing buttons. When a restored block reads a button the current program no longer has, that button is created again; it is moved to a free spot if its place is taken and renamed "Name (2)" if the name is in use. Nothing is applied while the virtual buttons are running on a connected TXT
+- 比較頁的說明卡片在 TXT 程式多一步，介紹「比較虛擬按鈕」；按右上角的「?」可以重看
+  The comparison tip cards include a step about "Compare virtual buttons" for TXT programs; click the ? button at the top right to see them again
+
+### 📝 文件 Documentation
+
+- README 新增積木比較與備份還原的操作 GIF
+  The README now includes an animated walkthrough of comparing a backup and restoring changes
+
 ## [0.98.0] - 2026-12-05
 
 ### ✨ 新功能 Features
