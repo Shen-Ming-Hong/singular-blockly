@@ -1224,12 +1224,13 @@ function select(i, center = true) {
 	placeBadges();
 	const it = S.items[S.sel];
 	if (center && workspace.getBlockById(it.id)) {
-		workspace.centerOnBlock(it.id);
+		// 只對準這一塊；不加 true 會對準它下面接著的整串，長的程式裡這一塊會跑到畫面外
+		workspace.centerOnBlock(it.id, true);
 	}
 	if (center && isSplit() && leftWorkspace) {
 		const leftId = idsOn(it, 'left')[0];
 		if (leftId && leftWorkspace.getBlockById(leftId)) {
-			leftWorkspace.centerOnBlock(leftId);
+			leftWorkspace.centerOnBlock(leftId, true);
 		}
 	}
 	// 給螢幕閱讀器：念出目前這一項
