@@ -23,9 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 開專案時不再誤報「從外部修改的工作區內容有問題，已先另外保存」，也不再多出 `main.invalid.json`：編輯器還沒載入完成時，`main.json` 的變更會先等編輯器準備好再檢查，內容沒變就直接略過
   Opening a project no longer wrongly reports that externally changed workspace content has problems, and no longer creates `main.invalid.json`: changes to `main.json` that arrive before the editor has finished loading now wait until it is ready, and are skipped when the content is unchanged
+- CyberBrick 斷線後重新連上 Wi-Fi，或板子正在跑程式時，積木編輯器的工具列會正確顯示已連線，不再一直顯示找不到、要打開 Wi-Fi 設定才更新；Wi-Fi 上傳也不再重用已經關閉的連線，修正板子跑程式時偶爾上傳失敗
+  After a CyberBrick reconnects to Wi-Fi, or while it is running a program, the Blockly editor toolbar now correctly shows it as connected instead of not found until the Wi-Fi settings are opened; Wi-Fi upload also no longer reuses a closed connection, which fixes occasional upload failures while the board is running a program
 
 ### 🎨 介面 UI
 
+- 「橫向整理積木」（Shift+C）改成只看積木本身決定欄數：挑整體長寬比最接近黃金比例的排法，同一份程式不論縮放或視窗大小都排出一樣的結果；主程式仍放在第一欄最上面，其他積木維持原本順序並優先補進左邊的欄
+  "Clean up Blocks Horizontally" (Shift+C) now chooses the number of columns from the blocks alone, picking the layout whose overall shape is closest to the golden ratio, so the same program is arranged the same way at any zoom level or window size; the main program block stays at the top of the first column, and other blocks keep their order and fill left columns first
 - 新增與重新命名變數改在編輯器內的輸入框完成，邊打邊檢查名稱：不合法的名稱（例如數字開頭、含空格，或在 Arduino 類開發板使用中文）會立即顯示紅字並停用「確定」；Enter 送出、Esc 取消。編輯器裡已經不會再跳出 VS Code 上方的輸入框或確認框
   Creating and renaming variables now happens in an input box inside the editor that checks the name as you type: invalid names (for example starting with a digit, containing spaces, or using Chinese on Arduino boards) show a red message right away and disable "OK"; Enter submits and Esc cancels. The editor no longer opens VS Code's input box or confirmation prompts at the top of the window
 - 比較頁與備份預覽改在編輯器同一個分頁群組開啟，不再把畫面分成左右兩半；關掉分頁就回到編輯器
