@@ -17,7 +17,7 @@
 	const core = window.blockDiffCore;
 	const AUTO_CHOICES = [5, 10, 15, 30, 60];
 	const STATE_BATCH = 20;
-	const MAX_COUNTED = 60;
+	const MAX_COUNTED = 200;
 
 	const IC = {
 		plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -275,8 +275,12 @@
 	}
 
 	function requestStates() {
-		const wanted = S.items
-			.slice(0, MAX_COUNTED)
+		// 照清單目前的篩選和排序先算畫面上看得到的，其他的接著算
+		const first = shown();
+		const firstNames = new Set(first.map(it => it.name));
+		const counted = [...first, ...S.items.filter(it => !firstNames.has(it.name))].slice(0, MAX_COUNTED);
+		S.counted = new Set(counted.map(it => it.name));
+		const wanted = counted
 			.filter(it => {
 				const cached = S.states.get(it.name);
 				return (!cached || cached.stamp !== it.date.getTime()) && !S.pendingStates.has(it.name);
@@ -326,7 +330,10 @@
 	function sumHtml(name) {
 		const c = S.sums.get(name);
 		if (!c) {
-			return '';
+			// 還在算的留白；讀不到或超過計算上限的放一槓，不要看起來像壞掉（點進去仍可比較）
+			const entry = S.states.get(name);
+			const waiting = S.pendingStates.has(name) || (!entry && S.counted && S.counted.has(name));
+			return waiting ? '' : '<span class="bm-same" aria-hidden="true">—</span>';
 		}
 		const n = c.add + c.mod + c.del + c.move;
 		if (!n) {
@@ -864,12 +871,14 @@
 			if (b) {
 				S.filter = FILTERS.includes(b.dataset.f) ? b.dataset.f : 'all';
 				saveView();
+				requestStates();
 				render();
 			}
 		});
 		$('#bmSort', el).addEventListener('change', e => {
 			S.sort = SORTS.includes(e.target.value) ? e.target.value : 'new';
 			saveView();
+			requestStates();
 			render();
 		});
 		$('#bmAll', el).addEventListener('change', e => {
@@ -949,8 +958,8 @@
 			}
 		}
 		recomputeSums();
-		render();
 		requestStates();
+		render();
 		if (S.fresh) {
 			setTimeout(() => {
 				S.fresh = null;
