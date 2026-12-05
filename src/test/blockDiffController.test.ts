@@ -114,6 +114,11 @@ describe('BlockDiffController', () => {
 		await controller.handleCompareMessage({ command: 'blockDiffReady' });
 		load = panelMessages.filter(m => m.command === 'blockDiffLoad').pop();
 		assert.deepStrictEqual(load.right.txt.txtVirtualControls.controls.map((c: any) => c.stableId), ['a', 'b', 'c']);
+		// 存檔帶著虛擬按鈕時，即時更新也帶過去
+		const doc = JSON.parse(txtProgram('current', ['a', 'd'])).txtVirtualControls;
+		controller.onMainSaved({ blocks: { blocks: [] } }, 'txt', doc);
+		const changed = panelMessages.filter(m => m.command === 'blockDiffCurrentChanged').pop();
+		assert.deepStrictEqual(changed.txt.txtVirtualControls.controls.map((c: any) => c.stableId), ['a', 'd']);
 	});
 
 	it('sends no TXT controls for other boards', async () => {
@@ -181,6 +186,7 @@ describe('BlockDiffController', () => {
 		await controller.handleMainMessage({ command: 'blockDiffRestoreResult', requestId: 'r1', ok: true, restored: 2 });
 		const changed = panelMessages.find(m => m.command === 'blockDiffCurrentChanged');
 		assert.strictEqual(changed.board, 'esp32');
+		assert.strictEqual(changed.txt, undefined);
 		const res = panelMessages.find(m => m.command === 'blockDiffRestoreResult');
 		assert.strictEqual(res.restored, 2);
 	});

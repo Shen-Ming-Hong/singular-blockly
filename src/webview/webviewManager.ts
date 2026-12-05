@@ -411,7 +411,7 @@ export class WebViewManager {
 				void this.blockDiffPanel.webview.postMessage({ command: 'updateTheme', theme: message.theme || 'light' });
 			}
 			if (message.command === 'saveWorkspace' && this.blockDiff.isOpen) {
-				this.blockDiff.onMainSaved(message.state, message.board);
+				this.blockDiff.onMainSaved(message.state, message.board, message.txtVirtualControls);
 			}
 			if (message.command === 'updateLanguage') {
 				await this.syncPreviewLanguage();
