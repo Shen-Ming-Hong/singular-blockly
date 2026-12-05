@@ -1874,6 +1874,7 @@ window.languageManager.loadMessages('cs', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Vedle sebe",
 	BLOCK_DIFF_SHOW_CHANGES: "Zvýraznit změny",
 	BLOCK_DIFF_TXT_TITLE: "Virtuální ovládání TXT",
+	BLOCK_DIFF_TXT_VIEW: "Porovnat virtuální tlačítka",
 	BLOCK_DIFF_TXT_DIFF: "Liší se tlačítka: {0}",
 	BLOCK_DIFF_TXT_SAME: "Na obou stranách stejné",
 	BLOCK_DIFF_TXT_NOTE: "Jen k prohlížení. Použití změn mění jen bloky, ne virtuální tlačítka.",

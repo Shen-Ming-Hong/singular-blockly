@@ -1876,6 +1876,7 @@ window.languageManager.loadMessages('en', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Side by side",
 	BLOCK_DIFF_SHOW_CHANGES: "Highlight changes",
 	BLOCK_DIFF_TXT_TITLE: "TXT virtual controls",
+	BLOCK_DIFF_TXT_VIEW: "Compare virtual buttons",
 	BLOCK_DIFF_TXT_DIFF: "{0} buttons differ",
 	BLOCK_DIFF_TXT_SAME: "Same on both sides",
 	BLOCK_DIFF_TXT_NOTE: "View only. Applying changes only changes blocks, not the virtual buttons.",

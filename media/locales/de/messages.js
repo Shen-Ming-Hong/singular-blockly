@@ -1876,6 +1876,7 @@ window.languageManager.loadMessages('de', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Nebeneinander",
 	BLOCK_DIFF_SHOW_CHANGES: "Änderungen hervorheben",
 	BLOCK_DIFF_TXT_TITLE: "TXT-Bedienelemente",
+	BLOCK_DIFF_TXT_VIEW: "Virtuelle Tasten vergleichen",
 	BLOCK_DIFF_TXT_DIFF: "{0} Schaltflächen unterscheiden sich",
 	BLOCK_DIFF_TXT_SAME: "Auf beiden Seiten gleich",
 	BLOCK_DIFF_TXT_NOTE: "Nur Ansicht. Beim Übernehmen ändern sich nur die Blöcke, nicht die virtuellen Schaltflächen.",

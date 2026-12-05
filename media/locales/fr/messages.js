@@ -1864,6 +1864,7 @@ window.languageManager.loadMessages('fr', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Côte à côte",
 	BLOCK_DIFF_SHOW_CHANGES: "Mettre en évidence les modifications",
 	BLOCK_DIFF_TXT_TITLE: "Commandes virtuelles TXT",
+	BLOCK_DIFF_TXT_VIEW: "Comparer les boutons virtuels",
 	BLOCK_DIFF_TXT_DIFF: "{0} boutons diffèrent",
 	BLOCK_DIFF_TXT_SAME: "Identique des deux côtés",
 	BLOCK_DIFF_TXT_NOTE: "Affichage seul. Appliquer les modifications ne change que les blocs, pas les boutons virtuels.",

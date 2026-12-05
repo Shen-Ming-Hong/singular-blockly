@@ -1879,6 +1879,7 @@ window.languageManager.loadMessages('hu', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Egymás mellett",
 	BLOCK_DIFF_SHOW_CHANGES: "Változások kiemelése",
 	BLOCK_DIFF_TXT_TITLE: "TXT virtuális vezérlők",
+	BLOCK_DIFF_TXT_VIEW: "Virtuális gombok összehasonlítása",
 	BLOCK_DIFF_TXT_DIFF: "{0} gomb eltér",
 	BLOCK_DIFF_TXT_SAME: "Mindkét oldalon azonos",
 	BLOCK_DIFF_TXT_NOTE: "Csak megtekintés. A változtatások alkalmazása csak a blokkokat módosítja, a virtuális gombokat nem.",

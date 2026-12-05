@@ -1855,6 +1855,7 @@ window.languageManager.loadMessages('zh-hant', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "並排比較",
 	BLOCK_DIFF_SHOW_CHANGES: "標示差異",
 	BLOCK_DIFF_TXT_TITLE: "TXT 虛擬控制面板",
+	BLOCK_DIFF_TXT_VIEW: "比較虛擬按鈕",
 	BLOCK_DIFF_TXT_DIFF: "{0} 顆按鈕不同",
 	BLOCK_DIFF_TXT_SAME: "兩邊相同",
 	BLOCK_DIFF_TXT_NOTE: "只能看。套用變更只會改積木，不會改虛擬按鈕。",

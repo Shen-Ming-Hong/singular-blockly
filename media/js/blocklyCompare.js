@@ -78,7 +78,6 @@ let leftWorkspace = null; // 並排時左邊的唯讀畫面
 const SPLIT_MIN_WIDTH = 640; // 畫面比這窄時自動改回合併
 const LAYOUT_KEY = 'singular-blockly.compare.layout';
 const MARKS_KEY = 'singular-blockly.compare.marks';
-const TXT_OPEN_KEY = 'singular-blockly.compare.txtOpen';
 let currentTheme = window.initialTheme === 'dark' ? 'dark' : 'light';
 let requestSeq = 0;
 let toastTimer = null;
@@ -718,37 +717,45 @@ function centerRow(ws, id) {
 }
 
 /**
- * TXT 虛擬控制面板：任一邊是 TXT 程式時，在下方左右各畫一份唯讀面板。
+ * TXT 虛擬控制面板：任一邊是 TXT 程式時，工具列多一顆切換鈕；按下去積木區換成左右兩份唯讀畫布，再按一下切回積木。
  * 只給看；套用變更只改積木，不會改到虛擬按鈕。
  */
+let showTxt = false;
+
 function renderTxt() {
 	const box = $('bdTxt');
+	const toggle = $('bdTxtView');
 	const view = window.txtControlsView;
 	const isTxt = v => Boolean(v && v.board === 'txt');
-	if (!box || !view || !S.left || !S.right || !(isTxt(S.left) || isTxt(S.right))) {
+	const available = Boolean(box && view && S.left && S.right && (isTxt(S.left) || isTxt(S.right)));
+	if (toggle) {
+		toggle.hidden = !available;
+	}
+	if (!available) {
+		showTxt = false;
 		if (box) {
 			box.hidden = true;
 		}
 		return;
 	}
-	box.hidden = false;
 	const docOf = v => (isTxt(v) ? view.normalizeDocument(v.txt && v.txt.txtVirtualControls, currentTheme) : null);
 	const leftDoc = docOf(S.left);
 	const rightDoc = docOf(S.right);
 	const diff = view.diffControls(leftDoc, rightDoc, currentTheme);
-	$('bdTxtTitle').textContent = t('BLOCK_DIFF_TXT_TITLE', 'TXT virtual controls');
-	$('bdTxtSum').textContent = diff.count
-		? t('BLOCK_DIFF_TXT_DIFF', '{0} buttons differ', diff.count)
-		: t('BLOCK_DIFF_TXT_SAME', 'Same on both sides');
-	$('bdTxtNote').textContent = t('BLOCK_DIFF_TXT_NOTE', 'View only. Applying changes only changes blocks, not the virtual buttons.');
-	const toggle = $('bdTxtToggle');
-	let open = true;
-	try {
-		open = window.localStorage.getItem(TXT_OPEN_KEY) !== 'closed';
-	} catch {
-		// 讀不到就維持展開
+	const title = t('BLOCK_DIFF_TXT_TITLE', 'TXT virtual controls');
+	const sum = diff.count ? t('BLOCK_DIFF_TXT_DIFF', '{0} buttons differ', diff.count) : t('BLOCK_DIFF_TXT_SAME', 'Same on both sides');
+	const label = t('BLOCK_DIFF_TXT_VIEW', 'Compare virtual buttons');
+	toggle.setAttribute('aria-pressed', String(showTxt));
+	toggle.setAttribute('aria-label', `${label} (${sum})`);
+	toggle.dataset.tip = `${label} · ${sum}`;
+	toggle.classList.toggle('bd-has-diff', diff.count > 0);
+	box.hidden = !showTxt;
+	if (!showTxt) {
+		return;
 	}
-	toggle.setAttribute('aria-expanded', String(open));
+	$('bdTxtTitle').textContent = title;
+	$('bdTxtSum').textContent = sum;
+	$('bdTxtNote').textContent = t('BLOCK_DIFF_TXT_NOTE', 'View only. Applying changes only changes blocks, not the virtual buttons.');
 	const side = (el, v, doc, marks, label) => {
 		el.querySelector('.bd-txt-side-h').innerHTML = `${esc(label)} <b>${esc(versionName(v.ref))}</b>`;
 		const canvas = el.querySelector('.bd-txt-canvas');
@@ -1402,6 +1409,11 @@ function select(i, center = true) {
 		return;
 	}
 	S.sel = (i + S.items.length) % S.items.length;
+	// 跳到某個積木變更時，看的是積木，先從虛擬按鈕畫面切回來
+	if (showTxt) {
+		showTxt = false;
+		renderTxt();
+	}
 	renderChrome();
 	placeBadges();
 	const it = S.items[S.sel];
@@ -1715,22 +1727,12 @@ function bindEvents() {
 	}).observe(document.querySelector('.bd-cv'));
 	$('bdLayout').addEventListener('click', () => setLayout(S.layout === 'split' ? 'overlay' : 'split'));
 	$('bdMarks').addEventListener('click', () => setMarks(!S.marks));
-	$('bdTxtToggle').addEventListener('click', () => {
-		const open = $('bdTxtToggle').getAttribute('aria-expanded') !== 'true';
-		$('bdTxtToggle').setAttribute('aria-expanded', String(open));
-		try {
-			window.localStorage.setItem(TXT_OPEN_KEY, open ? 'open' : 'closed');
-		} catch {
-			// 存不進去也不影響使用
+	$('bdTxtView').addEventListener('click', () => {
+		showTxt = !showTxt;
+		renderTxt();
+		if (showTxt) {
+			$('bdTxt').querySelector('.bd-txt-canvas:not([hidden])')?.focus({ preventScroll: true });
 		}
-		// 收合或展開後上面的畫面高度變了
-		requestAnimationFrame(() => {
-			Blockly.svgResize(workspace);
-			if (leftWorkspace) {
-				Blockly.svgResize(leftWorkspace);
-			}
-			placeBadges();
-		});
 	});
 }
 

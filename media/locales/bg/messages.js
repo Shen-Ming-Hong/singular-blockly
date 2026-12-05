@@ -1879,6 +1879,7 @@ window.languageManager.loadMessages('bg', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Една до друга",
 	BLOCK_DIFF_SHOW_CHANGES: "Открояване на промените",
 	BLOCK_DIFF_TXT_TITLE: "Виртуални контроли за TXT",
+	BLOCK_DIFF_TXT_VIEW: "Сравни виртуалните бутони",
 	BLOCK_DIFF_TXT_DIFF: "Различни бутони: {0}",
 	BLOCK_DIFF_TXT_SAME: "Еднакво от двете страни",
 	BLOCK_DIFF_TXT_NOTE: "Само за преглед. Прилагането на промени променя само блоковете, не виртуалните бутони.",

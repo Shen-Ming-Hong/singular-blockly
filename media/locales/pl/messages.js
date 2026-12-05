@@ -1877,6 +1877,7 @@ window.languageManager.loadMessages('pl', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Obok siebie",
 	BLOCK_DIFF_SHOW_CHANGES: "Wyróżnij zmiany",
 	BLOCK_DIFF_TXT_TITLE: "Wirtualne sterowanie TXT",
+	BLOCK_DIFF_TXT_VIEW: "Porównaj wirtualne przyciski",
 	BLOCK_DIFF_TXT_DIFF: "Różne przyciski: {0}",
 	BLOCK_DIFF_TXT_SAME: "Tak samo po obu stronach",
 	BLOCK_DIFF_TXT_NOTE: "Tylko podgląd. Zastosowanie zmian zmienia tylko bloki, a nie wirtualne przyciski.",

@@ -1872,6 +1872,7 @@ window.languageManager.loadMessages('it', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Affiancati",
 	BLOCK_DIFF_SHOW_CHANGES: "Evidenzia modifiche",
 	BLOCK_DIFF_TXT_TITLE: "Comandi virtuali TXT",
+	BLOCK_DIFF_TXT_VIEW: "Confronta i pulsanti virtuali",
 	BLOCK_DIFF_TXT_DIFF: "{0} pulsanti sono diversi",
 	BLOCK_DIFF_TXT_SAME: "Uguale su entrambi i lati",
 	BLOCK_DIFF_TXT_NOTE: "Solo visualizzazione. Applicare le modifiche cambia solo i blocchi, non i pulsanti virtuali.",

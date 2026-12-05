@@ -1867,6 +1867,7 @@ window.languageManager.loadMessages('ko', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "나란히 비교",
 	BLOCK_DIFF_SHOW_CHANGES: "변경 사항 표시",
 	BLOCK_DIFF_TXT_TITLE: "TXT 가상 컨트롤",
+	BLOCK_DIFF_TXT_VIEW: "가상 버튼 비교",
 	BLOCK_DIFF_TXT_DIFF: "버튼 {0}개가 다릅니다",
 	BLOCK_DIFF_TXT_SAME: "양쪽이 같습니다",
 	BLOCK_DIFF_TXT_NOTE: "보기 전용입니다. 변경 사항을 적용해도 블록만 바뀌고 가상 버튼은 바뀌지 않습니다.",

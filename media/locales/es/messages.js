@@ -1874,6 +1874,7 @@ window.languageManager.loadMessages('es', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "En paralelo",
 	BLOCK_DIFF_SHOW_CHANGES: "Resaltar cambios",
 	BLOCK_DIFF_TXT_TITLE: "Controles virtuales TXT",
+	BLOCK_DIFF_TXT_VIEW: "Comparar botones virtuales",
 	BLOCK_DIFF_TXT_DIFF: "{0} botones son distintos",
 	BLOCK_DIFF_TXT_SAME: "Igual en ambos lados",
 	BLOCK_DIFF_TXT_NOTE: "Solo lectura. Aplicar cambios solo modifica los bloques, no los botones virtuales.",

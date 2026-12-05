@@ -1877,6 +1877,7 @@ window.languageManager.loadMessages('tr', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Yan yana",
 	BLOCK_DIFF_SHOW_CHANGES: "Değişiklikleri vurgula",
 	BLOCK_DIFF_TXT_TITLE: "TXT sanal kontrolleri",
+	BLOCK_DIFF_TXT_VIEW: "Sanal düğmeleri karşılaştır",
 	BLOCK_DIFF_TXT_DIFF: "{0} düğme farklı",
 	BLOCK_DIFF_TXT_SAME: "İki tarafta da aynı",
 	BLOCK_DIFF_TXT_NOTE: "Yalnızca görüntüleme. Değişiklikleri uygulamak yalnızca blokları değiştirir, sanal düğmeleri değiştirmez.",

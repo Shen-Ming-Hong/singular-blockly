@@ -1873,6 +1873,7 @@ window.languageManager.loadMessages('ru', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "Рядом",
 	BLOCK_DIFF_SHOW_CHANGES: "Выделять изменения",
 	BLOCK_DIFF_TXT_TITLE: "Виртуальные элементы TXT",
+	BLOCK_DIFF_TXT_VIEW: "Сравнить виртуальные кнопки",
 	BLOCK_DIFF_TXT_DIFF: "Отличаются кнопки: {0}",
 	BLOCK_DIFF_TXT_SAME: "Одинаково с обеих сторон",
 	BLOCK_DIFF_TXT_NOTE: "Только просмотр. При применении изменений меняются только блоки, а не виртуальные кнопки.",

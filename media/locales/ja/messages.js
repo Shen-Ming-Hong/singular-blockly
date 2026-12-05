@@ -1867,6 +1867,7 @@ window.languageManager.loadMessages('ja', {
 	BLOCK_DIFF_SIDE_BY_SIDE: "左右に並べて比較",
 	BLOCK_DIFF_SHOW_CHANGES: "差分を表示",
 	BLOCK_DIFF_TXT_TITLE: "TXT 仮想コントロール",
+	BLOCK_DIFF_TXT_VIEW: "仮想ボタンを比較",
 	BLOCK_DIFF_TXT_DIFF: "{0} 個のボタンが異なります",
 	BLOCK_DIFF_TXT_SAME: "両側とも同じ",
 	BLOCK_DIFF_TXT_NOTE: "表示のみです。変更を適用してもブロックだけが変わり、仮想ボタンは変わりません。",
