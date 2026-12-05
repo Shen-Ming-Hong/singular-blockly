@@ -458,21 +458,29 @@ export class CyberBrickOtaUploader {
 	}
 
 	private async fetchHealth(device: PairedCyberBrickDevice, token: string, timeoutMs = this.healthTimeoutMs): Promise<HealthResponse> {
-		const response = await this.withTimeout(
-			this.fetchImpl(`${this.getBaseUrl(device)}/health`, {
-				method: 'GET',
-				headers: this.buildHeaders(device.deviceId, token),
-			}),
+		// 逾時要涵蓋讀完回應內容：板子在回應途中斷線時，標頭到了、內容卻可能好幾分鐘都不來，
+		// 只等標頭的話這次確認會一直掛著，工具列也就不再重問（2026-12-05 Ray 回報重連後仍顯示未連線）。
+		// 逾時就中止連線，不留半開的 socket。
+		const controller = new AbortController();
+		const health = await this.withTimeout(
+			(async () => {
+				const response = await this.fetchImpl(`${this.getBaseUrl(device)}/health`, {
+					method: 'GET',
+					headers: this.buildHeaders(device.deviceId, token),
+					signal: controller.signal,
+				});
+				if (response.status === 401 || response.status === 403) {
+					throw createCyberBrickUploadError('token-rejected', `CyberBrick OTA health check rejected the saved token with HTTP ${response.status}.`);
+				}
+				if (!response.ok) {
+					throw createCyberBrickUploadError('agent-health-failed', `CyberBrick OTA health check failed with HTTP ${response.status}.`);
+				}
+				return (await response.json()) as HealthResponse;
+			})(),
 			timeoutMs,
-			'timeout'
+			'timeout',
+			() => controller.abort()
 		);
-		if (response.status === 401 || response.status === 403) {
-			throw createCyberBrickUploadError('token-rejected', `CyberBrick OTA health check rejected the saved token with HTTP ${response.status}.`);
-		}
-		if (!response.ok) {
-			throw createCyberBrickUploadError('agent-health-failed', `CyberBrick OTA health check failed with HTTP ${response.status}.`);
-		}
-		const health = (await response.json()) as HealthResponse;
 		if (health && health.deviceId === device.deviceId) {
 			await this.rememberWifiFromHealth(device, health);
 		}
@@ -523,11 +531,16 @@ export class CyberBrickOtaUploader {
 		};
 	}
 
-	private async withTimeout<T>(promise: Promise<T>, timeoutMs: number, code: CyberBrickUploadErrorCode): Promise<T> {
+	private async withTimeout<T>(promise: Promise<T>, timeoutMs: number, code: CyberBrickUploadErrorCode, onTimeout?: () => void): Promise<T> {
 		let timeoutId: NodeJS.Timeout | undefined;
 		const timeout = new Promise<T>((_resolve, reject) => {
-			timeoutId = setTimeout(() => reject(createCyberBrickUploadError(code)), timeoutMs);
+			timeoutId = setTimeout(() => {
+				onTimeout?.();
+				reject(createCyberBrickUploadError(code));
+			}, timeoutMs);
 		});
+		// 逾時後原本的請求可能隨後才失敗（例如被中止），不讓它變成未處理的 rejection
+		promise.catch(() => undefined);
 		try {
 			return await Promise.race([promise, timeout]);
 		} finally {

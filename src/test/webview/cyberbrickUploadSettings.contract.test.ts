@@ -258,6 +258,47 @@ describe('CyberBrick upload settings WebView contract', () => {
 		);
 	});
 
+	it('drops a Wi-Fi check that never answered so the toolbar keeps asking after a reconnect (Ray 2026-12-05)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const requests = new Map<string, { deviceId: string; attempt: number; requestedAt: number }>();
+		const hasPending = new Function(
+			'cyberBrickWifiCheckRequests',
+			'CYBERBRICK_WIFI_CHECK_STALE_MS',
+			`${extractFunctionBody(script, 'hasPendingCyberBrickWifiCheck')}\nreturn hasPendingCyberBrickWifiCheck;`
+		)(requests, 8000) as (deviceId: string, now: number) => boolean;
+		requests.set('r1', { deviceId: 'd519', attempt: 2, requestedAt: 1000 });
+		assert.strictEqual(hasPending('d519', 5000), true, 'a fresh check is still waiting');
+		assert.strictEqual(hasPending('b700', 5000), false, 'other boards are not blocked');
+		assert.strictEqual(hasPending('d519', 9000), false, 'a check with no answer for 8 seconds no longer blocks the next one');
+		assert.strictEqual(requests.size, 0, 'the lost check is forgotten, so a late answer is ignored');
+		assert(
+			extractFunctionBody(script, 'requestCyberBrickWifiStatusCheck').includes('requestedAt: Date.now()'),
+			'every check records when it was sent'
+		);
+	});
+
+	it('retries soon after the OS refuses a lost board instantly instead of waiting the slow interval (Ray 2026-12-05)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const interval = new Function(
+			'CYBERBRICK_TOOLBAR_WIFI_LOST_FAST_MS',
+			'CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS',
+			'CYBERBRICK_TOOLBAR_LOST_FAST_WINDOW_MS',
+			`${extractFunctionBody(script, 'getCyberBrickLostCheckInterval')}\nreturn getCyberBrickLostCheckInterval;`
+		)(2000, 10000, 60000) as (lostForMs: number, refusedInstantly: boolean) => number;
+		assert.strictEqual(interval(10000, false), 2000, 'first minute: every 2 seconds');
+		assert.strictEqual(interval(120000, false), 10000, 'a real probe that timed out: slow interval');
+		assert.strictEqual(interval(120000, true), 2000, 'an instant refusal sent nothing, so ask again soon');
+		const instant = new Function(
+			'CYBERBRICK_WIFI_INSTANT_REFUSAL_MS',
+			`${extractFunctionBody(script, 'isCyberBrickWifiInstantRefusal')}\nreturn isCyberBrickWifiInstantRefusal;`
+		)(300) as (reachable: boolean, requestedAt: number | undefined, now: number) => boolean;
+		assert.strictEqual(instant(false, 1000, 1010), true, 'macOS host-down refusal comes back in milliseconds');
+		assert.strictEqual(instant(false, 1000, 2600), false, 'a 1.5 second timeout was a real probe');
+		assert.strictEqual(instant(true, 1000, 1010), false, 'success is not a refusal');
+		assert(extractFunctionBody(script, 'tickCyberBrickToolbarStatus').includes('getCyberBrickLostCheckInterval('));
+		assert(extractFunctionBody(script, 'handleCyberBrickWifiStatusCheckResult').includes('cyberBrickWifiRefusedInstantly.set('));
+	});
+
 	it('returns to the board list when the dialog reopens after a successful setup (Ray 2026-12-02)', () => {
 		const script = readWorkspaceFile(scriptPath);
 		const openBody = extractFunctionBody(script, 'openCyberBrickUploadSettingsModal');
@@ -633,7 +674,7 @@ describe('CyberBrick upload settings WebView contract', () => {
 		const tick = extractFunctionBody(script, 'tickCyberBrickToolbarStatus');
 		assertContainsAll(
 			tick,
-			['isCyberBrickToolbarWatchActive()', 'uploadState.isUploading', 'monitorState.isRunning', "status.key === 'usb'", 'hasPendingCyberBrickWifiCheck', 'CYBERBRICK_TOOLBAR_WIFI_LOST_SLOW_MS'],
+			['isCyberBrickToolbarWatchActive()', 'uploadState.isUploading', 'monitorState.isRunning', "status.key === 'usb'", 'hasPendingCyberBrickWifiCheck', 'getCyberBrickLostCheckInterval('],
 			'background checks pause during upload/monitor and back off when the board is lost'
 		);
 		assertContainsAll(

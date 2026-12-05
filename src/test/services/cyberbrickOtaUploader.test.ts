@@ -89,6 +89,25 @@ suite('CyberBrickOtaUploader', () => {
 		assert.deepStrictEqual(settingsService.getDeviceWifiStatuses([device.deviceId]), {});
 	});
 
+	test('times out a health answer whose body never arrives and aborts the request (2026-12-05)', async () => {
+		await seedReadyDevice();
+		let signal: AbortSignal | undefined;
+		fetchStub.callsFake(async (_url: string, init?: { signal?: AbortSignal }) => {
+			signal = init?.signal;
+			// 板子回應到一半斷線：標頭到了，內容永遠不來
+			return { ok: true, status: 200, json: () => new Promise(() => undefined), text: () => new Promise(() => undefined) };
+		});
+		const uploader = new CyberBrickOtaUploader(settingsService, { fetch: fetchStub as unknown as CyberBrickFetch });
+
+		const startedAt = Date.now();
+		const readiness = await uploader.checkReadiness(undefined, { healthTimeoutMs: 50 });
+
+		assert.strictEqual(readiness.ready, false);
+		assert(readiness.blockingReasons.includes('timeout'));
+		assert(Date.now() - startedAt < 2000, 'the check ends at the health timeout instead of hanging');
+		assert.strictEqual(signal?.aborted, true, 'the half-open request is aborted');
+	});
+
 	test('detects identity mismatch during health validation', async () => {
 		await seedReadyDevice();
 		fetchStub.resolves(jsonResponse(200, {
