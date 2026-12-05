@@ -71,13 +71,18 @@
 		}
 	}
 
-	function setField(block, key, raw) {
+	function setField(block, key, raw, shadowLog) {
 		if (key.startsWith('@shadow.')) {
 			const input = block.getInput(key.slice('@shadow.'.length));
-			if (!input || !input.connection || !raw || typeof raw !== 'object') {
+			if (!input || !input.connection || (raw !== null && typeof raw !== 'object')) {
 				return false;
 			}
-			input.connection.setShadowState(raw);
+			// Blockly 不把換預設積木記進復原記錄，所以記下原本的，復原時自己換回去
+			if (shadowLog) {
+				shadowLog.push({ id: block.id, input: input.name, prev: input.connection.getShadowState(true) });
+			}
+			// null：備份這一格沒有預設積木，把目前的拿掉（上面接著的真積木不動）
+			input.connection.setShadowState(raw || null);
 			return true;
 		}
 		if (key === '@extraState') {
@@ -156,6 +161,7 @@
 	function applySteps(ws, steps) {
 		const notes = new Set();
 		const done = [];
+		const shadows = [];
 		// removing：這次要拿掉、或還沒搬到位置的積木。它們佔著的值輸入可以先讓出來
 		const removing = new Set(steps.filter(s => s.op === 'remove' || s.op === 'move').map(s => s.id));
 		for (const step of steps) {
@@ -167,7 +173,7 @@
 					}
 					let ok = false;
 					for (const c of step.changes) {
-						ok = setField(block, c.field, c.raw) || ok;
+						ok = setField(block, c.field, c.raw, shadows) || ok;
 					}
 					if (ok) {
 						done.push(`mod:${step.id}`);
@@ -213,7 +219,7 @@
 				warn('Block diff restore step failed', { op: step.op, error: String(error) });
 			}
 		}
-		return { done, notes: [...notes] };
+		return { done, notes: [...notes], shadows };
 	}
 
 	/**
@@ -249,5 +255,20 @@
 		return { touched, kept };
 	}
 
-	window.blockDiffApply = Object.freeze({ applySteps, withTimerFrames, preview });
+	/** 把 applySteps 換掉的預設積木換回原本的（復原時用，要在 workspace.undo 之後呼叫） */
+	function revertShadows(ws, shadows) {
+		for (const s of [...(shadows || [])].reverse()) {
+			const block = ws.getBlockById(s.id);
+			const input = block && block.getInput(s.input);
+			if (input && input.connection) {
+				try {
+					input.connection.setShadowState(s.prev || null);
+				} catch (error) {
+					warn('Block diff undo could not put a default value back', { input: s.input, error: String(error) });
+				}
+			}
+		}
+	}
+
+	window.blockDiffApply = Object.freeze({ applySteps, withTimerFrames, preview, revertShadows });
 })();

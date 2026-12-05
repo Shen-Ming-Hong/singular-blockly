@@ -14,6 +14,7 @@ vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../../../media/js/bl
 const apply = sandbox.window.blockDiffApply as {
 	applySteps(ws: unknown, steps: unknown[]): { done: string[] };
 	preview(ws: unknown, base: Json, keys: string[]): { touched: Set<string> };
+	revertShadows(ws: unknown, shadows: unknown[]): void;
 };
 
 /** Shape only: ids and positions dropped, so two programs compare by what they do. */
@@ -197,5 +198,67 @@ describe('blockDiffApply (headless Blockly)', () => {
 		assert.deepStrictEqual(shape(applyAll(backup, current, true)), shape(backup));
 		const moved = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'L', x: 0, y: 0, inputs: { TIMES: num('n', 2), DO: { block: print('b', 'b', print('a', 'a', print('c', 'c'))) } } }] } };
 		assert.deepStrictEqual(shape(applyAll(backup, moved, true)), shape(backup));
+	});
+
+	it('takes away a default number the backup does not have once the block over it is removed', () => {
+		const get = (id: string): Json => ({ type: 'variables_get', id, fields: { VAR: { id: 'v1' } } });
+		// The backup's slot is empty; the current one has a block over a default 90. Removing the block
+		// must not leave the 90 behind.
+		const covered = {
+			blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'r', x: 0, y: 0, inputs: { TIMES: { ...num('n', 90), block: get('added') } } }] },
+			variables: vars,
+		};
+		const empty = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'r', x: 0, y: 0 }] }, variables: vars };
+		assert.deepStrictEqual(core.diff(empty, applyAll(empty, covered)).items, []);
+	});
+
+	it('restores a default number that is hidden under a block taken away later', () => {
+		const backup = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'r', x: 0, y: 0, inputs: { TIMES: num('n', 3) } }] }, variables: vars };
+		const current = {
+			blocks: {
+				languageVersion: 0,
+				blocks: [{ type: 'controls_repeat_ext', id: 'r', x: 0, y: 0, inputs: { TIMES: { ...num('n2', 2), block: { type: 'variables_get', id: 'g', fields: { VAR: { id: 'v1' } } } } } }],
+			},
+			variables: vars,
+		};
+		const out = applyAll(backup, current);
+		assert.strictEqual(out.blocks.blocks[0].inputs.TIMES.shadow.fields.NUM, 3);
+		assert.deepStrictEqual(core.diff(backup, out).items, []);
+	});
+
+	it('puts a typed number back even when its id is a default number elsewhere in the current program', () => {
+		const set = (id: string, value: Json): Json => ({ type: 'variables_set', id, fields: { VAR: { id: 'v1' } }, inputs: { VALUE: { block: value } } });
+		const backup = { blocks: { languageVersion: 0, blocks: [{ ...set('s', { type: 'math_number', id: 'x34', fields: { NUM: 90 } }), x: 0, y: 0 }] }, variables: vars };
+		const current = {
+			blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'r', x: 0, y: 0, inputs: { TIMES: num('x34', 5) } }] },
+			variables: vars,
+		};
+		const out = applyAll(backup, current);
+		assert.deepStrictEqual(core.diff(backup, out).items, []);
+	});
+
+	it('puts default numbers back when a restore is undone', () => {
+		const ws = new Blockly.Workspace();
+		try {
+			const get = { type: 'variables_get', id: 'g', fields: { VAR: { id: 'v1' } } };
+			const current = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'r', x: 0, y: 0, inputs: { TIMES: { block: get } } }] }, variables: vars };
+			const backup = { blocks: { languageVersion: 0, blocks: [{ type: 'controls_repeat_ext', id: 'r', x: 0, y: 0, inputs: { TIMES: num('n', 3) } }] }, variables: vars };
+			Blockly.serialization.workspaces.load(current, ws);
+			const before = JSON.stringify(Blockly.serialization.workspaces.save(ws));
+			const plan = core.planRestore(backup, current, core.diff(backup, current).items.map((i: Json) => i.key));
+			const result = apply.applySteps(ws, plan.steps) as unknown as { shadows: unknown[] };
+			assert.ok(result.shadows.length > 0);
+			// Undo puts the variable back (Blockly's own undo); the default number is ours to put back.
+			Blockly.Events.disable();
+			try {
+				ws.getBlockById('r').getInput('TIMES').connection.connect(Blockly.serialization.blocks.append(get, ws).outputConnection);
+			} finally {
+				Blockly.Events.enable();
+			}
+			apply.revertShadows(ws, result.shadows);
+			assert.strictEqual(JSON.stringify(Blockly.serialization.workspaces.save(ws)), before);
+		} finally {
+			ws.dispose();
+		}
 	});
 });

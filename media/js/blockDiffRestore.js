@@ -38,7 +38,7 @@
 		post({ command: 'openBlockDiff', left, right, currentState: currentState(), board: currentBoard() });
 	}
 
-	const { applySteps, withTimerFrames } = window.blockDiffApply;
+	const { applySteps, withTimerFrames, revertShadows } = window.blockDiffApply;
 
 	function applyRestore(message) {
 		const { requestId } = message;
@@ -70,7 +70,7 @@
 				Blockly.Events.setGroup(false);
 			}
 			if (result.done.length) {
-				groups.push(group);
+				groups.push({ group, shadows: result.shadows });
 			}
 			window.saveBlocklyWorkspaceState?.();
 			post({ command: 'blockDiffRestoreResult', requestId, ok: true, restoredKeys: result.done, skipped: plan.skipped, notes: result.notes });
@@ -86,12 +86,15 @@
 		const stack = ws && (typeof ws.getUndoStack === 'function' ? ws.getUndoStack() : null);
 		const top = stack && stack[stack.length - 1];
 		const lastGroup = groups[groups.length - 1];
-		if (!ws || !lastGroup || !top || top.group !== lastGroup) {
+		if (!ws || !lastGroup || !top || top.group !== lastGroup.group) {
 			groups.length = 0;
 			post({ command: 'blockDiffRestoreResult', requestId, ok: false, error: 'nothingToUndo' });
 			return;
 		}
-		withTimerFrames(() => ws.undo(false));
+		withTimerFrames(() => {
+			ws.undo(false);
+			revertShadows(ws, lastGroup.shadows);
+		});
 		groups.pop();
 		window.saveBlocklyWorkspaceState?.();
 		post({ command: 'blockDiffRestoreResult', requestId, ok: true, restoredKeys: [] });

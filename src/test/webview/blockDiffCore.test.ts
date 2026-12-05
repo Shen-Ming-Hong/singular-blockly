@@ -24,7 +24,7 @@ interface BlockDiffCore {
 	dateGroup(date: number | string, now: number): string;
 	collapseAutoRuns(rows: Array<{ kind: string; group: string; name: string }>): Array<{ row: { name: string }; hidden: Array<{ name: string }> }>;
 	mergeGhosts(left: Json, right: Json, items: DiffItem[], opts?: Json): { state: Json; ghosts: Set<string>; orphans: Set<string> };
-	withRelated(left: Json, current: Json, keys: string[]): { keys: string[]; related: Array<{ key: string; because: string; reason: string; name: string }> };
+	withRelated(left: Json, current: Json, keys: string[], opts?: Json): { keys: string[]; related: Array<{ key: string; because: string; reason: string; name: string }> };
 	planRestore(
 		left: Json,
 		current: Json,
@@ -367,5 +367,56 @@ describe('blockDiffCore.withRelated', () => {
 		const current = ws(main(undefined, call('c1', '慢慢傾斜')), def('f1', '慢慢傾斜'));
 		const out = core.withRelated(backup, current, ['mod:f1']);
 		assert.deepStrictEqual(out.related.map(r => [r.key, r.reason]), [['mod:c1', 'rename']]);
+	});
+
+	describe('takes along what a single restore needs to land where the backup has it', () => {
+		const get = (id: string): Json => ({ type: 'variables_get', id, fields: { VAR: { id: 'v1' } } });
+		const num1 = (id: string, n: number): Json => ({ shadow: { type: 'math_number', id, fields: { NUM: n } } });
+		const rep = (id: string, times: Json, body?: Json, next?: Json): Json => ({
+			type: 'controls_repeat_ext',
+			id,
+			inputs: { TIMES: times, ...(body ? { DO: { block: body } } : {}) },
+			...(next ? { next: { block: next } } : {}),
+		});
+
+		it('a value that differs only because a block covers it brings that block back', () => {
+			const backup = ws(main(undefined, rep('r', { ...num1('n', 1), block: get('g') })));
+			const current = ws(main(undefined, rep('r', num1('n', 1))));
+			const out = core.withRelated(backup, current, ['mod:r']);
+			assert.ok(out.keys.includes('del:g'), JSON.stringify(out));
+		});
+
+		it('putting a block back into a value slot removes the block that took the slot', () => {
+			const set = (id: string, value: Json): Json => ({ type: 'variables_set', id, fields: { VAR: { id: 'v1' } }, inputs: { VALUE: { block: value } } });
+			const backup = ws(main(undefined, set('s', { type: 'math_number', id: 'a', fields: { NUM: 5 } })));
+			const current = ws(main(undefined, set('s', get('b'))));
+			const out = core.withRelated(backup, current, ['del:a']);
+			assert.ok(out.keys.includes('add:b'), JSON.stringify(out));
+			// A stack input takes more than one block, so nothing else is needed there.
+			const stackBackup = ws(main(undefined, dl('x', 1)));
+			const stackCurrent = ws(main(undefined, dw('y', '13', 'HIGH')));
+			assert.deepStrictEqual(core.withRelated(stackBackup, stackCurrent, ['del:x']).keys, ['del:x']);
+		});
+
+		it('moving a block back into a block the current program lacks brings that block back', () => {
+			const backup = ws(main(undefined, rep('r', num1('n', 2), dl('w', 1))));
+			const current = ws(main(undefined, dl('w', 1)));
+			const out = core.withRelated(backup, current, ['move:w']);
+			assert.ok(out.keys.includes('del:r'), JSON.stringify(out));
+		});
+
+		it('a block of a loose stack brings the block it hangs under', () => {
+			const backup = ws(main(undefined, undefined), { ...dl('a', 1, dl('b', 2)), x: 300, y: 0 });
+			const current = ws(main(undefined, dl('a', 1, dl('b', 2))));
+			const out = core.withRelated(backup, current, ['move:b']);
+			assert.ok(out.keys.includes('move:a'), JSON.stringify(out));
+		});
+
+		it('a moved block skips a block above it that is somewhere else now', () => {
+			const backup = ws(main(undefined, rep('r', num1('n', 2), dl('a', 1, dl('b', 2)))));
+			const current = ws(main(undefined, rep('r', num1('n', 2), undefined, dl('a', 1, dl('b', 2)))));
+			const plan = core.planRestore(backup, current, ['move:b']);
+			assert.deepStrictEqual(plan.steps.find(st => st.op === 'move')!.anchor, { parentId: 'r', input: 'DO' });
+		});
 	});
 });

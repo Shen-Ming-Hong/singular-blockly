@@ -1158,7 +1158,7 @@ function updateRelated() {
 	const chosen = S.items.filter(it => S.checked.has(it.key));
 	let out;
 	try {
-		out = core.withRelated(S.left.state, S.right.state, chosen.flatMap(it => it.keys || [it.key]));
+		out = core.withRelated(S.left.state, S.right.state, chosen.flatMap(it => it.keys || [it.key]), { isStatementInput });
 	} catch (error) {
 		log.warn('Block diff could not work out related changes', error && error.message);
 		return;
