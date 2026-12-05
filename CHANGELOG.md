@@ -8,6 +8,27 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.98.0] - 2026-12-05
+
+### ✨ 新功能 Features
+
+- 積木比較：任選兩份程式（目前的程式或任一備份）在積木畫布上比較，用 +、~、−、↔ 標出新增、修改、刪除與移動的積木，滑過標記會顯示說明，修改的積木會列出舊值；右側清單可以逐項或勾選多項「還原」，按「套用 N 項變更…」確認後才寫入，寫入前一律先自動備份目前的程式。F7／Shift+F7 跳到下一個／上一個變更，工具列可切換合併或左右並排檢視，也可以用「標示差異」開關只看乾淨的程式。積木編號不同的同一段程式（例如各課的備份）也會配對成修改或移動，不會整塊變成刪除加新增。預設開啟，可在設定 `singular-blockly.experimental.blockDiff` 關閉，回到舊版備份管理
+  Block comparison: compare any two programs (the current program or any backup) on a block canvas, with +, ~, −, and ↔ marking added, changed, removed, and moved blocks; hovering a mark explains it, and changed blocks show their old values. The list on the right lets you "Restore" changes one by one or several at once, and nothing is written until you confirm "Apply N changes…"; the current program is always backed up first. F7/Shift+F7 jump to the next/previous change, the toolbar switches between inline and side-by-side views, and a "Highlight changes" toggle can hide the marks to show the plain program. The same code with different block IDs (for example backups of different lessons) is matched as changed or moved instead of removed and re-added. On by default; turn off `singular-blockly.experimental.blockDiff` to go back to the classic backup manager
+- 新版備份管理：備份依日期分組，連續的自動備份會收合；每筆顯示和目前程式差幾處，點一筆就開啟比較；滑過或聚焦時顯示動作按鈕，右鍵或 Shift+F10 開同樣的選單（「預覽」移到這個選單）。可以替備份改名、把自動備份「保留並命名」、勾選兩筆互相比較；新增排序選單（最新、最舊、名稱 A→Z、名稱 Z→A，名稱依數字大小排，課程 01、02、10 不會亂序）；自動備份的頻率選單新增「關閉」
+  Redesigned backup manager: backups are grouped by date and consecutive auto backups are collapsed; each row shows how many changes it has against the current program, and clicking a row opens the comparison. Hovering or focusing a row shows its action buttons, and right-click or Shift+F10 opens the same menu ("Preview" moved there). You can rename a backup, "Keep and name…" an auto backup, and check two backups to compare them; a new sort menu offers newest, oldest, name A→Z, and name Z→A, with numbers in names sorted by value so lessons 01, 02, 10 stay in order; the auto backup interval menu now includes "Off"
+
+### 🐛 修復 Bug Fixes
+
+- 開專案時不再誤報「從外部修改的工作區內容有問題，已先另外保存」，也不再多出 `main.invalid.json`：編輯器還沒載入完成時，`main.json` 的變更會先等編輯器準備好再檢查，內容沒變就直接略過
+  Opening a project no longer wrongly reports that externally changed workspace content has problems, and no longer creates `main.invalid.json`: changes to `main.json` that arrive before the editor has finished loading now wait until it is ready, and are skipped when the content is unchanged
+
+### 🎨 介面 UI
+
+- 新增與重新命名變數改在編輯器內的輸入框完成，邊打邊檢查名稱：不合法的名稱（例如數字開頭、含空格，或在 Arduino 類開發板使用中文）會立即顯示紅字並停用「確定」；Enter 送出、Esc 取消。編輯器裡已經不會再跳出 VS Code 上方的輸入框或確認框
+  Creating and renaming variables now happens in an input box inside the editor that checks the name as you type: invalid names (for example starting with a digit, containing spaces, or using Chinese on Arduino boards) show a red message right away and disable "OK"; Enter submits and Esc cancels. The editor no longer opens VS Code's input box or confirmation prompts at the top of the window
+- 比較頁與備份預覽改在編輯器同一個分頁群組開啟，不再把畫面分成左右兩半；關掉分頁就回到編輯器
+  The comparison and backup preview now open as tabs in the editor's own tab group instead of splitting the window in two; closing the tab returns to the editor
+
 ## [0.97.0] - 2026-12-03
 
 ### ✨ 新功能 Features
