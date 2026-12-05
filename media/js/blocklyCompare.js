@@ -716,6 +716,76 @@ function centerRow(ws, id) {
 	}
 }
 
+/**
+ * TXT 虛擬控制面板：任一邊是 TXT 程式時，工具列多一顆切換鈕；按下去積木區換成左右兩份唯讀畫布，再按一下切回積木。
+ * 只給看；套用變更只改積木，不會改到虛擬按鈕。
+ */
+let showTxt = false;
+
+function renderTxt() {
+	const box = $('bdTxt');
+	const toggle = $('bdTxtView');
+	const view = window.txtControlsView;
+	const isTxt = v => Boolean(v && v.board === 'txt');
+	const available = Boolean(box && view && S.left && S.right && (isTxt(S.left) || isTxt(S.right)));
+	if (toggle) {
+		toggle.hidden = !available;
+	}
+	if (!available) {
+		showTxt = false;
+		if (box) {
+			box.hidden = true;
+		}
+		return;
+	}
+	const docOf = v => (isTxt(v) ? view.normalizeDocument(v.txt && v.txt.txtVirtualControls, currentTheme) : null);
+	const leftDoc = docOf(S.left);
+	const rightDoc = docOf(S.right);
+	const diff = view.diffControls(leftDoc, rightDoc, currentTheme);
+	const title = t('BLOCK_DIFF_TXT_TITLE', 'TXT virtual controls');
+	const sum = diff.count ? t('BLOCK_DIFF_TXT_DIFF', '{0} buttons differ', diff.count) : t('BLOCK_DIFF_TXT_SAME', 'Same on both sides');
+	const label = t('BLOCK_DIFF_TXT_VIEW', 'Compare virtual buttons');
+	toggle.setAttribute('aria-pressed', String(showTxt));
+	toggle.setAttribute('aria-label', `${label} (${sum})`);
+	toggle.dataset.tip = `${label} · ${sum}`;
+	toggle.classList.toggle('bd-has-diff', diff.count > 0);
+	box.hidden = !showTxt;
+	if (!showTxt) {
+		return;
+	}
+	$('bdTxtTitle').textContent = title;
+	$('bdTxtSum').textContent = sum;
+	$('bdTxtNote').textContent = t('BLOCK_DIFF_TXT_NOTE', 'View only. Applying changes only changes blocks, not the virtual buttons.');
+	const side = (el, v, doc, marks, label) => {
+		el.querySelector('.bd-txt-side-h').innerHTML = `${esc(label)} <b>${esc(versionName(v.ref))}</b>`;
+		const canvas = el.querySelector('.bd-txt-canvas');
+		const empty = el.querySelector('.txt-virtual-controls-empty-state');
+		canvas.setAttribute('aria-label', `${t('BLOCK_DIFF_TXT_TITLE', 'TXT virtual controls')}: ${versionName(v.ref)}`);
+		if (!doc) {
+			canvas.replaceChildren();
+			canvas.hidden = true;
+			empty.textContent = t('BLOCK_DIFF_TXT_NOT_TXT', 'This version is not a TXT program.');
+			empty.classList.remove('hidden');
+			view.renderWarnings(el.querySelector('.txt-preview-warning-list'), [], t);
+			return;
+		}
+		canvas.hidden = false;
+		empty.textContent = t('BLOCK_DIFF_TXT_EMPTY', 'No virtual buttons in this version.');
+		view.render(canvas, {
+			doc,
+			warnings: (v.txt && v.txt.previewWarnings) || [],
+			theme: currentTheme,
+			fmt: t,
+			emptyState: empty,
+			warningList: el.querySelector('.txt-preview-warning-list'),
+			marks: S.marks ? marks : null,
+		});
+		view.guardReadonly(canvas);
+	};
+	side($('bdTxtL'), S.left, leftDoc, diff.left, t('BLOCK_DIFF_LEFT', 'Left (older)'));
+	side($('bdTxtR'), S.right, rightDoc, diff.right, t('BLOCK_DIFF_RIGHT', 'Right (newer)'));
+}
+
 function render(recenter) {
 	if (!S.left || !S.right) {
 		return;
@@ -788,6 +858,7 @@ function render(recenter) {
 	}
 	decorate();
 	renderChrome();
+	renderTxt();
 	requestAnimationFrame(() =>
 		requestAnimationFrame(() => {
 			Blockly.svgResize(workspace);
@@ -1338,6 +1409,11 @@ function select(i, center = true) {
 		return;
 	}
 	S.sel = (i + S.items.length) % S.items.length;
+	// 跳到某個積木變更時，看的是積木，先從虛擬按鈕畫面切回來
+	if (showTxt) {
+		showTxt = false;
+		renderTxt();
+	}
 	renderChrome();
 	placeBadges();
 	const it = S.items[S.sel];
@@ -1521,6 +1597,8 @@ function updateTheme(theme, notify) {
 		}
 		requestAnimationFrame(placeBadges);
 	}
+	// 虛擬按鈕的顏色跟著主題換
+	renderTxt();
 	if (notify) {
 		vscode.postMessage({ command: 'updateTheme', theme: currentTheme });
 	}
@@ -1649,6 +1727,13 @@ function bindEvents() {
 	}).observe(document.querySelector('.bd-cv'));
 	$('bdLayout').addEventListener('click', () => setLayout(S.layout === 'split' ? 'overlay' : 'split'));
 	$('bdMarks').addEventListener('click', () => setMarks(!S.marks));
+	$('bdTxtView').addEventListener('click', () => {
+		showTxt = !showTxt;
+		renderTxt();
+		if (showTxt) {
+			$('bdTxt').querySelector('.bd-txt-canvas:not([hidden])')?.focus({ preventScroll: true });
+		}
+	});
 }
 
 window.addEventListener('message', async event => {
@@ -1675,16 +1760,19 @@ window.addEventListener('message', async event => {
 			render(!sameRefs);
 			break;
 		}
-		case 'blockDiffCurrentChanged':
+		case 'blockDiffCurrentChanged': {
+			// 存檔帶著 TXT 虛擬按鈕時一起換掉；沒帶（其他板子）就拿掉舊的
+			const next = v => ({ ...v, state: msg.state, board: msg.board || v.board, txt: msg.txt || (msg.board && msg.board !== 'txt' ? undefined : v.txt) });
 			if (S.right && S.right.ref.kind === 'current') {
-				S.right = { ...S.right, state: msg.state, board: msg.board || S.right.board };
+				S.right = next(S.right);
 			} else if (S.left && S.left.ref.kind === 'current') {
-				S.left = { ...S.left, state: msg.state, board: msg.board || S.left.board };
+				S.left = next(S.left);
 			} else {
 				break;
 			}
 			render(false);
 			break;
+		}
 		case 'blockDiffRestoreResult':
 			handleRestoreResult(msg);
 			break;

@@ -56,6 +56,22 @@ suite('Block diff experimental contract', () => {
 		assert.match(cmp, /marks\.setAttribute\('aria-pressed', String\(S\.marks\)\)/);
 	});
 
+	test('the compare page switches to each side\'s TXT virtual controls with a toolbar toggle, read-only', () => {
+		const html = read('media/html/blocklyCompare.html');
+		assert.match(html, /id="bdTxt" class="bd-txt" hidden/);
+		// 切換鈕預設關、只有 TXT 程式才顯示；面板疊在積木區上，切回來不用重排積木
+		assert.match(html, /id="bdTxtView"[^>]*aria-pressed="false"[^>]*aria-controls="bdTxt"[^>]*hidden/);
+		const cv = html.slice(html.indexOf('<div class="bd-cv">'), html.indexOf('id="bdToast"'));
+		assert.ok(cv.includes('id="bdTxt"'), 'the TXT view lives inside the compare canvas area');
+		assert.ok(html.indexOf('{txtControlsViewUri}') > 0 && html.indexOf('{txtControlsViewUri}') < html.indexOf('{compareJsUri}'));
+		const cmp = read('media/js/blocklyCompare.js');
+		assert.match(cmp, /view\.guardReadonly\(canvas\)/);
+		assert.match(cmp, /marks: S\.marks \? marks : null/);
+		assert.match(cmp, /toggle\.hidden = !available;/);
+		assert.match(cmp, /toggle\.setAttribute\('aria-pressed', String\(showTxt\)\)/);
+		assert.doesNotMatch(cmp, /blockDiffApplyTxt|txtVirtualControlsChanged/, 'the compare page must not write TXT controls');
+	});
+
 	test('pages that build HTML escape every text they insert', () => {
 		for (const file of ['media/js/blocklyCompare.js', 'media/js/backupManagerV2.js']) {
 			const src = read(file);

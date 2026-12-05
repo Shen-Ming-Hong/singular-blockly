@@ -164,6 +164,8 @@
             <div class="bd-chips" id="bdChips" role="group" aria-label="Summary of changes"></div>
             <div class="bd-sp"></div>
             <button class="bd-btn bd-icon" id="bdMarks" type="button" aria-pressed="true" title="Highlight changes" aria-label="Highlight changes"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></button>
+            <!-- 切換到 TXT 虛擬按鈕的左右比較（Lucide gamepad，ISC；和主編輯器的虛擬控制按鈕同一個圖示） -->
+            <button class="bd-btn bd-icon" id="bdTxtView" type="button" aria-pressed="false" aria-controls="bdTxt" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg></button>
             <button class="bd-btn bd-icon" id="bdLayout" type="button" aria-pressed="false" title="Side by side" aria-label="Side by side"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg></button>
             <button class="bd-btn bd-icon" id="bdPrev" type="button" title="Previous change (Shift+F7)" aria-label="Previous change"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
             <span class="bd-pos" id="bdPos"></span>
@@ -191,6 +193,24 @@
                     <div class="bd-pane-h" id="bdPaneRH" hidden></div>
                     <div class="bd-ws"><div id="blocklyDiv"></div><div id="bdBadges" class="bd-badges"></div></div>
                 </div>
+                <section id="bdTxt" class="bd-txt" hidden aria-labelledby="bdTxtTitle">
+                    <div class="bd-txt-h"><span id="bdTxtTitle">TXT virtual controls</span><span id="bdTxtSum" class="bd-txt-sum"></span></div>
+                    <p id="bdTxtNote" class="bd-txt-note"></p>
+                    <div class="bd-txt-body">
+                        <div class="bd-txt-side" id="bdTxtL">
+                            <div class="bd-txt-side-h"></div>
+                            <ul class="txt-preview-warning-list hidden" role="list"></ul>
+                            <div class="txt-virtual-controls-empty-state hidden" role="status"></div>
+                            <div class="txt-virtual-controls-canvas txt-preview-canvas bd-txt-canvas" tabindex="0"></div>
+                        </div>
+                        <div class="bd-txt-side" id="bdTxtR">
+                            <div class="bd-txt-side-h"></div>
+                            <ul class="txt-preview-warning-list hidden" role="list"></ul>
+                            <div class="txt-virtual-controls-empty-state hidden" role="status"></div>
+                            <div class="txt-virtual-controls-canvas txt-preview-canvas bd-txt-canvas" tabindex="0"></div>
+                        </div>
+                    </div>
+                </section>
                 <div id="bdToast" class="bd-toast" role="status" hidden><span></span><button type="button">Undo</button></div>
             </div>
         </div>
@@ -238,6 +258,8 @@
     <script src="{blockDiffCoreUri}"></script>
     <script src="{blockDiffApplyUri}"></script>
     <script src="{sbTooltipUri}"></script>
+    <script src="{txtVirtualControlsContrastUri}"></script>
+    <script src="{txtControlsViewUri}"></script>
     <script src="{compareJsUri}"></script>
     <script src="{guidedTourUri}"></script>
 </body>

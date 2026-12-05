@@ -7,6 +7,7 @@
 import * as path from 'path';
 import { isSafeBackupName } from '../services/backupNames';
 import { log } from '../services/logging';
+import { TxtPreviewPayload, buildTxtPreviewPayload } from './txtPreviewPayload';
 
 /** 要比較的一份程式：目前的程式或一份備份 */
 export type VersionRef = { kind: 'current' } | { kind: 'backup'; name: string };
@@ -14,6 +15,8 @@ export type VersionRef = { kind: 'current' } | { kind: 'backup'; name: string };
 export interface ProgramSnapshot {
 	state: unknown;
 	board?: string;
+	/** TXT 程式的虛擬控制面板（唯讀顯示用）；其他開發板沒有 */
+	txt?: TxtPreviewPayload;
 }
 
 /** 比較面板需要的最小檔案介面（測試時可注入） */
@@ -111,11 +114,15 @@ export class BlockDiffController {
 		this.ready = false;
 	}
 
-	/** 主編輯器存檔後呼叫：比較的是目前的程式時即時更新 */
-	onMainSaved(state: unknown, board?: string): void {
+	/**
+	 * 主編輯器存檔後呼叫：比較的是目前的程式時即時更新。
+	 * TXT 程式的存檔會帶著虛擬按鈕（txtVirtualControls），一起送過去，畫布才不會停在舊的樣子。
+	 */
+	onMainSaved(state: unknown, board?: string, txtVirtualControls?: unknown): void {
 		this.current = { state, board };
 		if (this.panel && this.ready && (this.left.kind === 'current' || this.right.kind === 'current')) {
-			void this.panel.webview.postMessage({ command: 'blockDiffCurrentChanged', state, board });
+			const txt = board === 'txt' && txtVirtualControls !== undefined ? buildTxtPreviewPayload(txtVirtualControls, state) : undefined;
+			void this.panel.webview.postMessage({ command: 'blockDiffCurrentChanged', state, board, ...(txt ? { txt } : {}) });
 		}
 	}
 
@@ -224,7 +231,8 @@ export class BlockDiffController {
 	/** 讀一份程式；備份不存在或壞掉時回傳 null */
 	async readVersion(ref: VersionRef): Promise<ProgramSnapshot | null> {
 		if (ref.kind === 'current' && this.current) {
-			return this.current;
+			// 主編輯器存檔只送積木；TXT 面板一律從 main.json 讀（面板改動會立刻存檔）
+			return this.current.board === 'txt' ? { ...this.current, txt: await this.readCurrentTxt(this.current.state) } : this.current;
 		}
 		const files = this.host.files();
 		if (!files) {
@@ -243,10 +251,24 @@ export class BlockDiffController {
 			if (ref.kind === 'current') {
 				this.current = snapshot;
 			}
-			return snapshot;
+			return snapshot.board === 'txt' ? { ...snapshot, txt: buildTxtPreviewPayload(data.txtVirtualControls, data.workspace) } : snapshot;
 		} catch (error) {
 			log('Failed to read program for block diff', 'warn', error);
 			return null;
+		}
+	}
+
+	private async readCurrentTxt(state: unknown): Promise<TxtPreviewPayload | undefined> {
+		const files = this.host.files();
+		if (!files || !files.fileExists(MAIN_JSON)) {
+			return undefined;
+		}
+		try {
+			const data = JSON.parse(await files.readFile(MAIN_JSON));
+			return buildTxtPreviewPayload(data && data.txtVirtualControls, state);
+		} catch (error) {
+			log('Failed to read TXT controls for block diff', 'warn', error);
+			return undefined;
 		}
 	}
 
