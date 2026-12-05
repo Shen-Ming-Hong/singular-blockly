@@ -12,6 +12,7 @@
 // --frame-steps 在點擊之後，於 webview frame 內依序執行 [{ "name": "running", "eval": "JS 運算式", "wait": 600 }]，
 // 每一步截圖為 NN-step-<name>.png，用來把元件推到特定狀態（例如進度卡的各個步驟）；
 // 每一步 eval 的回傳值記在 result.json 的 checks.frameSteps（例如回傳某個元件是否還開著）。
+// 步驟加 "frame": "<選擇器>" 時，改在含有該元素的 webview frame 執行（例如比較頁的 "#bdVersions"）。
 // --reduced-motion 模擬作業系統的「減少動態效果」（prefers-reduced-motion: reduce）。
 // --workspace-settings 把 JSON 物件併進工作區 .vscode/settings.json（例如預先放好已加入的 CyberBrick）。
 //
@@ -326,8 +327,24 @@ try {
   if (args["frame-steps"]) {
     const steps = JSON.parse(fs.readFileSync(args["frame-steps"], "utf8"));
     results.checks.frameSteps = [];
+    // 步驟可加 "frame": "<選擇器>"，改在含有該元素的 webview frame 執行（例如另開的比較頁 "#bdVersions"）。
+    const findFrame = async (selector) => {
+      const until = Date.now() + 30000;
+      while (Date.now() < until) {
+        for (const frame of window.frames()) {
+          try {
+            if (await frame.$(selector)) return frame;
+          } catch {
+            // 探測時 frame 已卸載。
+          }
+        }
+        await window.waitForTimeout(500);
+      }
+      throw new Error(`沒有找到含 ${selector} 的 webview frame`);
+    };
     for (const [index, step] of steps.entries()) {
-      const value = await blocklyFrame.evaluate(step.eval);
+      const target = step.frame ? await findFrame(step.frame) : blocklyFrame;
+      const value = await target.evaluate(step.eval);
       results.checks.frameSteps.push({ name: step.name, value: value ?? null });
       await window.waitForTimeout(step.wait ?? 600);
       await shot(window, `${String(20 + index).padStart(2, "0")}-step-${step.name}`);

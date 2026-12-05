@@ -1895,6 +1895,7 @@ export class WebViewManager {
 			htmlContent = htmlContent.replace('{sbTooltipUri}', mediaUri('media/js/sbTooltip.js'));
 			htmlContent = htmlContent.replace('{blockDiffCssUri}', mediaUri('media/css/blockDiff.css'));
 			htmlContent = htmlContent.replace('{compareJsUri}', mediaUri('media/js/blocklyCompare.js'));
+			htmlContent = htmlContent.replace('{guidedTourUri}', mediaUri('media/js/guidedTour.js'));
 			htmlContent = htmlContent.replace('{blocklyCompressedJsUri}', blocklyCompressedJsUri.toString());
 			htmlContent = htmlContent.replace('{blocksCompressedJsUri}', blocksCompressedJsUri.toString());
 			htmlContent = htmlContent.replace('{javascriptCompressedJsUri}', javascriptCompressedJsUri.toString());

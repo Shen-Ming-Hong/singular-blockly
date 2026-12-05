@@ -20,6 +20,8 @@
 	const CYBERBRICK_SEEN_KEY = 'singularBlockly.cyberbrickConnectionTour.seen.v1';
 	// 第一次打開新版備份管理時的說明卡片。
 	const BACKUP_SEEN_KEY = 'singularBlockly.backupManagerTour.seen.v1';
+	// 第一次打開積木比較頁時的說明卡片。
+	const COMPARE_SEEN_KEY = 'singularBlockly.compareTour.seen.v1';
 	const AUTO_START_DELAY_MS = 1200;
 	const AUTO_START_MAX_TRIES = 20;
 	const TRACK_INTERVAL_MS = 250;
@@ -279,6 +281,62 @@
 			'Show only your own or automatic backups, and sort by time or name. Numbers in names stay in order, such as lesson 01, 02, 10.',
 		BACKUP_CREATE:
 			'Click here to save a backup with a name. Automatic backups are made on the schedule chosen here; choose Off to stop them. To see these tips again, click the ? button.',
+	};
+
+	/**
+	 * 積木比較頁的說明步驟。只能看、不能還原時（兩邊都是備份或目前的程式在左邊），還原那一步自動略過。
+	 */
+	function buildCompareSteps() {
+		const byId = (id) => document.getElementById(id);
+		const firstMark = () => [...document.querySelectorAll('.bd-badges .bd-badge')].find(isVisible) || null;
+		return [
+			{
+				key: 'COMPARE_VERSIONS',
+				fallbackTitle: 'Choose two programs',
+				target: () => byId('bdVersions'),
+				manual: true,
+			},
+			{
+				key: 'COMPARE_MARKS',
+				fallbackTitle: 'See what changed',
+				target: firstMark,
+				padding: 4,
+				manual: true,
+			},
+			{
+				key: 'COMPARE_NAV',
+				fallbackTitle: 'Go through the changes',
+				target: () => byId('bdPrev'),
+				extra: () => [byId('bdPos'), byId('bdNext')],
+				manual: true,
+			},
+			{
+				key: 'COMPARE_RESTORE',
+				fallbackTitle: 'Restore only what you need',
+				target: () => byId('bdStageAll'),
+				extra: () => [byId('bdRestoreSel')],
+				manual: true,
+			},
+			{
+				key: 'COMPARE_VIEW',
+				fallbackTitle: 'Change the view',
+				target: () => byId('bdMarks'),
+				extra: () => [byId('bdLayout')],
+				manual: true,
+			},
+		];
+	}
+
+	const COMPARE_FALLBACK_BODIES = {
+		COMPARE_VERSIONS:
+			'Pick the two programs to compare: the older one on the left and the newer one on the right. The arrows between them swap the sides.',
+		COMPARE_MARKS:
+			'Marks next to blocks show what changed: + added, ~ changed, − removed, and ↔ moved. A changed block also shows its old value. Point at a mark for details, and click it to select that change.',
+		COMPARE_NAV: 'Jump to the previous or next change here, or press Shift+F7 and F7.',
+		COMPARE_RESTORE:
+			'When the current program is on the right, click a mark, then the restore arrow next to it to mark that change, or use Mark all to apply. Nothing changes until you click Apply, and the current program is backed up first.',
+		COMPARE_VIEW:
+			'Turn off the highlighting to see the plain program, or show the two programs side by side. To see these tips again, click the ? button.',
 	};
 
 	let active = null;
@@ -621,6 +679,38 @@
 	}
 
 	/**
+	 * 第一次打開積木比較頁時顯示說明卡片；看過（完成、略過或按 Esc）就不再自動出現。
+	 * 比較頁右上角的「?」可以隨時重看。等兩份程式比較完、畫面畫好才開始。
+	 */
+	function maybeStartCompareTour(options = {}) {
+		if (!window.isCompareMode) return false;
+		if (!options.force && (active || hasSeenTour(COMPARE_SEEN_KEY))) return false;
+		return start({
+			compact: true,
+			steps: buildCompareSteps(),
+			bodies: COMPARE_FALLBACK_BODIES,
+			seenKey: COMPARE_SEEN_KEY,
+			returnFocus: options.returnFocus || null,
+		});
+	}
+
+	function maybeAutoStartCompareTour() {
+		if (hasSeenTour(COMPARE_SEEN_KEY)) return;
+		let tries = 0;
+		const attempt = () => {
+			if (active || hasSeenTour(COMPARE_SEEN_KEY)) return;
+			// 比較結果畫好：有差異標記，或顯示「兩份一樣」之類的說明
+			const ready = document.querySelector('.blocklySvg') && (document.querySelector('.bd-badges .bd-badge') || isVisible(document.getElementById('bdNote')));
+			if (!ready || isBusy()) {
+				if (++tries < AUTO_START_MAX_TRIES) setTimeout(attempt, AUTO_START_DELAY_MS);
+				return;
+			}
+			maybeStartCompareTour();
+		};
+		setTimeout(attempt, AUTO_START_DELAY_MS);
+	}
+
+	/**
 	 * CyberBrick 設定完成、對話框關掉後，圈出上傳按鈕提醒「拔掉 USB 再按上傳就會走 Wi-Fi」。
 	 * 只有一張卡片，按「知道了」結束；用另一個 seenKey，不影響主導覽與連線說明是否看過，每次設定完成都提醒。
 	 */
@@ -645,6 +735,12 @@
 	}
 
 	function updateButtonText() {
+		const compareTips = document.getElementById('bdTips');
+		if (compareTips) {
+			const compareLabel = msg('GUIDED_TOUR_CYBERBRICK_BUTTON', 'Show tips');
+			compareTips.title = compareLabel;
+			compareTips.setAttribute('aria-label', compareLabel);
+		}
 		const tipsButton = document.getElementById('cyberbrickConnectionTourButton');
 		if (tipsButton) {
 			const tipsLabel = msg('GUIDED_TOUR_CYBERBRICK_BUTTON', 'Show tips');
@@ -667,10 +763,19 @@
 		if (tipsButton) {
 			tipsButton.addEventListener('click', () => maybeStartCyberBrickConnectionTour({ force: true, returnFocus: tipsButton }));
 		}
+		const compareTips = document.getElementById('bdTips');
+		if (compareTips) {
+			compareTips.addEventListener('click', () => maybeStartCompareTour({ force: true, returnFocus: compareTips }));
+		}
 		updateButtonText();
 		window.addEventListener('languageChanged', updateButtonText);
 		window.addEventListener('messageLoaded', updateButtonText);
-		maybeAutoStart();
+		// 比較頁只介紹比較，不跑編輯器的新手導覽
+		if (window.isCompareMode) {
+			maybeAutoStartCompareTour();
+		} else {
+			maybeAutoStart();
+		}
 	}
 
 	window.guidedTour = {
@@ -680,6 +785,7 @@
 		isActive: () => !!active,
 		maybeStartCyberBrickConnectionTour,
 		maybeStartBackupTour,
+		maybeStartCompareTour,
 		showCyberBrickUploadHint,
 	};
 
