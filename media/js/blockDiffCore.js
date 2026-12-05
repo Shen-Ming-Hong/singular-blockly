@@ -1127,7 +1127,7 @@
 				}
 			}
 			if (added) {
-				related.push({ key: g ? g.key : key, because, reason, name });
+				related.push({ key: g ? g.key : key, keys: g ? [...g.keys] : [key], because, reason, name });
 			}
 			return added;
 		};

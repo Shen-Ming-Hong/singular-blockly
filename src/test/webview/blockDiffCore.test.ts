@@ -24,7 +24,7 @@ interface BlockDiffCore {
 	dateGroup(date: number | string, now: number): string;
 	collapseAutoRuns(rows: Array<{ kind: string; group: string; name: string }>): Array<{ row: { name: string }; hidden: Array<{ name: string }> }>;
 	mergeGhosts(left: Json, right: Json, items: DiffItem[], opts?: Json): { state: Json; ghosts: Set<string>; orphans: Set<string> };
-	withRelated(left: Json, current: Json, keys: string[], opts?: Json): { keys: string[]; related: Array<{ key: string; because: string; reason: string; name: string }> };
+	withRelated(left: Json, current: Json, keys: string[], opts?: Json): { keys: string[]; related: Array<{ key: string; keys: string[]; because: string; reason: string; name: string }> };
 	planRestore(
 		left: Json,
 		current: Json,
@@ -403,6 +403,9 @@ describe('blockDiffCore.withRelated', () => {
 			const current = ws(main(undefined, dl('w', 1)));
 			const out = core.withRelated(backup, current, ['move:w']);
 			assert.ok(out.keys.includes('del:r'), JSON.stringify(out));
+			// Every key taken along is listed in some related entry, so the list can stage each row it sits in.
+			const listed = new Set(out.related.flatMap(r => r.keys));
+			assert.deepStrictEqual(out.keys.filter(k => k !== 'move:w' && !listed.has(k)), []);
 		});
 
 		it('a block of a loose stack brings the block it hangs under', () => {

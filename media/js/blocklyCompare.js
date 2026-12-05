@@ -1201,13 +1201,16 @@ function updateRelated() {
 		return;
 	}
 	const itemOf = k => S.items.find(it => (it.keys || [it.key]).includes(k));
+	// 一組相關變更可能分在清單的好幾列（例如刪掉的函式和它裡面的積木），每一列都要一起勾上
 	for (const r of out.related) {
-		const it = itemOf(r.key);
 		const by = itemOf(r.because);
-		if (it && !S.checked.has(it.key) && !rel.keys.has(it.key)) {
-			rel.keys.add(it.key);
-			rel.list.push(it);
-			rel.why.set(it.key, t('BLOCK_DIFF_RELATED_TIP', 'Goes with "{0}" so the program still works', by ? by.text : r.name));
+		for (const k of r.keys || [r.key]) {
+			const it = itemOf(k);
+			if (it && !S.checked.has(it.key) && !rel.keys.has(it.key)) {
+				rel.keys.add(it.key);
+				rel.list.push(it);
+				rel.why.set(it.key, t('BLOCK_DIFF_RELATED_TIP', 'Goes with "{0}" so the program still works', by ? by.text : r.name));
+			}
 		}
 	}
 }
