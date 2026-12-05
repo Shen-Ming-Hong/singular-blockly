@@ -1,11 +1,20 @@
 ---
 name: maintain-singular-blockly
-description: 在 Singular Blockly 儲存庫進行寫入型維護時，先隔離任務 worktree 與分支、檢查與其他開啟中 PR 的重疊，再依變更範圍定位正式來源並選擇驗證；多個 PR 並行時依整合佇列一次合併一個，符合前置條件的非發布 PR 可自主 squash 合併。翻譯、資安、Git、發布與完整 SDD 另依其專用技能處理。
+description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 bug、新功能、UI/UX、文件、技能或 CI 開工前，以及開 PR、合併與任務收尾時。先隔離任務 worktree 與分支、檢查與其他開啟中 PR 的重疊，把階段檢查點放進任務 checklist，再依變更範圍定位正式來源並選擇驗證；多個 PR 並行時依整合佇列一次合併一個，符合前置條件的非發布 PR 可自主 squash 合併；收尾做技能回顧，把經驗寫回技能。翻譯、資安、Git、發布與完整 SDD 另依其專用技能處理。
 ---
 
 # 維護 Singular Blockly
 
 先讀 `AGENTS.md`。以名稱載不到本技能或其他技能時（工具清單沒有、`.claude/skills`／`.agents/skills` 的連結沒被建立或跟隨），直接讀 `.github/skills/<名稱>/SKILL.md`，不可因此跳過。寫入前依 [並行開發工作目錄](references/parallel-worktrees.md) 確認任務目錄、分支命名、既有變更與其他開啟中 PR 的檔案重疊；PR 依 [整合佇列與自主合併](references/merge-queue.md) 取得合併權、一次合併一個；唯讀檢查不需建立 worktree。沿實際呼叫路徑追查問題；只讀 [專案地圖](references/project-map.md) 中與本次變更相關的區段，以及 [維護經驗](references/lessons.md) 中相關的規則。遇到規格化功能，檢查對應的 `specs/` 與現行 `docs/specifications/`；不要把一般修正自動擴張成完整 SDD，但也不要把該走 SDD 的變更當成一般修正（見「動手前」第 1 步）。
+
+## 階段檢查點（開工就放進任務 checklist）
+
+下面的規則都寫在本技能或其他技能裡，但它們生效的時間點在開工之後，只在開工讀一次時最常被漏（SDD 判斷 #257、#295 兩次先實作才補；README GIF 2026-11-16 寫成規則，0.98.0 仍要 Ray 提醒才補）。開工時把四段裡適用的項目抄進進度 checklist，到該階段逐項打勾；細節看連過去的段落，不在這裡重寫。
+
+- **開工：** SDD 判斷與發布門檻類別（「動手前」第 1 步）；與開啟中 PR 的檔案重疊（[並行開發工作目錄](references/parallel-worktrees.md)）；「為什麼會這樣」先查原本的 PR 與討論串（[維護經驗](references/lessons.md)）；提案或 UI/UX 先查業界標準、新介面先給 Ray 看（「動手前」第 5 步）；改 WebView 先用 `modern-web-guidance`。
+- **開 PR 前：** 依 [驗證分層](references/verification-tiers.md) 驗證並逐項寫成通過／失敗／沒驗到；PR 描述照 `.github/pull_request_template.md` 寫齊 SDD 判斷、發布門檻類別、業界參考（UI/UX 時）、`Closes #N` 或 `Part of #N`（`git-workflow`）與技能回顧；需要 Ray 實測或看外觀的，照「Mac 測試與使用者工作並行」。
+- **合併後：** 背景監看 `master` CI（「驗證與交付」）；改到畫面時檢查 README GIF 與第一次使用的說明卡片是否還符合；issue 已關閉；有發布正在準備時通知發布的討論串（`pr-review-release`）。
+- **收尾：** 做「任務收尾：技能回顧」，結果寫進 PR 描述或最後的回報。
 
 ## 動手前
 
@@ -88,10 +97,24 @@ description: 在 Singular Blockly 儲存庫進行寫入型維護時，先隔離�
 - PR 描述的驗證結果逐項只寫「通過」「失敗」「沒驗到」三種；瀏覽器起不來、網路或權限這類工具與環境問題算「沒驗到」並寫明原因，不能當成通過。有失敗就修好再合併；有沒驗到的項目時，回報 Ray 時逐項列出。
 - 在雲端容器或無螢幕環境驗證 PR、或需要 Blockly webview 截圖與拖曳互動證據時，使用 `cloud-local-verification`；不要只依賴 GitHub CI。UI/UX 變更的截圖要涵蓋亮色與深色主題及受影響的互動狀態，並對照「動手前」第 5 步選定的業界參考；同一元件在不同主題或狀態下呈現不一致（例如某主題的捲軸顏色與周圍元件不協調）就還沒完成。改變工具列、積木、對話框或主題外觀的 PR，合併後檢查 README 操作說明 GIF 是否還符合畫面，不符合就接著依 `cloud-local-verification` 的「README 操作說明 GIF」重錄，不等 Ray 提醒（2026-11-16 #266 合併後由 Ray 要求才重錄）。
 - Blockly 積木、工具箱、schema 或產品 Skill 變更：執行 `npm run generate:project-skills`，檢查生成差異，再執行 `npm run check:project-skills`。
-- 改到貢獻者技能（`.github/skills`）、它們的連結、`AGENTS.md` 或 `CLAUDE.md`：執行 `npm run check:skills`（連結、frontmatter、相對連結、SKILL.md 與 `lessons.md` 大小；也在 `ci:static` 中執行）。
+- 改到貢獻者技能（`.github/skills`）、它們的連結、`AGENTS.md` 或 `CLAUDE.md`：執行 `npm run check:skills`（連結、frontmatter、description 有寫觸發時機、每個技能都列在 `AGENTS.md`「Skill Routing」、相對連結、SKILL.md 與 `lessons.md` 大小、`lessons.md` 每條有證據；也在 `ci:static` 中執行）。新增技能時同一個 PR 把它加進「Skill Routing」表。
 - 新增第三方素材（圖示、SVG、字型、圖片、音效）或複製外部程式片段時，確認授權允許再散布，並在 PR 描述逐項寫明來源與授權；不確定的不加入。打包進 `dist/` 的 npm 套件授權由 `generate:third-party-notices` 處理，`media/` 裡直接放的素材不在它的範圍內。
 - 完成有可重用根因與實際證據的工作時，精簡更新 [維護經驗](references/lessons.md) 的現有規則；只有新規則確實影響未來決策才新增條目。
 - Commit／push／PR 交給 `git-workflow`，本地審查與發布交給 `pr-review-release`。只有純介面與純軟體的改動能從開發一路自行做到合併；涉及硬體行為的改動先依「Mac 測試與使用者工作並行」讓 Ray 在本機按 F5 實測通過，才開 PR、進整合佇列；新的使用者可見介面同樣在本機讓 Ray 按 F5 確認外觀後才合併（Ray，2026-11-13）。非發布 PR 依 Ray 的常設授權，在 [整合佇列與自主合併](references/merge-queue.md) 的前置條件全部成立時自行 squash 合併，不再另外詢問；該文件「仍須先問 Ray」列出的事項仍先取得 Ray 明確同意。
 - 合併後在乾淨的整合 worktree 確認 `master` 包含本次 commit，並等 `master` 的完整 CI 結束；失敗時依該文件處理，不把合併當成完成。
 - **等 CI、發布 run、部署或 Remote Control 結果時用背景監看，不用長間隔提醒（Ray，2026-11-27：「每次都等過頭」）。** 開一個背景程式每 30–60 秒查一次狀態，結束（成功、失敗、取消、逾時都算）就喚醒自己接著做，例如 Bash 背景執行的 `until` 迴圈，或會在狀態改變時輸出的 Monitor。公開 repo 的 Actions 狀態可用 `curl -s https://api.github.com/repos/Shen-Ming-Hong/singular-blockly/actions/runs?head_sha=<SHA>` 唯讀查詢，tag 用 `git ls-remote --tags origin`；PR 的 CI 另外用 `subscribe_pr_activity`。`send_later` 這類定時提醒只當 20 分鐘以上的保底，不當主要的等待方式。
 - 何時發布依 `pr-review-release` 的「何時發布」：以改動是否進到使用者安裝的 VSIX、使用者是否感受得到判斷 patch、累積 minor 或不用發；patch／minor 由協調者判斷並執行、發布後回報 Ray（見 `pr-review-release` 的「誰決定發布」），major 候選仍先問 Ray。新的使用者可見介面須 Ray 確認外觀、涉及硬體行為須 Ray 完成實體硬體測試，通過後直接以預設開啟的形式合併，未通過前不合併也不發布；不再用預設關閉的設定先合併（Ray，2026-12-04；積木包的既有設定是例外，見該技能的「發布門檻」）。
+
+## 任務收尾：技能回顧
+
+每個寫入任務回報完成前做一次，讓技能跟著實際工作調整。結果寫進 PR 描述的「技能回顧」段落；沒有要改的就寫「無」，不要省略這一段。
+
+1. **Ray 這次有沒有糾正、提醒或改方向？**（一個「?」、「怎麼又…」、要求重做或補做都算。）有就接著問 2 和 3。
+2. **是不是技能裡已有、卻沒照做的規則？** 是的話修入口，不要再寫一條同義規則：把它加進上方「階段檢查點」、改技能 `description` 或 `AGENTS.md`「Skill Routing」的觸發條件，或把規則移到該階段一定會讀到的位置。
+3. **有沒有新的、可重用的根因，而且有 PR、日誌或測試當證據？** 有就更新負責那個領域的技能正文；跨領域的寫進 [維護經驗](references/lessons.md)，用「問題／規則／證據」格式（`check:skills` 會擋沒有證據的條目）。單次事件、沒有證據或只是個人偏好的，不寫。
+
+怎麼改：
+
+- Ray 給的常設指示（「以後…」「每次都…」）當場寫進對應技能，註明日期與 Ray，不等彙整。
+- 其他修改小、而且沒有其他開啟中 PR 改到同一個技能檔時，放進同一個 PR；否則在「技能回顧」段落寫下建議（哪個檔案、加或改哪句、證據），合併後用同一分支另開只改技能的 PR，或留給下一次彙整。技能 PR 跑 `npm run check:skills`，不進 VSIX、不發版。
+- **定期彙整（Ray 要求「提煉經驗」時）：** 用 `git log -- .github/skills AGENTS.md CLAUDE.md` 找上次彙整的 PR，列出之後已合併 PR 的「技能回顧」裡還沒套用的建議，再讀同一段期間 Ray 在討論串的糾正，合成一個技能 PR。同一條規則第二次被漏，先調整檢查點或 `description`，不加字；已寫進程式、測試或技能正文的 `lessons.md` 條目刪掉，保持在 20 KB 內。

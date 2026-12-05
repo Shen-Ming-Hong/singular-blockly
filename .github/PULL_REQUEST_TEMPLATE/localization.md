@@ -50,6 +50,10 @@
 
 如翻譯影響按鈕、對話框、工具箱、tooltip 或範例卡片版面，附上前後截圖；否則說明不適用。
 
+## Skill Retrospective
+
+<!-- Per maintain-singular-blockly "任務收尾：技能回顧": corrections from Ray, existing skill rules that were missed, and new lessons worth writing back (with evidence). Write "None" if nothing. -->
+
 ## Residual Risk
 
 - 未提供 optional sample locale：
