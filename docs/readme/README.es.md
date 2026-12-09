@@ -18,19 +18,23 @@ Crea programas con Blockly, revisa al instante el código generado y cárgalo me
 
 Estas grabaciones se hicieron en una ventana real de VS Code con la versión actual de la extensión.
 
-**1. Abre el editor y elige una placa.** Haz clic en el icono de Singular Blockly en la barra de actividades y elige tu placa en «Seleccionar placa».
+**1. Sigue las tarjetas del recorrido guiado la primera vez.** La primera vez que abres el editor, unas tarjetas guiadas te acompañan para elegir el idioma y la placa, arrastrar tu primer bloque, conectar la placa, cargar el programa y cambiar el tema. Cada tarjeta señala el botón que debes usar y espera a que lo pruebes; haz clic en **?** en la barra de herramientas para volver a verlas.
+
+![Las tarjetas del recorrido guiado enseñan a elegir la placa, arrastrar un bloque, cargar el programa y cambiar al tema oscuro](../images/readme/first-run-guide-cards.gif)
+
+**2. Abre el editor y elige una placa.** Haz clic en el icono de Singular Blockly en la barra de actividades y elige tu placa en «Seleccionar placa».
 
 ![Abrir el editor Blockly desde la barra de actividades y seleccionar Arduino Uno](../images/readme/open-editor-and-select-board.gif)
 
-**2. Arrastra bloques y observa cómo cambia el código.** Arrastra bloques de la caja de herramientas a «Configuración» y «Bucle», cambia valores con los menús desplegables y deja `src/main.cpp` abierto junto al editor para ver cómo cambia el programa generado mientras trabajas.
+**3. Arrastra bloques y observa cómo cambia el código.** Arrastra bloques de la caja de herramientas a «Configuración» y «Bucle», cambia valores con los menús desplegables y deja `src/main.cpp` abierto junto al editor para ver cómo cambia el programa generado mientras trabajas.
 
 ![Crear un programa de parpadeo arrastrando bloques mientras src/main.cpp se actualiza](../images/readme/build-program-with-live-code.gif)
 
-**3. Cambia el idioma y el tema.** Despliega la barra de herramientas con el botón de flecha, usa el menú del globo para cambiar el idioma del editor al instante y usa el botón de tema para alternar entre claro y oscuro.
+**4. Cambia el idioma y el tema.** Despliega la barra de herramientas con el botón de flecha, usa el menú del globo para cambiar el idioma del editor al instante y usa el botón de tema para alternar entre claro y oscuro.
 
 ![Cambiar el editor a chino tradicional y al tema oscuro](../images/readme/switch-language-and-theme.gif)
 
-**4. Compara una copia y restaura solo lo necesario.** Abre el **Gestor de copias de seguridad** desde la barra de herramientas y haz clic en una copia para compararla bloque a bloque con tu programa actual. Las marcas junto a los bloques indican qué se añadió, cambió, eliminó o movió. Haz clic en una marca y en su flecha de restaurar para elegir un cambio y luego en **Aplicar**; antes se guarda una copia de tu programa actual. La primera vez que abres el administrador de copias o una comparación, unas tarjetas de ayuda muestran dónde hacer clic, y el botón **?** las vuelve a mostrar.
+**5. Compara una copia y restaura solo lo necesario.** Abre el **Gestor de copias de seguridad** desde la barra de herramientas y haz clic en una copia para compararla bloque a bloque con tu programa actual. Las marcas junto a los bloques indican qué se añadió, cambió, eliminó o movió. Haz clic en una marca y en su flecha de restaurar para elegir un cambio y luego en **Aplicar**; antes se guarda una copia de tu programa actual. La primera vez que abres el administrador de copias o una comparación, unas tarjetas de ayuda muestran dónde hacer clic, y el botón **?** las vuelve a mostrar.
 
 ![Abrir una copia desde el administrador, compararla bloque a bloque y restaurar solo una espera cambiada](../images/readme/compare-and-restore-backups.gif)
 
@@ -46,7 +50,7 @@ Los comentarios usan un secreto anónimo guardado en VS Code SecretStorage y un 
 
 - **Un editor visual, tres flujos de programación**: Arduino C++, CyberBrick MicroPython y TXT Controller Python.
 - **Carga directa al hardware**: PlatformIO para Arduino, USB u OTA por LAN emparejada para CyberBrick y SSH para TXT Controller.
-- **Herramientas pensadas para el aula**: ejemplos localizados, controles virtuales para TXT, pruebas de E/S, copias de seguridad y diagnósticos de hardware claros.
+- **Herramientas pensadas para el aula**: tarjetas de recorrido guiado al primer uso, ejemplos localizados, controles virtuales para TXT, pruebas de E/S, copias de seguridad y diagnósticos de hardware claros.
 - **Experiencia Blockly moderna**: Blockly 13.4.0 con `@blockly/theme-modern`, temas claro y oscuro, búsqueda de bloques, soporte táctil, navegación con teclado y etiquetas de control descriptivas, todo incluido para uso sin conexión.
 - **Archivos de proyecto seguros**: guardado automático, recuperación desde copias, protección contra bloques huérfanos y validación en tiempo de ejecución de los cambios externos al área de trabajo.
 - **Proyectos preparados para IA**: los Agent Skills locales del proyecto dan a los agentes de programación la placa actual, el formato del área de trabajo y el contrato de bloques.
@@ -178,6 +182,7 @@ Los usuarios de la extensión no necesitan Node.js.
 
 La interfaz está disponible en 15 idiomas: inglés, chino tradicional, japonés, coreano, alemán, español, francés, italiano, polaco, portugués (Brasil), ruso, turco, checo, húngaro y búlgaro. El modo automático sigue el idioma de visualización de VS Code, y el menú del globo del editor permite cambiar de idioma al instante. Este README está disponible en los mismos 15 idiomas; usa los enlaces de idioma de la parte superior.
 
+- ¿Te gusta Singular Blockly? [Valóralo en VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details); las reseñas ayudan a otros docentes y estudiantes a encontrarlo.
 - [Especificaciones integradas](../specifications/README.md)
 - [Diagnóstico de PlatformIO y reparación guiada](../specifications/06-features/platformio-diagnostics.md)
 - [Monitor serie](../specifications/06-features/serial-monitor.md)

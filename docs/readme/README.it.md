@@ -18,19 +18,23 @@ Crea programmi con Blockly, guarda subito il codice generato e caricalo tramite 
 
 Queste registrazioni sono state fatte in una vera finestra di VS Code con la build attuale dell’estensione.
 
-**1. Apri l’editor e scegli una scheda.** Fai clic sull’icona di Singular Blockly nella barra delle attività, poi scegli la tua scheda in «Seleziona scheda».
+**1. Segui le schede della visita guidata al primo avvio.** La prima volta che apri l’editor, le schede della visita guidata ti accompagnano nella scelta di lingua e scheda, nel trascinare il primo blocco, nel collegare la scheda, nel caricamento e nel cambio di tema. Ogni scheda evidenzia il pulsante da usare e aspetta che tu provi; fai clic su **?** nella barra degli strumenti per rivederla.
+
+![Le schede della visita guidata mostrano come scegliere la scheda, trascinare un blocco, caricare e passare al tema scuro](../images/readme/first-run-guide-cards.gif)
+
+**2. Apri l’editor e scegli una scheda.** Fai clic sull’icona di Singular Blockly nella barra delle attività, poi scegli la tua scheda in «Seleziona scheda».
 
 ![Aprire l’editor Blockly dalla barra delle attività e selezionare Arduino Uno](../images/readme/open-editor-and-select-board.gif)
 
-**2. Trascina i blocchi e guarda il codice aggiornarsi.** Trascina i blocchi dalla casella degli strumenti in «Configurazione» e «Loop», cambia i valori con i menu a tendina e tieni `src/main.cpp` aperto accanto all’editor per vedere il programma generato cambiare mentre lavori.
+**3. Trascina i blocchi e guarda il codice aggiornarsi.** Trascina i blocchi dalla casella degli strumenti in «Configurazione» e «Loop», cambia i valori con i menu a tendina e tieni `src/main.cpp` aperto accanto all’editor per vedere il programma generato cambiare mentre lavori.
 
 ![Creare un programma di lampeggio con il trascinamento mentre src/main.cpp si aggiorna](../images/readme/build-program-with-live-code.gif)
 
-**3. Cambia lingua e tema.** Espandi la barra degli strumenti con il pulsante a freccia, usa il menu del globo per cambiare subito la lingua dell’editor e usa il pulsante del tema per passare da chiaro a scuro.
+**4. Cambia lingua e tema.** Espandi la barra degli strumenti con il pulsante a freccia, usa il menu del globo per cambiare subito la lingua dell’editor e usa il pulsante del tema per passare da chiaro a scuro.
 
 ![Passare l’editor al cinese tradizionale e al tema scuro](../images/readme/switch-language-and-theme.gif)
 
-**4. Confronta un backup e ripristina solo ciò che serve.** Apri la **Gestione backup** dalla barra degli strumenti e fai clic su un backup per confrontarlo blocco per blocco con il programma attuale. I segni accanto ai blocchi mostrano cosa è stato aggiunto, modificato, rimosso o spostato. Fai clic su un segno e sulla sua freccia di ripristino per scegliere una modifica, poi su **Applica**; prima viene fatto il backup del programma attuale. La prima volta che apri la gestione backup o un confronto, delle schede di suggerimenti mostrano dove fare clic, e il pulsante **?** le mostra di nuovo.
+**5. Confronta un backup e ripristina solo ciò che serve.** Apri la **Gestione backup** dalla barra degli strumenti e fai clic su un backup per confrontarlo blocco per blocco con il programma attuale. I segni accanto ai blocchi mostrano cosa è stato aggiunto, modificato, rimosso o spostato. Fai clic su un segno e sulla sua freccia di ripristino per scegliere una modifica, poi su **Applica**; prima viene fatto il backup del programma attuale. La prima volta che apri la gestione backup o un confronto, delle schede di suggerimenti mostrano dove fare clic, e il pulsante **?** le mostra di nuovo.
 
 ![Aprire un backup dalla gestione backup, confrontarlo blocco per blocco e ripristinare una sola attesa modificata](../images/readme/compare-and-restore-backups.gif)
 
@@ -46,7 +50,7 @@ Il feedback usa un segreto anonimo salvato in VS Code SecretStorage e un servizi
 
 - **Un editor visuale, tre flussi di programmazione**: Arduino C++, CyberBrick MicroPython e TXT Controller Python.
 - **Caricamento diretto sull’hardware**: PlatformIO per Arduino, USB o OTA su LAN abbinata per CyberBrick e SSH per TXT Controller.
-- **Strumenti pensati per la classe**: esempi localizzati, controlli virtuali TXT, test di I/O, backup e diagnostica hardware chiara.
+- **Strumenti pensati per la classe**: schede di visita guidata al primo avvio, esempi localizzati, controlli virtuali TXT, test di I/O, backup e diagnostica hardware chiara.
 - **Un’esperienza Blockly moderna**: Blockly 13.4.0 con `@blockly/theme-modern`, temi chiaro e scuro, ricerca dei blocchi, supporto touch, navigazione da tastiera ed etichette dei controlli descrittive, tutto incluso per l’uso offline.
 - **File di progetto sicuri**: salvataggio automatico, ripristino dai backup, protezione dai blocchi orfani e convalida in tempo reale delle modifiche esterne all’area di lavoro.
 - **Progetti pronti per l’IA**: gli Agent Skills locali al progetto forniscono agli agenti di programmazione la scheda attuale, il formato dell’area di lavoro e il contratto dei blocchi.
@@ -178,6 +182,7 @@ Chi usa l’estensione non ha bisogno di Node.js.
 
 L’interfaccia è disponibile in 15 lingue: inglese, cinese tradizionale, giapponese, coreano, tedesco, spagnolo, francese, italiano, polacco, portoghese (Brasile), russo, turco, ceco, ungherese e bulgaro. La modalità automatica segue la lingua di visualizzazione di VS Code, e il menu del globo dell’editor permette di cambiare lingua all’istante. Questo README è disponibile nelle stesse 15 lingue; usa i collegamenti alle lingue in cima alla pagina.
 
+- Ti piace Singular Blockly? [Valutalo su VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details); le recensioni aiutano altri insegnanti e studenti a trovarlo.
 - [Specifiche integrate](../specifications/README.md)
 - [Diagnostica PlatformIO e riparazione guidata](../specifications/06-features/platformio-diagnostics.md)
 - [Monitor seriale](../specifications/06-features/serial-monitor.md)

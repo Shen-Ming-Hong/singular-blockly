@@ -18,19 +18,23 @@ Twórz programy w Blockly, od razu oglądaj wygenerowany kod i wgrywaj go przez 
 
 Nagrania wykonano w prawdziwym oknie VS Code z bieżącą wersją rozszerzenia.
 
-**1. Otwórz edytor i wybierz płytkę.** Kliknij ikonę Singular Blockly na pasku aktywności, a potem wybierz płytkę z listy „Wybierz płytkę”.
+**1. Przy pierwszym uruchomieniu postępuj za kartami przewodnika.** Przy pierwszym otwarciu edytora karty przewodnika prowadzą przez wybór języka i płytki, przeciągnięcie pierwszego bloku, podłączenie płytki, wgrywanie i zmianę motywu. Każda karta wskazuje przycisk do użycia i czeka, aż spróbujesz; kliknij **?** na pasku narzędzi, aby obejrzeć przewodnik ponownie.
+
+![Karty przewodnika prowadzą przez wybór płytki, przeciągnięcie bloku, wgrywanie i przejście na ciemny motyw](../images/readme/first-run-guide-cards.gif)
+
+**2. Otwórz edytor i wybierz płytkę.** Kliknij ikonę Singular Blockly na pasku aktywności, a potem wybierz płytkę z listy „Wybierz płytkę”.
 
 ![Otwieranie edytora Blockly z paska aktywności i wybór Arduino Uno](../images/readme/open-editor-and-select-board.gif)
 
-**2. Przeciągaj bloki i obserwuj kod.** Przeciągnij bloki z przybornika do „Konfiguracja” i „Pętla”, zmień wartości na listach rozwijanych i trzymaj `src/main.cpp` otwarty obok edytora, aby widzieć, jak wygenerowany program zmienia się w trakcie pracy.
+**3. Przeciągaj bloki i obserwuj kod.** Przeciągnij bloki z przybornika do „Konfiguracja” i „Pętla”, zmień wartości na listach rozwijanych i trzymaj `src/main.cpp` otwarty obok edytora, aby widzieć, jak wygenerowany program zmienia się w trakcie pracy.
 
 ![Budowanie programu migania diodą metodą przeciągnij i upuść, gdy src/main.cpp się aktualizuje](../images/readme/build-program-with-live-code.gif)
 
-**3. Zmień język i motyw.** Rozwiń pasek narzędzi przyciskiem ze strzałką, zmień od razu język edytora w menu z globusem i przełącz motyw jasny lub ciemny przyciskiem motywu.
+**4. Zmień język i motyw.** Rozwiń pasek narzędzi przyciskiem ze strzałką, zmień od razu język edytora w menu z globusem i przełącz motyw jasny lub ciemny przyciskiem motywu.
 
 ![Przełączanie edytora na chiński tradycyjny i ciemny motyw](../images/readme/switch-language-and-theme.gif)
 
-**4. Porównaj z kopią i przywróć tylko to, co trzeba.** Otwórz **Menedżer kopii zapasowych** z paska narzędzi i kliknij kopię, aby porównać ją blok po bloku z bieżącym programem. Znaczniki obok bloków pokazują, co dodano, zmieniono, usunięto lub przeniesiono. Kliknij znacznik i jego strzałkę przywracania, aby wybrać zmianę, a potem **Zastosuj**; bieżący program najpierw trafi do kopii. Przy pierwszym otwarciu menedżera kopii lub porównania karty ze wskazówkami pokazują, gdzie kliknąć, a przycisk **?** wyświetla je ponownie.
+**5. Porównaj z kopią i przywróć tylko to, co trzeba.** Otwórz **Menedżer kopii zapasowych** z paska narzędzi i kliknij kopię, aby porównać ją blok po bloku z bieżącym programem. Znaczniki obok bloków pokazują, co dodano, zmieniono, usunięto lub przeniesiono. Kliknij znacznik i jego strzałkę przywracania, aby wybrać zmianę, a potem **Zastosuj**; bieżący program najpierw trafi do kopii. Przy pierwszym otwarciu menedżera kopii lub porównania karty ze wskazówkami pokazują, gdzie kliknąć, a przycisk **?** wyświetla je ponownie.
 
 ![Otwarcie kopii z menedżera, porównanie blok po bloku i przywrócenie tylko jednego zmienionego opóźnienia](../images/readme/compare-and-restore-backups.gif)
 
@@ -46,7 +50,7 @@ Opinie korzystają z anonimowego sekretu przechowywanego w VS Code SecretStorage
 
 - **Jeden edytor wizualny, trzy sposoby programowania**: Arduino C++, CyberBrick MicroPython i TXT Controller Python.
 - **Wgrywanie prosto na sprzęt**: PlatformIO dla Arduino, USB lub OTA w sparowanej sieci LAN dla CyberBrick oraz SSH dla TXT Controller.
-- **Narzędzia do pracy w klasie**: zlokalizowane przykłady, wirtualne kontrolki TXT, testy wejść/wyjść, kopie zapasowe i czytelna diagnostyka sprzętu.
+- **Narzędzia do pracy w klasie**: karty przewodnika przy pierwszym uruchomieniu, zlokalizowane przykłady, wirtualne kontrolki TXT, testy wejść/wyjść, kopie zapasowe i czytelna diagnostyka sprzętu.
 - **Nowoczesne Blockly**: Blockly 13.4.0 z `@blockly/theme-modern`, motywy jasny i ciemny, wyszukiwanie bloków, obsługa dotyku, nawigacja klawiaturą i opisowe etykiety kontrolek – wszystko dołączone do pracy offline.
 - **Bezpieczne pliki projektu**: automatyczny zapis, odzyskiwanie z kopii zapasowych, ochrona przed osieroconymi blokami i sprawdzanie zewnętrznych zmian obszaru roboczego w czasie działania.
 - **Projekty gotowe na AI**: lokalne Agent Skills projektu przekazują agentom programistycznym bieżącą płytkę, format obszaru roboczego i kontrakt bloków.
@@ -178,6 +182,7 @@ Użytkownicy rozszerzenia nie potrzebują Node.js.
 
 Interfejs jest dostępny w 15 językach: angielskim, chińskim tradycyjnym, japońskim, koreańskim, niemieckim, hiszpańskim, francuskim, włoskim, polskim, portugalskim (Brazylia), rosyjskim, tureckim, czeskim, węgierskim i bułgarskim. Tryb automatyczny podąża za językiem wyświetlania VS Code, a menu z globusem w edytorze pozwala od razu zmienić język. Ten plik README jest dostępny w tych samych 15 językach – skorzystaj z linków na górze strony.
 
+- Podoba ci się Singular Blockly? [Oceń go w VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details); opinie pomagają innym nauczycielom i uczniom go znaleźć.
 - [Zintegrowane specyfikacje](../specifications/README.md)
 - [Diagnostyka PlatformIO i naprawa z przewodnikiem](../specifications/06-features/platformio-diagnostics.md)
 - [Monitor portu szeregowego](../specifications/06-features/serial-monitor.md)

@@ -16,7 +16,7 @@
   <img src="images/icon.png" width="112" alt="Singular Blockly icon">
 </p>
 
-**Visual programming for Arduino, CyberBrick, and fischertechnik TXT Controller—inside VS Code.**
+**Drag-and-drop block coding for Arduino, ESP32, CyberBrick, and fischertechnik TXT Controller—inside VS Code.**
 
 Build with Blockly, preview generated code instantly, and upload through PlatformIO, USB, local-network OTA, or SSH.
 
@@ -26,19 +26,23 @@ Build with Blockly, preview generated code instantly, and upload through Platfor
 
 These recordings were captured in a real VS Code window with the current extension build.
 
-**1. Open the editor and choose a board.** Click the Singular Blockly icon in the activity bar, then pick your board from **Select Board**.
+**1. Follow the guide cards on first launch.** The first time you open the editor, guide cards walk you through choosing a language and a board, dragging your first block, connecting the board, uploading, and switching the theme. Each card points at the button to use and waits for you to try it; click **?** in the toolbar to see the tour again.
+
+![First-run guide cards walk through choosing a board, dragging a block, uploading, and switching to the dark theme](docs/images/readme/first-run-guide-cards.gif)
+
+**2. Open the editor and choose a board.** Click the Singular Blockly icon in the activity bar, then pick your board from **Select Board**.
 
 ![Open the Blockly editor from the activity bar and select Arduino Uno](docs/images/readme/open-editor-and-select-board.gif)
 
-**2. Drag blocks and watch the code update.** Drag blocks from the toolbox into **Setup** and **Loop**, change values with the dropdowns, and keep `src/main.cpp` open next to the editor to see the generated program change as you work.
+**3. Drag blocks and watch the code update.** Drag blocks from the toolbox into **Setup** and **Loop**, change values with the dropdowns, and keep `src/main.cpp` open next to the editor to see the generated program change as you work.
 
 ![Build a blink program with drag and drop while src/main.cpp updates](docs/images/readme/build-program-with-live-code.gif)
 
-**3. Switch the language and theme.** Expand the toolbar with the arrow button, use the globe menu to change the editor language immediately, and use the theme button to switch between light and dark.
+**4. Switch the language and theme.** Expand the toolbar with the arrow button, use the globe menu to change the editor language immediately, and use the theme button to switch between light and dark.
 
 ![Switch the editor to Traditional Chinese and the dark theme](docs/images/readme/switch-language-and-theme.gif)
 
-**4. Compare a backup and restore only what you need.** Open **Backup Manager** from the toolbar and click a backup to compare it with your current program block by block. Marks next to the blocks show what was added, changed, removed, or moved. Click a mark and its restore arrow to pick a change, then click **Apply**; your current program is backed up first. The first time you open the backup manager or a comparison, tip cards show where to click, and the **?** button shows them again.
+**5. Compare a backup and restore only what you need.** Open **Backup Manager** from the toolbar and click a backup to compare it with your current program block by block. Marks next to the blocks show what was added, changed, removed, or moved. Click a mark and its restore arrow to pick a change, then click **Apply**; your current program is backed up first. The first time you open the backup manager or a comparison, tip cards show where to click, and the **?** button shows them again.
 
 ![Open a backup from Backup Manager, compare it block by block, and restore one changed delay](docs/images/readme/compare-and-restore-backups.gif)
 
@@ -56,7 +60,7 @@ Feedback uses an anonymous secret stored in VS Code SecretStorage and a dedicate
 
 - **One visual editor, three programming workflows**: Arduino C++, CyberBrick MicroPython, and TXT Controller Python.
 - **Hardware-ready uploads**: PlatformIO for Arduino, USB or paired LAN OTA for CyberBrick, and SSH for TXT Controller.
-- **Classroom-friendly tools**: localized samples, virtual TXT controls, I/O testing, backups, and clear hardware diagnostics.
+- **Classroom-friendly tools**: first-run guide cards, localized samples, virtual TXT controls, I/O testing, backups, and clear hardware diagnostics.
 - **Modern Blockly experience**: Blockly 13.4.0 with `@blockly/theme-modern`, light and dark themes, block search, touch support, keyboard navigation, and semantic control labels—all packaged for offline use.
 - **Safe project files**: automatic persistence, backup recovery, orphan-block guards, and runtime validation of external workspace edits.
 - **AI-aware projects**: project-local Agent Skills give coding agents the current board, workspace format, and block contract.
@@ -189,6 +193,7 @@ Node.js is not required for extension users.
 
 The interface ships in 15 languages: English, Traditional Chinese, Japanese, Korean, German, Spanish, French, Italian, Polish, Portuguese (Brazil), Russian, Turkish, Czech, Hungarian, and Bulgarian. Auto mode follows the VS Code display language, while the editor's globe menu can switch languages immediately. This README is available in the same 15 languages; see the language links at the top.
 
+- Enjoying Singular Blockly? [Rate it on the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details); reviews help other teachers and students find it.
 - [Integrated specifications](docs/specifications/README.md)
 - [PlatformIO diagnostics and guided repair](docs/specifications/06-features/platformio-diagnostics.md)
 - [Serial Monitor](docs/specifications/06-features/serial-monitor.md)

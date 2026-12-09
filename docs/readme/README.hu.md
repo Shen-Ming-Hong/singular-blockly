@@ -18,19 +18,23 @@
 
 A felvételek egy valódi VS Code-ablakban készültek, a bővítmény jelenlegi változatával.
 
-**1. Nyisd meg a szerkesztőt, és válaszd ki a táblát.** Kattints a Singular Blockly ikonra a tevékenységsávon, majd válaszd ki a táblát a „Válassz táblát” listából.
+**1. Az első indításkor kövesd a bemutató kártyáit.** A szerkesztő első megnyitásakor a bemutató kártyái végigvezetnek a nyelv és a tábla kiválasztásán, az első blokk behúzásán, a tábla csatlakoztatásán, a feltöltésen és a témaváltáson. Minden kártya kiemeli a használandó gombot, és megvárja, amíg kipróbálod; az eszköztár **?** gombjával újra megnézheted.
+
+![A bemutató kártyái végigvezetnek a táblaválasztáson, egy blokk behúzásán, a feltöltésen és a sötét témára váltáson](../images/readme/first-run-guide-cards.gif)
+
+**2. Nyisd meg a szerkesztőt, és válaszd ki a táblát.** Kattints a Singular Blockly ikonra a tevékenységsávon, majd válaszd ki a táblát a „Válassz táblát” listából.
 
 ![A Blockly szerkesztő megnyitása a tevékenységsávról és az Arduino Uno kiválasztása](../images/readme/open-editor-and-select-board.gif)
 
-**2. Húzd be a blokkokat, és kövesd a kódot.** Húzz blokkokat az eszköztárból a „Beállítás” és a „Ciklus” részbe, módosítsd az értékeket a legördülő listákkal, és tartsd nyitva a `src/main.cpp` fájlt a szerkesztő mellett, hogy lásd, hogyan változik munka közben a generált program.
+**3. Húzd be a blokkokat, és kövesd a kódot.** Húzz blokkokat az eszköztárból a „Beállítás” és a „Ciklus” részbe, módosítsd az értékeket a legördülő listákkal, és tartsd nyitva a `src/main.cpp` fájlt a szerkesztő mellett, hogy lásd, hogyan változik munka közben a generált program.
 
 ![LED-villogtató program összeállítása húzással, miközben a src/main.cpp frissül](../images/readme/build-program-with-live-code.gif)
 
-**3. Válts nyelvet és témát.** Bontsd ki az eszköztárat a nyíl gombbal, a földgömb menüvel azonnal válts a szerkesztő nyelvén, a téma gombbal pedig válts a világos és a sötét téma között.
+**4. Válts nyelvet és témát.** Bontsd ki az eszköztárat a nyíl gombbal, a földgömb menüvel azonnal válts a szerkesztő nyelvén, a téma gombbal pedig válts a világos és a sötét téma között.
 
 ![A szerkesztő átváltása hagyományos kínai nyelvre és sötét témára](../images/readme/switch-language-and-theme.gif)
 
-**4. Hasonlítsd össze egy mentéssel, és csak azt állítsd vissza, ami kell.** Nyisd meg az eszköztárról a **Mentés kezelő** ablakot, és kattints egy mentésre, hogy blokkonként összehasonlítsd a jelenlegi programmal. A blokkok melletti jelölések mutatják, mi került hozzáadásra, módosult, törlődött vagy mozdult el. Kattints egy jelölésre és a mellette lévő visszaállító nyílra a változás kiválasztásához, majd az **Alkalmazás** gombra; előbb mentés készül a jelenlegi programról. A mentéskezelő vagy egy összehasonlítás első megnyitásakor tippkártyák mutatják, hová kattints, a **?** gombbal pedig újra megnézheted őket.
+**5. Hasonlítsd össze egy mentéssel, és csak azt állítsd vissza, ami kell.** Nyisd meg az eszköztárról a **Mentés kezelő** ablakot, és kattints egy mentésre, hogy blokkonként összehasonlítsd a jelenlegi programmal. A blokkok melletti jelölések mutatják, mi került hozzáadásra, módosult, törlődött vagy mozdult el. Kattints egy jelölésre és a mellette lévő visszaállító nyílra a változás kiválasztásához, majd az **Alkalmazás** gombra; előbb mentés készül a jelenlegi programról. A mentéskezelő vagy egy összehasonlítás első megnyitásakor tippkártyák mutatják, hová kattints, a **?** gombbal pedig újra megnézheted őket.
 
 ![Mentés megnyitása a mentéskezelőből, blokkonkénti összehasonlítás és egyetlen módosított várakozás visszaállítása](../images/readme/compare-and-restore-backups.gif)
 
@@ -46,7 +50,7 @@ A visszajelzés a VS Code SecretStorage-ban tárolt névtelen titkos kulcsot és
 
 - **Egy vizuális szerkesztő, háromféle programozás**: Arduino C++, CyberBrick MicroPython és TXT Controller Python.
 - **Feltöltés közvetlenül a hardverre**: Arduinóhoz PlatformIO, CyberBrickhez USB vagy párosított LAN OTA, a TXT Controllerhez SSH.
-- **Tanórára szánt eszközök**: honosított példák, virtuális TXT-vezérlők, I/O-teszt, biztonsági mentések és érthető hardverdiagnosztika.
+- **Tanórára szánt eszközök**: bemutató kártyák az első indításkor, honosított példák, virtuális TXT-vezérlők, I/O-teszt, biztonsági mentések és érthető hardverdiagnosztika.
 - **Modern Blockly-élmény**: Blockly 13.4.0 a `@blockly/theme-modern` témával, világos és sötét téma, blokkkeresés, érintéses vezérlés, billentyűzetes navigáció és beszédes vezérlőfeliratok – mind a csomag része, internet nélkül is működik.
 - **Biztonságos projektfájlok**: automatikus mentés, visszaállítás mentésből, árva blokkok elleni védelem és a munkaterület külső módosításainak futás közbeni ellenőrzése.
 - **MI-re felkészített projektek**: a projektben tárolt Agent Skills átadja a kódoló ágenseknek az aktuális táblát, a munkaterület formátumát és a blokkszerződést.
@@ -178,6 +182,7 @@ A bővítmény felhasználóinak nincs szükségük Node.js-re.
 
 A felület 15 nyelven érhető el: angol, hagyományos kínai, japán, koreai, német, spanyol, francia, olasz, lengyel, portugál (brazíliai), orosz, török, cseh, magyar és bolgár. Az automatikus mód a VS Code megjelenítési nyelvét követi, a szerkesztő földgömb menüjével pedig azonnal nyelvet válthatsz. Ez a README ugyanezen a 15 nyelven érhető el; használd az oldal tetején lévő nyelvi hivatkozásokat.
 
+- Tetszik a Singular Blockly? [Értékeld a VS Code Marketplace-en](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details); az értékelések segítenek más tanároknak és diákoknak megtalálni.
 - [Egységes specifikációk](../specifications/README.md)
 - [PlatformIO diagnosztika és vezetett javítás](../specifications/06-features/platformio-diagnostics.md)
 - [Soros monitor](../specifications/06-features/serial-monitor.md)

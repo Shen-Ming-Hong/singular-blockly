@@ -18,19 +18,23 @@ Skládejte programy v Blockly, hned uvidíte vygenerovaný kód a nahrajete ho p
 
 Tyto záznamy vznikly ve skutečném okně VS Code s aktuálním sestavením rozšíření.
 
-**1. Otevřete editor a vyberte desku.** Klikněte na ikonu Singular Blockly na panelu aktivit a v nabídce „Vybrat desku“ zvolte svou desku.
+**1. Při prvním spuštění sledujte karty průvodce.** Když poprvé otevřete editor, karty průvodce vás provedou výběrem jazyka a desky, přetažením prvního bloku, připojením desky, nahráním a změnou motivu. Každá karta zvýrazní tlačítko, které máte použít, a počká, než to zkusíte; průvodce znovu zobrazíte tlačítkem **?** na panelu nástrojů.
+
+![Karty průvodce provádějí výběrem desky, přetažením bloku, nahráním a přepnutím na tmavý motiv](../images/readme/first-run-guide-cards.gif)
+
+**2. Otevřete editor a vyberte desku.** Klikněte na ikonu Singular Blockly na panelu aktivit a v nabídce „Vybrat desku“ zvolte svou desku.
 
 ![Otevření editoru Blockly z panelu aktivit a výběr Arduino Uno](../images/readme/open-editor-and-select-board.gif)
 
-**2. Přetahujte bloky a sledujte kód.** Přetáhněte bloky ze sady nástrojů do „Nastavení“ a „Smyčka“, měňte hodnoty v rozbalovacích nabídkách a nechte `src/main.cpp` otevřený vedle editoru, abyste viděli, jak se vygenerovaný program mění během práce.
+**3. Přetahujte bloky a sledujte kód.** Přetáhněte bloky ze sady nástrojů do „Nastavení“ a „Smyčka“, měňte hodnoty v rozbalovacích nabídkách a nechte `src/main.cpp` otevřený vedle editoru, abyste viděli, jak se vygenerovaný program mění během práce.
 
 ![Sestavení programu pro blikání LED přetahováním, zatímco se src/main.cpp aktualizuje](../images/readme/build-program-with-live-code.gif)
 
-**3. Přepněte jazyk a motiv.** Rozbalte panel nástrojů tlačítkem se šipkou, v nabídce se zeměkoulí okamžitě změňte jazyk editoru a tlačítkem motivu přepínejte mezi světlým a tmavým.
+**4. Přepněte jazyk a motiv.** Rozbalte panel nástrojů tlačítkem se šipkou, v nabídce se zeměkoulí okamžitě změňte jazyk editoru a tlačítkem motivu přepínejte mezi světlým a tmavým.
 
 ![Přepnutí editoru do tradiční čínštiny a tmavého motivu](../images/readme/switch-language-and-theme.gif)
 
-**4. Porovnej se zálohou a obnov jen to, co potřebuješ.** Na panelu nástrojů otevři **Správce záloh** a kliknutím na zálohu ji porovnáš s aktuálním programem blok po bloku. Značky vedle bloků ukazují, co bylo přidáno, změněno, odebráno nebo přesunuto. Klikni na značku a její šipku obnovení, vyber tak změnu, a pak klikni na **Použít**; aktuální program se nejdřív zálohuje. Když poprvé otevřeš správu záloh nebo porovnání, karty s tipy ukážou, kam kliknout, a tlačítko **?** je zobrazí znovu.
+**5. Porovnej se zálohou a obnov jen to, co potřebuješ.** Na panelu nástrojů otevři **Správce záloh** a kliknutím na zálohu ji porovnáš s aktuálním programem blok po bloku. Značky vedle bloků ukazují, co bylo přidáno, změněno, odebráno nebo přesunuto. Klikni na značku a její šipku obnovení, vyber tak změnu, a pak klikni na **Použít**; aktuální program se nejdřív zálohuje. Když poprvé otevřeš správu záloh nebo porovnání, karty s tipy ukážou, kam kliknout, a tlačítko **?** je zobrazí znovu.
 
 ![Otevření zálohy ze správy záloh, porovnání blok po bloku a obnovení jen jedné změněné prodlevy](../images/readme/compare-and-restore-backups.gif)
 
@@ -46,7 +50,7 @@ Zpětná vazba používá anonymní tajný klíč uložený ve VS Code SecretSto
 
 - **Jeden vizuální editor, tři způsoby programování**: Arduino C++, CyberBrick MicroPython a TXT Controller Python.
 - **Nahrávání přímo do hardwaru**: PlatformIO pro Arduino, USB nebo OTA ve spárované LAN pro CyberBrick a SSH pro TXT Controller.
-- **Nástroje pro výuku**: lokalizované příklady, virtuální ovládací prvky TXT, testování vstupů a výstupů, zálohy a srozumitelná diagnostika hardwaru.
+- **Nástroje pro výuku**: karty průvodce při prvním spuštění, lokalizované příklady, virtuální ovládací prvky TXT, testování vstupů a výstupů, zálohy a srozumitelná diagnostika hardwaru.
 - **Moderní Blockly**: Blockly 13.4.0 s `@blockly/theme-modern`, světlý a tmavý motiv, hledání bloků, podpora dotyku, ovládání klávesnicí a výstižné popisky ovládacích prvků – vše přibaleno pro práci offline.
 - **Bezpečné soubory projektu**: automatické ukládání, obnova ze záloh, ochrana před osamocenými bloky a kontrola externích úprav pracovní plochy za běhu.
 - **Projekty připravené na AI**: Agent Skills uložené v projektu předávají programovacím agentům aktuální desku, formát pracovní plochy a kontrakt bloků.
@@ -178,6 +182,7 @@ Uživatelé rozšíření nepotřebují Node.js.
 
 Rozhraní je k dispozici v 15 jazycích: angličtině, tradiční čínštině, japonštině, korejštině, němčině, španělštině, francouzštině, italštině, polštině, portugalštině (Brazílie), ruštině, turečtině, češtině, maďarštině a bulharštině. Automatický režim se řídí jazykem zobrazení VS Code a nabídka se zeměkoulí v editoru jazyk okamžitě přepne. Toto README je k dispozici ve stejných 15 jazycích; použijte odkazy na jazyky v horní části stránky.
 
+- Líbí se vám Singular Blockly? [Ohodnoťte ho ve VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details); hodnocení pomáhají dalším učitelům a studentům ho najít.
 - [Souhrnné specifikace](../specifications/README.md)
 - [Diagnostika PlatformIO a řízená oprava](../specifications/06-features/platformio-diagnostics.md)
 - [Sériový monitor](../specifications/06-features/serial-monitor.md)
