@@ -8,6 +8,27 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.100.0] - 2026-12-09
+
+### ⚡ 效能 Performance
+
+- 開啟積木編輯器時工作區只載入一次，不再先載入、套用語言後又整個重建，大型程式開啟更快（237 個積木的範例約快 300 毫秒）；開啟編輯器也不會再改寫 `main.json`
+  The block editor now loads the workspace only once when it opens instead of loading it and rebuilding it after applying the language, so large programs open faster (about 300 ms for a 237-block sample); opening the editor also no longer rewrites `main.json`
+
+### 🐛 修復 Bug Fixes
+
+- 新手導覽卡片的總步數從一開始就正確，不會在選好開發板後從「2/6」跳成「3/7」
+  The guided tour cards show the correct total from the start instead of jumping from "2/6" to "3/7" after a board is chosen
+- 開啟編輯器時不再於主控台印出「實驗積木提示元素未找到」的錯誤
+  Opening the editor no longer logs an "experimental block notice element not found" error in the console
+
+### 📝 文件 Documentation
+
+- 擴充功能名稱加上副標「Block Coding for Arduino & ESP32」，說明與關鍵字補上積木程式、Scratch 風格與中日韓用詞，在市集更容易搜尋到
+  The extension name adds the subtitle "Block Coding for Arduino & ESP32", and its description and keywords now cover block coding, Scratch-style, and Chinese, Japanese, and Korean terms so it is easier to find in the Marketplace
+- README 新增「跟著新手導覽卡片」第一步與操作 GIF，並加上 Marketplace 評分連結
+  The README adds a first step, "Follow the guide cards", with an animated walkthrough, and a link to rate the extension in the Marketplace
+
 ## [0.99.0] - 2026-12-05
 
 ### ✨ 新功能 Features
