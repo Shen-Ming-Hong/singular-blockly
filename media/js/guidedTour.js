@@ -27,6 +27,24 @@
 	const TRACK_INTERVAL_MS = 250;
 	const ADVANCE_DELAY_MS = 700;
 
+	/**
+	 * 卡片上的「第幾步 / 共幾步」。
+	 * 會算進去的步驟：現在就看得到的，以及還在後面、標了 countAhead 的（要等使用者先做完前面的步驟才會出現）。
+	 * 這樣總步數在導覽途中不會因為按鈕剛出現而變多。
+	 */
+	function tourProgress(steps, index, isAvailable) {
+		const counted = (step, i) => isAvailable(step) || (i > index && !!step.countAhead);
+		let total = 0;
+		let before = 0;
+		steps.forEach((step, i) => {
+			if (i === index || counted(step, i)) {
+				total += 1;
+				if (i < index) before += 1;
+			}
+		});
+		return { current: before + 1, total: Math.max(total, 1) };
+	}
+
 	function msg(key, fallback) {
 		return window.languageManager?.getMessage(key, fallback) || fallback;
 	}
@@ -124,6 +142,8 @@
 				key: 'WORKSPACE',
 				fallbackTitle: 'Snap blocks together',
 				target: mainWorkspaceTarget,
+				// 選好開發板前還沒有主積木；先算進總步數，選板子後才不會從「2 / 6」跳成「3 / 7」。
+				countAhead: true,
 				padding: 10,
 				snapshot: mainBlockChildCount,
 				done: (before) => mainBlockChildCount() > before,
@@ -134,12 +154,14 @@
 				fallbackTitle: 'Connect your board',
 				target: null,
 				when: () => isVisible(document.getElementById('uploadButton')),
+				countAhead: true,
 				manual: true,
 			},
 			{
 				key: 'UPLOAD',
 				fallbackTitle: 'Upload to your board',
 				target: () => document.getElementById('uploadButton'),
+				countAhead: true,
 			},
 			{
 				key: 'THEME',
@@ -486,10 +508,9 @@
 
 		function renderText() {
 			const step = steps[index];
-			const available = availableIndexes();
 			const last = isLast();
-			const position = available.indexOf(index);
-			progress.textContent = `${(position >= 0 ? position : available.filter((i) => i < index).length) + 1} / ${Math.max(available.length, 1)}`;
+			const { current, total } = tourProgress(steps, index, isAvailable);
+			progress.textContent = `${current} / ${total}`;
 			// 只有一張卡片時不顯示「1 / 1」
 			progress.hidden = steps.length <= 1;
 			title.textContent = msg(`GUIDED_TOUR_${step.key}_TITLE`, step.fallbackTitle);
@@ -796,6 +817,8 @@
 		maybeStartBackupTour,
 		maybeStartCompareTour,
 		showCyberBrickUploadHint,
+		// 給契約測試用：不碰 DOM 的步數計算。
+		tourProgress,
 	};
 
 	if (document.readyState === 'loading') {
