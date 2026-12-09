@@ -103,15 +103,13 @@ fs.writeFileSync(
     "window.titleBarStyle": "custom",
   }),
 );
-fs.writeFileSync(
-  path.join(workspace, "blockly", "main.json"),
-  args["main-json"]
-    ? fs.readFileSync(path.resolve(args["main-json"]), "utf8")
-    : JSON.stringify({
-        workspace: { blocks: { languageVersion: 0, blocks: [] } },
-        board,
-      }),
-);
+const initialMainJson = args["main-json"]
+  ? fs.readFileSync(path.resolve(args["main-json"]), "utf8")
+  : JSON.stringify({
+      workspace: { blocks: { languageVersion: 0, blocks: [] } },
+      board,
+    });
+fs.writeFileSync(path.join(workspace, "blockly", "main.json"), initialMainJson);
 // 主題由 SettingsManager 從工作區 .vscode/settings.json 讀取。
 fs.mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
 fs.writeFileSync(
@@ -457,7 +455,9 @@ try {
   results.checks.generatedCode = await blocklyFrame.evaluate(() => {
     if (!window.Blockly) return null;
     const workspace = Blockly.getMainWorkspace();
-    const generator = window.arduinoGenerator;
+    // CyberBrick 走 MicroPython；用 Arduino 產生器會在 cyberbrick_* 積木丟錯。
+    const generator =
+      window.getCurrentBoard?.() === "cyberbrick" ? window.micropythonGenerator : window.arduinoGenerator;
     if (!generator) return null;
     const code = generator.workspaceToCode(workspace);
     return { length: code.length, head: code.slice(0, 200) };
@@ -470,6 +470,16 @@ try {
     // 視窗已關閉。
   }
 } finally {
+  // 開啟編輯器不能改寫 main.json（只有使用者動作才寫）；配合 --skip-default 時應為 false。
+  try {
+    const finalMainJson = fs.readFileSync(path.join(workspace, "blockly", "main.json"), "utf8");
+    results.checks.mainJsonChangedOnDisk = finalMainJson !== initialMainJson;
+    if (results.checks.mainJsonChangedOnDisk) {
+      fs.writeFileSync(path.join(outDir, "main.after.json"), finalMainJson);
+    }
+  } catch (error) {
+    results.checks.mainJsonChangedOnDisk = `unreadable: ${error.message}`;
+  }
   // 彙總：任何一項不為 0／false 都要看截圖判斷，並和 base 分支比較是否為本次新增。
   const audits = Object.values(results.checks.uiAudit).filter((audit) => !audit.error);
   results.auditSummary = {

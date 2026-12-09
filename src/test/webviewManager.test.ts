@@ -54,6 +54,7 @@ describe('WebView Manager', () => {
                 window.initialTheme = '{theme}' || 'light';
                 window.languageManager = {
                     currentLanguage: '{vscodeLanguage}',
+                    appliedLanguage: '{vscodeLanguage}',
                 };
             </script>
             <link rel="stylesheet" href="{cssUri}">
@@ -398,6 +399,9 @@ describe('WebView Manager', () => {
 		// 驗證 HTML 內容有正確替換
 		const htmlContent = webviewMock.html;
 		assert(htmlContent.includes("currentLanguage: 'en'"));
+		// 已套用語言也要換成實際語言，否則第一次 setLanguage 會重建整個工作區（開啟時載入兩次）
+		assert(htmlContent.includes("appliedLanguage: 'en'"));
+		assert(!htmlContent.includes('{vscodeLanguage}'));
 		// 檢查主題被正確注入（HTML 模板中有兩處使用 {theme}）
 		assert(htmlContent.includes("window.initialTheme = 'light'"));
 		assert(htmlContent.includes('class="theme-light"'));

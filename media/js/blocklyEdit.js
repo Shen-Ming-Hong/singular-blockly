@@ -5696,7 +5696,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	};
 	registerHorizontalCleanUpMenu();
 
-	const handleWorkspaceLoadMessage = async message => {
+	const handleWorkspaceLoadMessage = async (message, { initialOpen = false } = {}) => {
 		const workspace = window.getBlocklyWorkspace();
 		if (!workspace) {
 			log.warn('找不到主工作區，無法載入狀態');
@@ -5777,18 +5777,36 @@ document.addEventListener('DOMContentLoaded', async () => {
 			if (workspaceState) {
 				const preSaveFunctionNames = getFunctionNamesById(workspace);
 
-				// 遷移舊版格式後再載入工作區內容
-				migrateWorkspaceState(workspaceState);
-				withCyberBrickNameHydrationScope(() => window.blocklyRuntime.loadWorkspaceState(workspaceState, workspace));
-				applyTxtVirtualControlsDocument(txtVirtualControls, { preserveExecutionMode: preserveTxtVirtualControlExecutionMode });
-				clearTxtVirtualControlPendingLoadOptions();
+				// 開啟編輯器的第一次載入不能觸發存檔：載入與修復產生的事件會走到 handleWorkspaceChange
+				// 而改寫 main.json（只是格式遷移，使用者沒有動過）。以前靠語言初始化重建工作區把這些
+				// 排隊中的事件丟掉，現在不重建了，所以第一次載入時直接關掉事件，再補上重建時會做的步驟。
+				const eventsWereEnabled = initialOpen && Blockly.Events?.isEnabled ? Blockly.Events.isEnabled() : false;
+				if (eventsWereEnabled) Blockly.Events.disable();
+				try {
+					// 遷移舊版格式後再載入工作區內容
+					migrateWorkspaceState(workspaceState);
+					withCyberBrickNameHydrationScope(() => window.blocklyRuntime.loadWorkspaceState(workspaceState, workspace));
+					applyTxtVirtualControlsDocument(txtVirtualControls, { preserveExecutionMode: preserveTxtVirtualControlExecutionMode });
+					clearTxtVirtualControlPendingLoadOptions();
 
-				// 重建 ESP32 PWM 配置
-				rebuildPwmConfig(workspace);
-				mainBlockStateRepaired = protectMainBlockState(workspace);
-				updateEsp32BlockWarnings(workspace, message.board || window.getCurrentBoard());
-				refreshTxtVirtualButtonReferences();
-				repairFunctionReferences(workspace, preSaveFunctionNames, true);
+					// 重建 ESP32 PWM 配置
+					rebuildPwmConfig(workspace);
+					mainBlockStateRepaired = protectMainBlockState(workspace);
+					updateEsp32BlockWarnings(workspace, message.board || window.getCurrentBoard());
+					refreshTxtVirtualButtonReferences();
+					repairFunctionReferences(workspace, preSaveFunctionNames, true);
+				} finally {
+					if (eventsWereEnabled) Blockly.Events.enable();
+				}
+				if (initialOpen) {
+					if (!workspace.getVariableMap().getVariable('i')) {
+						workspace.getVariableMap().createVariable('i');
+					}
+					refreshCyberBrickNamingIssues(workspace);
+					workspace.render();
+					Blockly.svgResize(workspace);
+					updateToolbarToolboxClearance();
+				}
 				if (txtVirtualControls?.canvas?.lastViewport) {
 					requestAnimationFrame(() => {
 						workspace.scroll(txtVirtualControls.canvas.lastViewport.scrollX || 0, txtVirtualControls.canvas.lastViewport.scrollY || 0);
@@ -6128,7 +6146,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				if (typeof message.toolbarActionsExpanded === 'boolean') {
 					setToolbarActionsExpanded(message.toolbarActionsExpanded);
 				}
-				await handleWorkspaceLoadMessage(message);
+				await handleWorkspaceLoadMessage(message, { initialOpen: true });
 				await applyLanguageUpdate(message.languagePreference || 'auto', message.resolvedLanguage || currentResolvedLanguage);
 				// 還沒有 main.json 的新專案：放一個主程式積木，不留空白畫布（Ray，2026-12-03）。
 				// 只認擴充功能明確標示的新專案；main.json 讀不到或格式壞掉時不加，避免蓋掉使用者的檔案。
