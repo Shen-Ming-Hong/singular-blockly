@@ -25,6 +25,9 @@
         window.languageManager = {
             currentLanguage: '{vscodeLanguage}', // 將由 extension.ts 注入
             appliedLanguage: '{vscodeLanguage}',
+            // 頁面一開始就用 currentLanguage 的語言檔建好；第一次 setLanguage 是同一語言時
+            // 不重建工作區，只送一次 languageChanged 讓還沒套用文字的元件更新。
+            initialLanguageAnnounced: false,
             messages: {},
             requestSequence: 0,
             switchQueue: Promise.resolve(),
@@ -60,8 +63,15 @@
                         return false;
                     }
                     if (locale === this.currentLanguage && locale === this.appliedLanguage) {
+                        if (!this.initialLanguageAnnounced) {
+                            this.initialLanguageAnnounced = true;
+                            window.dispatchEvent(new CustomEvent('languageChanged', {
+                                detail: { language: locale, previousLanguage: locale }
+                            }));
+                        }
                         return true;
                     }
+                    this.initialLanguageAnnounced = true;
                     const previousLanguage = this.currentLanguage;
                     try {
                         this.appliedLanguage = null;

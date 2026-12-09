@@ -22,7 +22,7 @@ describe('Editor theme main surface switch contract', () => {
 
 	it('keeps loadWorkspace theme updates as a runtime body-class update, not a reload assumption', () => {
 		const source = readWorkspaceFile('media/js/blocklyEdit.js');
-		const loadWorkspaceStart = source.indexOf('const handleWorkspaceLoadMessage = async message =>');
+		const loadWorkspaceStart = source.indexOf('const handleWorkspaceLoadMessage = async (message, { initialOpen = false } = {}) =>');
 		const listenerStart = source.indexOf("window.addEventListener('message'", loadWorkspaceStart);
 		assert(loadWorkspaceStart >= 0, 'blocklyEdit.js should define handleWorkspaceLoadMessage');
 		assert(listenerStart > loadWorkspaceStart, 'message listener should appear after handleWorkspaceLoadMessage');

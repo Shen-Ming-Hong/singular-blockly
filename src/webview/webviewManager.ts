@@ -738,7 +738,9 @@ export class WebViewManager {
 			);
 
 			// 替換所有預留位置
-			htmlContent = htmlContent.replace("currentLanguage: '{vscodeLanguage}'", `currentLanguage: '${blocklyLanguage}'`);
+			// currentLanguage 與 appliedLanguage 都要換成實際語言：HTML 載入的語言檔已是這個語言，
+			// 否則第一次 setLanguage 會把它當成切換語言，重建整個工作區（開啟時載入兩次）。
+			htmlContent = htmlContent.replaceAll("'{vscodeLanguage}'", `'${blocklyLanguage}'`);
 			htmlContent = htmlContent.replace('{blocklyRuntimeBootstrap}', blocklyRuntimeBootstrap);
 			htmlContent = htmlContent.replace(
 				'<script src="{blocklyCompressedJsUri}"></script>',
@@ -1702,7 +1704,9 @@ export class WebViewManager {
 			);
 
 			// 替換所有預留位置
-			htmlContent = htmlContent.replace("currentLanguage: '{vscodeLanguage}'", `currentLanguage: '${blocklyLanguage}'`);
+			// currentLanguage 與 appliedLanguage 都要換成實際語言：HTML 載入的語言檔已是這個語言，
+			// 否則第一次 setLanguage 會把它當成切換語言，重建整個工作區（開啟時載入兩次）。
+			htmlContent = htmlContent.replaceAll("'{vscodeLanguage}'", `'${blocklyLanguage}'`);
 			htmlContent = htmlContent.replace('{blocklyRuntimeBootstrap}', blocklyRuntimeBootstrap);
 			htmlContent = htmlContent.replace(
 				'<script src="{blocklyCompressedJsUri}"></script>',

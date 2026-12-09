@@ -36,11 +36,15 @@ function createLanguageManager(
 		setLanguage(locale: string): Promise<boolean>;
 	};
 	changedLanguages: string[];
+	rebuilds: { count: number };
 } {
 	const changedLanguages: string[] = [];
+	const rebuilds = { count: 0 };
 	const windowObject: Record<string, any> = {
 		blocklyRuntime: { applyLocale },
-		rebuildBlocklyForLanguage: async () => undefined,
+		rebuildBlocklyForLanguage: async () => {
+			rebuilds.count++;
+		},
 		dispatchEvent: (event: { type: string; detail?: { language?: string } }) => {
 			if (event.type === 'languageChanged' && event.detail?.language) {
 				changedLanguages.push(event.detail.language);
@@ -69,7 +73,7 @@ function createLanguageManager(
 	manager.currentLanguage = 'en';
 	manager.appliedLanguage = 'en';
 	manager.messages = { en: { LABEL: 'English' }, de: { LABEL: 'Deutsch' }, fr: { LABEL: 'Français' } };
-	return { manager, changedLanguages };
+	return { manager, changedLanguages, rebuilds };
 }
 
 suite('Blockly language rebuild contract', () => {
@@ -96,6 +100,57 @@ suite('Blockly language rebuild contract', () => {
 		assert.match(source, /blocklyRuntime\.loadWorkspaceState\(state, workspace\)/);
 		assert.match(source, /updateTheme\(currentTheme, false\)/);
 		assert.doesNotMatch(rebuildSource, /currentPreviewBoard\s*=/);
+	});
+
+	test('opening in the already-loaded language does not rebuild the workspace', async () => {
+		for (const target of ['media/html/blocklyEdit.html', 'media/html/blocklyPreview.html', 'media/html/blocklyCompare.html']) {
+			const appliedLocales: string[] = [];
+			const { manager, changedLanguages, rebuilds } = createLanguageManager(target, async locale => {
+				appliedLocales.push(locale);
+				return true;
+			});
+
+			assert.strictEqual(await manager.setLanguage('en'), true, target);
+			assert.strictEqual(await manager.setLanguage('en'), true, target);
+			assert.deepStrictEqual(appliedLocales, [], target);
+			assert.strictEqual(rebuilds.count, 0, target);
+			// 第一次仍送一次 languageChanged，讓等這個事件才套用文字的元件更新
+			assert.deepStrictEqual(changedLanguages, ['en'], target);
+
+			assert.strictEqual(await manager.setLanguage('de'), true, target);
+			assert.deepStrictEqual(appliedLocales, ['de'], target);
+			assert.strictEqual(rebuilds.count, 1, target);
+			assert.deepStrictEqual(changedLanguages, ['en', 'de'], target);
+		}
+	});
+
+	test('initial editor load runs with Blockly events off so opening never saves main.json', () => {
+		const source = read('media/js/blocklyEdit.js');
+		const initCase = source.slice(source.indexOf("case 'init':"), source.indexOf("case 'languageUpdated':"));
+		assert.match(initCase, /handleWorkspaceLoadMessage\(message, \{ initialOpen: true \}\)/);
+		const loadSource = source.slice(
+			source.indexOf('const handleWorkspaceLoadMessage = async'),
+			source.indexOf('const validateWorkspaceCandidateDocument')
+		);
+		// 載入與修復都在事件關閉期間；之前靠語言初始化重建工作區丟掉這些事件
+		assert.match(
+			loadSource,
+			/if \(eventsWereEnabled\) Blockly\.Events\.disable\(\);\s*try \{[\s\S]*loadWorkspaceState\(workspaceState, workspace\)[\s\S]*repairFunctionReferences\(workspace, preSaveFunctionNames, true\);\s*\} finally \{\s*if \(eventsWereEnabled\) Blockly\.Events\.enable\(\);/
+		);
+		assert.match(loadSource, /const eventsWereEnabled = initialOpen &&/);
+		// 補上以前重建時會做的步驟
+		assert.match(loadSource, /if \(initialOpen\) \{[\s\S]*createVariable\('i'\)[\s\S]*refreshCyberBrickNamingIssues\(workspace\)/);
+	});
+
+	test('both placeholders in every language manager are filled by the extension', () => {
+		for (const target of ['media/html/blocklyEdit.html', 'media/html/blocklyPreview.html', 'media/html/blocklyCompare.html']) {
+			const html = read(target);
+			assert.match(html, /currentLanguage: '\{vscodeLanguage\}'/, target);
+			assert.match(html, /appliedLanguage: '\{vscodeLanguage\}'/, target);
+		}
+		const manager = read('src/webview/webviewManager.ts');
+		assert.strictEqual((manager.match(/replaceAll\("'\{vscodeLanguage\}'"/g) || []).length, 2);
+		assert.doesNotMatch(manager, /replace\("currentLanguage: '\{vscodeLanguage\}'"/);
 	});
 
 	test('both language managers roll back locale and workspace on rebuild failure', () => {

@@ -183,7 +183,7 @@ suite('ESP32 CyberBrick RC contract', () => {
 
 	test('workspace load and language rebuild both refresh experimental marks', () => {
 		const source = fs.readFileSync(path.join(ROOT, 'media/js/blocklyEdit.js'), 'utf8');
-		const loader = source.slice(source.indexOf('const handleWorkspaceLoadMessage = async message => {'), source.indexOf('const validateWorkspaceCandidateDocument = message => {'));
+		const loader = source.slice(source.indexOf('const handleWorkspaceLoadMessage = async (message, { initialOpen = false } = {}) => {'), source.indexOf('const validateWorkspaceCandidateDocument = message => {'));
 		const load = loader.indexOf('loadWorkspaceState(workspaceState, workspace)');
 		const collect = loader.indexOf('window.updateExperimentalBlocksList?.(workspace)', load);
 		const refresh = loader.indexOf('window.experimentalBlockMarker?.refreshMarks()', collect);
