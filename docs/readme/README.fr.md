@@ -18,19 +18,23 @@ Construisez vos programmes avec Blockly, consultez immédiatement le code géné
 
 Ces enregistrements ont été réalisés dans une vraie fenêtre VS Code avec la version actuelle de l’extension.
 
-**1. Ouvrez l’éditeur et choisissez une carte.** Cliquez sur l’icône Singular Blockly dans la barre d’activité, puis choisissez votre carte dans « Sélectionner une carte ».
+**1. Suivez les cartes de la visite guidée au premier lancement.** À la première ouverture de l’éditeur, des cartes de visite guidée t’accompagnent pour choisir la langue et la carte, glisser ton premier bloc, brancher la carte, téléverser et changer de thème. Chaque carte entoure le bouton à utiliser et attend que tu essaies ; clique sur **?** dans la barre d’outils pour revoir la visite.
+
+![Les cartes de la visite guidée montrent comment choisir la carte, glisser un bloc, téléverser et passer au thème sombre](../images/readme/first-run-guide-cards.gif)
+
+**2. Ouvrez l’éditeur et choisissez une carte.** Cliquez sur l’icône Singular Blockly dans la barre d’activité, puis choisissez votre carte dans « Sélectionner une carte ».
 
 ![Ouvrir l’éditeur Blockly depuis la barre d’activité et sélectionner Arduino Uno](../images/readme/open-editor-and-select-board.gif)
 
-**2. Glissez des blocs et suivez le code.** Faites glisser des blocs de la boîte à outils vers « Configuration » et « Boucle », modifiez les valeurs avec les listes déroulantes et gardez `src/main.cpp` ouvert à côté de l’éditeur pour voir le programme généré évoluer au fil de votre travail.
+**3. Glissez des blocs et suivez le code.** Faites glisser des blocs de la boîte à outils vers « Configuration » et « Boucle », modifiez les valeurs avec les listes déroulantes et gardez `src/main.cpp` ouvert à côté de l’éditeur pour voir le programme généré évoluer au fil de votre travail.
 
 ![Créer un programme de clignotement par glisser-déposer pendant que src/main.cpp se met à jour](../images/readme/build-program-with-live-code.gif)
 
-**3. Changez de langue et de thème.** Dépliez la barre d’outils avec le bouton fléché, changez immédiatement la langue de l’éditeur avec le menu en forme de globe et passez du thème clair au thème sombre avec le bouton de thème.
+**4. Changez de langue et de thème.** Dépliez la barre d’outils avec le bouton fléché, changez immédiatement la langue de l’éditeur avec le menu en forme de globe et passez du thème clair au thème sombre avec le bouton de thème.
 
 ![Passer l’éditeur en chinois traditionnel et en thème sombre](../images/readme/switch-language-and-theme.gif)
 
-**4. Comparer une sauvegarde et restaurer seulement l’utile.** Ouvre le **Gestionnaire de sauvegardes** depuis la barre d’outils et clique sur une sauvegarde pour la comparer bloc par bloc à ton programme actuel. Les marques à côté des blocs indiquent ce qui a été ajouté, modifié, supprimé ou déplacé. Clique sur une marque puis sur sa flèche de restauration pour choisir un changement, puis sur **Appliquer** ; ton programme actuel est d’abord sauvegardé. La première fois que tu ouvres le gestionnaire de sauvegardes ou une comparaison, des cartes de conseils montrent où cliquer, et le bouton **?** les réaffiche.
+**5. Comparer une sauvegarde et restaurer seulement l’utile.** Ouvre le **Gestionnaire de sauvegardes** depuis la barre d’outils et clique sur une sauvegarde pour la comparer bloc par bloc à ton programme actuel. Les marques à côté des blocs indiquent ce qui a été ajouté, modifié, supprimé ou déplacé. Clique sur une marque puis sur sa flèche de restauration pour choisir un changement, puis sur **Appliquer** ; ton programme actuel est d’abord sauvegardé. La première fois que tu ouvres le gestionnaire de sauvegardes ou une comparaison, des cartes de conseils montrent où cliquer, et le bouton **?** les réaffiche.
 
 ![Ouvrir une sauvegarde depuis le gestionnaire, comparer bloc par bloc et restaurer une seule attente modifiée](../images/readme/compare-and-restore-backups.gif)
 
@@ -46,7 +50,7 @@ Les avis utilisent un secret anonyme stocké dans VS Code SecretStorage et un se
 
 - **Un éditeur visuel, trois façons de programmer** : Arduino C++, CyberBrick MicroPython et TXT Controller Python.
 - **Téléversement direct sur le matériel** : PlatformIO pour Arduino, USB ou OTA sur réseau local appairé pour CyberBrick, et SSH pour le TXT Controller.
-- **Des outils adaptés à la classe** : exemples localisés, commandes virtuelles TXT, tests d’E/S, sauvegardes et diagnostics matériels clairs.
+- **Des outils adaptés à la classe** : cartes de visite guidée au premier lancement, exemples localisés, commandes virtuelles TXT, tests d’E/S, sauvegardes et diagnostics matériels clairs.
 - **Une expérience Blockly moderne** : Blockly 13.4.0 avec `@blockly/theme-modern`, thèmes clair et sombre, recherche de blocs, prise en charge du tactile, navigation au clavier et libellés de commande explicites, le tout intégré pour une utilisation hors ligne.
 - **Des fichiers de projet sûrs** : sauvegarde automatique, restauration depuis les sauvegardes, protection contre les blocs orphelins et validation à l’exécution des modifications externes de l’espace de travail.
 - **Des projets prêts pour l’IA** : les Agent Skills locaux au projet indiquent aux agents de programmation la carte actuelle, le format de l’espace de travail et le contrat des blocs.
@@ -178,6 +182,7 @@ Les utilisateurs de l’extension n’ont pas besoin de Node.js.
 
 L’interface est disponible en 15 langues : anglais, chinois traditionnel, japonais, coréen, allemand, espagnol, français, italien, polonais, portugais (Brésil), russe, turc, tchèque, hongrois et bulgare. Le mode automatique suit la langue d’affichage de VS Code, et le menu en forme de globe de l’éditeur permet de changer de langue immédiatement. Ce README existe dans les mêmes 15 langues ; utilisez les liens de langue en haut de la page.
 
+- Vous aimez Singular Blockly ? [Notez-le sur le VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details) ; les avis aident d’autres enseignants et élèves à le trouver.
 - [Spécifications intégrées](../specifications/README.md)
 - [Diagnostic PlatformIO et réparation guidée](../specifications/06-features/platformio-diagnostics.md)
 - [Moniteur série](../specifications/06-features/serial-monitor.md)

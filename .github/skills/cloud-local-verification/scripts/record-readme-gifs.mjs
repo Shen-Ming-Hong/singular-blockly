@@ -10,6 +10,8 @@
 // language 場景會讀 build 場景存下的 blink.json，所以 build 要先跑。
 // compare 場景（積木比較與備份管理）自備閃爍程式，不依賴其他場景：先建一份備份，再把延遲改短，
 // 錄「開備份管理 → 點一筆開比較 → 點標記還原其中一項 → 套用」。
+// tour 場景（第一次開編輯器的新手導覽卡片）從沒選板子的新專案開始，跟著卡片選 Arduino Uno、
+// 從積木清單拖一個積木接到主積木、依序按「下一步」看連接與上傳說明，最後切換深色主題結束導覽。
 // 輸出 <out>/<scene>.mp4 與 <scene>.gif；確認畫面後，依 README 的檔名複製到 docs/images/readme/。
 import { execFileSync, spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -180,10 +182,10 @@ for (let i = 2; i < process.argv.length; i++) {
 const repo = path.resolve(args.repo || process.cwd());
 const scene = args.scene;
 const outDir = path.resolve(args.out || path.join(os.tmpdir(), "singular-blockly-gifs"));
-if (!["open", "build", "language", "compare"].includes(scene)) throw new Error("--scene must be open, build, language or compare");
+if (!["open", "build", "language", "compare", "tour"].includes(scene)) throw new Error("--scene must be open, build, language, compare or tour");
 fs.mkdirSync(outDir, { recursive: true });
 
-const startBoard = { open: "none", build: "uno", language: "uno", compare: "uno" }[scene];
+const startBoard = { open: "none", build: "uno", language: "uno", compare: "uno", tour: "none" }[scene];
 // compare 場景用的閃爍程式（D13 亮暗，delay 是兩段延遲的毫秒數）。
 function blinkState(delay) {
   const write = (level, next) => ({ type: "arduino_digital_write", fields: { PIN: "13" }, inputs: { VALUE: { block: { type: "arduino_level", fields: { LEVEL: level } } } }, next: { block: next } });
@@ -467,6 +469,69 @@ try {
     frame = cmp;
   }
 
+  if (scene === "tour") {
+    await win.keyboard.press("F1");
+    await win.waitForSelector(".quick-input-widget input");
+    await win.keyboard.type("Singular Blockly: Open Blockly Edit");
+    await win.waitForTimeout(600);
+    await win.keyboard.press("Enter");
+    frame = await findBlocklyFrame(win);
+    await win.keyboard.press("Control+B");
+    // 新的使用者資料第一次開編輯器會自動跑導覽；等第一張卡片出現再開始錄。
+    await frame.waitForSelector("#guidedTour .guided-tour-card", { timeout: 30000 });
+    await win.waitForTimeout(1500);
+    const tourTitle = () => frame.evaluate(() => document.querySelector("#guidedTour .guided-tour-title")?.textContent || "");
+    const waitTitleChange = async (before) => {
+      for (let i = 0; i < 40; i++) {
+        if ((await tourTitle()) !== before) return;
+        await win.waitForTimeout(250);
+      }
+      throw new Error(`tour did not advance from "${before}"`);
+    };
+    const clickNext = async () => {
+      const before = await tourTitle();
+      const n = await centerOf(frame, "#guidedTour .guided-tour-next");
+      await mouse.click(n.x, n.y, 800);
+      await waitTitleChange(before);
+      await win.waitForTimeout(2200);
+    };
+    startRecording();
+    await win.waitForTimeout(2500);
+    // 1. 語言：保持英文，按下一步。
+    await clickNext();
+    // 2. 開發板：選 Arduino Uno，導覽自動進到下一步。
+    let before = await tourTitle();
+    const board = await centerOf(frame, "#boardSelect");
+    await mouse.click(board.x, board.y, 800);
+    await win.waitForTimeout(900);
+    const uno = await centerOf(frame, '#boardSelect option[value="uno"]');
+    await mouse.move(uno.x, uno.y, 700);
+    await win.waitForTimeout(300);
+    await mouse.click(uno.x, uno.y, 200);
+    await waitTitleChange(before);
+    frame = await findBlocklyFrame(win);
+    await win.waitForTimeout(2200);
+    // 3. 積木清單：拖一個數位輸出積木接到主積木的 loop。
+    before = await tourTitle();
+    await dragFromFlyout(frame, mouse, "Arduino", "arduino_digital_write",
+      "ws.getTopBlocks(false).find(b=>b.type==='arduino_setup_loop').getInput('LOOP').connection");
+    await waitTitleChange(before);
+    await win.waitForTimeout(2200);
+    // 4. 工作區、5. 接上開發板、6. 上傳：看說明後按下一步。
+    for (let i = 0; i < 3 && !(await tourTitle()).match(/light or dark/i); i++) await clickNext();
+    // 7. 主題：按主題按鈕切換深色，導覽結束。
+    const theme = await centerOf(frame, "#themeToggle");
+    await mouse.click(theme.x, theme.y, 800);
+    await win.waitForTimeout(2500);
+    const done = await frame.evaluate(() => document.querySelector("#guidedTour .guided-tour-next"));
+    if (done) {
+      const n = await centerOf(frame, "#guidedTour .guided-tour-next");
+      await mouse.click(n.x, n.y, 700);
+      await win.waitForTimeout(1800);
+    }
+    await stopRecording();
+  }
+
   if (scene === "build") fs.writeFileSync(path.join(outDir, "blink.json"), JSON.stringify(await frame.evaluate(() => Blockly.serialization.workspaces.save(Blockly.getMainWorkspace()))));
   console.log("blocks:", frame && (await frame.evaluate(() => Blockly.getMainWorkspace().getAllBlocks(false).map((b) => b.type))));
   await win.screenshot({ path: path.join(outDir, `${scene}-final.png`) });
@@ -484,8 +549,8 @@ try {
 if (!process.exitCode) {
   const mp4 = path.join(outDir, `${scene}.mp4`);
   const palette = path.join(outDir, `${scene}-palette.png`);
-  // compare 場景較長（約 20 秒），降到 7 fps、64 色，README 四張 GIF 合計維持在約 1.6 MB。
-  const [fps, colors] = scene === "compare" ? [7, 64] : [10, 128];
+  // compare 與 tour 場景較長（約 20–30 秒），降到 7 fps、64 色，README 的 GIF 合計維持在約 2 MB。
+  const [fps, colors] = scene === "compare" || scene === "tour" ? [7, 64] : [10, 128];
   const filter = `fps=${fps},scale=960:-1:flags=lanczos`;
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-vf", `${filter},palettegen=max_colors=${colors}:stats_mode=diff`, palette]);
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-i", palette, "-lavfi",

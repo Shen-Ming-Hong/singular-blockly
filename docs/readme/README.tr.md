@@ -18,19 +18,23 @@ Blockly ile program oluşturun, üretilen kodu anında görün ve PlatformIO, US
 
 Bu kayıtlar, eklentinin güncel derlemesiyle gerçek bir VS Code penceresinde yapıldı.
 
-**1. Düzenleyiciyi açın ve kartınızı seçin.** Etkinlik çubuğundaki Singular Blockly simgesine tıklayın, ardından "Kart seç" listesinden kartınızı seçin.
+**1. İlk açılışta rehberli tur kartlarını izleyin.** Düzenleyiciyi ilk açtığınızda rehberli tur kartları dil ve kart seçimi, ilk bloğu sürükleme, kartı bağlama, yükleme ve tema değiştirme adımlarında size eşlik eder. Her kart kullanacağınız düğmeyi işaretler ve siz deneyene kadar bekler; turu yeniden görmek için araç çubuğundaki **?** düğmesine tıklayın.
+
+![Rehberli tur kartları kart seçimi, blok sürükleme, yükleme ve koyu temaya geçişi gösteriyor](../images/readme/first-run-guide-cards.gif)
+
+**2. Düzenleyiciyi açın ve kartınızı seçin.** Etkinlik çubuğundaki Singular Blockly simgesine tıklayın, ardından "Kart seç" listesinden kartınızı seçin.
 
 ![Etkinlik çubuğundan Blockly düzenleyicisini açıp Arduino Uno seçmek](../images/readme/open-editor-and-select-board.gif)
 
-**2. Blokları sürükleyin ve kodu izleyin.** Araç kutusundaki blokları "Kurulum" ve "Döngü" içine sürükleyin, değerleri açılır listelerden değiştirin ve `src/main.cpp` dosyasını düzenleyicinin yanında açık tutarak üretilen programın siz çalışırken nasıl değiştiğini görün.
+**3. Blokları sürükleyin ve kodu izleyin.** Araç kutusundaki blokları "Kurulum" ve "Döngü" içine sürükleyin, değerleri açılır listelerden değiştirin ve `src/main.cpp` dosyasını düzenleyicinin yanında açık tutarak üretilen programın siz çalışırken nasıl değiştiğini görün.
 
 ![Sürükle bırak ile LED yakıp söndürme programı oluşturulurken src/main.cpp güncelleniyor](../images/readme/build-program-with-live-code.gif)
 
-**3. Dili ve temayı değiştirin.** Ok düğmesiyle araç çubuğunu genişletin, küre menüsüyle düzenleyicinin dilini anında değiştirin ve tema düğmesiyle açık ve koyu tema arasında geçiş yapın.
+**4. Dili ve temayı değiştirin.** Ok düğmesiyle araç çubuğunu genişletin, küre menüsüyle düzenleyicinin dilini anında değiştirin ve tema düğmesiyle açık ve koyu tema arasında geçiş yapın.
 
 ![Düzenleyiciyi Geleneksel Çince ve koyu temaya geçirmek](../images/readme/switch-language-and-theme.gif)
 
-**4. Bir yedekle karşılaştırın ve yalnızca gerekeni geri yükleyin.** Araç çubuğundan **Yedek Yöneticisi**'ni açın ve geçerli programınızla blok blok karşılaştırmak için bir yedeğe tıklayın. Blokların yanındaki işaretler neyin eklendiğini, değiştiğini, kaldırıldığını veya taşındığını gösterir. Bir değişikliği seçmek için işarete ve yanındaki geri yükleme okuna, ardından **Uygula**'ya tıklayın; önce geçerli program yedeklenir. Yedek yöneticisini veya bir karşılaştırmayı ilk açtığınızda ipucu kartları nereye tıklanacağını gösterir, **?** düğmesi onları yeniden gösterir.
+**5. Bir yedekle karşılaştırın ve yalnızca gerekeni geri yükleyin.** Araç çubuğundan **Yedek Yöneticisi**'ni açın ve geçerli programınızla blok blok karşılaştırmak için bir yedeğe tıklayın. Blokların yanındaki işaretler neyin eklendiğini, değiştiğini, kaldırıldığını veya taşındığını gösterir. Bir değişikliği seçmek için işarete ve yanındaki geri yükleme okuna, ardından **Uygula**'ya tıklayın; önce geçerli program yedeklenir. Yedek yöneticisini veya bir karşılaştırmayı ilk açtığınızda ipucu kartları nereye tıklanacağını gösterir, **?** düğmesi onları yeniden gösterir.
 
 ![Yedek yöneticisinden bir yedeği açıp blok blok karşılaştırma ve yalnızca değişen bir beklemeyi geri yükleme](../images/readme/compare-and-restore-backups.gif)
 
@@ -46,7 +50,7 @@ Geri bildirim, VS Code SecretStorage'da saklanan anonim bir gizli anahtar ve öz
 
 - **Tek görsel düzenleyici, üç programlama akışı**: Arduino C++, CyberBrick MicroPython ve TXT Controller Python.
 - **Doğrudan donanıma yükleme**: Arduino için PlatformIO, CyberBrick için USB veya eşleştirilmiş LAN OTA, TXT Controller için SSH.
-- **Sınıfa uygun araçlar**: yerelleştirilmiş örnekler, TXT sanal kontrolleri, G/Ç testi, yedekler ve anlaşılır donanım tanılamaları.
+- **Sınıfa uygun araçlar**: ilk açılışta rehberli tur kartları, yerelleştirilmiş örnekler, TXT sanal kontrolleri, G/Ç testi, yedekler ve anlaşılır donanım tanılamaları.
 - **Modern Blockly deneyimi**: `@blockly/theme-modern` ile Blockly 13.4.0, açık ve koyu temalar, blok arama, dokunmatik destek, klavyeyle gezinme ve anlamlı kontrol etiketleri; hepsi çevrimdışı kullanım için pakete dahil.
 - **Güvenli proje dosyaları**: otomatik kaydetme, yedekten kurtarma, sahipsiz blok koruması ve dışarıdan yapılan çalışma alanı değişikliklerinin çalışma anında doğrulanması.
 - **Yapay zekâya hazır projeler**: projeye özel Agent Skills, kodlama ajanlarına geçerli kartı, çalışma alanı biçimini ve blok sözleşmesini verir.
@@ -178,6 +182,7 @@ Eklenti kullanıcılarının Node.js'e ihtiyacı yoktur.
 
 Arayüz 15 dilde sunulur: İngilizce, Geleneksel Çince, Japonca, Korece, Almanca, İspanyolca, Fransızca, İtalyanca, Lehçe, Portekizce (Brezilya), Rusça, Türkçe, Çekçe, Macarca ve Bulgarca. Otomatik mod VS Code görüntüleme dilini izler; düzenleyicideki küre menüsüyle dili anında değiştirebilirsiniz. Bu README de aynı 15 dilde mevcuttur; sayfanın üstündeki dil bağlantılarını kullanın.
 
+- Singular Blockly'yi beğendiniz mi? [VS Code Marketplace'te puan verin](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details); yorumlar diğer öğretmen ve öğrencilerin onu bulmasına yardımcı olur.
 - [Bütünleşik belirtimler](../specifications/README.md)
 - [PlatformIO tanılama ve rehberli onarım](../specifications/06-features/platformio-diagnostics.md)
 - [Seri monitör](../specifications/06-features/serial-monitor.md)

@@ -18,19 +18,23 @@ Erstelle Programme mit Blockly, sieh dir den erzeugten Code sofort an und lade i
 
 Diese Aufnahmen entstanden in einem echten VS-Code-Fenster mit dem aktuellen Build der Erweiterung.
 
-**1. Editor öffnen und Board auswählen.** Klicke in der Aktivitätsleiste auf das Singular-Blockly-Symbol und wähle dein Board unter „Board auswählen“.
+**1. Beim ersten Start den Einführungskarten folgen.** Beim ersten Öffnen des Editors führen dich Einführungskarten durch die Wahl von Sprache und Board, den ersten gezogenen Block, das Anschließen des Boards, das Hochladen und den Designwechsel. Jede Karte markiert die passende Schaltfläche und wartet, bis du es ausprobiert hast; mit **?** in der Symbolleiste startest du die Einführung erneut.
+
+![Einführungskarten führen durch Board-Auswahl, Ziehen eines Blocks, Hochladen und den Wechsel zum dunklen Design](../images/readme/first-run-guide-cards.gif)
+
+**2. Editor öffnen und Board auswählen.** Klicke in der Aktivitätsleiste auf das Singular-Blockly-Symbol und wähle dein Board unter „Board auswählen“.
 
 ![Blockly-Editor über die Aktivitätsleiste öffnen und Arduino Uno auswählen](../images/readme/open-editor-and-select-board.gif)
 
-**2. Blöcke ziehen und den Code mitverfolgen.** Ziehe Blöcke aus der Werkzeugleiste in „Setup“ und „Schleife“, ändere Werte über die Auswahllisten und lass `src/main.cpp` neben dem Editor geöffnet, um zu sehen, wie sich das erzeugte Programm während der Arbeit ändert.
+**3. Blöcke ziehen und den Code mitverfolgen.** Ziehe Blöcke aus der Werkzeugleiste in „Setup“ und „Schleife“, ändere Werte über die Auswahllisten und lass `src/main.cpp` neben dem Editor geöffnet, um zu sehen, wie sich das erzeugte Programm während der Arbeit ändert.
 
 ![Ein Blink-Programm per Drag-and-drop bauen, während sich src/main.cpp aktualisiert](../images/readme/build-program-with-live-code.gif)
 
-**3. Sprache und Design wechseln.** Klappe die Symbolleiste mit der Pfeiltaste auf, wechsle die Editorsprache sofort über das Globus-Menü und schalte mit der Design-Taste zwischen hell und dunkel um.
+**4. Sprache und Design wechseln.** Klappe die Symbolleiste mit der Pfeiltaste auf, wechsle die Editorsprache sofort über das Globus-Menü und schalte mit der Design-Taste zwischen hell und dunkel um.
 
 ![Editor auf traditionelles Chinesisch und das dunkle Design umstellen](../images/readme/switch-language-and-theme.gif)
 
-**4. Mit einer Sicherung vergleichen und nur Nötiges wiederherstellen.** Öffne die **Backup-Verwaltung** in der Werkzeugleiste und klicke auf eine Sicherung, um sie Block für Block mit deinem aktuellen Programm zu vergleichen. Markierungen neben den Blöcken zeigen, was hinzugefügt, geändert, entfernt oder verschoben wurde. Klicke auf eine Markierung und ihren Wiederherstellen-Pfeil, um eine Änderung auszuwählen, und dann auf **Übernehmen**; dein aktuelles Programm wird vorher gesichert. Beim ersten Öffnen der Sicherungsverwaltung oder eines Vergleichs zeigen Tippkarten, wo du klicken musst; mit der Schaltfläche **?** siehst du sie erneut.
+**5. Mit einer Sicherung vergleichen und nur Nötiges wiederherstellen.** Öffne die **Backup-Verwaltung** in der Werkzeugleiste und klicke auf eine Sicherung, um sie Block für Block mit deinem aktuellen Programm zu vergleichen. Markierungen neben den Blöcken zeigen, was hinzugefügt, geändert, entfernt oder verschoben wurde. Klicke auf eine Markierung und ihren Wiederherstellen-Pfeil, um eine Änderung auszuwählen, und dann auf **Übernehmen**; dein aktuelles Programm wird vorher gesichert. Beim ersten Öffnen der Sicherungsverwaltung oder eines Vergleichs zeigen Tippkarten, wo du klicken musst; mit der Schaltfläche **?** siehst du sie erneut.
 
 ![Eine Sicherung aus der Sicherungsverwaltung öffnen, Block für Block vergleichen und eine geänderte Wartezeit wiederherstellen](../images/readme/compare-and-restore-backups.gif)
 
@@ -46,7 +50,7 @@ Das Feedback verwendet ein anonymes Geheimnis im VS Code SecretStorage und einen
 
 - **Ein visueller Editor, drei Programmierabläufe**: Arduino C++, CyberBrick MicroPython und TXT Controller Python.
 - **Direkt auf die Hardware hochladen**: PlatformIO für Arduino, USB oder gekoppeltes LAN-OTA für CyberBrick und SSH für den TXT Controller.
-- **Werkzeuge für den Unterricht**: lokalisierte Beispiele, virtuelle TXT-Steuerelemente, I/O-Tests, Backups und klare Hardware-Diagnosen.
+- **Werkzeuge für den Unterricht**: Einführungskarten beim ersten Start, lokalisierte Beispiele, virtuelle TXT-Steuerelemente, I/O-Tests, Backups und klare Hardware-Diagnosen.
 - **Modernes Blockly**: Blockly 13.4.0 mit `@blockly/theme-modern`, helles und dunkles Design, Blocksuche, Touch-Unterstützung, Tastaturnavigation und aussagekräftige Beschriftungen – alles für die Offline-Nutzung mitgeliefert.
 - **Sichere Projektdateien**: automatisches Speichern, Wiederherstellung aus Backups, Schutz vor verwaisten Blöcken und Laufzeitprüfung externer Änderungen am Arbeitsbereich.
 - **KI-fähige Projekte**: Projektlokale Agent Skills geben Coding-Agenten das aktuelle Board, das Arbeitsbereichsformat und den Blockvertrag.
@@ -178,6 +182,7 @@ Benutzer der Erweiterung brauchen kein Node.js.
 
 Die Oberfläche gibt es in 15 Sprachen: Englisch, traditionelles Chinesisch, Japanisch, Koreanisch, Deutsch, Spanisch, Französisch, Italienisch, Polnisch, Portugiesisch (Brasilien), Russisch, Türkisch, Tschechisch, Ungarisch und Bulgarisch. Der automatische Modus folgt der Anzeigesprache von VS Code; über das Globus-Menü des Editors lässt sich die Sprache sofort wechseln. Diese README gibt es in denselben 15 Sprachen – siehe die Sprachlinks oben.
 
+- Gefällt dir Singular Blockly? [Bewerte es im VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Singular-Ray.singular-blockly&ssr=false#review-details); Bewertungen helfen anderen Lehrkräften und Lernenden, es zu finden.
 - [Integrierte Spezifikationen](../specifications/README.md)
 - [PlatformIO-Diagnose und geführte Reparatur](../specifications/06-features/platformio-diagnostics.md)
 - [Serieller Monitor](../specifications/06-features/serial-monitor.md)
