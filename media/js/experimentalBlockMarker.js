@@ -51,10 +51,7 @@ window.experimentalBlocksNotice = {
 
 		expLog.info('[實驗積木] 初始化通知系統');
 
-		this.noticeElement = document.getElementById('experimentalBlocksNotice');
-		this.titleElement = document.getElementById('experimentalNoticeTitle');
-		this.descriptionElement = document.getElementById('experimentalNoticeDesc');
-		this.indicatorElement = document.getElementById('experimentalBlocksIndicator');
+		this.resolveElements();
 
 		// 記錄元素初始化狀態
 		expLog.info('[實驗積木] 通知系統元素初始化狀態', {
@@ -92,6 +89,13 @@ window.experimentalBlocksNotice = {
 		this.updateTexts();
 	},
 	// 開發板旁「實驗積木」標籤的文字；窄視窗時只顯示圖示，文字仍是按鈕名稱。
+	// 語言切換可能早於 init()（編輯器先套用翻譯才初始化提示），所以元素在用到時才查找並快取。
+	resolveElements: function () {
+		this.noticeElement = this.noticeElement || document.getElementById('experimentalBlocksNotice');
+		this.titleElement = this.titleElement || document.getElementById('experimentalNoticeTitle');
+		this.descriptionElement = this.descriptionElement || document.getElementById('experimentalNoticeDesc');
+		this.indicatorElement = this.indicatorElement || document.getElementById('experimentalBlocksIndicator');
+	},
 	updateIndicatorLabel: function () {
 		if (!this.indicatorElement) {
 			return;
@@ -111,6 +115,7 @@ window.experimentalBlocksNotice = {
 			return;
 		}
 
+		this.resolveElements();
 		this.updateIndicatorLabel();
 
 		// 如果元素不存在，記錄錯誤並返回（不要再次調用 init 避免無限遞迴）
