@@ -49,7 +49,8 @@ export function buildPlatformioFeedbackDetails(
 			lines.push(
 				`Singular Core folder setting: ${folder.configured}; problem=${folder.problem ?? 'none'}; `
 				+ `configuredLength=${folder.configuredLength ?? '—'}; activeLength=${folder.activeRootLength ?? 'none'}; `
-				+ `reloadPending=${folder.reloadPending}`
+				+ `reloadPending=${folder.reloadPending}; contents=${folder.contents ?? 'unknown'}; `
+				+ `entries=${folder.entryCount === 20 ? '20+' : folder.entryCount ?? '—'}`
 			);
 		}
 		const provisioning = managed.provisioning;

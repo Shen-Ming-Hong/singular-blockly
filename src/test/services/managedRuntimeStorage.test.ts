@@ -12,6 +12,7 @@ import {
 	ManagedRuntimeStorage,
 	ManagedRuntimeStorageError,
 	assertManagedDescendant,
+	classifyManagedFolderEntries,
 	createManagedRuntimeLayout,
 	createWorkspaceStorageKey,
 	resolveManagedRuntimeRoot,
@@ -92,6 +93,23 @@ suite('ManagedRuntime Storage', () => {
 			(error: unknown) => error instanceof ManagedRuntimeStorageError && error.code === 'unowned-root-not-empty'
 		);
 		assert.strictEqual(fs.readFileSync(path.join(root, 'keep.txt'), 'utf8'), 'user content');
+	});
+
+	test('claims a custom root that only holds files Windows or macOS add on their own', async () => {
+		const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'managed-runtime-os-metadata-'));
+		temporaryRoots.push(root);
+		fs.writeFileSync(path.join(root, 'desktop.ini'), '[.ShellClassInfo]');
+		fs.writeFileSync(path.join(root, 'Thumbs.db'), '');
+		await new ManagedRuntimeStorage(root).initialize();
+		assert.strictEqual(await new ManagedRuntimeStorage(root).isOwnedRoot(), true);
+		assert.strictEqual(fs.readFileSync(path.join(root, 'desktop.ini'), 'utf8'), '[.ShellClassInfo]');
+	});
+
+	test('classifies folder contents without exposing names', () => {
+		assert.strictEqual(classifyManagedFolderEntries([]), 'empty');
+		assert.strictEqual(classifyManagedFolderEntries(['.singular-managed-runtime-root.json', 'versions']), 'owned');
+		assert.strictEqual(classifyManagedFolderEntries(['desktop.ini', '.DS_Store']), 'system-files-only');
+		assert.strictEqual(classifyManagedFolderEntries(['desktop.ini', 'homework.sb3']), 'other-files');
 	});
 
 	test('checks ownership before running a writable probe in an unowned non-empty root', async () => {

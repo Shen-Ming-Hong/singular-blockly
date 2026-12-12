@@ -17,7 +17,7 @@ import { PlatformioDiagnosticPanel } from './webview/platformioDiagnosticPanel';
 import { ProjectSkillService } from './services/projectSkillService';
 import { WorkspaceCandidateService } from './services/workspaceCandidateService';
 import { createManagedRuntimeService } from './services/managedRuntimeFactory';
-import { chooseManagedRuntimeFolderInVscode } from './services/managedRuntimeFolderPickerHost';
+import { chooseManagedRuntimeFolderInVscode, useManagedRuntimeSubfolderInVscode } from './services/managedRuntimeFolderPickerHost';
 import type { ManagedRuntimeService } from './services/managedRuntimeService';
 import { ManagedRuntimeInitializationCoordinator } from './services/managedRuntimeInitializationCoordinator';
 import {
@@ -111,6 +111,9 @@ export async function activate(context: vscode.ExtensionContext) {
 				},
 				chooseShorterFolder: async () => {
 					await chooseManagedRuntimeFolderInVscode(vscodeApi, localeService);
+				},
+				useSubfolder: async () => {
+					await useManagedRuntimeSubfolderInVscode(vscodeApi, localeService, managedRuntimeService.getStorageRoot());
 				},
 				copyRepairPacket: async () => {
 					await vscodeApi.commands.executeCommand('singular-blockly.copyPlatformioRepairPacket');

@@ -155,6 +155,10 @@ export interface ManagedRuntimeFolderSettingSummary {
 	activeRootLength: number | null;
 	/** True when the setting names a different folder than the one this window uses. */
 	reloadPending: boolean;
+	/** What the folder Singular Core uses holds, as a category; never file names. */
+	contents?: 'missing' | 'empty' | 'owned' | 'system-files-only' | 'other-files' | 'unreadable' | null;
+	/** Number of entries in that folder, capped at 20. */
+	entryCount?: number | null;
 }
 
 export interface CoreDiagnosticSummary {

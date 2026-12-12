@@ -42,6 +42,7 @@ function createUi(selection?: string): ManagedRuntimeProgressUi & {
 	showErrorMessage: sinon.SinonStub;
 	openDiagnostics: sinon.SinonStub;
 	chooseShorterFolder: sinon.SinonStub;
+	useSubfolder: sinon.SinonStub;
 	copyRepairPacket: sinon.SinonStub;
 } {
 	const reports: Array<{ message?: string; increment?: number }> = [];
@@ -61,6 +62,7 @@ function createUi(selection?: string): ManagedRuntimeProgressUi & {
 		showErrorMessage: sinon.stub().resolves(selection),
 		openDiagnostics: sinon.stub().resolves(),
 		chooseShorterFolder: sinon.stub().resolves(),
+		useSubfolder: sinon.stub().resolves(),
 		copyRepairPacket: sinon.stub().resolves(),
 		cancel: () => cancellationListener(),
 	};
@@ -290,5 +292,19 @@ suite('ManagedRuntimeProgressPresenter', () => {
 		const ui = createUi();
 		await assert.rejects(() => new ManagedRuntimeProgressPresenter(runtime, coordinator, localizer(), ui).initialize('activation'));
 		assert.match(ui.showErrorMessage.firstCall.args[0], /already contains other files/);
+		assert.deepStrictEqual(ui.showErrorMessage.firstCall.args.slice(1), ['Use a SingularCore folder inside it', 'Choose folder']);
+	});
+
+	test('the not-empty notice can switch to a SingularCore sub-folder or open the picker', async () => {
+		for (const [selection, action] of [['Use a SingularCore folder inside it', 'useSubfolder'], ['Choose folder', 'chooseShorterFolder']] as const) {
+			const runtime = { getStatus: sinon.stub().resolves({ status: 'missing' }), repair: sinon.stub() };
+			const coordinator = {
+				initialize: sinon.stub().rejects(Object.assign(new Error('not empty'), { code: 'unowned-root-not-empty' })),
+			};
+			const ui = createUi(selection);
+			await assert.rejects(() => new ManagedRuntimeProgressPresenter(runtime, coordinator, localizer(), ui).initialize('activation'));
+			assert.strictEqual(ui[action].callCount, 1, action);
+		}
 	});
 });
+
