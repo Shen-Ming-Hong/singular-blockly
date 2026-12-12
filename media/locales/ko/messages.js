@@ -404,7 +404,11 @@ window.languageManager.loadMessages('ko', {
 	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Singular Core 폴더로 드라이브 전체(예: C:\\)를 지정할 수 없습니다. 드라이브 안의 폴더를 사용하세요(예: C:\\SingularCore). 수정하기 전까지 Singular Core를 사용하지 않습니다.',
 	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Singular Core 폴더는 네트워크 경로가 아닌 이 컴퓨터에 있어야 합니다. 수정하기 전까지 Singular Core를 사용하지 않습니다.',
 	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Singular Core 폴더에 이미 다른 파일이 있습니다. 빈 폴더를 선택하세요(예: C:\\SingularCore). 공급자 Core는 변경되지 않았습니다.',
-	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: '설정 열기',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: '폴더 선택',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Singular Core용으로 경로가 짧은 로컬 폴더 선택',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: '이 폴더 사용',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: '이 폴더는 사용할 수 없습니다. 이 컴퓨터에서 경로가 {0}자 이하이고 영문자, 숫자, 기호로만 된 폴더를 선택하세요(예: C:\\SingularCore).',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: '다시 선택',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"확장 프로그램이 PlatformIO CLI, penv, CyberBrick 보조 도구를 찾을 수 있는지 확인해요.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "PlatformIO 환경을 확인하는 중...",

@@ -171,7 +171,7 @@ export async function showManagedRuntimePathInvalid(
 	const copy = INVALID_PATH_COPY[code] ?? INVALID_PATH_COPY['path-not-absolute'];
 	const [message, openSettings] = await Promise.all([
 		localizer.getLocalizedMessage(copy.key, copy.fallback),
-		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_SETTINGS', 'Open setting'),
+		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER', 'Choose folder'),
 	]);
 	const selection = await ui.showErrorMessage(message, openSettings);
 	if (selection === openSettings) {await ui.openSettings();}

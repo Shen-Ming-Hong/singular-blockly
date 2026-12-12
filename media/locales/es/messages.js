@@ -404,7 +404,11 @@ window.languageManager.loadMessages('es', {
 	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'La carpeta de Singular Core no puede ser una unidad completa como C:\\. Usa una carpeta dentro de ella, por ejemplo C:\\SingularCore. Singular Core no se usará hasta que se corrija.',
 	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'La carpeta de Singular Core debe estar en este equipo, no en una ruta de red. Singular Core no se usará hasta que se corrija.',
 	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'La carpeta de Singular Core ya contiene otros archivos. Elige una carpeta vacía, por ejemplo C:\\SingularCore. El Core del proveedor no se modificó.',
-	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Abrir configuración',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'Elegir carpeta',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Elige una carpeta local con una ruta corta para Singular Core',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Usar esta carpeta',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'No se puede usar esta carpeta. Elige una carpeta de este equipo cuya ruta tenga como máximo {0} caracteres y solo letras inglesas, números y símbolos, por ejemplo C:\\SingularCore.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Elegir de nuevo',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Comprueba si la extensión puede localizar PlatformIO CLI, penv y las herramientas auxiliares de CyberBrick.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Comprobando el entorno de PlatformIO...",

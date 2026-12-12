@@ -406,7 +406,11 @@ window.languageManager.loadMessages('fr', {
 	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Le dossier Singular Core ne peut pas être un lecteur entier comme C:\\. Utilisez un dossier sur ce lecteur, par exemple C:\\SingularCore. Singular Core n’est pas utilisé tant que ce n’est pas corrigé.',
 	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Le dossier Singular Core doit se trouver sur cet ordinateur, pas sur un chemin réseau. Singular Core n’est pas utilisé tant que ce n’est pas corrigé.',
 	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Le dossier Singular Core contient déjà d’autres fichiers. Choisissez un dossier vide, par exemple C:\\SingularCore. Le Core du fournisseur n’a pas été modifié.',
-	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Ouvrir le réglage',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'Choisir un dossier',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Choisir un dossier local au chemin court pour Singular Core',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Utiliser ce dossier',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Ce dossier ne peut pas être utilisé. Choisissez un dossier sur cet ordinateur dont le chemin compte au plus {0} caractères, uniquement des lettres anglaises, chiffres et symboles, par exemple C:\\SingularCore.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Choisir à nouveau',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Vérifie si l'extension peut localiser PlatformIO CLI, penv et les outils d'aide CyberBrick.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Vérification de l'environnement PlatformIO...",

@@ -17,6 +17,7 @@ import { PlatformioDiagnosticPanel } from './webview/platformioDiagnosticPanel';
 import { ProjectSkillService } from './services/projectSkillService';
 import { WorkspaceCandidateService } from './services/workspaceCandidateService';
 import { createManagedRuntimeService } from './services/managedRuntimeFactory';
+import { chooseManagedRuntimeFolderInVscode } from './services/managedRuntimeFolderPickerHost';
 import type { ManagedRuntimeService } from './services/managedRuntimeService';
 import { ManagedRuntimeInitializationCoordinator } from './services/managedRuntimeInitializationCoordinator';
 import {
@@ -75,7 +76,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				void showManagedRuntimePathInvalid(localeService, {
 					showErrorMessage: async (message, ...actions) => vscodeApi.window.showErrorMessage(message, ...actions),
 					openSettings: async () => {
-						await vscodeApi.commands.executeCommand('workbench.action.openSettings', 'singularBlockly.managedRuntime.path');
+						await chooseManagedRuntimeFolderInVscode(vscodeApi, localeService);
 					},
 				}, error).catch(() => undefined);
 			}
@@ -109,10 +110,7 @@ export async function activate(context: vscode.ExtensionContext) {
 					await vscodeApi.commands.executeCommand('singular-blockly.checkPlatformioStatus');
 				},
 				chooseShorterFolder: async () => {
-					await vscodeApi.commands.executeCommand(
-						'workbench.action.openSettings',
-						'singularBlockly.managedRuntime.path'
-					);
+					await chooseManagedRuntimeFolderInVscode(vscodeApi, localeService);
 				},
 				copyRepairPacket: async () => {
 					await vscodeApi.commands.executeCommand('singular-blockly.copyPlatformioRepairPacket');

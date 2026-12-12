@@ -13,6 +13,7 @@ import { SettingsManager } from '../services/settingsManager';
 import { BLOCK_DIFF_SETTING_SECTION, isBlockDiffEnabled } from '../services/blockDiffSettings';
 import { LocaleService } from '../services/localeService';
 import { clearArduinoFailure, recordArduinoFailure } from '../services/lastArduinoFailure';
+import { chooseManagedRuntimeFolderInVscode } from '../services/managedRuntimeFolderPickerHost';
 import { showManagedRuntimePathTooLong, showProviderPathTooLong } from '../services/managedRuntimeProgressPresenter';
 import { MicropythonUploader, UploadProgress, UploadResult, UploadStage, ComPortInfo, CyberBrickObservedNetwork, CyberBrickObservedWifi } from '../services/micropythonUploader';
 import { ArduinoUploader } from '../services/arduinoUploader';
@@ -3018,7 +3019,7 @@ export class WebViewMessageHandler {
 					await vscodeApi.commands.executeCommand('singular-blockly.checkPlatformioStatus');
 				},
 				chooseShorterFolder: async () => {
-					await vscodeApi.commands.executeCommand('workbench.action.openSettings', 'singularBlockly.managedRuntime.path');
+					await chooseManagedRuntimeFolderInVscode(vscodeApi, this.localeService);
 				},
 			});
 		} catch (error) {

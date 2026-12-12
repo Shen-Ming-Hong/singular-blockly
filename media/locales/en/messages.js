@@ -404,7 +404,11 @@ window.languageManager.loadMessages('en', {
 	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'The Singular Core folder cannot be a whole drive such as C:\\. Use a folder on it, for example C:\\SingularCore. Singular Core is not used until it is fixed.',
 	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'The Singular Core folder must be on this computer, not a network path. Singular Core is not used until it is fixed.',
 	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'The Singular Core folder already contains other files. Choose an empty folder, for example C:\\SingularCore. The provider Core was not changed.',
-	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Open setting',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'Choose folder',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Choose a short local folder for Singular Core',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Use this folder',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'This folder cannot be used. Choose a folder on this computer whose path has at most {0} characters and only English letters, numbers, and symbols, for example C:\\SingularCore.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Choose again',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		'Check whether the extension can resolve PlatformIO CLI, penv, and the CyberBrick helper tools.',
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Checking PlatformIO environment...',

@@ -405,7 +405,11 @@ window.languageManager.loadMessages('hu', {
 	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'A Singular Core mappa nem lehet egy teljes meghajtó, például C:\\. Használjon egy mappát rajta, például C:\\SingularCore. Amíg nincs javítva, a Singular Core nincs használatban.',
 	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'A Singular Core mappának ezen a számítógépen kell lennie, nem hálózati elérési úton. Amíg nincs javítva, a Singular Core nincs használatban.',
 	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'A Singular Core mappában már vannak más fájlok. Válasszon üres mappát, például C:\\SingularCore. A szolgáltató Core-ja nem változott.',
-	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Beállítás megnyitása',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'Mappa kiválasztása',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Válasszon rövid elérési útú helyi mappát a Singular Core számára',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Ennek a mappának a használata',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Ez a mappa nem használható. Válasszon olyan mappát ezen a számítógépen, amelynek elérési útja legfeljebb {0} karakter, és csak angol betűket, számokat és jeleket tartalmaz, például C:\\SingularCore.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Újbóli kiválasztás',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Ellenőrzi, hogy a bővítmény megtalálja-e a PlatformIO CLI-t, a penv-et és a CyberBrick segédeszközöket.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "A PlatformIO környezet ellenőrzése...",

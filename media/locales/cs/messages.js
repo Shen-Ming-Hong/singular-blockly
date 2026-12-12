@@ -404,7 +404,11 @@ window.languageManager.loadMessages('cs', {
 	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Složkou Singular Core nemůže být celá jednotka, například C:\\. Použijte složku na ní, například C:\\SingularCore. Dokud to neopravíte, Singular Core se nepoužije.',
 	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Složka Singular Core musí být na tomto počítači, ne na síťové cestě. Dokud to neopravíte, Singular Core se nepoužije.',
 	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Složka Singular Core už obsahuje jiné soubory. Vyberte prázdnou složku, například C:\\SingularCore. Core poskytovatele se nezměnil.',
-	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Otevřít nastavení',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'Vybrat složku',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Vyberte místní složku s krátkou cestou pro Singular Core',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Použít tuto složku',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Tuto složku nelze použít. Vyberte složku na tomto počítači, jejíž cesta má nejvýše {0} znaků a obsahuje jen anglická písmena, číslice a symboly, například C:\\SingularCore.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Vybrat znovu',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Zkontroluje, zda rozšíření dokáže najít PlatformIO CLI, penv a pomocné nástroje pro CyberBrick.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Kontrola prostředí PlatformIO...",

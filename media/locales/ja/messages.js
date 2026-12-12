@@ -403,7 +403,11 @@ window.languageManager.loadMessages('ja', {
 	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Singular Core のフォルダーにドライブ全体（C:\\ など）は指定できません。ドライブ内のフォルダーを指定してください（例: C:\\SingularCore）。修正するまで Singular Core は使用されません。',
 	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Singular Core のフォルダーはこのコンピューター上に置く必要があり、ネットワーク パスは使えません。修正するまで Singular Core は使用されません。',
 	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Singular Core のフォルダーに他のファイルがすでにあります。空のフォルダーを選んでください（例: C:\\SingularCore）。プロバイダーの Core は変更されていません。',
-	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: '設定を開く',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'フォルダーを選択',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Singular Core 用に短いパスのローカル フォルダーを選択',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'このフォルダーを使用',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'このフォルダーは使用できません。このコンピューター上で、パスが {0} 文字以内で英数字と記号だけのフォルダーを選んでください（例: C:\\SingularCore）。',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'もう一度選択',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"拡張機能が PlatformIO CLI、penv、CyberBrick 用の補助ツールを見つけられるか確認します。",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "PlatformIO 環境を確認しています...",

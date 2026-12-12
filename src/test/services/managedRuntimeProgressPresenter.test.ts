@@ -271,7 +271,7 @@ suite('ManagedRuntimeProgressPresenter', () => {
 			}
 			assert.strictEqual(isManagedRuntimePathSettingError(error), true, value);
 			const ui = {
-				showErrorMessage: sinon.stub().callsFake(async (_message: string, ..._actions: string[]) => 'Open setting'),
+				showErrorMessage: sinon.stub().callsFake(async (_message: string, ..._actions: string[]) => 'Choose folder'),
 				openSettings: sinon.stub().resolves(),
 			};
 			await showManagedRuntimePathInvalid(localizer(), ui, error);

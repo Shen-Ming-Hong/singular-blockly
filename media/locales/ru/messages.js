@@ -406,7 +406,11 @@ window.languageManager.loadMessages('ru', {
 	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Папкой Singular Core не может быть весь диск, например C:\\. Укажите папку на нём, например C:\\SingularCore. Пока это не исправлено, Singular Core не используется.',
 	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Папка Singular Core должна находиться на этом компьютере, а не по сетевому пути. Пока это не исправлено, Singular Core не используется.',
 	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'В папке Singular Core уже есть другие файлы. Выберите пустую папку, например C:\\SingularCore. Core поставщика не изменён.',
-	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Открыть настройку',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'Выбрать папку',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Выберите локальную папку с коротким путём для Singular Core',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Использовать эту папку',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Эту папку нельзя использовать. Выберите папку на этом компьютере, путь к которой не длиннее {0} символов и состоит только из латинских букв, цифр и символов, например C:\\SingularCore.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Выбрать снова',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Проверяет, может ли расширение найти PlatformIO CLI, penv и вспомогательные инструменты CyberBrick.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Проверка среды PlatformIO...",
