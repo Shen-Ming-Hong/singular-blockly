@@ -8,6 +8,17 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.101.1] - 2026-12-12
+
+### 🐛 修復 Bug Fixes
+
+- Singular Core 自訂資料夾裡只有 Windows 或 macOS 自動產生的檔案（例如 `desktop.ini`、`Thumbs.db`、`.DS_Store`）時，不再被判定為「已經有其他檔案」而無法安裝
+  A custom Singular Core folder that only holds files Windows or macOS add on their own (such as `desktop.ini`, `Thumbs.db`, or `.DS_Store`) is no longer treated as "already contains other files" and can be used
+- 「Singular Core 資料夾裡已經有其他檔案」的通知加上「改用裡面的 SingularCore 資料夾」，按一下就會改設定並提示重新載入視窗，原本資料夾裡的檔案不會被更動；也可以按「選擇資料夾」另選
+  The "Singular Core folder already contains other files" notification now offers "Use a SingularCore folder inside it", which updates the setting and asks you to reload the window without touching the files already there, or "Choose folder" to pick another one
+- 從開發環境檢查送出的回饋，技術細節多了 Singular Core 資料夾內容的類別與項目數（不含檔名），方便找出無法安裝的原因
+  Feedback sent from the development environment check now includes the kind of content in the Singular Core folder and how many entries it has (no file names), to help find why setup could not start
+
 ## [0.101.0] - 2026-12-12
 
 ### ✨ 新功能 Features
