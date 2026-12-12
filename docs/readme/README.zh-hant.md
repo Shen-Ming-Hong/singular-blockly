@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>CyberBrick USB 疑難排解</b></summary>
 
-`mpremote` 會自動安裝在 Singular 受管執行環境中，不需要系統 Python。開啟 **PlatformIO 診斷** 可以檢查或修復。PlatformIO 提供者的環境仍作為相容備援，Singular Blockly 不會移除或清理它。
+`mpremote` 會自動安裝在 Singular 受管執行環境中，不需要系統 Python。執行 **Singular Blockly: 檢查開發環境** 可以檢查或修復。PlatformIO 提供者的環境仍作為相容備援，Singular Blockly 不會移除或清理它。
+
+</details>
+
+<details>
+<summary><b>Windows：出現「路徑過長」或 Singular Core 沒有開始安裝</b></summary>
+
+Windows 對路徑長度有限制，所以 Singular Core 最好放在路徑很短的資料夾，例如 `C:\SingularCore`。
+
+1. 出現 Singular Core 資料夾或路徑過長的通知時，按 **選擇資料夾**。
+2. 選一個路徑短的空資料夾（例如 `C:\SingularCore`），按 **使用這個資料夾**。如果選的是整個磁碟，或資料夾裡已經有其他檔案，會自動改用其中的 `SingularCore` 資料夾。
+3. 按 **重新載入視窗**，Singular Core 就會開始安裝到新資料夾。
+
+也可以手動設定：開啟設定，搜尋 `singularBlockly.managedRuntime.path`，輸入含磁碟代號的完整路徑（例如 `C:\SingularCore`，不要寫成 `c/singular`），再重新載入視窗。如果通知說是 PlatformIO IDE 回報路徑過長，請改把專案移到路徑短的資料夾，例如 `C:\Projects\robot`。
+
+![從通知選擇短路徑的 Singular Core 資料夾並重新載入視窗](../images/readme/set-short-singular-core-folder.zh-hant.gif)
+
+動畫中是 VS Code 內建的資料夾視窗；在 Windows 上會開啟檔案總管。
 
 </details>
 

@@ -95,7 +95,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>CyberBrick USB troubleshooting</b></summary>
 
-`mpremote` is installed automatically in the Singular managed runtime, which does not require a system Python. Open **PlatformIO Diagnostic** to check or repair it. The PlatformIO provider environment remains a compatibility fallback and is never removed or cleaned by Singular Blockly.
+`mpremote` is installed automatically in the Singular managed runtime, which does not require a system Python. Run **Singular Blockly: Check Development Environment** to check or repair it. The PlatformIO provider environment remains a compatibility fallback and is never removed or cleaned by Singular Blockly.
+
+</details>
+
+<details>
+<summary><b>Windows: "path too long" or Singular Core does not install</b></summary>
+
+Windows limits how long a path can be, so Singular Core works best in a short folder such as `C:\SingularCore`.
+
+1. When a notification about the Singular Core folder or a path that is too long appears, click **Choose folder**.
+2. Pick an empty folder with a short path, such as `C:\SingularCore`, and click **Use this folder**. If you pick a whole drive or a folder that already has other files, a `SingularCore` folder inside it is used.
+3. Click **Reload Window**. Singular Core starts installing into the new folder.
+
+To set it by hand, open Settings, search for `singularBlockly.managedRuntime.path`, enter a full path with a drive letter (for example `C:\SingularCore`, not `c/singular`), and reload the window. If the notification says PlatformIO IDE reported the long path, move your project to a short folder such as `C:\Projects\robot` instead.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](docs/images/readme/set-short-singular-core-folder.gif)
+
+The animation shows VS Code's built-in folder window; on Windows, File Explorer opens instead.
 
 </details>
 

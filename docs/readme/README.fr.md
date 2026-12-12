@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>Dépannage de CyberBrick en USB</b></summary>
 
-`mpremote` est installé automatiquement dans l’environnement géré de Singular, qui ne nécessite pas de Python système. Ouvrez le **diagnostic PlatformIO** pour le vérifier ou le réparer. L’environnement du fournisseur PlatformIO reste une solution de repli de compatibilité et n’est jamais supprimé ni nettoyé par Singular Blockly.
+`mpremote` est installé automatiquement dans l’environnement géré de Singular, qui ne nécessite pas de Python système. Lancez **Singular Blockly : Vérifier l’environnement de développement** pour le vérifier ou le réparer. L’environnement du fournisseur PlatformIO reste une solution de repli de compatibilité et n’est jamais supprimé ni nettoyé par Singular Blockly.
+
+</details>
+
+<details>
+<summary><b>Windows : « chemin trop long » ou Singular Core ne s’installe pas</b></summary>
+
+Windows limite la longueur des chemins ; Singular Core fonctionne donc mieux dans un dossier court comme `C:\SingularCore`.
+
+1. Quand une notification sur le dossier de Singular Core ou sur un chemin trop long apparaît, cliquez sur **Choisir un dossier**.
+2. Choisissez un dossier vide au chemin court, par exemple `C:\SingularCore`, puis cliquez sur **Utiliser ce dossier**. Si vous choisissez un lecteur entier ou un dossier qui contient déjà d’autres fichiers, un dossier `SingularCore` à l’intérieur est utilisé.
+3. Cliquez sur **Recharger la fenêtre**. Singular Core commence à s’installer dans le nouveau dossier.
+
+Pour le régler à la main, ouvrez les paramètres, recherchez `singularBlockly.managedRuntime.path`, saisissez un chemin complet avec la lettre du lecteur (par exemple `C:\SingularCore`, et non `c/singular`), puis rechargez la fenêtre. Si la notification indique que PlatformIO IDE a signalé le chemin trop long, déplacez plutôt votre projet dans un dossier court comme `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+L’animation montre la fenêtre de dossier intégrée à VS Code ; sous Windows, l’Explorateur de fichiers s’ouvre à la place.
 
 </details>
 

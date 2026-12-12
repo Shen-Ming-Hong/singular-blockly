@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>Řešení potíží s CyberBrick přes USB</b></summary>
 
-`mpremote` se automaticky instaluje do spravovaného prostředí Singular, které nepotřebuje systémový Python. Otevřete **diagnostiku PlatformIO** a zkontrolujte nebo opravte ho. Prostředí poskytovatele PlatformIO zůstává jako záložní cesta kvůli kompatibilitě a Singular Blockly ho nikdy neodstraní ani neuklidí.
+`mpremote` se automaticky instaluje do spravovaného prostředí Singular, které nepotřebuje systémový Python. Spusťte **Singular Blockly: Zkontrolovat vývojové prostředí** a zkontrolujte nebo opravte ho. Prostředí poskytovatele PlatformIO zůstává jako záložní cesta kvůli kompatibilitě a Singular Blockly ho nikdy neodstraní ani neuklidí.
+
+</details>
+
+<details>
+<summary><b>Windows: „cesta je příliš dlouhá“ nebo se Singular Core neinstaluje</b></summary>
+
+Windows omezuje délku cest, proto Singular Core funguje nejlépe v krátké složce, například `C:\SingularCore`.
+
+1. Když se objeví oznámení o složce Singular Core nebo o příliš dlouhé cestě, klikněte na **Vybrat složku**.
+2. Vyberte prázdnou složku s krátkou cestou, například `C:\SingularCore`, a klikněte na **Použít tuto složku**. Pokud vyberete celý disk nebo složku, která už obsahuje jiné soubory, použije se složka `SingularCore` uvnitř ní.
+3. Klikněte na **Znovu načíst okno**. Singular Core se začne instalovat do nové složky.
+
+Ručně to nastavíte tak, že otevřete nastavení, vyhledáte `singularBlockly.managedRuntime.path`, zadáte úplnou cestu s písmenem disku (například `C:\SingularCore`, ne `c/singular`) a znovu načtete okno. Pokud oznámení říká, že dlouhou cestu nahlásilo PlatformIO IDE, přesuňte místo toho projekt do krátké složky, například `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+Animace ukazuje vestavěné okno složek ve VS Code; ve Windows se místo něj otevře Průzkumník souborů.
 
 </details>
 

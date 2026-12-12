@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>Rozwiązywanie problemów z CyberBrick przez USB</b></summary>
 
-`mpremote` instaluje się automatycznie w zarządzanym środowisku Singular, które nie wymaga systemowego Pythona. Otwórz **diagnostykę PlatformIO**, aby go sprawdzić lub naprawić. Środowisko dostawcy PlatformIO pozostaje zapasowym rozwiązaniem zgodności i Singular Blockly nigdy go nie usuwa ani nie czyści.
+`mpremote` instaluje się automatycznie w zarządzanym środowisku Singular, które nie wymaga systemowego Pythona. Uruchom **Singular Blockly: Sprawdź środowisko programistyczne**, aby go sprawdzić lub naprawić. Środowisko dostawcy PlatformIO pozostaje zapasowym rozwiązaniem zgodności i Singular Blockly nigdy go nie usuwa ani nie czyści.
+
+</details>
+
+<details>
+<summary><b>Windows: „ścieżka jest za długa” lub Singular Core się nie instaluje</b></summary>
+
+Windows ogranicza długość ścieżek, dlatego Singular Core najlepiej działa w krótkim folderze, takim jak `C:\SingularCore`.
+
+1. Gdy pojawi się powiadomienie o folderze Singular Core lub o zbyt długiej ścieżce, kliknij **Wybierz folder**.
+2. Wybierz pusty folder o krótkiej ścieżce, na przykład `C:\SingularCore`, i kliknij **Użyj tego folderu**. Jeśli wybierzesz cały dysk albo folder, w którym są już inne pliki, zostanie użyty folder `SingularCore` w jego wnętrzu.
+3. Kliknij **Załaduj ponownie okno**. Singular Core zacznie się instalować w nowym folderze.
+
+Aby ustawić to ręcznie, otwórz ustawienia, wyszukaj `singularBlockly.managedRuntime.path`, wpisz pełną ścieżkę z literą dysku (na przykład `C:\SingularCore`, a nie `c/singular`) i załaduj ponownie okno. Jeśli powiadomienie mówi, że długą ścieżkę zgłosiło PlatformIO IDE, przenieś projekt do krótkiego folderu, takiego jak `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+Animacja pokazuje wbudowane okno folderów VS Code; w systemie Windows otworzy się Eksplorator plików.
 
 </details>
 

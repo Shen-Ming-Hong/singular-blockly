@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>Solução de problemas do CyberBrick por USB</b></summary>
 
-O `mpremote` é instalado automaticamente no ambiente gerenciado do Singular, que não precisa de um Python do sistema. Abra o **diagnóstico do PlatformIO** para verificar ou reparar. O ambiente do provedor PlatformIO continua como alternativa de compatibilidade e nunca é removido nem limpo pelo Singular Blockly.
+O `mpremote` é instalado automaticamente no ambiente gerenciado do Singular, que não precisa de um Python do sistema. Execute **Singular Blockly: Verificar ambiente de desenvolvimento** para verificar ou reparar. O ambiente do provedor PlatformIO continua como alternativa de compatibilidade e nunca é removido nem limpo pelo Singular Blockly.
+
+</details>
+
+<details>
+<summary><b>Windows: “caminho muito longo” ou o Singular Core não instala</b></summary>
+
+O Windows limita o tamanho dos caminhos, então o Singular Core funciona melhor em uma pasta curta como `C:\SingularCore`.
+
+1. Quando aparecer uma notificação sobre a pasta do Singular Core ou um caminho muito longo, clique em **Escolher pasta**.
+2. Escolha uma pasta vazia com caminho curto, como `C:\SingularCore`, e clique em **Usar esta pasta**. Se você escolher uma unidade inteira ou uma pasta que já tem outros arquivos, uma pasta `SingularCore` dentro dela é usada.
+3. Clique em **Recarregar janela**. O Singular Core começa a ser instalado na nova pasta.
+
+Para configurar manualmente, abra as configurações, procure `singularBlockly.managedRuntime.path`, digite um caminho completo com a letra da unidade (por exemplo `C:\SingularCore`, não `c/singular`) e recarregue a janela. Se a notificação disser que foi o PlatformIO IDE que relatou o caminho longo, mova seu projeto para uma pasta curta como `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+A animação mostra a janela de pastas integrada do VS Code; no Windows, o Explorador de Arquivos abre no lugar.
 
 </details>
 

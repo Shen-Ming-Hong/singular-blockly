@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>Solución de problemas de CyberBrick por USB</b></summary>
 
-`mpremote` se instala automáticamente en el entorno administrado de Singular, que no necesita un Python del sistema. Abre el **diagnóstico de PlatformIO** para comprobarlo o repararlo. El entorno del proveedor de PlatformIO se mantiene como alternativa de compatibilidad y Singular Blockly nunca lo elimina ni lo limpia.
+`mpremote` se instala automáticamente en el entorno administrado de Singular, que no necesita un Python del sistema. Ejecuta **Singular Blockly: Comprobar entorno de desarrollo** para comprobarlo o repararlo. El entorno del proveedor de PlatformIO se mantiene como alternativa de compatibilidad y Singular Blockly nunca lo elimina ni lo limpia.
+
+</details>
+
+<details>
+<summary><b>Windows: «ruta demasiado larga» o Singular Core no se instala</b></summary>
+
+Windows limita la longitud de las rutas, así que Singular Core funciona mejor en una carpeta corta como `C:\SingularCore`.
+
+1. Cuando aparezca una notificación sobre la carpeta de Singular Core o una ruta demasiado larga, haz clic en **Elegir carpeta**.
+2. Elige una carpeta vacía con una ruta corta, como `C:\SingularCore`, y haz clic en **Usar esta carpeta**. Si eliges una unidad completa o una carpeta que ya tiene otros archivos, se usa una carpeta `SingularCore` dentro de ella.
+3. Haz clic en **Recargar ventana**. Singular Core empieza a instalarse en la nueva carpeta.
+
+Para configurarlo a mano, abre la configuración, busca `singularBlockly.managedRuntime.path`, escribe una ruta completa con letra de unidad (por ejemplo `C:\SingularCore`, no `c/singular`) y recarga la ventana. Si la notificación dice que PlatformIO IDE informó de la ruta larga, mueve tu proyecto a una carpeta corta como `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+La animación muestra la ventana de carpetas integrada de VS Code; en Windows se abre el Explorador de archivos.
 
 </details>
 
