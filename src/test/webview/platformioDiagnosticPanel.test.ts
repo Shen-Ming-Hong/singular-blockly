@@ -687,6 +687,7 @@ suite('PlatformioDiagnosticPanel Tests', () => {
 			kind: 'bug',
 			title: 'Draft title',
 			description: sinon.match((value: string) => value.includes('localized:operational:')
+				&& value.includes('Technical details')
 				&& !value.includes('Issue draft body')),
 		}));
 		assert.ok(localized.calledWith('PLATFORMIO_REPAIR_FEEDBACK_PREFILL'));

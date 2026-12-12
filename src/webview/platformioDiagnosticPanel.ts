@@ -6,12 +6,16 @@
 
 import { randomBytes } from 'crypto';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { LocaleService } from '../services/localeService';
 import { log } from '../services/logging';
 import { PlatformioAiRepairPacketService } from '../services/platformioAiRepairPacketService';
 import { PlatformioDiagnosticService } from '../services/platformioDiagnosticService';
+import { getLastArduinoFailure } from '../services/lastArduinoFailure';
+import { buildPlatformioFeedbackDetails } from '../services/platformioFeedbackDetails';
+import { createPrivacyRedactor } from '../services/privacyRedactor';
 import { PlatformioIssueDraftService } from '../services/platformioIssueDraftService';
 import { PlatformioRepairHistoryStore } from '../services/platformioRepairHistoryStore';
 import { PlatformioRepairService } from '../services/platformioRepairService';
@@ -396,12 +400,26 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 			.filter(item => item.status !== 'ok')
 			.map(item => `${item.id}: ${item.status}`)
 			.join(', ');
-		return this.localeService.getLocalizedMessage(
+		const summary = await this.localeService.getLocalizedMessage(
 			'PLATFORMIO_REPAIR_FEEDBACK_PREFILL',
 			'PlatformIO diagnostics did not complete the expected workflow.\nOverall status: {0}.\nAffected checks: {1}.\nPlease describe what you were doing and what you expected to happen.',
 			session.overallStatus,
 			affectedChecks || '—',
 		);
+		let managedRuntimePath: string | undefined;
+		try {
+			managedRuntimePath = this.managedRuntimeService?.getStorageRoot();
+		} catch {
+			managedRuntimePath = undefined;
+		}
+		// 回饋原本只帶整體狀態與失敗的檢查名稱，看不出 Singular Core 卡在哪一步；
+		// 技術細節一律去識別化，使用者送出前仍會看到完整內容
+		const details = buildPlatformioFeedbackDetails(session, createPrivacyRedactor({
+			homeDir: os.homedir(),
+			workspacePath: session.workspacePath,
+			managedRuntimePath,
+		}), getLastArduinoFailure());
+		return `${summary}\n\n${details}`;
 	}
 
 	private async copyAiRepairPacket(): Promise<void> {

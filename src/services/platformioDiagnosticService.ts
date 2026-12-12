@@ -9,6 +9,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { LocaleService } from './localeService';
 import { log } from './logging';
+import { resolveManagedRuntimeRoot } from './managedRuntimeStorage';
 import { createPlatformioPrivacyRedactor } from './platformioPrivacyRedactor';
 import { createExecFilePromise } from './platformioProcess';
 import {
@@ -38,6 +39,7 @@ import {
 } from '../types/platformioDiagnostic';
 import { ManagedRuntimeProvisioningState, ManagedRuntimeStatus } from '../types/managedRuntime';
 import { CoreWorkload, WorkloadSelection } from '../types/coreEnvironment';
+import type { ManagedRuntimeFolderSettingSummary as CoreDiagnosticEnvironmentFolderSetting } from '../types/platformioDiagnostic';
 
 interface MessageLocalizer {
 	getLocalizedMessage(key: string, fallbackOrArg?: string | any, ...args: any[]): Promise<string>;
@@ -68,6 +70,7 @@ export interface PlatformioDiagnosticServiceOptions {
 		getStorageUsageBytes(): Promise<number | null>;
 		getProvisioningState?(): ManagedRuntimeProvisioningState;
 		getWorkRootSummary?(): Promise<string | null>;
+		getStorageRoot?(): string;
 	};
 	coreEnvironmentManager?: {
 		getSelection(workload: CoreWorkload, workspaceUri: string): WorkloadSelection;
@@ -302,6 +305,7 @@ export class PlatformioDiagnosticService {
 		const managedStorageUsage = this.managedRuntime ? await this.managedRuntime.getStorageUsageBytes() : null;
 		const provisioning = this.managedRuntime?.getProvisioningState?.() ?? { status: 'idle', attempt: 0 };
 		const managed = this.buildManagedDiagnosticEnvironment(managedStatus, managedStorageUsage, provisioning);
+		managed.folderSetting = this.summarizeManagedFolderSetting();
 		if (this.platform === 'win32') {
 			managed.workRootSummary = await this.managedRuntime?.getWorkRootSummary?.().catch(() => null) ?? null;
 			managed.windowsLongPaths = await this.readWindowsLongPaths();
@@ -620,6 +624,32 @@ export class PlatformioDiagnosticService {
 			proxyStrictSsl,
 			candidatePathEntries,
 			summary: summaryParts.join('; '),
+		};
+	}
+
+	/** Lengths and error codes only: the folder value can contain the user name. */
+	private summarizeManagedFolderSetting(): NonNullable<CoreDiagnosticEnvironmentFolderSetting> {
+		const configuredValue = this.readStringSetting('singularBlockly.managedRuntime', 'path');
+		const activeRoot = this.managedRuntime?.getStorageRoot?.() ?? null;
+		let problem: string | null = null;
+		let resolved: string | null = null;
+		if (configuredValue) {
+			try {
+				// The global-storage argument is unused when a custom value is given.
+				resolved = resolveManagedRuntimeRoot(this.platform === 'win32' ? 'C:\\unused' : '/unused', configuredValue, this.platform);
+			} catch (error) {
+				problem = error && typeof error === 'object' && 'code' in error ? String((error as { code?: unknown }).code) : 'invalid';
+			}
+		}
+		const sameFolder = (left: string, right: string): boolean => this.platform === 'win32'
+			? left.toLowerCase() === right.toLowerCase()
+			: left === right;
+		return {
+			configured: configuredValue ? 'custom' : 'default',
+			problem,
+			configuredLength: configuredValue ? configuredValue.length : null,
+			activeRootLength: activeRoot ? activeRoot.length : null,
+			reloadPending: Boolean(resolved && activeRoot && !sameFolder(resolved, activeRoot)),
 		};
 	}
 

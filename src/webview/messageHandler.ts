@@ -12,6 +12,7 @@ import { FileService } from '../services/fileService';
 import { SettingsManager } from '../services/settingsManager';
 import { BLOCK_DIFF_SETTING_SECTION, isBlockDiffEnabled } from '../services/blockDiffSettings';
 import { LocaleService } from '../services/localeService';
+import { clearArduinoFailure, recordArduinoFailure } from '../services/lastArduinoFailure';
 import { showManagedRuntimePathTooLong, showProviderPathTooLong } from '../services/managedRuntimeProgressPresenter';
 import { MicropythonUploader, UploadProgress, UploadResult, UploadStage, ComPortInfo, CyberBrickObservedNetwork, CyberBrickObservedWifi } from '../services/micropythonUploader';
 import { ArduinoUploader } from '../services/arduinoUploader';
@@ -2965,6 +2966,21 @@ export class WebViewMessageHandler {
 						}
 					: undefined,
 			});
+			if (result.error) {
+				// 只存在記憶體，給 PlatformIO 診斷的回饋附上「最後一次失敗」
+				recordArduinoFailure({
+					at: result.timestamp,
+					board: String(message.board ?? 'unknown'),
+					mode: result.mode ?? 'upload',
+					stage: String(result.error.stage),
+					message: result.error.message,
+					details: result.error.details ?? '',
+					errorCode: result.error.errorCode ?? null,
+					coreSource: result.error.coreSource ?? null,
+				});
+			} else if (result.success) {
+				clearArduinoFailure();
+			}
 			if (result.error?.errorCode === 'path-too-long') {
 				void this.showManagedRuntimePathTooLong(result.error.coreSource ?? 'managed');
 			}

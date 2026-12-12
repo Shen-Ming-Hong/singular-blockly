@@ -139,6 +139,22 @@ export interface CoreDiagnosticEnvironment {
 	workRootSummary?: string | null;
 	/** Windows only: read-only LongPathsEnabled state (spec 074). */
 	windowsLongPaths?: 'enabled' | 'disabled' | 'unknown';
+	/**
+	 * Managed only: whether `singularBlockly.managedRuntime.path` is set, whether the
+	 * value is usable, and whether the running window still uses an older folder.
+	 * Lengths only, never the path itself.
+	 */
+	folderSetting?: ManagedRuntimeFolderSettingSummary;
+}
+
+export interface ManagedRuntimeFolderSettingSummary {
+	configured: 'default' | 'custom';
+	/** Error code from `resolveManagedRuntimeRoot` when the custom value cannot be used. */
+	problem: string | null;
+	configuredLength: number | null;
+	activeRootLength: number | null;
+	/** True when the setting names a different folder than the one this window uses. */
+	reloadPending: boolean;
 }
 
 export interface CoreDiagnosticSummary {
