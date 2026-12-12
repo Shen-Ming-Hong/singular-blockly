@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>CyberBrick USB のトラブルシューティング</b></summary>
 
-`mpremote` は Singular のマネージド実行環境に自動でインストールされるため、システムの Python は不要です。**PlatformIO 診断** を開くと確認や修復ができます。PlatformIO プロバイダーの環境は互換用のフォールバックとして残り、Singular Blockly が削除やクリーンアップをすることはありません。
+`mpremote` は Singular のマネージド実行環境に自動でインストールされるため、システムの Python は不要です。**Singular Blockly: 開発環境をチェック** を実行すると確認や修復ができます。PlatformIO プロバイダーの環境は互換用のフォールバックとして残り、Singular Blockly が削除やクリーンアップをすることはありません。
+
+</details>
+
+<details>
+<summary><b>Windows：「パスが長すぎる」と表示される、または Singular Core のインストールが始まらない</b></summary>
+
+Windows ではパスの長さに制限があるため、Singular Core は `C:\SingularCore` のような短いフォルダーに置くのがおすすめです。
+
+1. Singular Core のフォルダーやパスが長すぎることについての通知が表示されたら、**フォルダーを選択** をクリックします。
+2. `C:\SingularCore` のような短いパスの空のフォルダーを選び、**このフォルダーを使用** をクリックします。ドライブ全体や、ほかのファイルが入っているフォルダーを選んだ場合は、その中の `SingularCore` フォルダーが使われます。
+3. **ウィンドウの再読み込み** をクリックすると、新しいフォルダーへの Singular Core のインストールが始まります。
+
+手動で設定する場合は、設定を開いて `singularBlockly.managedRuntime.path` を検索し、ドライブ文字を含む完全なパス（例：`C:\SingularCore`。`c/singular` ではありません）を入力して、ウィンドウを再読み込みします。PlatformIO IDE が長いパスを報告したと通知に表示された場合は、プロジェクトを `C:\Projects\robot` のような短いフォルダーに移動してください。
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+アニメーションは VS Code 内蔵のフォルダー ウィンドウです。Windows ではエクスプローラーが開きます。
 
 </details>
 

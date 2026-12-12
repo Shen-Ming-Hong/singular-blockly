@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>CyberBrick USB hibaelhárítás</b></summary>
 
-Az `mpremote` automatikusan települ a Singular felügyelt futtatókörnyezetébe, amelyhez nem kell rendszerszintű Python. Nyisd meg a **PlatformIO diagnosztikát** az ellenőrzéshez vagy a javításhoz. A PlatformIO-szolgáltató környezete kompatibilitási tartalékként megmarad, és a Singular Blockly soha nem törli vagy takarítja.
+Az `mpremote` automatikusan települ a Singular felügyelt futtatókörnyezetébe, amelyhez nem kell rendszerszintű Python. Futtasd a **Singular Blockly: Fejlesztői környezet ellenőrzése** parancsot az ellenőrzéshez vagy a javításhoz. A PlatformIO-szolgáltató környezete kompatibilitási tartalékként megmarad, és a Singular Blockly soha nem törli vagy takarítja.
+
+</details>
+
+<details>
+<summary><b>Windows: „túl hosszú elérési út” vagy a Singular Core nem települ</b></summary>
+
+A Windows korlátozza az elérési utak hosszát, ezért a Singular Core rövid mappában működik a legjobban, például `C:\SingularCore`.
+
+1. Ha értesítés jelenik meg a Singular Core mappájáról vagy túl hosszú elérési útról, kattints a **Mappa kiválasztása** gombra.
+2. Válassz egy üres, rövid elérési útú mappát, például `C:\SingularCore`, és kattints az **Ennek a mappának a használata** gombra. Ha egy teljes meghajtót vagy olyan mappát választasz, amelyben már vannak más fájlok, a benne lévő `SingularCore` mappa lesz használva.
+3. Kattints az **Ablak újratöltése** gombra. A Singular Core elkezd települni az új mappába.
+
+Kézi beállításhoz nyisd meg a beállításokat, keress rá a `singularBlockly.managedRuntime.path` beállításra, adj meg teljes elérési utat meghajtóbetűjellel (például `C:\SingularCore`, nem `c/singular`), majd töltsd újra az ablakot. Ha az értesítés szerint a PlatformIO IDE jelezte a túl hosszú utat, inkább helyezd át a projektet egy rövid mappába, például `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+Az animáció a VS Code beépített mappaablakát mutatja; Windows rendszeren helyette a Fájlkezelő nyílik meg.
 
 </details>
 

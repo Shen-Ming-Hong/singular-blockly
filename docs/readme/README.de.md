@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>Fehlerbehebung für CyberBrick über USB</b></summary>
 
-`mpremote` wird automatisch in der verwalteten Singular-Laufzeitumgebung installiert; ein System-Python ist nicht nötig. Öffne die **PlatformIO-Diagnose**, um es zu prüfen oder zu reparieren. Die Umgebung des PlatformIO-Anbieters bleibt als Kompatibilitäts-Ausweichweg erhalten und wird von Singular Blockly nie entfernt oder bereinigt.
+`mpremote` wird automatisch in der verwalteten Singular-Laufzeitumgebung installiert; ein System-Python ist nicht nötig. Führe **Singular Blockly: Entwicklungsumgebung prüfen** aus, um es zu prüfen oder zu reparieren. Die Umgebung des PlatformIO-Anbieters bleibt als Kompatibilitäts-Ausweichweg erhalten und wird von Singular Blockly nie entfernt oder bereinigt.
+
+</details>
+
+<details>
+<summary><b>Windows: „Pfad zu lang“ oder Singular Core wird nicht installiert</b></summary>
+
+Windows begrenzt die Länge von Pfaden, daher funktioniert Singular Core am besten in einem kurzen Ordner wie `C:\SingularCore`.
+
+1. Wenn eine Benachrichtigung zum Singular-Core-Ordner oder zu einem zu langen Pfad erscheint, klicke auf **Ordner auswählen**.
+2. Wähle einen leeren Ordner mit kurzem Pfad, zum Beispiel `C:\SingularCore`, und klicke auf **Diesen Ordner verwenden**. Wählst du ein ganzes Laufwerk oder einen Ordner mit anderen Dateien, wird ein Ordner `SingularCore` darin verwendet.
+3. Klicke auf **Fenster neu laden**. Singular Core wird dann im neuen Ordner installiert.
+
+Zum manuellen Einstellen öffne die Einstellungen, suche nach `singularBlockly.managedRuntime.path`, gib einen vollständigen Pfad mit Laufwerksbuchstaben ein (zum Beispiel `C:\SingularCore`, nicht `c/singular`) und lade das Fenster neu. Meldet die Benachrichtigung, dass PlatformIO IDE den langen Pfad gemeldet hat, verschiebe stattdessen dein Projekt in einen kurzen Ordner wie `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+Die Animation zeigt das in VS Code integrierte Ordnerfenster; unter Windows öffnet sich stattdessen der Datei-Explorer.
 
 </details>
 

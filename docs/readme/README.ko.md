@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>CyberBrick USB 문제 해결</b></summary>
 
-`mpremote`는 Singular 관리형 실행 환경에 자동으로 설치되므로 시스템 Python이 필요하지 않습니다. **PlatformIO 진단**을 열어 확인하거나 복구할 수 있습니다. PlatformIO 제공자 환경은 호환용 대체 경로로 남아 있으며 Singular Blockly가 제거하거나 정리하지 않습니다.
+`mpremote`는 Singular 관리형 실행 환경에 자동으로 설치되므로 시스템 Python이 필요하지 않습니다. **Singular Blockly: 개발 환경 점검**을 실행해 확인하거나 복구할 수 있습니다. PlatformIO 제공자 환경은 호환용 대체 경로로 남아 있으며 Singular Blockly가 제거하거나 정리하지 않습니다.
+
+</details>
+
+<details>
+<summary><b>Windows: "경로가 너무 김" 오류가 나거나 Singular Core 설치가 시작되지 않을 때</b></summary>
+
+Windows는 경로 길이에 제한이 있어서 Singular Core는 `C:\SingularCore`처럼 짧은 폴더에 두는 것이 좋습니다.
+
+1. Singular Core 폴더나 경로가 너무 길다는 알림이 나타나면 **폴더 선택**을 클릭합니다.
+2. `C:\SingularCore`처럼 경로가 짧은 빈 폴더를 고르고 **이 폴더 사용**을 클릭합니다. 드라이브 전체나 다른 파일이 있는 폴더를 고르면 그 안의 `SingularCore` 폴더를 사용합니다.
+3. **창 다시 로드**를 클릭하면 새 폴더에 Singular Core 설치가 시작됩니다.
+
+직접 설정하려면 설정을 열고 `singularBlockly.managedRuntime.path`를 검색한 뒤, 드라이브 문자가 포함된 전체 경로(예: `C:\SingularCore`, `c/singular`가 아님)를 입력하고 창을 다시 로드하세요. 알림에 PlatformIO IDE가 긴 경로를 보고했다고 나오면, 대신 프로젝트를 `C:\Projects\robot`처럼 짧은 폴더로 옮기세요.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+애니메이션은 VS Code 내장 폴더 창입니다. Windows에서는 파일 탐색기가 열립니다.
 
 </details>
 

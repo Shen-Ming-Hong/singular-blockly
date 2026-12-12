@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>Risoluzione dei problemi di CyberBrick via USB</b></summary>
 
-`mpremote` viene installato automaticamente nell’ambiente gestito di Singular, che non richiede un Python di sistema. Apri la **diagnostica PlatformIO** per controllarlo o ripararlo. L’ambiente del provider PlatformIO resta come riserva di compatibilità e Singular Blockly non lo rimuove né lo pulisce mai.
+`mpremote` viene installato automaticamente nell’ambiente gestito di Singular, che non richiede un Python di sistema. Esegui **Singular Blockly: Controlla ambiente di sviluppo** per controllarlo o ripararlo. L’ambiente del provider PlatformIO resta come riserva di compatibilità e Singular Blockly non lo rimuove né lo pulisce mai.
+
+</details>
+
+<details>
+<summary><b>Windows: «percorso troppo lungo» o Singular Core non si installa</b></summary>
+
+Windows limita la lunghezza dei percorsi, quindi Singular Core funziona meglio in una cartella breve come `C:\SingularCore`.
+
+1. Quando compare una notifica sulla cartella di Singular Core o su un percorso troppo lungo, fai clic su **Scegli cartella**.
+2. Scegli una cartella vuota con un percorso breve, ad esempio `C:\SingularCore`, e fai clic su **Usa questa cartella**. Se scegli un intero disco o una cartella che contiene già altri file, viene usata una cartella `SingularCore` al suo interno.
+3. Fai clic su **Ricarica finestra**. Singular Core inizia a installarsi nella nuova cartella.
+
+Per impostarlo a mano, apri le impostazioni, cerca `singularBlockly.managedRuntime.path`, inserisci un percorso completo con la lettera di unità (ad esempio `C:\SingularCore`, non `c/singular`) e ricarica la finestra. Se la notifica dice che è stato PlatformIO IDE a segnalare il percorso lungo, sposta invece il progetto in una cartella breve come `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+L’animazione mostra la finestra delle cartelle integrata in VS Code; su Windows si apre invece Esplora file.
 
 </details>
 

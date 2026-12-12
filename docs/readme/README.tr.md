@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>CyberBrick USB sorun giderme</b></summary>
 
-`mpremote`, sistem Python'u gerektirmeyen Singular yönetilen çalışma ortamına otomatik olarak kurulur. Denetlemek veya onarmak için **PlatformIO Tanılama**'yı açın. PlatformIO sağlayıcı ortamı uyumluluk için yedek olarak kalır ve Singular Blockly tarafından asla kaldırılmaz veya temizlenmez.
+`mpremote`, sistem Python'u gerektirmeyen Singular yönetilen çalışma ortamına otomatik olarak kurulur. Denetlemek veya onarmak için **Singular Blockly: Geliştirme Ortamını Denetle** komutunu çalıştırın. PlatformIO sağlayıcı ortamı uyumluluk için yedek olarak kalır ve Singular Blockly tarafından asla kaldırılmaz veya temizlenmez.
+
+</details>
+
+<details>
+<summary><b>Windows: "yol çok uzun" hatası veya Singular Core kurulmuyor</b></summary>
+
+Windows yol uzunluğunu sınırlar; bu yüzden Singular Core en iyi `C:\SingularCore` gibi kısa bir klasörde çalışır.
+
+1. Singular Core klasörüyle veya çok uzun bir yolla ilgili bir bildirim göründüğünde **Klasör seç** düğmesine tıklayın.
+2. `C:\SingularCore` gibi kısa yollu boş bir klasör seçin ve **Bu klasörü kullan** düğmesine tıklayın. Bir sürücünün tamamını veya içinde başka dosyalar bulunan bir klasörü seçerseniz, içindeki `SingularCore` klasörü kullanılır.
+3. **Pencereyi Yeniden Yükle** düğmesine tıklayın. Singular Core yeni klasöre kurulmaya başlar.
+
+Elle ayarlamak için Ayarlar'ı açın, `singularBlockly.managedRuntime.path` öğesini arayın, sürücü harfi içeren tam bir yol girin (örneğin `C:\SingularCore`, `c/singular` değil) ve pencereyi yeniden yükleyin. Bildirim uzun yolu PlatformIO IDE'nin bildirdiğini söylüyorsa bunun yerine projenizi `C:\Projects\robot` gibi kısa bir klasöre taşıyın.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+Animasyonda VS Code'un yerleşik klasör penceresi görünür; Windows'ta bunun yerine Dosya Gezgini açılır.
 
 </details>
 

@@ -85,7 +85,24 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 <details>
 <summary><b>Отстраняване на проблеми с CyberBrick през USB</b></summary>
 
-`mpremote` се инсталира автоматично в управляваната среда на Singular, за която не е нужен системен Python. Отворете **диагностиката на PlatformIO**, за да го проверите или поправите. Средата на доставчика PlatformIO остава като резервен вариант за съвместимост и Singular Blockly никога не я премахва и не я почиства.
+`mpremote` се инсталира автоматично в управляваната среда на Singular, за която не е нужен системен Python. Изпълнете **Singular Blockly: Проверка на средата за разработка**, за да го проверите или поправите. Средата на доставчика PlatformIO остава като резервен вариант за съвместимост и Singular Blockly никога не я премахва и не я почиства.
+
+</details>
+
+<details>
+<summary><b>Windows: „пътят е твърде дълъг“ или Singular Core не се инсталира</b></summary>
+
+Windows ограничава дължината на пътищата, затова Singular Core работи най-добре в папка с кратък път, например `C:\SingularCore`.
+
+1. Когато се появи известие за папката на Singular Core или за твърде дълъг път, натиснете **Избор на папка**.
+2. Изберете празна папка с кратък път, например `C:\SingularCore`, и натиснете **Използване на тази папка**. Ако изберете цял диск или папка, в която вече има други файлове, ще се използва папка `SingularCore` в нея.
+3. Натиснете **Презареждане на прозореца**. Singular Core започва да се инсталира в новата папка.
+
+За да го зададете ръчно, отворете настройките, потърсете `singularBlockly.managedRuntime.path`, въведете пълен път с буква на диска (например `C:\SingularCore`, а не `c/singular`) и презаредете прозореца. Ако известието казва, че дългия път е съобщил PlatformIO IDE, преместете проекта в папка с кратък път, например `C:\Projects\robot`.
+
+![Choosing a short Singular Core folder from the notification and reloading the window](../images/readme/set-short-singular-core-folder.gif)
+
+Анимацията показва вградения прозорец за папки на VS Code; в Windows вместо него се отваря File Explorer.
 
 </details>
 

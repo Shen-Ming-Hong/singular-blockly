@@ -13,6 +13,7 @@
 // feedback 場景加 `--langpack <zh-hant 語言包.vsix>` 時連 VS Code 本身也是繁體中文。
 // feedback 場景（給學生看怎麼回報問題）：用命令面板開「開發環境檢查」，等檢查跑完，按「提供回饋」，
 // 在回饋表單捲到描述最下面看自動附上的技術細節，停在「送出」按鈕上（不送出）。介面語言預設繁體中文；英文版加 `--language en --locale en --command "Development Environment"`。
+// shortpath 場景（給學生看怎麼設定短路徑）：從資料夾設定不能用的通知按「選擇資料夾」，選短路徑資料夾後重新載入視窗；英文版加 `--language en --locale en`，`--folder` 用還不存在的資料夾。
 // tour 場景（第一次開編輯器的新手導覽卡片）從沒選板子的新專案開始，跟著卡片選 Arduino Uno、
 // 從積木清單拖一個積木接到主積木、依序按「下一步」看連接與上傳說明，最後切換深色主題結束導覽。
 // 輸出 <out>/<scene>.mp4 與 <scene>.gif；確認畫面後，依 README 的檔名複製到 docs/images/readme/。
@@ -211,10 +212,10 @@ for (let i = 2; i < process.argv.length; i++) {
 const repo = path.resolve(args.repo || process.cwd());
 const scene = args.scene;
 const outDir = path.resolve(args.out || path.join(os.tmpdir(), "singular-blockly-gifs"));
-if (!["open", "build", "language", "compare", "tour", "feedback"].includes(scene)) throw new Error("--scene must be open, build, language, compare, tour or feedback");
+if (!["open", "build", "language", "compare", "tour", "feedback", "shortpath"].includes(scene)) throw new Error("--scene must be open, build, language, compare, tour, feedback or shortpath");
 fs.mkdirSync(outDir, { recursive: true });
 
-const startBoard = { open: "none", build: "uno", language: "uno", compare: "uno", tour: "none", feedback: "esp32" }[scene];
+const startBoard = { open: "none", build: "uno", language: "uno", compare: "uno", tour: "none", feedback: "esp32", shortpath: "uno" }[scene];
 // compare 場景用的閃爍程式（D13 亮暗，delay 是兩段延遲的毫秒數）。
 function blinkState(delay) {
   const write = (level, next) => ({ type: "arduino_digital_write", fields: { PIN: "13" }, inputs: { VALUE: { block: { type: "arduino_level", fields: { LEVEL: level } } } }, next: { block: next } });
@@ -223,9 +224,16 @@ function blinkState(delay) {
 }
 const blink = scene === "language" ? JSON.parse(fs.readFileSync(path.join(outDir, "blink.json"), "utf8")) : scene === "compare" ? blinkState(1000) : null;
 // feedback 場景給學生看，擴充功能介面用繁體中文（VS Code 本身仍是英文）。
-const { app, win, temp } = await launch({ repo, board: startBoard, workspaceState: blink, language: scene === "feedback" ? args.language || "zh-hant" : undefined,
+const forStudents = scene === "feedback" || scene === "shortpath";
+// shortpath 場景從一個不能用的 Singular Core 資料夾設定開始（少了磁碟代號，和學生常見的寫法一樣），通知會出現「選擇資料夾」。
+const shortPathTarget = args.folder || "/SingularCore";
+if (scene === "shortpath") fs.mkdirSync(shortPathTarget, { recursive: true });
+const { app, win, temp } = await launch({ repo, board: startBoard, workspaceState: blink, language: forStudents ? args.language || "zh-hant" : undefined,
   // 診斷與回饋面板跟著 VS Code 的語言（env.language），所以另外帶 --locale；VS Code 本身沒有語言包時仍顯示英文。
-  locale: scene === "feedback" ? args.locale || "zh-tw" : undefined });
+  locale: forStudents ? args.locale || "zh-tw" : undefined,
+  settings: scene === "shortpath" ? { "singularBlockly.managedRuntime.path": "c/singular", "files.simpleDialog.enable": true } : {},
+  // 擴充功能寫入使用者設定時，VS Code 會把主題改寫成重新載入後認不得的名稱而變成深色，所以主題另外放在工作區設定。
+  files: scene === "shortpath" ? { ".vscode/settings.json": JSON.stringify({ "singular-blockly.theme": "light", "singular-blockly.language": args.language || "zh-hant", "workbench.colorTheme": "Default Light Modern" }) } : {} });
 
 let ffmpeg;
 function startRecording() {
@@ -317,8 +325,11 @@ async function pickDropdown(frame, mouse, type, fieldName, re) {
 }
 
 try {
-  await quietWorkbench();
-  await installCursor(win);
+  // shortpath 場景要看到通知，所以不隱藏通知（游標在場景內裝）
+  if (scene !== "shortpath") {
+    await quietWorkbench();
+    await installCursor(win);
+  }
   const mouse = makeMouse(win);
   let frame;
 
@@ -611,6 +622,49 @@ try {
     await stopRecording();
   }
 
+
+  if (scene === "shortpath") {
+    // 從「資料夾設定不能用」的通知按「選擇資料夾」→ 選一個短路徑資料夾 → 重新載入視窗 → Singular Core 開始安裝。
+    // 容器沒有視窗管理員，系統資料夾視窗會變成沒有邊框的全螢幕，所以改用 VS Code 內建的資料夾視窗（files.simpleDialog.enable）；
+    // 學生在 Windows 上看到的是檔案總管，README 文字要說明。
+    const hideRootToast = () => win.evaluate(() => {
+      const hide = () => document.querySelectorAll(".notification-toast-container").forEach((t) => { if (/root/.test(t.textContent)) t.style.display = "none"; });
+      hide(); new MutationObserver(hide).observe(document.body, { childList: true, subtree: true });
+      const st = document.createElement("style"); st.textContent = ".window-title { visibility: hidden !important; }"; document.head.appendChild(st);
+    });
+    await hideRootToast();
+    await installCursor(win);
+    const toastButton = (re) => win.locator(".notification-toast .monaco-button", { hasText: re }).first();
+    const center = async (loc) => { const r = await loc.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+    const chooseRe = new RegExp(args.choose || "選擇資料夾|Choose folder");
+    await toastButton(chooseRe).waitFor({ timeout: 90000 });
+    startRecording();
+    await win.waitForTimeout(3500);
+    let c = await center(toastButton(chooseRe));
+    await mouse.click(c.x, c.y, 900);
+    const input = win.locator(".quick-input-widget .quick-input-box input");
+    await input.waitFor({ timeout: 30000 });
+    await win.waitForTimeout(1500);
+    await input.fill("");
+    await win.keyboard.type(shortPathTarget + "/", { delay: 90 });
+    await win.waitForTimeout(1500);
+    const ok = win.locator(".quick-input-widget .quick-input-action .monaco-button").first();
+    c = await center(ok);
+    await mouse.click(c.x, c.y, 800);
+    const reloadRe = new RegExp(args.reload || "重新載入視窗|Reload Window");
+    await toastButton(reloadRe).waitFor({ timeout: 30000 });
+    await win.waitForTimeout(2500);
+    c = await center(toastButton(reloadRe));
+    await mouse.click(c.x, c.y, 900);
+    await win.waitForTimeout(2500);
+    await win.waitForSelector(".monaco-workbench", { timeout: 120000 });
+    await hideRootToast().catch(() => {});
+    await installCursor(win).catch(() => {});
+    await win.locator(".notification-toast", { hasText: /Singular Core/ }).first().waitFor({ timeout: 60000 }).catch(() => {});
+    await win.waitForTimeout(5000);
+    await stopRecording();
+  }
+
   if (scene === "build") fs.writeFileSync(path.join(outDir, "blink.json"), JSON.stringify(await frame.evaluate(() => Blockly.serialization.workspaces.save(Blockly.getMainWorkspace()))));
   console.log("blocks:", frame && (await frame.evaluate(() => Blockly.getMainWorkspace().getAllBlocks(false).map((b) => b.type))));
   await win.screenshot({ path: path.join(outDir, `${scene}-final.png`) });
@@ -629,7 +683,7 @@ if (!process.exitCode) {
   const mp4 = path.join(outDir, `${scene}.mp4`);
   const palette = path.join(outDir, `${scene}-palette.png`);
   // compare 與 tour 場景較長（約 20–30 秒），降到 7 fps、64 色，README 的 GIF 合計維持在約 2 MB。
-  const [fps, colors] = scene === "compare" || scene === "tour" || scene === "feedback" ? [7, 64] : [10, 128];
+  const [fps, colors] = scene === "compare" || scene === "tour" || scene === "feedback" || scene === "shortpath" ? [7, 64] : [10, 128];
   const filter = `fps=${fps},scale=960:-1:flags=lanczos`;
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-vf", `${filter},palettegen=max_colors=${colors}:stats_mode=diff`, palette]);
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-i", palette, "-lavfi",
