@@ -8,6 +8,36 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.101.0] - 2026-12-12
+
+### ✨ 新功能 Features
+
+- Singular Core 資料夾可以直接用資料夾選擇器設定：通知上的「選擇資料夾」會開啟系統的資料夾視窗，選好後自動寫入設定；選到磁碟根目錄或裡面已有其他檔案的資料夾時，會改用其中的 `SingularCore` 子資料夾，Windows 上路徑太長或含不能用的字元時會請你重新選擇
+  The Singular Core folder can now be set with a folder picker: "Choose folder" on the notification opens the system folder dialog and saves the setting for you; picking a drive root or a folder that already has other files uses a `SingularCore` subfolder inside it, and on Windows a path that is too long or has unsupported characters asks you to choose again
+- 從開發環境檢查送出回饋時，表單會自動附上技術細節：兩套 Core 的狀態與版本、資料夾設定是否有問題、Singular Core 安裝停在哪一步與錯誤代碼、Arduino 與 Python 實際用哪一套工具，以及這個視窗最後一次 Arduino 失敗的步驟與代碼。不含路徑、錯誤原文或日誌，送出前可以檢查與修改
+  Feedback sent from the development environment check now adds technical details: the status and version of both cores, whether the folder setting has a problem, the step and error code where Singular Core setup stopped, which tools Arduino and Python actually use, and the step and code of the last Arduino failure in this window. It contains no paths, raw error text, or logs, and you can review and edit it before sending
+
+### 🔄 變更 Changed
+
+- 「PlatformIO 診斷」改名為「開發環境檢查」，命令為「Singular Blockly: 檢查開發環境」
+  "PlatformIO diagnostics" is renamed "Development Environment Check", and its command is "Singular Blockly: Check Development Environment"
+
+### 🐛 修復 Bug Fixes
+
+- Singular Core 資料夾設定不是完整路徑（例如 `c/singular`）、是整個磁碟或網路路徑時，會跳出說明與「選擇資料夾」按鈕，不再靜默停用 Singular Core；改了資料夾後會提示重新載入視窗才會生效；資料夾裡已有其他檔案時會說明要改用空資料夾
+  When the Singular Core folder setting is not a full path (for example `c/singular`), is a whole drive, or is a network path, a notification explains the problem and offers "Choose folder" instead of silently turning Singular Core off; changing the folder now asks you to reload the window; a folder that already has other files gets its own message asking for an empty folder
+- PlatformIO IDE 回報路徑過長時，通知改成建議把專案移到路徑較短的資料夾，不再要你改 Singular Core 資料夾（那個設定對 PlatformIO IDE 沒有作用）
+  When PlatformIO IDE reports a path that is too long, the notification now suggests moving the project to a shorter folder instead of changing the Singular Core folder, which has no effect on PlatformIO IDE
+- 繁體中文 VS Code 的命令標題改為顯示中文，不再顯示英文
+  Command titles now appear in Traditional Chinese in a Traditional Chinese VS Code instead of English
+- 回饋表單的摘要字數不足時，會說清楚還差幾個字
+  When the feedback summary is too short, the form now says how many more characters it needs
+
+### 📝 文件 Documentation
+
+- README 新增「從開發環境檢查送出回饋」的說明與操作 GIF（英文與繁體中文各一份）
+  The README explains how to send feedback from the development environment check, with an animated walkthrough in English and Traditional Chinese
+
 ## [0.100.0] - 2026-12-09
 
 ### ⚡ 效能 Performance
