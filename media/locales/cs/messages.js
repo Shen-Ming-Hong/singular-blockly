@@ -382,7 +382,7 @@ window.languageManager.loadMessages('cs', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: 'Zobrazit podrobnosti výstupu',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "Diagnostika PlatformIO",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'Kontrola vývojového prostředí',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Příprava Singular Core',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Oprava Singular Core',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} ({1} %)',
@@ -395,7 +395,7 @@ window.languageManager.loadMessages('cs', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: 'Potvrzuje se ověřené Singular Core',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'Singular Core potřebuje v tomto systému Windows místní složku s kratší cestou. Core rozšíření PlatformIO se nezměnilo.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Nastavení Singular Core nebylo dokončeno. Core rozšíření PlatformIO se nezměnilo.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Otevřít diagnostiku',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Zkontrolovat prostředí',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Vybrat kratší složku',
 	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'Sestavení v PlatformIO IDE překročilo limit délky cesty ve Windows. Nastavení složky Singular Core PlatformIO IDE nemění; přesuňte projekt do složky s kratší cestou a sestavte ho znovu.',
 	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Nová složka Singular Core se použije po opětovném načtení okna.',
@@ -409,9 +409,8 @@ window.languageManager.loadMessages('cs', {
 	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Použít tuto složku',
 	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Tuto složku nelze použít. Vyberte složku na tomto počítači, jejíž cesta má nejvýše {0} znaků a obsahuje jen anglická písmena, číslice a symboly, například C:\\SingularCore.',
 	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Vybrat znovu',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"Zkontroluje, zda rozšíření dokáže najít PlatformIO CLI, penv a pomocné nástroje pro CyberBrick.",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Kontrola prostředí PlatformIO...",
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Zkontroluje, zda jsou připravené nástroje pro sestavení a nahrání programů Arduino a CyberBrick, a umožní odeslat zpětnou vazbu, když něco nefunguje.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Kontrola vývojového prostředí...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"Obvykle to trvá několik sekund. Pokud je některý nástroj pomalý, panel zobrazí částečný výsledek místo nekonečného čekání.",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "Chyba diagnostiky",
@@ -458,7 +457,7 @@ window.languageManager.loadMessages('cs', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "Souhrn diagnostiky zatím není k dispozici.",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "Souhrn diagnostiky byl zkopírován do schránky.",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "Souhrn diagnostiky nelze zkopírovat: {0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "Diagnostiku PlatformIO nelze dokončit: {0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'Kontrolu vývojového prostředí nelze dokončit: {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: 'OK',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "Upozornění",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "Chyba",
@@ -546,7 +545,7 @@ window.languageManager.loadMessages('cs', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "Pro aktuální diagnostiku se koncept issue nedoporučuje.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "Koncept issue byl zkopírován místně. Před zveřejněním projděte kontrolní seznam soukromí a duplicit.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: 'Formulář zpětné vazby byl otevřen se skrytými soukromými údaji PlatformIO. Před odesláním zkontrolujte všechna data.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Diagnostika PlatformIO nedokončila očekávaný postup.\nCelkový stav: {0}.\nOvlivněné kontroly: {1}.\nPopište, co jste dělali a jaký výsledek jste očekávali.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Kontrola vývojového prostředí neproběhla podle očekávání.\nCelkový stav: {0}.\nOvlivněné kontroly: {1}.\nPopište, co jste dělali a jaký výsledek jste očekávali.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "Koncept issue nelze vytvořit: {0}",
 
 	// Error Messages

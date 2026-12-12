@@ -383,7 +383,7 @@ window.languageManager.loadMessages('bg', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: 'Показване на подробности в изхода',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "Диагностика на PlatformIO",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'Проверка на средата за разработка',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Подготовка на Singular Core',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Поправка на Singular Core',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} ({1}%)',
@@ -396,7 +396,7 @@ window.languageManager.loadMessages('bg', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: 'Запазване на проверения Singular Core',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'Singular Core има нужда от локална папка с по-кратък път в тази система Windows. Core на разширението PlatformIO не е променен.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Настройката на Singular Core не завърши. Core на разширението PlatformIO не е променен.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Отвори диагностиката',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Проверка на средата',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Избери по-кратка папка',
 	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'Компилирането в PlatformIO IDE надхвърли ограничението на Windows за дължина на пътя. Настройката за папката на Singular Core не променя PlatformIO IDE; преместете проекта в папка с по-къс път и компилирайте отново.',
 	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Новата папка на Singular Core ще се използва след презареждане на прозореца.',
@@ -410,9 +410,8 @@ window.languageManager.loadMessages('bg', {
 	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Използване на тази папка',
 	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Тази папка не може да се използва. Изберете папка на този компютър, чийто път е до {0} знака и съдържа само английски букви, цифри и символи, например C:\\SingularCore.',
 	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Избор отново',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"Проверява дали разширението може да открие PlatformIO CLI, penv и помощните инструменти за CyberBrick.",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Проверка на средата на PlatformIO...",
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Проверява дали инструментите за компилиране и качване на програми за Arduino и CyberBrick са готови и позволява да изпратите обратна връзка при проблем.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Проверка на средата за разработка...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"Обикновено отнема няколко секунди. Ако някой инструмент е бавен, панелът показва частичен резултат, вместо да чака безкрайно.",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "Грешка при диагностиката",
@@ -459,7 +458,7 @@ window.languageManager.loadMessages('bg', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "Все още няма обобщение на диагностиката.",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "Обобщението на диагностиката е копирано в клипборда.",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "Обобщението на диагностиката не може да се копира: {0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "Диагностиката на PlatformIO не може да завърши: {0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'Проверката на средата за разработка не може да завърши: {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: 'OK',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "Предупреждение",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "Грешка",
@@ -547,7 +546,7 @@ window.languageManager.loadMessages('bg', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "За текущата диагностика не се препоръчва чернова на issue.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "Черновата на issue е копирана локално. Прегледайте списъците за поверителност и за дублиране, преди да публикувате.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: 'Формулярът за обратна връзка е отворен със скрити лични данни на PlatformIO. Проверете всички данни преди изпращане.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Диагностиката на PlatformIO не завърши очаквания процес.\nОбщо състояние: {0}.\nЗасегнати проверки: {1}.\nОпишете какво правехте и какъв резултат очаквахте.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Проверката на средата за разработка не завърши според очакванията.\nОбщо състояние: {0}.\nЗасегнати проверки: {1}.\nОпишете какво правехте и какъв резултат очаквахте.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "Черновата на issue не може да бъде създадена: {0}",
 
 	// Error Messages

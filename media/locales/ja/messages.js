@@ -381,7 +381,7 @@ window.languageManager.loadMessages('ja', {
 	WORKSPACE_CANDIDATE_QUARANTINED_WARNING: '外部で変更されたワークスペースに問題があったため、別の場所に保管しましたが、戻せる正常なバージョンがありませんでした。詳細：blockly/main.invalid.json',
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: '出力の詳細を表示',
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "PlatformIO 診断",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: '開発環境チェック',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Singular Core を準備しています',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Singular Core を修復しています',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0}（{1}%）',
@@ -394,7 +394,7 @@ window.languageManager.loadMessages('ja', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: '確認済みの Singular Core を確定しています',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'この Windows パソコンでは、Singular Core をインストールするためにもっと短いパスのフォルダーが必要です。PlatformIO 拡張機能の Core は変更していません。',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core の設定が完了しませんでした。PlatformIO 拡張機能の Core は変更していません。',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '診断を開く',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '開発環境をチェック',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: '短いフォルダーを選ぶ',
 	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'PlatformIO IDE のビルドで Windows のパス長の上限を超えました。Singular Core のフォルダー設定は PlatformIO IDE には影響しません。プロジェクトをより短いパスのフォルダーへ移動してから、もう一度ビルドしてください。',
 	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: '新しい Singular Core フォルダーは、ウィンドウを再読み込みすると有効になります。',
@@ -408,9 +408,8 @@ window.languageManager.loadMessages('ja', {
 	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'このフォルダーを使用',
 	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'このフォルダーは使用できません。このコンピューター上で、パスが {0} 文字以内で英数字と記号だけのフォルダーを選んでください（例: C:\\SingularCore）。',
 	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'もう一度選択',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"拡張機能が PlatformIO CLI、penv、CyberBrick 用の補助ツールを見つけられるか確認します。",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "PlatformIO 環境を確認しています...",
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Arduino と CyberBrick のプログラムをビルド・アップロードするツールの準備ができているか確認し、問題があればフィードバックを送れます。',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: '開発環境をチェックしています...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"通常は数秒で完了します。応答が遅いツールがある場合は、待ち続けずに部分的な結果を表示します。",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "診断エラー",
@@ -457,7 +456,7 @@ window.languageManager.loadMessages('ja', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "コピーできる診断の概要はまだありません。",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "診断の概要をクリップボードにコピーしました。",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "診断の概要をコピーできませんでした：{0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "PlatformIO の診断を完了できませんでした：{0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: '開発環境チェックを完了できませんでした：{0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: '正常',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "警告",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "エラー",
@@ -545,7 +544,7 @@ window.languageManager.loadMessages('ja', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "現在の診断結果では issue の下書きはおすすめしません。",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "issue の下書きをローカルにコピーしました。公開前にプライバシーと重複検索のチェックリストを確認してください。",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: '非公開情報を伏せた PlatformIO の詳細を入力して、フィードバックフォームを開きました。送信前にすべての内容を確認してください。',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'PlatformIO の診断が想定どおりに完了しませんでした。\n全体の状態: {0}。\n影響を受けたチェック: {1}。\n実行していた操作と期待していた結果を説明してください。',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: '開発環境チェックが想定どおりに完了しませんでした。\n全体の状態: {0}。\n影響を受けたチェック: {1}。\n実行していた操作と期待していた結果を説明してください。',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "issue の下書きを作成できませんでした：{0}",
 
 	// Error Messages

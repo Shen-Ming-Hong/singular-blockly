@@ -2974,8 +2974,6 @@ export class WebViewMessageHandler {
 					board: String(message.board ?? 'unknown'),
 					mode: result.mode ?? 'upload',
 					stage: String(result.error.stage),
-					message: result.error.message,
-					details: result.error.details ?? '',
 					errorCode: result.error.errorCode ?? null,
 					coreSource: result.error.coreSource ?? null,
 				});

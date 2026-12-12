@@ -10,6 +10,9 @@
 // language 場景會讀 build 場景存下的 blink.json，所以 build 要先跑。
 // compare 場景（積木比較與備份管理）自備閃爍程式，不依賴其他場景：先建一份備份，再把延遲改短，
 // 錄「開備份管理 → 點一筆開比較 → 點標記還原其中一項 → 套用」。
+// feedback 場景加 `--langpack <zh-hant 語言包.vsix>` 時連 VS Code 本身也是繁體中文。
+// feedback 場景（給學生看怎麼回報問題）：用命令面板開「開發環境檢查」，等檢查跑完，按「建立回報」，
+// 在回饋表單捲到描述最下面看自動附上的技術細節，停在「送出」按鈕上（不送出）。介面語言預設繁體中文。
 // tour 場景（第一次開編輯器的新手導覽卡片）從沒選板子的新專案開始，跟著卡片選 Arduino Uno、
 // 從積木清單拖一個積木接到主積木、依序按「下一步」看連接與上傳說明，最後切換深色主題結束導覽。
 // 輸出 <out>/<scene>.mp4 與 <scene>.gif；確認畫面後，依 README 的檔名複製到 docs/images/readme/。
@@ -24,7 +27,7 @@ const { _electron: electron } = createRequire(import.meta.url)("playwright-core"
 const W = 1280;
 const H = 760;
 
-async function launch({ repo, board = "none", theme = "light", language, files = {}, settings = {}, workspaceState }) {
+async function launch({ repo, board = "none", theme = "light", language, locale, files = {}, settings = {}, workspaceState }) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "sb-rec-"));
   const workspace = path.join(temp, "my-robot");
   const extensionsDir = path.join(temp, "extensions");
@@ -61,10 +64,25 @@ async function launch({ repo, board = "none", theme = "light", language, files =
   }
   const root = path.join(repo, ".vscode-test");
   const dir = fs.readdirSync(root).find((n) => n.startsWith("vscode-linux-"));
+  if (args.langpack) {
+    // 語言包要用 CLI 安裝，VS Code 才會寫 languagepacks.json；版本要和 .vscode-test 的 VS Code 相同（例如 1.126.x）。
+    execFileSync(path.join(root, dir, "bin", "code"), [`--extensions-dir=${extensionsDir}`, `--user-data-dir=${userDataDir}`, "--install-extension", path.resolve(args.langpack)], { stdio: "ignore" });
+    // 第一次啟動才會產生 languagepacks.json，介面語言要到第二次啟動才生效，所以先開關一次。
+    const warm = await electron.launch({
+      executablePath: path.join(root, dir, "code"),
+      args: [`--extensions-dir=${extensionsDir}`, `--user-data-dir=${userDataDir}`, `--locale=${locale || "zh-tw"}`, "--disable-gpu", "--no-sandbox", "--new-window"],
+      timeout: 120000,
+    });
+    const warmWin = await warm.firstWindow();
+    await warmWin.waitForSelector(".monaco-workbench", { timeout: 120000 });
+    await warmWin.waitForTimeout(4000);
+    await warm.close();
+  }
   const app = await electron.launch({
     executablePath: path.join(root, dir, "code"),
     args: [workspace, `--extensionDevelopmentPath=${repo}`, `--extensions-dir=${extensionsDir}`, `--user-data-dir=${userDataDir}`,
-      "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", "--disable-gpu", "--no-sandbox", "--new-window"],
+      "--disable-workspace-trust", "--skip-welcome", "--skip-release-notes", "--disable-gpu", "--no-sandbox", "--new-window",
+      ...(locale ? [`--locale=${locale}`] : [])],
     timeout: 120000,
   });
   const win = await app.firstWindow();
@@ -147,6 +165,17 @@ function makeMouse(win) {
   return { move, click, drag, get pos() { return { x, y }; }, place };
 }
 
+async function findFrameWith(win, selector, timeout = 90000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    for (const frame of win.frames()) {
+      try { if (await frame.$(selector)) return frame; } catch {}
+    }
+    await win.waitForTimeout(500);
+  }
+  throw new Error(`no frame with ${selector}`);
+}
+
 async function findBlocklyFrame(win, timeout = 90000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
@@ -182,10 +211,10 @@ for (let i = 2; i < process.argv.length; i++) {
 const repo = path.resolve(args.repo || process.cwd());
 const scene = args.scene;
 const outDir = path.resolve(args.out || path.join(os.tmpdir(), "singular-blockly-gifs"));
-if (!["open", "build", "language", "compare", "tour"].includes(scene)) throw new Error("--scene must be open, build, language, compare or tour");
+if (!["open", "build", "language", "compare", "tour", "feedback"].includes(scene)) throw new Error("--scene must be open, build, language, compare, tour or feedback");
 fs.mkdirSync(outDir, { recursive: true });
 
-const startBoard = { open: "none", build: "uno", language: "uno", compare: "uno", tour: "none" }[scene];
+const startBoard = { open: "none", build: "uno", language: "uno", compare: "uno", tour: "none", feedback: "esp32" }[scene];
 // compare 場景用的閃爍程式（D13 亮暗，delay 是兩段延遲的毫秒數）。
 function blinkState(delay) {
   const write = (level, next) => ({ type: "arduino_digital_write", fields: { PIN: "13" }, inputs: { VALUE: { block: { type: "arduino_level", fields: { LEVEL: level } } } }, next: { block: next } });
@@ -193,7 +222,10 @@ function blinkState(delay) {
   return { blocks: { languageVersion: 0, blocks: [{ type: "arduino_setup_loop", x: 40, y: 40, inputs: { LOOP: { block: write("HIGH", wait(delay, write("LOW", wait(delay)))) } } }] } };
 }
 const blink = scene === "language" ? JSON.parse(fs.readFileSync(path.join(outDir, "blink.json"), "utf8")) : scene === "compare" ? blinkState(1000) : null;
-const { app, win, temp } = await launch({ repo, board: startBoard, workspaceState: blink });
+// feedback 場景給學生看，擴充功能介面用繁體中文（VS Code 本身仍是英文）。
+const { app, win, temp } = await launch({ repo, board: startBoard, workspaceState: blink, language: scene === "feedback" ? args.language || "zh-hant" : undefined,
+  // 診斷與回饋面板跟著 VS Code 的語言（env.language），所以另外帶 --locale；VS Code 本身沒有語言包時仍顯示英文。
+  locale: scene === "feedback" ? args.locale || "zh-tw" : undefined });
 
 let ffmpeg;
 function startRecording() {
@@ -532,6 +564,53 @@ try {
     await stopRecording();
   }
 
+  if (scene === "feedback") {
+    // 「開發環境檢查」→ 建立回報 → 回饋表單（預填技術細節），給學生看怎麼回報問題。
+    await win.waitForTimeout(1500);
+    startRecording();
+    await win.waitForTimeout(1200);
+    await win.keyboard.press("F1");
+    await win.waitForSelector(".quick-input-widget input");
+    await win.waitForTimeout(500);
+    await win.keyboard.type(args.command || "Check Development Environment", { delay: 70 });
+    await win.waitForTimeout(1300);
+    await win.keyboard.press("Enter");
+    const diag = await findFrameWith(win, "#createIssueDraftButton");
+    await diag.waitForFunction(() => {
+      const b = document.getElementById("createIssueDraftButton");
+      const spinner = document.getElementById("loadingSpinner");
+      return b && !b.disabled && b.offsetParent !== null && (!spinner || spinner.offsetParent === null);
+    }, null, { timeout: 90000 });
+    await win.waitForTimeout(2200);
+    const button = await centerOf(diag, "#createIssueDraftButton");
+    await mouse.move(button.x - 160, button.y + 140, 700);
+    await win.waitForTimeout(400);
+    await mouse.click(button.x, button.y, 800);
+    const form = await findFrameWith(win, "#feedbackForm #description");
+    await form.waitForFunction(() => document.getElementById("description")?.value.length > 50, null, { timeout: 30000 });
+    await win.waitForTimeout(1800);
+    await form.evaluate(() => document.getElementById("description").scrollIntoView({ block: "center" }));
+    await win.waitForTimeout(900);
+    const description = await centerOf(form, "#description");
+    await mouse.move(description.x, description.y, 700);
+    await win.waitForTimeout(600);
+    // 慢慢捲到描述最下面，讓學生看到自動附上的技術細節
+    for (let i = 0; i < 12; i++) {
+      await form.evaluate(() => { const d = document.getElementById("description"); d.scrollTop += d.scrollHeight / 12; });
+      await win.waitForTimeout(220);
+    }
+    await win.waitForTimeout(1500);
+    const send = await form.$("#submitButton, button[type=submit]");
+    if (send) {
+      await send.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      await win.waitForTimeout(500);
+      const sb = await send.boundingBox();
+      await mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2, 800);
+      await win.waitForTimeout(1800);
+    }
+    await stopRecording();
+  }
+
   if (scene === "build") fs.writeFileSync(path.join(outDir, "blink.json"), JSON.stringify(await frame.evaluate(() => Blockly.serialization.workspaces.save(Blockly.getMainWorkspace()))));
   console.log("blocks:", frame && (await frame.evaluate(() => Blockly.getMainWorkspace().getAllBlocks(false).map((b) => b.type))));
   await win.screenshot({ path: path.join(outDir, `${scene}-final.png`) });
@@ -550,7 +629,7 @@ if (!process.exitCode) {
   const mp4 = path.join(outDir, `${scene}.mp4`);
   const palette = path.join(outDir, `${scene}-palette.png`);
   // compare 與 tour 場景較長（約 20–30 秒），降到 7 fps、64 色，README 的 GIF 合計維持在約 2 MB。
-  const [fps, colors] = scene === "compare" || scene === "tour" ? [7, 64] : [10, 128];
+  const [fps, colors] = scene === "compare" || scene === "tour" || scene === "feedback" ? [7, 64] : [10, 128];
   const filter = `fps=${fps},scale=960:-1:flags=lanczos`;
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-vf", `${filter},palettegen=max_colors=${colors}:stats_mode=diff`, palette]);
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-i", palette, "-lavfi",

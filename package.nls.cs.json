@@ -1,6 +1,6 @@
 {
 	"singularBlockly.managedRuntime.path.markdownDescription": "Volitelná absolutní místní složka pro prostředí Python a PlatformIO spravované rozšířením Singular. Ponecháte-li pole prázdné, použije se globální úložiště rozšíření VS Code. Cesty UNC a síťové cesty nejsou podporovány.",
-	"command.checkPlatformioStatus.title": "Zkontrolovat stav PlatformIO",
+	"command.checkPlatformioStatus.title": "Zkontrolovat vývojové prostředí",
 	"command.provideFeedback.title": "Odeslat zpětnou vazbu",
 	"command.showMyFeedback.title": "Moje zpětná vazba",
 	"command.openBlocklyEdit.title": "Otevřít editor Blockly",

@@ -462,7 +462,7 @@ export class PlatformioDiagnosticService {
 	}
 
 	async buildClipboardSummary(session: PlatformioDiagnosticSession): Promise<ClipboardSummary> {
-		const panelTitle = await this.message('PLATFORMIO_DIAGNOSTIC_PANEL_TITLE', 'PlatformIO Diagnostic');
+		const panelTitle = await this.message('PLATFORMIO_DIAGNOSTIC_PANEL_TITLE', 'Development Environment Check');
 		const requestedAtLabel = await this.message('PLATFORMIO_DIAGNOSTIC_REQUESTED_AT', 'Generated at');
 		const workspaceLabel = await this.message('PLATFORMIO_DIAGNOSTIC_WORKSPACE', 'Workspace');
 		const overallStatusLabel = await this.message('PLATFORMIO_DIAGNOSTIC_OVERALL_STATUS', 'Overall status');

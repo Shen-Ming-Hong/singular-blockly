@@ -384,7 +384,7 @@ window.languageManager.loadMessages('it', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: 'Mostra dettagli output',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "Diagnostica PlatformIO",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'Controllo dell’ambiente di sviluppo',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Preparazione di Singular Core',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Riparazione di Singular Core',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} ({1}%)',
@@ -397,7 +397,7 @@ window.languageManager.loadMessages('it', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: 'Conferma di Singular Core verificato',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'Singular Core ha bisogno di una cartella locale con un percorso più corto su questo Windows. Il Core dell’estensione PlatformIO non è stato modificato.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'La configurazione di Singular Core non è stata completata. Il Core dell’estensione PlatformIO non è stato modificato.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Apri diagnostica',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Controlla ambiente',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Scegli una cartella più breve',
 	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'La compilazione di PlatformIO IDE ha superato il limite di lunghezza dei percorsi di Windows. L’impostazione della cartella di Singular Core non modifica PlatformIO IDE; sposta il progetto in una cartella con un percorso più breve e compila di nuovo.',
 	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'La nuova cartella di Singular Core avrà effetto dopo aver ricaricato la finestra.',
@@ -411,9 +411,8 @@ window.languageManager.loadMessages('it', {
 	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Usa questa cartella',
 	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Questa cartella non può essere usata. Scegli una cartella su questo computer con un percorso di al massimo {0} caratteri e solo lettere inglesi, numeri e simboli, ad esempio C:\\SingularCore.',
 	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Scegli di nuovo',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"Verifica se l'estensione riesce a individuare PlatformIO CLI, penv e gli strumenti di supporto per CyberBrick.",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Verifica dell'ambiente PlatformIO...",
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Controlla che gli strumenti per compilare e caricare i programmi Arduino e CyberBrick siano pronti e consente di inviare un feedback in caso di problemi.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Controllo dell’ambiente di sviluppo...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"Di solito termina in pochi secondi. Se uno strumento è lento, il pannello mostra un risultato parziale invece di attendere all'infinito.",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "Errore di diagnostica",
@@ -460,7 +459,7 @@ window.languageManager.loadMessages('it', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "Nessun riepilogo della diagnostica ancora disponibile.",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "Riepilogo della diagnostica copiato negli appunti.",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "Impossibile copiare il riepilogo della diagnostica: {0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "Impossibile completare la diagnostica PlatformIO: {0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'Impossibile completare il controllo dell’ambiente di sviluppo: {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: 'OK',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "Avviso",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "Errore",
@@ -548,7 +547,7 @@ window.languageManager.loadMessages('it', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "Per la diagnostica attuale non è consigliata una bozza di issue.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "Bozza di issue copiata localmente. Controlla gli elenchi su privacy e duplicati prima di pubblicarla.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: 'Il modulo di feedback è stato aperto con i dettagli privati di PlatformIO nascosti. Controlla tutti i dati prima di inviare.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'La diagnostica di PlatformIO non ha completato il flusso previsto.\nStato generale: {0}.\nControlli interessati: {1}.\nDescrivi cosa stavi facendo e quale risultato ti aspettavi.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Il controllo dell’ambiente di sviluppo non si è concluso come previsto.\nStato generale: {0}.\nControlli interessati: {1}.\nDescrivi cosa stavi facendo e quale risultato ti aspettavi.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "Impossibile creare la bozza di issue: {0}",
 
 	// Error Messages

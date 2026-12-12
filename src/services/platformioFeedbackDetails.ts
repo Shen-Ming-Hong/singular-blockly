@@ -8,8 +8,7 @@ import type { PlatformioDiagnosticSession } from '../types/platformioDiagnostic'
 import type { LastArduinoFailure } from './lastArduinoFailure';
 import type { PrivacyRedactor } from './privacyRedactor';
 
-const MAX_REASON_LENGTH = 300;
-const MAX_OUTPUT_LENGTH = 600;
+const MAX_TEXT_LENGTH = 80;
 
 function clip(value: string, limit: number): string {
 	const singleLine = value.replace(/\s+/g, ' ').trim();
@@ -22,15 +21,16 @@ function clip(value: string, limit: number): string {
  * Feedback for Windows Singular Core failures arrived with only the overall
  * status and the failing check ids, which could not tell an unusable folder
  * setting from a download or path-length failure. The user still reviews the
- * whole description before sending. Every free-text value is redacted (home,
- * workspace, managed folder) and clipped; folder paths are reduced to lengths.
+ * whole description before sending. PRIVACY.md promises no raw error messages,
+ * logs, or paths, so only stages, stable codes, statuses, routes, tool versions,
+ * and folder lengths are added; tool versions are still redacted and clipped.
  */
 export function buildPlatformioFeedbackDetails(
 	session: PlatformioDiagnosticSession,
 	redactor: Pick<PrivacyRedactor, 'redact'>,
 	lastArduinoFailure: LastArduinoFailure | null = null
 ): string {
-	const text = (value: string | null | undefined, limit = MAX_REASON_LENGTH): string =>
+	const text = (value: string | null | undefined, limit = MAX_TEXT_LENGTH): string =>
 		value ? clip(redactor.redact(value), limit) : '—';
 	const lines: string[] = ['--- Technical details (added automatically; review before sending) ---'];
 
@@ -42,8 +42,8 @@ export function buildPlatformioFeedbackDetails(
 	const core = session.coreDiagnostics;
 	if (core) {
 		const { provider, managed } = core.environments;
-		lines.push(`PlatformIO IDE Core: ${provider.status}; version=${text(provider.version, 80)}; failure=${provider.failureClass ?? 'none'}`);
-		lines.push(`Singular Core: ${managed.status}; version=${text(managed.version, 80)}; failure=${managed.failureClass ?? 'none'}; reason=${text(managed.reason)}`);
+		lines.push(`PlatformIO IDE Core: ${provider.status}; version=${text(provider.version)}; failure=${provider.failureClass ?? 'none'}`);
+		lines.push(`Singular Core: ${managed.status}; version=${text(managed.version)}; failure=${managed.failureClass ?? 'none'}`);
 		const folder = managed.folderSetting;
 		if (folder) {
 			lines.push(
@@ -59,8 +59,6 @@ export function buildPlatformioFeedbackDetails(
 				`Singular Core setup: failed; attempt=${provisioning.attempt}; trigger=${provisioning.trigger}; `
 				+ `stage=${failure.stage}; code=${failure.code}; started=${failure.started}`
 			);
-			lines.push(`Setup error: ${text(failure.message)}`);
-			if (failure.stderr) {lines.push(`Setup stderr (end): ${text(failure.stderr.slice(-MAX_OUTPUT_LENGTH * 2), MAX_OUTPUT_LENGTH)}`);}
 		} else if (provisioning?.status === 'running') {
 			lines.push(`Singular Core setup: running; attempt=${provisioning.attempt}; stage=${provisioning.stage}; percent=${provisioning.percent}`);
 		} else if (provisioning) {
@@ -85,13 +83,10 @@ export function buildPlatformioFeedbackDetails(
 			`Last Arduino failure: ${failure.at}; board=${text(failure.board, 40)}; mode=${failure.mode}; stage=${failure.stage}; `
 			+ `errorCode=${failure.errorCode ?? 'none'}; core=${failure.coreSource ?? 'unknown'}`
 		);
-		lines.push(`Last Arduino error: ${text(failure.message)}`);
-		if (failure.details) {lines.push(`Last Arduino details: ${text(failure.details, MAX_OUTPUT_LENGTH)}`);}
 	}
 
 	for (const item of session.items) {
-		const detail = item.status === 'ok' ? '' : `; reason=${text(item.reason)}`;
-		lines.push(`Check ${item.id}: ${item.status}; source=${item.source}${detail}`);
+		lines.push(`Check ${item.id}: ${item.status}; source=${item.source}`);
 	}
 	return lines.join('\n');
 }

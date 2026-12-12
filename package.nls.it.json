@@ -1,6 +1,6 @@
 {
 	"singularBlockly.managedRuntime.path.markdownDescription": "Cartella locale assoluta facoltativa per l’ambiente Python e PlatformIO gestito da Singular. Lasciala vuota per usare l’archivio globale dell’estensione VS Code. I percorsi UNC e di rete non sono supportati.",
-	"command.checkPlatformioStatus.title": "Controlla stato PlatformIO",
+	"command.checkPlatformioStatus.title": "Controlla ambiente di sviluppo",
 	"command.provideFeedback.title": "Invia un feedback",
 	"command.showMyFeedback.title": "I miei feedback",
 	"command.openBlocklyEdit.title": "Apri editor Blockly",

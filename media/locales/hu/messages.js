@@ -383,7 +383,7 @@ window.languageManager.loadMessages('hu', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: 'Kimenet részleteinek megjelenítése',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "PlatformIO diagnosztika",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'Fejlesztői környezet ellenőrzése',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'A Singular Core előkészítése',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'A Singular Core javítása',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} ({1}%)',
@@ -396,7 +396,7 @@ window.languageManager.loadMessages('hu', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: 'Az ellenőrzött Singular Core véglegesítése',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'A Singular Core ezen a Windows rendszeren rövidebb elérési útú helyi mappát igényel. A PlatformIO bővítmény Core-ja nem változott.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'A Singular Core beállítása nem fejeződött be. A PlatformIO bővítmény Core-ja nem változott.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Diagnosztika megnyitása',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Környezet ellenőrzése',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Rövidebb mappa választása',
 	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'A PlatformIO IDE fordítása túllépte a Windows elérésiút-hosszkorlátját. A Singular Core mappabeállítása nem módosítja a PlatformIO IDE-t; helyezze át a projektet rövidebb elérési útú mappába, majd fordítsa újra.',
 	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Az új Singular Core mappa az ablak újratöltése után lép életbe.',
@@ -410,9 +410,8 @@ window.languageManager.loadMessages('hu', {
 	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Ennek a mappának a használata',
 	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Ez a mappa nem használható. Válasszon olyan mappát ezen a számítógépen, amelynek elérési útja legfeljebb {0} karakter, és csak angol betűket, számokat és jeleket tartalmaz, például C:\\SingularCore.',
 	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Újbóli kiválasztás',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"Ellenőrzi, hogy a bővítmény megtalálja-e a PlatformIO CLI-t, a penv-et és a CyberBrick segédeszközöket.",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "A PlatformIO környezet ellenőrzése...",
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Ellenőrzi, hogy készen állnak-e az Arduino- és CyberBrick-programok fordításához és feltöltéséhez szükséges eszközök, és hiba esetén visszajelzést küldhet.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'A fejlesztői környezet ellenőrzése...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"Általában néhány másodperc alatt kész. Ha egy eszköz lassú, a panel részleges eredményt mutat ahelyett, hogy a végtelenségig várna.",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "Diagnosztikai hiba",
@@ -459,7 +458,7 @@ window.languageManager.loadMessages('hu', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "Még nem érhető el diagnosztikai összegzés.",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "A diagnosztikai összegzés a vágólapra másolva.",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "Nem sikerült másolni a diagnosztikai összegzést: {0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "Nem sikerült befejezni a PlatformIO diagnosztikát: {0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'Nem sikerült befejezni a fejlesztői környezet ellenőrzését: {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: 'OK',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "Figyelmeztetés",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "Hiba",
@@ -547,7 +546,7 @@ window.languageManager.loadMessages('hu', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "A jelenlegi diagnosztika alapján nem javasolt issue-piszkozat.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "Az issue-piszkozat helyben másolva. Közzététel előtt nézd át az adatvédelmi és duplikációkeresési listát.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: 'A visszajelzési űrlap a PlatformIO személyes adatainak elrejtésével nyílt meg. Küldés előtt ellenőrizze az összes adatot.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'A PlatformIO diagnosztikája nem fejezte be a várt folyamatot.\nÁltalános állapot: {0}.\nÉrintett ellenőrzések: {1}.\nÍrja le, mit végzett és milyen eredményt várt.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'A fejlesztői környezet ellenőrzése nem a várt módon fejeződött be.\nÁltalános állapot: {0}.\nÉrintett ellenőrzések: {1}.\nÍrja le, mit végzett és milyen eredményt várt.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "Nem sikerült létrehozni az issue-piszkozatot: {0}",
 
 	// Error Messages

@@ -42,6 +42,10 @@ Diese Aufnahmen entstanden in einem echten VS-Code-Fenster mit dem aktuellen Bui
 
 Nutze die deutlich beschriftete Schaltfläche „Feedback geben“ im Blockly-Editor, führe **Singular Blockly: Feedback geben** in der Befehlspalette aus oder verwende den Problembericht von VS Code. Ein GitHub-Konto ist nicht nötig. Das Öffnen oder Ausfüllen des Formulars sendet keine Netzwerkanfrage; vor dem Senden zeigt das Formular den vollständigen Inhalt an und bittet um ausdrückliche Bestätigung.
 
+Wenn Kompilieren oder Hochladen fehlschlägt, öffnen Sie mit F1 die Befehlspalette, führen **Singular Blockly: Entwicklungsumgebung prüfen** aus und klicken auf **Feedback geben**. Das Formular fügt technische Details hinzu (Schritte, Fehlercodes, verwendete Werkzeuge; keine Pfade oder Fehlertexte), damit wir die Ursache finden. Vor dem Senden sehen Sie alles.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 Grundlegende Umgebungsdiagnosen sind standardmäßig aktiviert und lassen sich abschalten. Aktuelle strukturierte Ereignisse sind standardmäßig deaktiviert. Die Liste der erlaubten Felder schließt Quellcode, Inhalte des Blockly-Arbeitsbereichs, erzeugten Code, Datei- und Ordnernamen, Pfade, Rechner- und Gerätekennungen, serielle Ports, WLAN- und IP-Informationen, Umgebungsvariablen, Zugangsdaten sowie unbearbeitete Fehlermeldungen und Protokolle aus. Ein optionaler Screenshot wird lokal neu codiert, von ursprünglichen Metadaten befreit, auf 1920 Pixel und 3 MiB begrenzt, als Vorschau angezeigt und erst nach Bestätigung gesendet.
 
 Das Feedback verwendet ein anonymes Geheimnis im VS Code SecretStorage und einen eigenen Cloudflare-D1/R2-Dienst; für die Arbeit der Maintainer wird ein privates GitHub-Repository genutzt. Diese vom Benutzer ausgelöste Support-Übertragung ist keine Telemetrie und keine Analyse. Siehe [Datenschutzhinweis](../../PRIVACY.md), [Support-Richtlinie](../../SUPPORT.md), [Nutzungsbedingungen des Feedback-Dienstes](../../TERMS.md) und [Sicherheitsrichtlinie](../../SECURITY.md).

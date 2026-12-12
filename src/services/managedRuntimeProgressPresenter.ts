@@ -74,7 +74,7 @@ export async function showManagedRuntimePathTooLong(
 			'MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG',
 			'Singular Core needs a shorter local folder on this Windows system. The provider Core was not changed.'
 		),
-		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Open diagnostics'),
+		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Check environment'),
 		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER', 'Choose shorter folder'),
 	]);
 	const selection = await ui.showErrorMessage(message, openDiagnostics, chooseShorterFolder);
@@ -101,7 +101,7 @@ export async function showProviderPathTooLong(
 			'MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG',
 			'The PlatformIO IDE build hit the Windows path length limit. The Singular Core folder setting does not change PlatformIO IDE; move the project to a shorter folder, then build again.'
 		),
-		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Open diagnostics'),
+		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Check environment'),
 	]);
 	const selection = await ui.showErrorMessage(message, openDiagnostics);
 	if (selection === openDiagnostics) {await ui.openDiagnostics();}
@@ -349,7 +349,7 @@ export class ManagedRuntimeProgressPresenter {
 				};
 		const [message, openDiagnostics, chooseShorterFolder, copyRepairPacket] = await Promise.all([
 			this.localizer.getLocalizedMessage(copy.key, copy.fallback),
-			this.localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Open diagnostics'),
+			this.localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Check environment'),
 			this.localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER', 'Choose shorter folder'),
 			this.localizer.getLocalizedMessage('PLATFORMIO_REPAIR_ACTION_COPY_AI_PACKET', 'Copy AI repair summary'),
 		]);

@@ -631,8 +631,8 @@ function escapeClass(value) {
 function createFallbackStrings() {
 	return {
 		panelTitle: 'PlatformIO Diagnostic',
-		panelSubtitle: 'Check whether the extension can resolve PlatformIO CLI, penv, and the CyberBrick helper tools.',
-		loadingTitle: 'Checking PlatformIO environment...',
+		panelSubtitle: 'Check whether the tools that build and upload Arduino and CyberBrick programs are ready, and send feedback if something is wrong.',
+		loadingTitle: 'Checking the development environment...',
 		loadingDescription: 'The panel will show resolved PlatformIO paths and tool details as soon as the scan completes.',
 		errorTitle: 'Diagnostic error',
 		summaryTitle: 'Summary',

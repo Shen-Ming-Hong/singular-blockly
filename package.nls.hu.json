@@ -1,6 +1,6 @@
 {
 	"singularBlockly.managedRuntime.path.markdownDescription": "Nem kötelező abszolút helyi mappa a Singular által kezelt Python- és PlatformIO-környezethez. Ha üresen hagyja, a VS Code-bővítmény globális tárhelye lesz használva. Az UNC- és hálózati elérési utak nem támogatottak.",
-	"command.checkPlatformioStatus.title": "PlatformIO állapot ellenőrzése",
+	"command.checkPlatformioStatus.title": "Fejlesztői környezet ellenőrzése",
 	"command.provideFeedback.title": "Visszajelzés küldése",
 	"command.showMyFeedback.title": "Visszajelzéseim",
 	"command.openBlocklyEdit.title": "Blockly szerkesztő megnyitása",

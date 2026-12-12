@@ -378,7 +378,7 @@ window.languageManager.loadMessages('zh-hant', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: '顯示輸出詳細資料',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'PlatformIO 診斷',
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: '開發環境檢查',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: '正在準備 Singular Core',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: '正在修復 Singular Core',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0}（{1}%）',
@@ -391,7 +391,7 @@ window.languageManager.loadMessages('zh-hant', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: '正在完成 Singular Core 安裝',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: '這台 Windows 電腦需要路徑比較短的本機資料夾，才能安裝 Singular Core。PlatformIO 擴充功能的 Core 沒有被更動。',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core 沒有完成設定。PlatformIO 擴充功能的 Core 沒有被更動。',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '開啟診斷',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '檢查開發環境',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: '選擇較短的資料夾',
 	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'PlatformIO IDE 編譯時檔案路徑超過 Windows 的長度限制。Singular Core 資料夾設定不會影響 PlatformIO IDE；請把專案移到路徑比較短的資料夾後再編譯。',
 	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: '新的 Singular Core 資料夾要重新載入視窗後才會生效。',
@@ -405,8 +405,8 @@ window.languageManager.loadMessages('zh-hant', {
 	MANAGED_RUNTIME_PICKER_OPEN_LABEL: '使用這個資料夾',
 	MANAGED_RUNTIME_PICKER_UNSUITABLE: '這個資料夾不能使用。請選這台電腦上路徑不超過 {0} 個字元、而且只有英文字母、數字與符號的資料夾，例如 C:\\SingularCore。',
 	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: '重新選擇',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: '檢查擴充功能能不能正確找到 PlatformIO CLI、penv 和 CyberBrick 需要的輔助工具。',
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: '正在檢查 PlatformIO 環境...',
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: '檢查 Arduino 與 CyberBrick 編譯、上傳需要的工具是否就緒；有問題時可以直接送出回饋。',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: '正在檢查開發環境...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION: '通常幾秒內就會完成。如果某個工具回應太慢，面板會先顯示部分結果，不會一直等下去。',
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: '診斷錯誤',
 	PLATFORMIO_DIAGNOSTIC_SUMMARY_TITLE: '摘要',
@@ -452,7 +452,7 @@ window.languageManager.loadMessages('zh-hant', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: '目前還沒有可複製的診斷摘要。',
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: '診斷摘要已複製到剪貼簿。',
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: '無法複製診斷摘要：{0}',
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: '無法完成 PlatformIO 診斷：{0}',
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: '無法完成開發環境檢查：{0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: '正常',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: '警告',
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: '錯誤',
@@ -536,7 +536,7 @@ window.languageManager.loadMessages('zh-hant', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: '依照目前的診斷結果，不建議建立 issue 草稿。',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: '已複製 issue 草稿。公開張貼前，請先檢查隱私清單，並搜尋是否已有相同的 issue。',
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: '已開啟回饋表單，並附上遮蔽過的 PlatformIO 資料。送出前請先看過完整的傳送內容。',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'PlatformIO 診斷沒有照預期完成。\n整體狀態：{0}。\n受影響的檢查：{1}。\n請描述你當時正在做什麼，以及原本預期會發生什麼。',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: '開發環境檢查沒有照預期完成。\n整體狀態：{0}。\n受影響的檢查：{1}。\n請描述你當時正在做什麼，以及原本預期會發生什麼。',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: '無法建立 issue 草稿：{0}',
 
 	// Error Messages

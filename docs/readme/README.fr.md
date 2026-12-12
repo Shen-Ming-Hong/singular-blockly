@@ -42,6 +42,10 @@ Ces enregistrements ont été réalisés dans une vraie fenêtre VS Code avec la
 
 Utilisez le bouton « Donner votre avis » de l’éditeur Blockly, exécutez **Singular Blockly: Donner votre avis** depuis la palette de commandes, ou utilisez le rapporteur de problèmes de VS Code. Aucun compte GitHub n’est nécessaire. Ouvrir ou remplir le formulaire n’envoie aucune requête réseau ; avant l’envoi, le formulaire affiche l’intégralité du contenu et demande une confirmation explicite.
 
+Si la compilation ou le téléversement échoue, ouvrez la palette de commandes (F1), lancez **Singular Blockly : Vérifier l’environnement de développement**, puis cliquez sur **Donner votre avis**. Le formulaire ajoute des détails techniques (étapes, codes d’erreur, outils utilisés ; ni chemins ni texte d’erreur) pour nous aider à trouver la cause. Vous relisez tout avant l’envoi.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 Les diagnostics de base de l’environnement sont activés par défaut et peuvent être désactivés. Les événements structurés récents sont désactivés par défaut. La liste des champs autorisés exclut le code source, le contenu de l’espace de travail Blockly, le code généré, les noms de fichiers et de dossiers, les chemins, les identifiants de machine et d’appareil, les ports série, les informations Wi-Fi et IP, les variables d’environnement, les identifiants de connexion, ainsi que les erreurs et journaux bruts. Une capture d’écran facultative est réencodée localement, débarrassée de ses métadonnées d’origine, limitée à 1920 pixels et 3 Mio, affichée en aperçu et envoyée uniquement après confirmation.
 
 Les avis utilisent un secret anonyme stocké dans VS Code SecretStorage et un service Cloudflare D1/R2 dédié ; un dépôt GitHub privé sert au travail des mainteneurs. Cet envoi d’assistance déclenché par l’utilisateur n’est ni de la télémétrie ni de l’analyse. Consultez l’[avis de confidentialité](../../PRIVACY.md), la [politique d’assistance](../../SUPPORT.md), les [conditions du service d’avis](../../TERMS.md) et la [politique de sécurité](../../SECURITY.md).

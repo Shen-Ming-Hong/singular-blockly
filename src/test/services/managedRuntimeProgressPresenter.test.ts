@@ -188,7 +188,7 @@ suite('ManagedRuntimeProgressPresenter', () => {
 
 	test('executes the diagnostics and AI packet recovery actions selected after failure', async () => {
 		for (const [selection, action] of [
-			['Open diagnostics', 'openDiagnostics'],
+			['Check environment', 'openDiagnostics'],
 			['Copy AI repair summary', 'copyRepairPacket'],
 		] as const) {
 			const runtime = { getStatus: sinon.stub().resolves({ status: 'missing' }), repair: sinon.stub() };
@@ -230,19 +230,19 @@ suite('ManagedRuntimeProgressPresenter', () => {
 		};
 		await showManagedRuntimePathTooLong(localizer(), ui);
 		assert.match(ui.showErrorMessage.firstCall.args[0], /shorter local folder/);
-		assert.deepStrictEqual(ui.showErrorMessage.firstCall.args.slice(1), ['Open diagnostics', 'Choose shorter folder']);
+		assert.deepStrictEqual(ui.showErrorMessage.firstCall.args.slice(1), ['Check environment', 'Choose shorter folder']);
 		assert.strictEqual(ui.chooseShorterFolder.calledOnce, true);
 		assert.strictEqual(ui.openDiagnostics.called, false);
 	});
 	test('PlatformIO IDE path-too-long notice does not offer the Singular Core folder setting', async () => {
 		const ui = {
-			showErrorMessage: sinon.stub().callsFake(async (_message: string, ..._actions: string[]) => 'Open diagnostics'),
+			showErrorMessage: sinon.stub().callsFake(async (_message: string, ..._actions: string[]) => 'Check environment'),
 			openDiagnostics: sinon.stub().resolves(),
 		};
 		await showProviderPathTooLong(localizer(), ui);
 		assert.match(ui.showErrorMessage.firstCall.args[0], /PlatformIO IDE/);
 		assert.match(ui.showErrorMessage.firstCall.args[0], /does not change PlatformIO IDE/);
-		assert.deepStrictEqual(ui.showErrorMessage.firstCall.args.slice(1), ['Open diagnostics']);
+		assert.deepStrictEqual(ui.showErrorMessage.firstCall.args.slice(1), ['Check environment']);
 		assert.strictEqual(ui.openDiagnostics.calledOnce, true);
 	});
 

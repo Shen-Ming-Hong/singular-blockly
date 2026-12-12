@@ -383,7 +383,7 @@ window.languageManager.loadMessages('tr', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: 'Çıktı ayrıntılarını göster',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'PlatformIO Tanılama',
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'Geliştirme Ortamı Denetimi',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Singular Core hazırlanıyor',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Singular Core onarılıyor',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} (%{1})',
@@ -396,7 +396,7 @@ window.languageManager.loadMessages('tr', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: 'Doğrulanan Singular Core tamamlanıyor',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'Singular Core için bu Windows sisteminde yolu daha kısa bir yerel klasör gerekiyor. PlatformIO eklentisinin Core\'u değiştirilmedi.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core kurulumu tamamlanmadı. PlatformIO eklentisinin Core\'u değiştirilmedi.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Tanılamayı aç',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Ortamı denetle',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Daha kısa klasör seç',
 	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'PlatformIO IDE derlemesi Windows yol uzunluğu sınırını aştı. Singular Core klasör ayarı PlatformIO IDE\'yi değiştirmez; projeyi daha kısa yollu bir klasöre taşıyıp yeniden derleyin.',
 	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Yeni Singular Core klasörü pencere yeniden yüklendikten sonra geçerli olur.',
@@ -410,9 +410,8 @@ window.languageManager.loadMessages('tr', {
 	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Bu klasörü kullan',
 	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Bu klasör kullanılamaz. Bu bilgisayarda yolu en fazla {0} karakter olan ve yalnızca İngilizce harf, rakam ve simge içeren bir klasör seçin, örneğin C:\\SingularCore.',
 	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Yeniden seç',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		'Uzantının PlatformIO CLI, penv ve CyberBrick yardımcı araçlarını çözümleyip çözümleyemediğini denetleyin.',
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'PlatformIO ortamı denetleniyor...',
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Arduino ve CyberBrick programlarını derleyip yükleyen araçların hazır olup olmadığını denetler; bir sorun varsa geri bildirim gönderebilirsiniz.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Geliştirme ortamı denetleniyor...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		'Bu işlem genellikle birkaç saniyede tamamlanır. Bir araç yavaşsa panel sonsuza kadar beklemek yerine kısmi bir sonuç gösterir.',
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: 'Tanılama hatası',
@@ -459,7 +458,7 @@ window.languageManager.loadMessages('tr', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: 'Henüz kullanılabilir bir tanılama özeti yok.',
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: 'Tanılama özeti panoya kopyalandı.',
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: 'Tanılama özeti kopyalanamadı: {0}',
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'PlatformIO tanılaması tamamlanamadı: {0}',
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'Geliştirme ortamı denetimi tamamlanamadı: {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: 'OK',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: 'Uyarı',
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: 'Hata',
@@ -547,7 +546,7 @@ window.languageManager.loadMessages('tr', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "Mevcut tanılama için issue taslağı önerilmiyor.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "Issue taslağı yerel olarak kopyalandı. Paylaşmadan önce gizlilik ve yinelenen arama kontrol listelerini gözden geçirin.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: 'Geri bildirim formu, özel PlatformIO ayrıntıları gizlenerek açıldı. Göndermeden önce tüm verileri gözden geçirin.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'PlatformIO tanılaması beklenen süreci tamamlamadı.\nGenel durum: {0}.\nEtkilenen kontroller: {1}.\nNe yaptığınızı ve nasıl bir sonuç beklediğinizi açıklayın.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Geliştirme ortamı denetimi beklendiği gibi tamamlanmadı.\nGenel durum: {0}.\nEtkilenen kontroller: {1}.\nNe yaptığınızı ve nasıl bir sonuç beklediğinizi açıklayın.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "Issue taslağı oluşturulamadı: {0}",
 
 	// Error Messages

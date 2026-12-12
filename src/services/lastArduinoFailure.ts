@@ -6,15 +6,14 @@
 
 /**
  * The most recent failed Arduino build or upload in this window, kept in memory
- * only so PlatformIO feedback can say what actually failed. Never persisted.
+ * only so PlatformIO feedback can say what actually failed. Never persisted, and
+ * holds only stages and stable codes, no error text (PRIVACY.md).
  */
 export interface LastArduinoFailure {
 	at: string;
 	board: string;
 	mode: string;
 	stage: string;
-	message: string;
-	details: string;
 	errorCode: string | null;
 	coreSource: string | null;
 }
@@ -22,11 +21,7 @@ export interface LastArduinoFailure {
 let lastFailure: LastArduinoFailure | null = null;
 
 export function recordArduinoFailure(failure: LastArduinoFailure): void {
-	lastFailure = {
-		...failure,
-		message: failure.message.slice(0, 500),
-		details: failure.details.slice(0, 1000),
-	};
+	lastFailure = { ...failure };
 }
 
 export function clearArduinoFailure(): void {

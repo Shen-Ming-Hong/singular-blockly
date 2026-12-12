@@ -42,6 +42,10 @@ Estas gravações foram feitas em uma janela real do VS Code com a versão atual
 
 Use o botão "Enviar feedback" no editor Blockly, execute **Singular Blockly: Enviar feedback** na paleta de comandos ou use o relator de problemas do VS Code. Não é preciso ter conta no GitHub. Abrir ou preencher o formulário não faz nenhuma requisição de rede; antes do envio, o formulário mostra todo o conteúdo e pede uma confirmação explícita.
 
+Se a compilação ou o envio falhar, abra a paleta de comandos (F1), execute **Singular Blockly: Verificar ambiente de desenvolvimento** e clique em **Enviar feedback**. O formulário adiciona detalhes técnicos (etapas, códigos de erro, ferramentas usadas; sem caminhos nem texto de erro) para encontrarmos a causa. Você revisa tudo antes de enviar.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 O diagnóstico básico do ambiente fica ativado por padrão e pode ser desativado. Os eventos estruturados recentes ficam desativados por padrão. A lista de campos permitidos exclui código-fonte, conteúdo do espaço de trabalho do Blockly, código gerado, nomes de arquivos e pastas, caminhos, identificadores de computador e de dispositivo, portas seriais, informações de Wi-Fi e IP, variáveis de ambiente, credenciais, erros brutos e logs brutos. Uma captura de tela opcional é recodificada localmente, tem os metadados originais removidos, é limitada a 1920 pixels e 3 MiB, aparece em pré-visualização e só é enviada após a confirmação.
 
 O feedback usa um segredo anônimo guardado no VS Code SecretStorage e um serviço dedicado do Cloudflare D1/R2; os mantenedores trabalham com um repositório privado no GitHub. Este envio de suporte iniciado pelo usuário não é telemetria nem análise de uso. Consulte o [aviso de privacidade](../../PRIVACY.md), a [política de suporte](../../SUPPORT.md), os [termos do serviço de feedback](../../TERMS.md) e a [política de segurança](../../SECURITY.md).

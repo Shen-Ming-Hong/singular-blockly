@@ -383,7 +383,7 @@ window.languageManager.loadMessages('pt-br', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: 'Mostrar detalhes da saída',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "Diagnóstico do PlatformIO",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'Verificação do ambiente de desenvolvimento',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Preparando o Singular Core',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Reparando o Singular Core',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} ({1}%)',
@@ -396,7 +396,7 @@ window.languageManager.loadMessages('pt-br', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: 'Confirmando o Singular Core verificado',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'O Singular Core precisa de uma pasta local com um caminho mais curto neste Windows. O Core da extensão PlatformIO não foi alterado.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'A configuração do Singular Core não foi concluída. O Core da extensão PlatformIO não foi alterado.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Abrir diagnóstico',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Verificar ambiente',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Escolher pasta mais curta',
 	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'A compilação do PlatformIO IDE ultrapassou o limite de tamanho de caminho do Windows. A configuração da pasta do Singular Core não altera o PlatformIO IDE; mova o projeto para uma pasta com caminho mais curto e compile novamente.',
 	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'A nova pasta do Singular Core passa a valer depois que você recarregar a janela.',
@@ -410,9 +410,8 @@ window.languageManager.loadMessages('pt-br', {
 	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Usar esta pasta',
 	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Esta pasta não pode ser usada. Escolha uma pasta neste computador cujo caminho tenha no máximo {0} caracteres e apenas letras em inglês, números e símbolos, por exemplo C:\\SingularCore.',
 	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Escolher novamente',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"Verifica se a extensão consegue localizar o PlatformIO CLI, o penv e as ferramentas auxiliares do CyberBrick.",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Verificando o ambiente do PlatformIO...",
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Verifica se as ferramentas para compilar e enviar programas Arduino e CyberBrick estão prontas e permite enviar feedback se algo der errado.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Verificando o ambiente de desenvolvimento...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"Geralmente termina em alguns segundos. Se uma ferramenta demorar, o painel mostra um resultado parcial em vez de esperar indefinidamente.",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "Erro de diagnóstico",
@@ -459,7 +458,7 @@ window.languageManager.loadMessages('pt-br', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "Ainda não há resumo de diagnóstico disponível.",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "Resumo do diagnóstico copiado para a área de transferência.",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "Não foi possível copiar o resumo do diagnóstico: {0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "Não foi possível concluir o diagnóstico do PlatformIO: {0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'Não foi possível concluir a verificação do ambiente de desenvolvimento: {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: 'OK',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "Aviso",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "Erro",
@@ -547,7 +546,7 @@ window.languageManager.loadMessages('pt-br', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "Nenhum rascunho de issue é recomendado para o diagnóstico atual.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "Rascunho de issue copiado localmente. Revise as listas de privacidade e de busca por duplicatas antes de publicar.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: 'O formulário de feedback foi aberto com os detalhes privados do PlatformIO ocultos. Revise todos os dados antes de enviar.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'O diagnóstico do PlatformIO não concluiu o fluxo esperado.\nStatus geral: {0}.\nVerificações afetadas: {1}.\nDescreva o que você estava fazendo e qual resultado esperava.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'A verificação do ambiente de desenvolvimento não terminou como esperado.\nStatus geral: {0}.\nVerificações afetadas: {1}.\nDescreva o que você estava fazendo e qual resultado esperava.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "Não foi possível criar o rascunho de issue: {0}",
 
 	// Error Messages

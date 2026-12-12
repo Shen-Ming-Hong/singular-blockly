@@ -67,6 +67,7 @@ suite('PlatformIO feedback technical details', () => {
 		assert.match(details, /PlatformIO work folder: custom; Windows long paths=disabled/);
 		assert.match(details, /arduino route: provider -> managed; selected=provider/);
 		assert.match(details, /Check mpremote: error/);
+		assert.ok(!details.includes('fetch failed') && !details.includes('not found under'), 'raw messages stay out (PRIVACY.md)');
 		assert.ok(!details.includes('student01'), details);
 		assert.ok(!details.includes('pio-work-root:'), 'work-root digest is not needed in feedback');
 		assert.ok(!details.includes('Last Arduino'), 'no build line without a recorded failure');
@@ -74,12 +75,10 @@ suite('PlatformIO feedback technical details', () => {
 
 	test('includes the last Arduino failure with its Core and redacted details', () => {
 		const details = buildPlatformioFeedbackDetails(session(), createPrivacyRedactor({ homeDir: home }), {
-			at: '2026-12-12T10:00:00.000Z', board: 'esp32', mode: 'upload', stage: 'compiling', message: 'Path too long',
-			details: `cannot open ${home}\Desktop\robot\.pio\build\esp32\src\main.cpp.o`,
+			at: '2026-12-12T10:00:00.000Z', board: 'esp32', mode: 'upload', stage: 'compiling',
 			errorCode: 'path-too-long', coreSource: 'provider',
 		});
 		assert.match(details, /Last Arduino failure: 2026-12-12T10:00:00.000Z; board=esp32; mode=upload; stage=compiling; errorCode=path-too-long; core=provider/);
-		assert.match(details, /Last Arduino details: cannot open /);
 		assert.ok(!details.includes('student01'), details);
 	});
 

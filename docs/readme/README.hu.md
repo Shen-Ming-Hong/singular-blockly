@@ -42,6 +42,10 @@ A felvételek egy valódi VS Code-ablakban készültek, a bővítmény jelenlegi
 
 Használd a Blockly szerkesztő „Visszajelzés küldése” gombját, futtasd a **Singular Blockly: Visszajelzés küldése** parancsot a parancspalettáról, vagy használd a VS Code hibabejelentőjét. GitHub-fiók nem szükséges. Az űrlap megnyitása vagy kitöltése nem küld hálózati kérést; küldés előtt az űrlap megmutatja a teljes tartalmat, és kifejezett megerősítést kér.
 
+Ha a fordítás vagy a feltöltés sikertelen, nyissa meg a parancspalettát (F1), futtassa a **Singular Blockly: Fejlesztői környezet ellenőrzése** parancsot, és kattintson a **Visszajelzés küldése** gombra. Az űrlap technikai részleteket ad hozzá (lépések, hibakódok, használt eszközök; elérési utak és hibaszöveg nélkül), hogy megtaláljuk az okot. Küldés előtt mindent átnézhet.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 Az alapvető környezeti diagnosztika alapértelmezetten be van kapcsolva, és kikapcsolható. A legutóbbi strukturált események alapértelmezetten ki vannak kapcsolva. Az engedélyezett mezők listája nem tartalmaz forráskódot, Blockly-munkaterület tartalmat, generált kódot, fájl- és mappaneveket, elérési utakat, gép- és eszközazonosítókat, soros portokat, Wi-Fi- és IP-adatokat, környezeti változókat, hitelesítő adatokat, nyers hibákat és nyers naplókat. Egy opcionális képernyőkép helyben újrakódolódik, az eredeti metaadatok törlődnek róla, legfeljebb 1920 pixel és 3 MiB lehet, előnézetben megjelenik, és csak megerősítés után kerül elküldésre.
 
 A visszajelzés a VS Code SecretStorage-ban tárolt névtelen titkos kulcsot és egy külön Cloudflare D1/R2 szolgáltatást használ; a karbantartók munkájához egy privát GitHub-tárolót használunk. Ez a felhasználó által indított támogatási adatküldés nem telemetria és nem elemzés. Lásd az [adatvédelmi tájékoztatót](../../PRIVACY.md), a [támogatási szabályzatot](../../SUPPORT.md), a [visszajelzési szolgáltatás feltételeit](../../TERMS.md) és a [biztonsági szabályzatot](../../SECURITY.md).

@@ -1541,14 +1541,14 @@ describe('WebView Message Handler', () => {
 
 		it('forwards the path-too-long code and offers diagnostics', async () => {
 			stubUploader({ stage: 'compiling', message: 'Build failed', errorCode: 'path-too-long' });
-			vscodeMock.window.showErrorMessage.resolves('Open diagnostics');
+			vscodeMock.window.showErrorMessage.resolves('Check environment');
 
 			await (messageHandler as any).handleArduinoUpload(workspacePath, { command: 'requestUpload', code: '', board: 'esp32' });
 			await new Promise(resolve => setImmediate(resolve));
 
 			const result = webviewMock.postMessage.getCalls().map((call: sinon.SinonSpyCall) => call.args[0]).find((message: any) => message.command === 'uploadResult');
 			assert.strictEqual(result.error.errorCode, 'path-too-long');
-			assert.ok(vscodeMock.window.showErrorMessage.calledWith(sinon.match.string, 'Open diagnostics', 'Choose shorter folder'));
+			assert.ok(vscodeMock.window.showErrorMessage.calledWith(sinon.match.string, 'Check environment', 'Choose shorter folder'));
 			assert.ok(vscodeMock.commands.executeCommand.calledWith('singular-blockly.checkPlatformioStatus'));
 		});
 

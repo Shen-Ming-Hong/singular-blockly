@@ -723,7 +723,7 @@ suite('PlatformioDiagnosticPanel Tests', () => {
 		assert.ok(vscodeMock.env.clipboard.writeText.neverCalledWith('No issue draft recommended: diagnostics are operational.'));
 		assert.ok(openFeedbackStub.calledWith({
 			kind: 'bug',
-			title: 'PlatformIO diagnostics',
+			title: 'Development environment check',
 			description: sinon.match((value: string) => value.includes('Overall status: operational')),
 		}));
 		assert.ok(panel.webview.postMessage.calledWithMatch({

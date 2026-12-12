@@ -164,7 +164,7 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 
 		const title = await this.localeService.getLocalizedMessage(
 			'PLATFORMIO_DIAGNOSTIC_PANEL_TITLE',
-			'PlatformIO Diagnostic'
+			'Development Environment Check'
 		);
 
 		this.panel = vscodeApi.window.createWebviewPanel(
@@ -375,7 +375,7 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 				? draft.title
 				: await this.localeService.getLocalizedMessage(
 					'PLATFORMIO_DIAGNOSTIC_PANEL_TITLE',
-					'PlatformIO diagnostics'
+					'Development environment check'
 				);
 			await this.openFeedback({
 				kind: 'bug',
@@ -402,7 +402,7 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 			.join(', ');
 		const summary = await this.localeService.getLocalizedMessage(
 			'PLATFORMIO_REPAIR_FEEDBACK_PREFILL',
-			'PlatformIO diagnostics did not complete the expected workflow.\nOverall status: {0}.\nAffected checks: {1}.\nPlease describe what you were doing and what you expected to happen.',
+			'The development environment check did not complete the expected workflow.\nOverall status: {0}.\nAffected checks: {1}.\nPlease describe what you were doing and what you expected to happen.',
 			session.overallStatus,
 			affectedChecks || '—',
 		);
@@ -480,7 +480,7 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 				log('[platformio-diagnostic] failed to collect diagnostics', 'error', error);
 				const errorMessage = await this.localeService.getLocalizedMessage(
 					'PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR',
-					'Unable to complete PlatformIO diagnostics: {0}',
+					'Unable to complete the development environment check: {0}',
 					String(error)
 				);
 				this.currentState = this.withPanelActions(this.diagnosticService.createErrorState(errorMessage));
@@ -805,7 +805,7 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 		);
 		const panelTitle = await this.localeService.getLocalizedMessage(
 			'PLATFORMIO_DIAGNOSTIC_PANEL_TITLE',
-			'PlatformIO Diagnostic'
+			'Development Environment Check'
 		);
 
 		const nonce = randomBytes(24).toString('base64url');
@@ -886,14 +886,14 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 		});
 
 		return {
-			panelTitle: await this.localeService.getLocalizedMessage('PLATFORMIO_DIAGNOSTIC_PANEL_TITLE', 'PlatformIO Diagnostic'),
+			panelTitle: await this.localeService.getLocalizedMessage('PLATFORMIO_DIAGNOSTIC_PANEL_TITLE', 'Development Environment Check'),
 			panelSubtitle: await this.localeService.getLocalizedMessage(
 				'PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE',
-				'Check whether the extension can resolve PlatformIO CLI, penv, and the CyberBrick helper tools.'
+				'Check whether the tools that build and upload Arduino and CyberBrick programs are ready, and send feedback if something is wrong.'
 			),
 			loadingTitle: await this.localeService.getLocalizedMessage(
 				'PLATFORMIO_DIAGNOSTIC_LOADING_TITLE',
-				'Checking PlatformIO environment...'
+				'Checking the development environment...'
 			),
 			loadingDescription: await this.localeService.getLocalizedMessage(
 				'PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION',

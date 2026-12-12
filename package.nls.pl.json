@@ -1,6 +1,6 @@
 {
 	"singularBlockly.managedRuntime.path.markdownDescription": "Opcjonalny bezwzględny folder lokalny dla środowiska Python i PlatformIO zarządzanego przez Singular. Pozostaw puste, aby użyć globalnego magazynu rozszerzenia VS Code. Ścieżki UNC i sieciowe nie są obsługiwane.",
-	"command.checkPlatformioStatus.title": "Sprawdź status PlatformIO",
+	"command.checkPlatformioStatus.title": "Sprawdź środowisko programistyczne",
 	"command.provideFeedback.title": "Prześlij opinię",
 	"command.showMyFeedback.title": "Moje opinie",
 	"command.openBlocklyEdit.title": "Otwórz edytor Blockly",
