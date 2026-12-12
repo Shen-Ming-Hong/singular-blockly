@@ -636,7 +636,7 @@ try {
     await installCursor(win);
     const toastButton = (re) => win.locator(".notification-toast .monaco-button", { hasText: re }).first();
     const center = async (loc) => { const r = await loc.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
-    const chooseRe = new RegExp(args.choose || "選擇資料夾|Choose folder");
+    const chooseRe = /選擇資料夾|Choose folder/;
     await toastButton(chooseRe).waitFor({ timeout: 90000 });
     startRecording();
     await win.waitForTimeout(3500);
@@ -651,7 +651,7 @@ try {
     const ok = win.locator(".quick-input-widget .quick-input-action .monaco-button").first();
     c = await center(ok);
     await mouse.click(c.x, c.y, 800);
-    const reloadRe = new RegExp(args.reload || "重新載入視窗|Reload Window");
+    const reloadRe = /重新載入視窗|Reload Window/;
     await toastButton(reloadRe).waitFor({ timeout: 30000 });
     await win.waitForTimeout(2500);
     c = await center(toastButton(reloadRe));
