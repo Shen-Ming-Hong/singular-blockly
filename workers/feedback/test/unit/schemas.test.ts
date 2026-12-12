@@ -29,6 +29,12 @@ describe('feedback schemas', () => {
 		}).ok).toBe(false);
 	});
 
+	it('accepts short Traditional Chinese summaries with full-width punctuation at the documented minimum', () => {
+		expect(validateCreateFeedbackInput({ ...fixture, title: '上傳一直失敗', description: '按下上傳之後一直沒有反應，等了很久。' }).ok).toBe(true);
+		expect(validateCreateFeedbackInput({ ...fixture, title: '上傳失敗！', description: '編譯錯誤：找不到函式庫。' }).ok).toBe(true);
+		expect(validateCreateFeedbackInput({ ...fixture, title: '上傳失敗' })).toEqual({ ok: false, error: { code: 'invalid_field', field: 'title' } });
+	});
+
 	it('counts Unicode code points consistently with D1 length constraints', () => {
 		expect(validateCreateFeedbackInput({ ...fixture, title: '😀'.repeat(3) }).ok).toBe(false);
 		expect(validateCreateFeedbackInput({ ...fixture, title: '😀'.repeat(5) }).ok).toBe(true);

@@ -30,6 +30,10 @@ button:disabled { cursor: wait; opacity: .65; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 pre { max-height: 55vh; overflow: auto; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--vscode-panel-border); background: var(--vscode-textCodeBlock-background); }
 .notice { margin: 12px 0; padding: 10px; }
+.field-hint, .field-error { margin: -4px 0 4px; font-size: .92rem; line-height: 1.5; }
+.field-hint { color: var(--vscode-descriptionForeground); }
+.field-error { color: var(--vscode-errorForeground); font-weight: 600; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground)); }
 .error { color: var(--vscode-errorForeground); border-left: 3px solid var(--vscode-errorForeground); }
 .warning { border-left: 3px solid var(--vscode-editorWarning-foreground); background: var(--vscode-inputValidation-warningBackground); }
 .screenshot-preview { display: grid; gap: 10px; margin-top: 12px; }

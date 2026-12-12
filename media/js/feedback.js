@@ -89,19 +89,54 @@
         };
     }
 
-	function validateDraftLengths() {
-		const fields = [
-			[elements.feedbackTitle, limits.titleMin, limits.titleMax],
-			[elements.description, limits.descriptionMin, limits.descriptionMax],
-			[elements.steps, 0, limits.stepsMax],
-			[elements.expected, 0, limits.expectedMax],
-		];
-		for (const [element, minimum, maximum] of fields) {
-			const length = textLength(element.value.trim());
-			element.setCustomValidity(length >= minimum && length <= maximum
-				? '' : (strings.errorValidation || strings.error));
+	const lengthFields = [
+		{ id: 'feedbackTitle', minimum: limits.titleMin, maximum: limits.titleMax },
+		{ id: 'description', minimum: limits.descriptionMin, maximum: limits.descriptionMax },
+		{ id: 'steps', minimum: 0, maximum: limits.stepsMax },
+		{ id: 'expected', minimum: 0, maximum: limits.expectedMax },
+	];
+
+	function formatText(template, ...values) {
+		return String(template).replace(/\{(\d+)\}/g, (whole, index) =>
+			values[Number(index)] === undefined ? whole : String(values[Number(index)]));
+	}
+
+	// Says which limit was missed and the current count, so short CJK summaries
+	// are not left with only a generic "some fields are invalid" message.
+	function lengthError(field, length) {
+		if (length < field.minimum) {
+			return formatText(strings.errorTooShort || 'Enter at least {0} characters. You have entered {1}.', field.minimum, length);
+		}
+		if (length > field.maximum) {
+			return formatText(strings.errorTooLong || 'Enter {0} characters or fewer. You have entered {1}.', field.maximum, length);
+		}
+		return '';
+	}
+
+	function validateLengthField(field) {
+		const element = elements[field.id];
+		const errorElement = document.getElementById(`${field.id}Error`);
+		// An empty required field keeps the browser's own "fill in this field" message.
+		const message = element.value === '' ? '' : lengthError(field, textLength(element.value.trim()));
+		element.setCustomValidity(message);
+		const invalid = message !== '' || (element.required && element.value === '');
+		if (invalid) element.setAttribute('aria-invalid', 'true');
+		else element.removeAttribute('aria-invalid');
+		if (errorElement) {
+			errorElement.textContent = message;
+			errorElement.classList.toggle('hidden', message === '');
 		}
 	}
+
+	function validateDraftLengths() {
+		lengthFields.forEach(validateLengthField);
+	}
+
+	lengthFields.forEach(field => {
+		elements[field.id].addEventListener('input', () => {
+			if (elements[field.id].getAttribute('aria-invalid') === 'true') validateLengthField(field);
+		});
+	});
 
     function applyStrings(strings) {
         const text = {
@@ -132,6 +167,10 @@
 			privacyButton: strings.privacy, supportButton: strings.support, termsButton: strings.terms,
         };
         Object.entries(text).forEach(([id, value]) => setText(id, value));
+		if (strings.lengthHint) {
+			setText('feedbackTitleHint', formatText(strings.lengthHint, limits.titleMin, limits.titleMax));
+			setText('descriptionHint', formatText(strings.lengthHint, limits.descriptionMin, limits.descriptionMax));
+		}
         const options = elements.kind.options;
         if (options.length === 4) {
             options[0].textContent = strings.bug;
