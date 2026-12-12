@@ -32,16 +32,22 @@
                 </select>
 
                 <label for="feedbackTitle" id="feedbackTitleLabel">Short summary</label>
-				<input id="feedbackTitle" name="title" type="text" required>
+				<input id="feedbackTitle" name="title" type="text" required aria-describedby="feedbackTitleHint feedbackTitleError">
+				<p id="feedbackTitleHint" class="field-hint">5–120 characters.</p>
+				<p id="feedbackTitleError" class="field-error hidden"></p>
 
                 <label for="description" id="descriptionLabel">What would you like us to know?</label>
-				<textarea id="description" name="description" rows="8" required></textarea>
+				<textarea id="description" name="description" rows="8" required aria-describedby="descriptionHint descriptionError"></textarea>
+				<p id="descriptionHint" class="field-hint">10–8000 characters.</p>
+				<p id="descriptionError" class="field-error hidden"></p>
 
                 <label for="steps" id="stepsLabel">Steps to reproduce (optional)</label>
-				<textarea id="steps" name="steps" rows="4"></textarea>
+				<textarea id="steps" name="steps" rows="4" aria-describedby="stepsError"></textarea>
+				<p id="stepsError" class="field-error hidden"></p>
 
                 <label for="expected" id="expectedLabel">What did you expect? (optional)</label>
-				<textarea id="expected" name="expected" rows="3"></textarea>
+				<textarea id="expected" name="expected" rows="3" aria-describedby="expectedError"></textarea>
+				<p id="expectedError" class="field-error hidden"></p>
 
                 <fieldset>
                     <legend id="dataLegend">Information sent with your feedback</legend>
