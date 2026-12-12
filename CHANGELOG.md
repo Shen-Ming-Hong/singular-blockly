@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 從開發環境檢查送出的回饋，技術細節多了 Singular Core 資料夾內容的類別與項目數（不含檔名），方便找出無法安裝的原因
   Feedback sent from the development environment check now includes the kind of content in the Singular Core folder and how many entries it has (no file names), to help find why setup could not start
 
+### 📝 文件 Documentation
+
+- README 新增「Windows：出現路徑過長或 Singular Core 沒有開始安裝」的操作說明與 GIF（英文與繁體中文）
+  The README explains what to do on Windows when a path is too long or Singular Core does not install, with an animated walkthrough in English and Traditional Chinese
+
 ## [0.101.0] - 2026-12-12
 
 ### ✨ 新功能 Features
