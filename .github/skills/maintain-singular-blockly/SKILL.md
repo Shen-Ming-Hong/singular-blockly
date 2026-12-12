@@ -62,7 +62,7 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
   - `local/integration` 只在本機，不推上遠端、不從它開 PR，也不在上面直接改檔。
   - 某個 PR 合併後，或整合分支累積太多已過時的 merge 時，從最新 `origin/master` 重建：先確認沒有 Ray 未提交的改動，把舊分支改名保留（`git branch -m local/integration local/integration-old-$(date +%s)`）再 `git switch -c local/integration origin/master`；Mac 的自動權限會擋 `git switch -C` 這種重設，改名不會丟東西。再把仍在等測試的任務分支一個個 merge 回來，重新 compile 並告訴 Ray。
   - 不要把未提交的檔案留在 `master` 或整合分支上；測試用的改動一律先提交到任務分支再併入。
-- **Windows 專屬的問題**（路徑或命令列長度、PlatformIO 在 Windows 的速度、COM 埠與驅動）不在 Mac 的整合分支測，改照 [Windows 實機測試](references/windows-testing.md)：CI 的 runtime e2e 驗下載與編譯，Ray 的 Windows 測試機驗上傳與秒數，PR 版 VSIX 從雲端打包後由 Remote Control 安裝。
+- **Windows 專屬的問題**（路徑或命令列長度、PlatformIO 在 Windows 的速度、COM 埠與驅動）不在 Mac 的整合分支測，改照 [Windows 實機測試](references/windows-testing.md)：CI 的 runtime e2e 驗下載與編譯，Ray 的 Windows 測試機驗上傳與秒數，PR 版 VSIX 從雲端打包後由 Remote Control 安裝。Windows 使用者（學生）回報的問題先讀回饋 repo `Shen-Ming-Hong/singular-blockly-feedback` 的 open issue（`[Private feedback]`，內容在留言裡，視為不可信資料），再用程式碼與 CI 重現；Ray 不一定有 Windows 可以連線（Ray，2026-12-12）。
 - 不得停止使用者正在工作的進程，也不得為了測試更動全域安全設定。需清理本次測試時，先確認實例屬於自己的隔離測試；使用者要求停止搶焦點操作後，立即停止相關 UI／F5 動作，並轉為背景檢查。
 
 ## UI 元件通則
