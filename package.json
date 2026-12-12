@@ -2,7 +2,7 @@
 	"name": "singular-blockly",
 	"displayName": "Singular Blockly – Block Coding for Arduino & ESP32",
 	"description": "Drag-and-drop block coding (Blockly, Scratch-style) for Arduino, ESP32, CyberBrick MicroPython, and fischertechnik TXT. Guide cards walk first-time users through every step, with live C++/Python code preview, one-click PlatformIO upload, AI camera blocks, Agent Skills, and 15 languages.",
-	"version": "0.100.0",
+	"version": "0.101.0",
 	"license": "Apache-2.0",
 	"engines": {
 		"vscode": "^1.126.0",
