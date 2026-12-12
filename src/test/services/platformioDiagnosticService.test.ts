@@ -209,7 +209,7 @@ suite('PlatformioDiagnosticService Tests', () => {
 
 		assert.strictEqual(summary.generatedAt, now.toISOString());
 		assert.strictEqual(summary.overallStatus, 'operational');
-		assert.ok(summary.plainText.includes('PlatformIO Diagnostic'));
+		assert.ok(summary.plainText.includes('Development Environment Check'));
 		assert.ok(summary.plainText.includes('/custom/penv/bin/pio'));
 		assert.ok(summary.plainText.includes('Overall status: Operational'));
 	});

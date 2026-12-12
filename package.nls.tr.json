@@ -1,6 +1,6 @@
 {
 	"singularBlockly.managedRuntime.path.markdownDescription": "Singular tarafından yönetilen Python ve PlatformIO ortamı için isteğe bağlı mutlak yerel klasör. VS Code eklentisinin genel depolama alanını kullanmak için boş bırakın. UNC ve ağ yolları desteklenmez.",
-	"command.checkPlatformioStatus.title": "PlatformIO Durumunu Kontrol Et",
+	"command.checkPlatformioStatus.title": "Geliştirme Ortamını Denetle",
 	"command.provideFeedback.title": "Geri bildirim gönder",
 	"command.showMyFeedback.title": "Geri bildirimlerim",
 	"command.openBlocklyEdit.title": "Blockly düzenleyicisini aç",

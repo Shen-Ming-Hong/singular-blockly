@@ -42,6 +42,10 @@ Queste registrazioni sono state fatte in una vera finestra di VS Code con la bui
 
 Usa il pulsante «Invia un feedback» nell’editor Blockly, esegui **Singular Blockly: Invia un feedback** dal riquadro comandi oppure usa lo strumento di segnalazione problemi di VS Code. Non serve un account GitHub. Aprire o compilare il modulo non effettua richieste di rete; prima dell’invio il modulo mostra tutto il contenuto e chiede una conferma esplicita.
 
+Se la compilazione o il caricamento non riescono, apri la palette dei comandi (F1), esegui **Singular Blockly: Controlla ambiente di sviluppo** e premi **Invia un feedback**. Il modulo aggiunge dettagli tecnici (fasi, codici di errore, strumenti usati; nessun percorso né testo di errore) per aiutarci a trovare la causa. Prima dell’invio controlli tutto.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 La diagnostica di base dell’ambiente è attiva per impostazione predefinita e si può disattivare. Gli eventi strutturati recenti sono disattivati per impostazione predefinita. L’elenco dei campi consentiti esclude codice sorgente, contenuto dell’area di lavoro Blockly, codice generato, nomi di file e cartelle, percorsi, identificativi di computer e dispositivi, porte seriali, informazioni Wi-Fi e IP, variabili d’ambiente, credenziali, errori e log grezzi. Uno screenshot facoltativo viene ricodificato in locale, privato dei metadati originali, limitato a 1920 pixel e 3 MiB, mostrato in anteprima e inviato solo dopo la conferma.
 
 Il feedback usa un segreto anonimo salvato in VS Code SecretStorage e un servizio Cloudflare D1/R2 dedicato; i manutentori lavorano con un repository GitHub privato. Questo invio di assistenza avviato dall’utente non è telemetria né analisi. Consulta l’[informativa sulla privacy](../../PRIVACY.md), la [politica di assistenza](../../SUPPORT.md), i [termini del servizio di feedback](../../TERMS.md) e la [politica di sicurezza](../../SECURITY.md).

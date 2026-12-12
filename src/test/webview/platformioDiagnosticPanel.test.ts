@@ -687,6 +687,7 @@ suite('PlatformioDiagnosticPanel Tests', () => {
 			kind: 'bug',
 			title: 'Draft title',
 			description: sinon.match((value: string) => value.includes('localized:operational:')
+				&& value.includes('Technical details')
 				&& !value.includes('Issue draft body')),
 		}));
 		assert.ok(localized.calledWith('PLATFORMIO_REPAIR_FEEDBACK_PREFILL'));
@@ -722,7 +723,7 @@ suite('PlatformioDiagnosticPanel Tests', () => {
 		assert.ok(vscodeMock.env.clipboard.writeText.neverCalledWith('No issue draft recommended: diagnostics are operational.'));
 		assert.ok(openFeedbackStub.calledWith({
 			kind: 'bug',
-			title: 'PlatformIO diagnostics',
+			title: 'Development environment check',
 			description: sinon.match((value: string) => value.includes('Overall status: operational')),
 		}));
 		assert.ok(panel.webview.postMessage.calledWithMatch({

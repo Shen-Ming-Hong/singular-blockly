@@ -42,6 +42,10 @@ Tyto záznamy vznikly ve skutečném okně VS Code s aktuálním sestavením roz
 
 Použijte tlačítko „Odeslat zpětnou vazbu“ v editoru Blockly, spusťte **Singular Blockly: Odeslat zpětnou vazbu** z palety příkazů nebo použijte nástroj pro hlášení problémů ve VS Code. Účet na GitHubu není potřeba. Otevření ani vyplňování formuláře neodesílá žádný síťový požadavek; před odesláním formulář zobrazí celý obsah a požádá o výslovné potvrzení.
 
+Když kompilace nebo nahrání selže, otevřete paletu příkazů (F1), spusťte **Singular Blockly: Zkontrolovat vývojové prostředí** a klikněte na **Odeslat zpětnou vazbu**. Formulář přidá technické údaje (kroky, kódy chyb, použité nástroje; bez cest a textu chyb), abychom našli příčinu. Před odesláním vše zkontrolujete.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 Základní diagnostika prostředí je ve výchozím stavu zapnutá a lze ji vypnout. Nedávné strukturované události jsou ve výchozím stavu vypnuté. Seznam povolených položek vylučuje zdrojový kód, obsah pracovní plochy Blockly, vygenerovaný kód, názvy souborů a složek, cesty, identifikátory počítače a zařízení, sériové porty, informace o Wi-Fi a IP, proměnné prostředí, přihlašovací údaje a nezpracované chyby a protokoly. Jeden volitelný snímek obrazovky se místně znovu zakóduje, odstraní se z něj původní metadata, omezí se na 1920 pixelů a 3 MiB, zobrazí se náhled a odešle se až po potvrzení.
 
 Zpětná vazba používá anonymní tajný klíč uložený ve VS Code SecretStorage a vyhrazenou službu Cloudflare D1/R2; správci pracují se soukromým repozitářem na GitHubu. Tento přenos pro podporu, který spouští sám uživatel, není telemetrie ani analytika. Viz [oznámení o ochraně soukromí](../../PRIVACY.md), [zásady podpory](../../SUPPORT.md), [podmínky služby zpětné vazby](../../TERMS.md) a [bezpečnostní zásady](../../SECURITY.md).

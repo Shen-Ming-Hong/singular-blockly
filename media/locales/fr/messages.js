@@ -384,7 +384,7 @@ window.languageManager.loadMessages('fr', {
 	WORKSPACE_CANDIDATE_QUARANTINED_WARNING: 'Une modification externe non valide de l’espace de travail a été isolée, mais aucune dernière version valide n’était disponible pour la restauration. Détails : blockly/main.invalid.json',
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: 'Afficher les détails de sortie',
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "Diagnostic PlatformIO",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'Vérification de l’environnement de développement',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Préparation de Singular Core',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Réparation de Singular Core',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} ({1} %)',
@@ -397,11 +397,22 @@ window.languageManager.loadMessages('fr', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: 'Validation de Singular Core vérifié',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'Singular Core a besoin d’un dossier local avec un chemin plus court sur ce Windows. Le Core de l’extension PlatformIO n’a pas été modifié.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'La configuration de Singular Core ne s’est pas terminée. Le Core de l’extension PlatformIO n’a pas été modifié.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Ouvrir le diagnostic',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Vérifier l’environnement',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Choisir un dossier plus court',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"Vérifie si l'extension peut localiser PlatformIO CLI, penv et les outils d'aide CyberBrick.",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Vérification de l'environnement PlatformIO...",
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'La compilation PlatformIO IDE a dépassé la limite de longueur des chemins Windows. Le réglage du dossier Singular Core ne modifie pas PlatformIO IDE ; déplacez le projet vers un dossier au chemin plus court, puis recompilez.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Le nouveau dossier Singular Core prendra effet après le rechargement de la fenêtre.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Recharger la fenêtre',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Le réglage du dossier Singular Core doit être un chemin local complet, par exemple C:\\SingularCore. Singular Core n’est pas utilisé tant que ce n’est pas corrigé.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Le dossier Singular Core ne peut pas être un lecteur entier comme C:\\. Utilisez un dossier sur ce lecteur, par exemple C:\\SingularCore. Singular Core n’est pas utilisé tant que ce n’est pas corrigé.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Le dossier Singular Core doit se trouver sur cet ordinateur, pas sur un chemin réseau. Singular Core n’est pas utilisé tant que ce n’est pas corrigé.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Le dossier Singular Core contient déjà d’autres fichiers. Choisissez un dossier vide, par exemple C:\\SingularCore. Le Core du fournisseur n’a pas été modifié.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'Choisir un dossier',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Choisir un dossier local au chemin court pour Singular Core',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Utiliser ce dossier',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Ce dossier ne peut pas être utilisé. Choisissez un dossier sur cet ordinateur dont le chemin compte au plus {0} caractères, uniquement des lettres anglaises, chiffres et symboles, par exemple C:\\SingularCore.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Choisir à nouveau',
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Vérifie que les outils de compilation et de téléversement des programmes Arduino et CyberBrick sont prêts, et permet d’envoyer un retour en cas de problème.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Vérification de l’environnement de développement...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"Cela prend généralement quelques secondes. Si un outil est lent, le panneau affiche un résultat partiel au lieu d'attendre indéfiniment.",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "Erreur de diagnostic",
@@ -448,7 +459,7 @@ window.languageManager.loadMessages('fr', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "Aucun résumé de diagnostic n'est encore disponible.",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "Résumé du diagnostic copié dans le presse-papiers.",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "Impossible de copier le résumé du diagnostic : {0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "Impossible de terminer le diagnostic PlatformIO : {0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'Impossible de terminer la vérification de l’environnement de développement : {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: 'OK',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "Avertissement",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "Erreur",
@@ -536,7 +547,7 @@ window.languageManager.loadMessages('fr', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "Aucun brouillon d'issue n'est recommandé pour le diagnostic actuel.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "Brouillon d'issue copié localement. Consultez les listes de confidentialité et de recherche de doublons avant de publier.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: 'Le formulaire de retour a été ouvert avec les détails PlatformIO confidentiels masqués. Vérifiez toutes les données avant l’envoi.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Le diagnostic PlatformIO n’a pas terminé le processus attendu.\nÉtat général : {0}.\nVérifications concernées : {1}.\nDécrivez ce que vous faisiez et le résultat attendu.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'La vérification de l’environnement de développement ne s’est pas terminée comme prévu.\nÉtat général : {0}.\nVérifications concernées : {1}.\nDécrivez ce que vous faisiez et le résultat attendu.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "Impossible de créer le brouillon d'issue : {0}",
 
 	// Error Messages
@@ -1102,7 +1113,7 @@ window.languageManager.loadMessages('fr', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Compilation réussie !',
 	ARDUINO_UPLOAD_SUCCESS: 'Téléversement réussi !',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'Les chemins de fichiers sont trop longs pour ce Windows. Choisissez un dossier Singular Core plus court dans les paramètres.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'Les chemins de fichiers sont trop longs pour ce système Windows. Suivez les indications de la notification.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: "PlatformIO CLI introuvable. Veuillez d'abord installer PlatformIO.",

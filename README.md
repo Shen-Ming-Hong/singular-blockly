@@ -50,6 +50,10 @@ These recordings were captured in a real VS Code window with the current extensi
 
 Use the clearly labeled **Provide Feedback** button inside the Blockly editor, run **Singular Blockly: Provide Feedback** from the Command Palette, or use VS Code's issue reporter. No GitHub account is required. Opening or filling the form makes no network request; before sending, the form shows the complete payload and asks for explicit confirmation.
 
+When compiling or uploading fails, open the Command Palette (F1), run **Singular Blockly: Check Development Environment**, and press **Provide feedback**. The form adds technical details (stages, error codes, which tools were used; no paths or error text) so we can find the cause. You still review everything before sending.
+
+![Opening Check Development Environment and pressing Provide feedback](docs/images/readme/report-a-problem-from-environment-check.gif)
+
 Basic environment diagnostics are on by default and can be disabled. Recent structured events are off by default. The allowlist excludes source code, Blockly workspace content, generated code, file and folder names, paths, machine and device identifiers, serial ports, Wi-Fi and IP information, environment variables, credentials, raw errors, and raw logs. One optional screenshot is locally re-encoded, stripped of original metadata, limited to 1920 pixels and 3 MiB, previewed, and sent only after confirmation.
 
 **Singular Academy AI suggestions** (for Singular Academy students, off by default): after you turn on `singularBlockly.academyAi.enabled` and sign in through the browser, Python files get grey-text suggestions. Only the code just before and after the cursor (up to 6,000 and 2,000 characters) is sent to `academy.singular-ai.org`; file names, paths, and other project files are not. The sign-in token is kept in VS Code SecretStorage and can be revoked from the status bar menu.

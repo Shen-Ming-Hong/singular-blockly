@@ -9,7 +9,7 @@ import * as path from 'path';
 import { FileService } from './fileService';
 import { ManagedRuntimeLayout } from '../types/managedRuntime';
 
-const ROOT_OWNERSHIP_MARKER = '.singular-managed-runtime-root.json';
+export const ROOT_OWNERSHIP_MARKER = '.singular-managed-runtime-root.json';
 const ROOT_OWNER = 'singular-blockly-managed-runtime';
 
 export class ManagedRuntimeStorageError extends Error {

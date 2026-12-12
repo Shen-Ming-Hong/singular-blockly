@@ -27,8 +27,13 @@ function messageFile(locale, root = PROJECT_ROOT) {
 	return path.join(root, 'media', 'locales', locale, 'messages.js');
 }
 
+// VS Code 用 `zh-tw` 當繁體中文的顯示語言代碼，只認 package.nls.zh-tw.json；
+// 叫 zh-hant 的檔案在繁中 VS Code 不會載入，命令名稱會變成英文。
+const PACKAGE_NLS_LOCALE = { 'zh-hant': 'zh-tw' };
+
 function packageNlsFile(locale, root = PROJECT_ROOT) {
-	return locale === 'en' ? path.join(root, 'package.nls.json') : path.join(root, `package.nls.${locale}.json`);
+	if (locale === 'en') {return path.join(root, 'package.nls.json');}
+	return path.join(root, `package.nls.${PACKAGE_NLS_LOCALE[locale] ?? locale}.json`);
 }
 
 module.exports = {

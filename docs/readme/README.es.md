@@ -42,6 +42,10 @@ Estas grabaciones se hicieron en una ventana real de VS Code con la versión act
 
 Usa el botón «Enviar comentarios» del editor Blockly, ejecuta **Singular Blockly: Enviar comentarios** desde la paleta de comandos o usa el informador de problemas de VS Code. No necesitas una cuenta de GitHub. Abrir o rellenar el formulario no realiza ninguna solicitud de red; antes de enviar, el formulario muestra todo el contenido y pide una confirmación explícita.
 
+Si falla la compilación o la carga, abre la paleta de comandos (F1), ejecuta **Singular Blockly: Comprobar entorno de desarrollo** y pulsa **Enviar comentarios**. El formulario añade detalles técnicos (pasos, códigos de error, herramientas usadas; sin rutas ni texto de error) para que podamos encontrar la causa. Revisas todo antes de enviarlo.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 El diagnóstico básico del entorno está activado de forma predeterminada y se puede desactivar. Los eventos estructurados recientes están desactivados de forma predeterminada. La lista de campos permitidos excluye código fuente, contenido del área de trabajo de Blockly, código generado, nombres de archivos y carpetas, rutas, identificadores de equipos y dispositivos, puertos serie, información de Wi-Fi e IP, variables de entorno, credenciales, errores sin procesar y registros sin procesar. Una captura de pantalla opcional se vuelve a codificar localmente, se le quitan los metadatos originales, se limita a 1920 píxeles y 3 MiB, se muestra en vista previa y solo se envía tras la confirmación.
 
 Los comentarios usan un secreto anónimo guardado en VS Code SecretStorage y un servicio dedicado de Cloudflare D1/R2; los mantenedores trabajan con un repositorio privado de GitHub. Este envío de soporte iniciado por el usuario no es telemetría ni analítica. Consulta el [aviso de privacidad](../../PRIVACY.md), la [política de soporte](../../SUPPORT.md), los [términos del servicio de comentarios](../../TERMS.md) y la [política de seguridad](../../SECURITY.md).

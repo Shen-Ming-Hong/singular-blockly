@@ -42,6 +42,10 @@ Bu kayıtlar, eklentinin güncel derlemesiyle gerçek bir VS Code penceresinde y
 
 Blockly düzenleyicisindeki "Geri bildirim gönder" düğmesini kullanın, komut paletinden **Singular Blockly: Geri bildirim gönder** komutunu çalıştırın ya da VS Code'un sorun bildirme aracını kullanın. GitHub hesabı gerekmez. Formu açmak veya doldurmak hiçbir ağ isteği göndermez; göndermeden önce form, gönderilecek içeriğin tamamını gösterir ve açık onay ister.
 
+Derleme veya yükleme başarısız olursa F1 ile komut paletini açın, **Singular Blockly: Geliştirme Ortamını Denetle** komutunu çalıştırın ve **Geri bildirim gönder** düğmesine basın. Form, nedeni bulabilmemiz için teknik ayrıntılar ekler (adımlar, hata kodları, kullanılan araçlar; yol veya hata metni yok). Göndermeden önce her şeyi gözden geçirirsiniz.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 Temel ortam tanılamaları varsayılan olarak açıktır ve kapatılabilir. Son yapılandırılmış olaylar varsayılan olarak kapalıdır. İzin verilen alanlar listesi; kaynak kodu, Blockly çalışma alanı içeriğini, üretilen kodu, dosya ve klasör adlarını, yolları, bilgisayar ve cihaz kimliklerini, seri portları, Wi-Fi ve IP bilgilerini, ortam değişkenlerini, kimlik bilgilerini, ham hataları ve ham günlükleri içermez. İsteğe bağlı tek bir ekran görüntüsü yerelde yeniden kodlanır, özgün meta verileri kaldırılır, 1920 piksel ve 3 MiB ile sınırlandırılır, önizlemesi gösterilir ve yalnızca onaydan sonra gönderilir.
 
 Geri bildirim, VS Code SecretStorage'da saklanan anonim bir gizli anahtar ve özel bir Cloudflare D1/R2 hizmeti kullanır; bakımcıların iş akışı için özel bir GitHub deposu kullanılır. Kullanıcının başlattığı bu destek aktarımı telemetri ya da analiz değildir. Ayrıntılar için [Gizlilik Bildirimi](../../PRIVACY.md), [Destek Politikası](../../SUPPORT.md), [Geri Bildirim Hizmeti Koşulları](../../TERMS.md) ve [Güvenlik Politikası](../../SECURITY.md) belgelerine bakın.

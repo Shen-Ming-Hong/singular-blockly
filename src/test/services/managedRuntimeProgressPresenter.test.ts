@@ -6,10 +6,15 @@
 
 import * as assert from 'assert';
 import * as sinon from 'sinon';
+import { resolveManagedRuntimeRoot } from '../../services/managedRuntimeStorage';
 import {
 	ManagedRuntimeProgressPresenter,
 	ManagedRuntimeProgressUi,
+	isManagedRuntimePathSettingError,
+	promptReloadForManagedRuntimePath,
+	showManagedRuntimePathInvalid,
 	showManagedRuntimePathTooLong,
+	showProviderPathTooLong,
 } from '../../services/managedRuntimeProgressPresenter';
 
 function record(): any {
@@ -183,7 +188,7 @@ suite('ManagedRuntimeProgressPresenter', () => {
 
 	test('executes the diagnostics and AI packet recovery actions selected after failure', async () => {
 		for (const [selection, action] of [
-			['Open diagnostics', 'openDiagnostics'],
+			['Check environment', 'openDiagnostics'],
 			['Copy AI repair summary', 'copyRepairPacket'],
 		] as const) {
 			const runtime = { getStatus: sinon.stub().resolves({ status: 'missing' }), repair: sinon.stub() };
@@ -225,8 +230,65 @@ suite('ManagedRuntimeProgressPresenter', () => {
 		};
 		await showManagedRuntimePathTooLong(localizer(), ui);
 		assert.match(ui.showErrorMessage.firstCall.args[0], /shorter local folder/);
-		assert.deepStrictEqual(ui.showErrorMessage.firstCall.args.slice(1), ['Open diagnostics', 'Choose shorter folder']);
+		assert.deepStrictEqual(ui.showErrorMessage.firstCall.args.slice(1), ['Check environment', 'Choose shorter folder']);
 		assert.strictEqual(ui.chooseShorterFolder.calledOnce, true);
 		assert.strictEqual(ui.openDiagnostics.called, false);
+	});
+	test('PlatformIO IDE path-too-long notice does not offer the Singular Core folder setting', async () => {
+		const ui = {
+			showErrorMessage: sinon.stub().callsFake(async (_message: string, ..._actions: string[]) => 'Check environment'),
+			openDiagnostics: sinon.stub().resolves(),
+		};
+		await showProviderPathTooLong(localizer(), ui);
+		assert.match(ui.showErrorMessage.firstCall.args[0], /PlatformIO IDE/);
+		assert.match(ui.showErrorMessage.firstCall.args[0], /does not change PlatformIO IDE/);
+		assert.deepStrictEqual(ui.showErrorMessage.firstCall.args.slice(1), ['Check environment']);
+		assert.strictEqual(ui.openDiagnostics.calledOnce, true);
+	});
+
+	test('a changed Singular Core folder asks for a window reload', async () => {
+		const ui = {
+			showInformationMessage: sinon.stub().callsFake(async (_message: string, ..._actions: string[]) => 'Reload Window'),
+			reloadWindow: sinon.stub().resolves(),
+		};
+		await promptReloadForManagedRuntimePath(localizer(), ui);
+		assert.match(ui.showInformationMessage.firstCall.args[0], /reload the window/);
+		assert.strictEqual(ui.reloadWindow.calledOnce, true);
+	});
+
+	test('an unusable folder setting is shown instead of only logged', async () => {
+		for (const [value, pattern] of [
+			['c/singular', /full local path/],
+			['C:singular', /full local path/],
+			['C:\\', /whole drive/],
+			['\\\\server\\share\\core', /network path/],
+		] as const) {
+			let error: unknown;
+			try {
+				resolveManagedRuntimeRoot('C:\\Users\\ray\\globalStorage', value, 'win32');
+			} catch (caught) {
+				error = caught;
+			}
+			assert.strictEqual(isManagedRuntimePathSettingError(error), true, value);
+			const ui = {
+				showErrorMessage: sinon.stub().callsFake(async (_message: string, ..._actions: string[]) => 'Choose folder'),
+				openSettings: sinon.stub().resolves(),
+			};
+			await showManagedRuntimePathInvalid(localizer(), ui, error);
+			assert.match(ui.showErrorMessage.firstCall.args[0], pattern, value);
+			assert.strictEqual(ui.openSettings.calledOnce, true);
+		}
+		assert.strictEqual(resolveManagedRuntimeRoot('C:\\x', 'C:\\singular', 'win32'), 'C:\\singular');
+		assert.strictEqual(isManagedRuntimePathSettingError(new Error('other')), false);
+	});
+
+	test('a custom folder that already has other files gets its own message', async () => {
+		const runtime = { getStatus: sinon.stub().resolves({ status: 'missing' }), repair: sinon.stub() };
+		const coordinator = {
+			initialize: sinon.stub().rejects(Object.assign(new Error('not empty'), { code: 'unowned-root-not-empty' })),
+		};
+		const ui = createUi();
+		await assert.rejects(() => new ManagedRuntimeProgressPresenter(runtime, coordinator, localizer(), ui).initialize('activation'));
+		assert.match(ui.showErrorMessage.firstCall.args[0], /already contains other files/);
 	});
 });

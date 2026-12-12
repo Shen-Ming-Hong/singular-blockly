@@ -42,6 +42,10 @@ Nagrania wykonano w prawdziwym oknie VS Code z bieżącą wersją rozszerzenia.
 
 Użyj przycisku „Prześlij opinię” w edytorze Blockly, uruchom **Singular Blockly: Prześlij opinię** z palety poleceń albo skorzystaj z narzędzia zgłaszania problemów VS Code. Konto GitHub nie jest potrzebne. Otwarcie ani wypełnianie formularza nie wysyła żadnych żądań sieciowych; przed wysłaniem formularz pokazuje całą treść i prosi o wyraźne potwierdzenie.
 
+Gdy kompilacja lub wgrywanie się nie powiedzie, otwórz paletę poleceń (F1), uruchom **Singular Blockly: Sprawdź środowisko programistyczne** i kliknij **Prześlij opinię**. Formularz doda szczegóły techniczne (etapy, kody błędów, użyte narzędzia; bez ścieżek i treści błędów), abyśmy mogli znaleźć przyczynę. Przed wysłaniem sprawdzasz całość.
+
+![Opening Check Development Environment and pressing Provide feedback](../images/readme/report-a-problem-from-environment-check.gif)
+
 Podstawowa diagnostyka środowiska jest domyślnie włączona i można ją wyłączyć. Ostatnie zdarzenia strukturalne są domyślnie wyłączone. Lista dozwolonych pól wyklucza kod źródłowy, zawartość obszaru roboczego Blockly, wygenerowany kod, nazwy plików i folderów, ścieżki, identyfikatory komputera i urządzeń, porty szeregowe, informacje o Wi-Fi i IP, zmienne środowiskowe, dane logowania oraz surowe błędy i logi. Jeden opcjonalny zrzut ekranu jest lokalnie ponownie kodowany, pozbawiany oryginalnych metadanych, ograniczany do 1920 pikseli i 3 MiB, pokazywany w podglądzie i wysyłany dopiero po potwierdzeniu.
 
 Opinie korzystają z anonimowego sekretu przechowywanego w VS Code SecretStorage oraz z dedykowanej usługi Cloudflare D1/R2; opiekunowie pracują na prywatnym repozytorium GitHub. To wysyłanie danych do pomocy technicznej, uruchamiane przez użytkownika, nie jest telemetrią ani analityką. Zobacz [informację o prywatności](../../PRIVACY.md), [zasady wsparcia](../../SUPPORT.md), [warunki usługi opinii](../../TERMS.md) i [zasady bezpieczeństwa](../../SECURITY.md).

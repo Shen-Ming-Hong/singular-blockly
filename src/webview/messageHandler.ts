@@ -12,7 +12,9 @@ import { FileService } from '../services/fileService';
 import { SettingsManager } from '../services/settingsManager';
 import { BLOCK_DIFF_SETTING_SECTION, isBlockDiffEnabled } from '../services/blockDiffSettings';
 import { LocaleService } from '../services/localeService';
-import { showManagedRuntimePathTooLong } from '../services/managedRuntimeProgressPresenter';
+import { clearArduinoFailure, recordArduinoFailure } from '../services/lastArduinoFailure';
+import { chooseManagedRuntimeFolderInVscode } from '../services/managedRuntimeFolderPickerHost';
+import { showManagedRuntimePathTooLong, showProviderPathTooLong } from '../services/managedRuntimeProgressPresenter';
 import { MicropythonUploader, UploadProgress, UploadResult, UploadStage, ComPortInfo, CyberBrickObservedNetwork, CyberBrickObservedWifi } from '../services/micropythonUploader';
 import { ArduinoUploader } from '../services/arduinoUploader';
 import {
@@ -2965,8 +2967,21 @@ export class WebViewMessageHandler {
 						}
 					: undefined,
 			});
+			if (result.error) {
+				// 只存在記憶體，給 PlatformIO 診斷的回饋附上「最後一次失敗」
+				recordArduinoFailure({
+					at: result.timestamp,
+					board: String(message.board ?? 'unknown'),
+					mode: result.mode ?? 'upload',
+					stage: String(result.error.stage),
+					errorCode: result.error.errorCode ?? null,
+					coreSource: result.error.coreSource ?? null,
+				});
+			} else if (result.success) {
+				clearArduinoFailure();
+			}
 			if (result.error?.errorCode === 'path-too-long') {
-				void this.showManagedRuntimePathTooLong();
+				void this.showManagedRuntimePathTooLong(result.error.coreSource ?? 'managed');
 			}
 		} catch (error) {
 			log('[blockly] Arduino 上傳過程發生未預期錯誤', 'error', error);
@@ -2984,15 +2999,25 @@ export class WebViewMessageHandler {
 	}
 
 	/** Offer diagnostics and the shorter-folder setting after a Windows long-path build failure (spec 074). */
-	private async showManagedRuntimePathTooLong(): Promise<void> {
+	private async showManagedRuntimePathTooLong(coreSource: 'provider' | 'managed'): Promise<void> {
 		try {
+			if (coreSource === 'provider') {
+				// PlatformIO IDE 的 Core 不受 Singular Core 資料夾設定影響，不提供「選擇較短的資料夾」
+				await showProviderPathTooLong(this.localeService, {
+					showErrorMessage: async (message, ...actions) => vscodeApi.window.showErrorMessage(message, ...actions),
+					openDiagnostics: async () => {
+						await vscodeApi.commands.executeCommand('singular-blockly.checkPlatformioStatus');
+					},
+				});
+				return;
+			}
 			await showManagedRuntimePathTooLong(this.localeService, {
 				showErrorMessage: async (message, ...actions) => vscodeApi.window.showErrorMessage(message, ...actions),
 				openDiagnostics: async () => {
 					await vscodeApi.commands.executeCommand('singular-blockly.checkPlatformioStatus');
 				},
 				chooseShorterFolder: async () => {
-					await vscodeApi.commands.executeCommand('workbench.action.openSettings', 'singularBlockly.managedRuntime.path');
+					await chooseManagedRuntimeFolderInVscode(vscodeApi, this.localeService);
 				},
 			});
 		} catch (error) {

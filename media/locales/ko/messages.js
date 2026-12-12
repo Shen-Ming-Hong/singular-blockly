@@ -382,7 +382,7 @@ window.languageManager.loadMessages('ko', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: '출력 세부 정보 표시',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "PlatformIO 진단",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: '개발 환경 점검',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Singular Core를 준비하고 있어요',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Singular Core를 복구하고 있어요',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} ({1}%)',
@@ -395,11 +395,22 @@ window.languageManager.loadMessages('ko', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: '확인된 Singular Core를 적용하고 있어요',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: '이 Windows 시스템에서는 Singular Core에 더 짧은 로컬 폴더가 필요해요. Provider Core는 변경되지 않았어요.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core 설정을 완료하지 못했어요. Provider Core는 변경되지 않았어요.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '진단 열기',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '개발 환경 점검',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: '더 짧은 폴더 선택',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"확장 프로그램이 PlatformIO CLI, penv, CyberBrick 보조 도구를 찾을 수 있는지 확인해요.",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "PlatformIO 환경을 확인하는 중...",
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'PlatformIO IDE 빌드에서 Windows 경로 길이 제한을 넘었습니다. Singular Core 폴더 설정은 PlatformIO IDE에 영향을 주지 않습니다. 프로젝트를 더 짧은 경로의 폴더로 옮긴 뒤 다시 빌드하세요.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: '새 Singular Core 폴더는 창을 다시 로드한 후에 적용됩니다.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: '창 다시 로드',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Singular Core 폴더 설정은 전체 로컬 경로여야 합니다(예: C:\\SingularCore). 수정하기 전까지 Singular Core를 사용하지 않습니다.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Singular Core 폴더로 드라이브 전체(예: C:\\)를 지정할 수 없습니다. 드라이브 안의 폴더를 사용하세요(예: C:\\SingularCore). 수정하기 전까지 Singular Core를 사용하지 않습니다.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Singular Core 폴더는 네트워크 경로가 아닌 이 컴퓨터에 있어야 합니다. 수정하기 전까지 Singular Core를 사용하지 않습니다.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Singular Core 폴더에 이미 다른 파일이 있습니다. 빈 폴더를 선택하세요(예: C:\\SingularCore). 공급자 Core는 변경되지 않았습니다.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: '폴더 선택',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Singular Core용으로 경로가 짧은 로컬 폴더 선택',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: '이 폴더 사용',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: '이 폴더는 사용할 수 없습니다. 이 컴퓨터에서 경로가 {0}자 이하이고 영문자, 숫자, 기호로만 된 폴더를 선택하세요(예: C:\\SingularCore).',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: '다시 선택',
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Arduino와 CyberBrick 프로그램을 빌드하고 업로드하는 도구가 준비되었는지 확인하고, 문제가 있으면 피드백을 보낼 수 있어요.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: '개발 환경을 점검하는 중...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"보통 몇 초 안에 끝나요. 도구 응답이 느리면 계속 기다리지 않고 일부 결과를 표시해요.",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "진단 오류",
@@ -446,7 +457,7 @@ window.languageManager.loadMessages('ko', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "아직 복사할 진단 요약이 없어요.",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "진단 요약을 클립보드에 복사했어요.",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "진단 요약을 복사할 수 없어요: {0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "PlatformIO 진단을 완료할 수 없어요: {0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: '개발 환경 점검을 완료할 수 없어요: {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: '정상',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "경고",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "오류",
@@ -534,7 +545,7 @@ window.languageManager.loadMessages('ko', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "현재 진단 결과로는 issue 초안을 권장하지 않아요.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "issue 초안을 로컬에 복사했어요. 게시하기 전에 개인정보 및 중복 검색 체크리스트를 확인하세요.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: '비공개 정보를 가린 PlatformIO 세부 내용으로 의견 양식을 열었어요. 보내기 전에 전체 내용을 확인해 주세요.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'PlatformIO 진단이 예상한 절차를 완료하지 못했어요.\n전체 상태: {0}.\n영향받은 검사: {1}.\n어떤 작업을 하고 있었고 어떤 결과를 기대했는지 설명해 주세요.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: '개발 환경 점검이 예상대로 완료되지 않았어요.\n전체 상태: {0}.\n영향받은 검사: {1}.\n어떤 작업을 하고 있었고 어떤 결과를 기대했는지 설명해 주세요.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "issue 초안을 만들 수 없어요: {0}",
 
 	// Error Messages
@@ -1096,7 +1107,7 @@ window.languageManager.loadMessages('ko', {
 	// Arduino 업로드 결과
 	ARDUINO_COMPILE_SUCCESS: '컴파일 성공!',
 	ARDUINO_UPLOAD_SUCCESS: '업로드 성공!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: '이 Windows 시스템에서는 파일 경로가 너무 길어요. 설정에서 Singular Core에 더 짧은 폴더를 지정해 주세요.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: '파일 경로가 이 Windows 시스템의 길이 제한을 넘었습니다. 알림의 안내에 따라 해결하세요.',
 
 	// Arduino 업로드 오류
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI를 찾을 수 없어요. 먼저 PlatformIO를 설치해 주세요.',

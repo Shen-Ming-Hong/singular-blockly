@@ -1,6 +1,6 @@
 {
 	"singularBlockly.managedRuntime.path.markdownDescription": "Optionaler absoluter lokaler Ordner für die von Singular verwaltete Python- und PlatformIO-Laufzeitumgebung. Leer lassen, um den globalen Speicher der VS Code-Erweiterung zu verwenden. UNC- und Netzwerkpfade werden nicht unterstützt.",
-	"command.checkPlatformioStatus.title": "PlatformIO-Status prüfen",
+	"command.checkPlatformioStatus.title": "Entwicklungsumgebung prüfen",
 	"command.provideFeedback.title": "Feedback geben",
 	"command.showMyFeedback.title": "Mein Feedback",
 	"command.openBlocklyEdit.title": "Blockly-Editor öffnen",

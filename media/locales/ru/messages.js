@@ -384,7 +384,7 @@ window.languageManager.loadMessages('ru', {
 	WORKSPACE_CANDIDATE_SHOW_DETAILS: 'Показать сведения в выводе',
 
 	// PlatformIO Diagnostic Panel
-	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: "Диагностика PlatformIO",
+	PLATFORMIO_DIAGNOSTIC_PANEL_TITLE: 'Проверка среды разработки',
 	MANAGED_RUNTIME_PROGRESS_INITIALIZE_TITLE: 'Подготовка Singular Core',
 	MANAGED_RUNTIME_PROGRESS_REPAIR_TITLE: 'Восстановление Singular Core',
 	MANAGED_RUNTIME_PROGRESS_STAGE_PERCENT: '{0} ({1} %)',
@@ -397,11 +397,22 @@ window.languageManager.loadMessages('ru', {
 	MANAGED_RUNTIME_PROGRESS_COMMITTING: 'Сохранение проверенного Singular Core',
 	MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG: 'Для Singular Core в этой Windows нужна локальная папка с более коротким путём. Core расширения PlatformIO не изменён.',
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Настройка Singular Core не завершена. Core расширения PlatformIO не изменён.',
-	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Открыть диагностику',
+	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Проверить среду',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Выбрать более короткую папку',
-	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
-		"Проверяет, может ли расширение найти PlatformIO CLI, penv и вспомогательные инструменты CyberBrick.",
-	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Проверка среды PlatformIO...",
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'Сборка PlatformIO IDE превысила ограничение Windows на длину пути. Настройка папки Singular Core не влияет на PlatformIO IDE; переместите проект в папку с более коротким путём и соберите его снова.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Новая папка Singular Core начнёт использоваться после перезагрузки окна.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Перезагрузить окно',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'В настройке папки Singular Core нужно указать полный локальный путь, например C:\\SingularCore. Пока это не исправлено, Singular Core не используется.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Папкой Singular Core не может быть весь диск, например C:\\. Укажите папку на нём, например C:\\SingularCore. Пока это не исправлено, Singular Core не используется.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Папка Singular Core должна находиться на этом компьютере, а не по сетевому пути. Пока это не исправлено, Singular Core не используется.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'В папке Singular Core уже есть другие файлы. Выберите пустую папку, например C:\\SingularCore. Core поставщика не изменён.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER: 'Выбрать папку',
+	MANAGED_RUNTIME_PICKER_TITLE: 'Выберите локальную папку с коротким путём для Singular Core',
+	MANAGED_RUNTIME_PICKER_OPEN_LABEL: 'Использовать эту папку',
+	MANAGED_RUNTIME_PICKER_UNSUITABLE: 'Эту папку нельзя использовать. Выберите папку на этом компьютере, путь к которой не длиннее {0} символов и состоит только из латинских букв, цифр и символов, например C:\\SingularCore.',
+	MANAGED_RUNTIME_ACTION_CHOOSE_AGAIN: 'Выбрать снова',
+	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: 'Проверяет, готовы ли инструменты для сборки и загрузки программ Arduino и CyberBrick, и позволяет отправить отзыв, если что-то не так.',
+	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Проверка среды разработки...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION:
 		"Обычно это занимает несколько секунд. Если инструмент отвечает медленно, панель покажет частичный результат, а не будет ждать бесконечно.",
 	PLATFORMIO_DIAGNOSTIC_ERROR_TITLE: "Ошибка диагностики",
@@ -448,7 +459,7 @@ window.languageManager.loadMessages('ru', {
 	PLATFORMIO_DIAGNOSTIC_COPY_UNAVAILABLE: "Сводка диагностики пока недоступна.",
 	PLATFORMIO_DIAGNOSTIC_COPY_SUCCESS: "Сводка диагностики скопирована в буфер обмена.",
 	PLATFORMIO_DIAGNOSTIC_COPY_FAILED: "Не удалось скопировать сводку диагностики: {0}",
-	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: "Не удалось завершить диагностику PlatformIO: {0}",
+	PLATFORMIO_DIAGNOSTIC_TOP_LEVEL_ERROR: 'Не удалось завершить проверку среды разработки: {0}',
 	PLATFORMIO_DIAGNOSTIC_STATUS_OK: 'OK',
 	PLATFORMIO_DIAGNOSTIC_STATUS_WARNING: "Предупреждение",
 	PLATFORMIO_DIAGNOSTIC_STATUS_ERROR: "Ошибка",
@@ -536,7 +547,7 @@ window.languageManager.loadMessages('ru', {
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_NOT_RECOMMENDED: "Для текущей диагностики черновик issue не рекомендуется.",
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_SUCCESS: "Черновик issue скопирован локально. Перед публикацией проверьте списки по конфиденциальности и поиску дубликатов.",
 	PLATFORMIO_REPAIR_FEEDBACK_OPENED: 'Форма отзыва открыта, личные данные PlatformIO скрыты. Перед отправкой проверьте все данные.',
-	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Диагностика PlatformIO не завершила ожидаемый процесс.\nОбщее состояние: {0}.\nЗатронутые проверки: {1}.\nОпишите, что вы делали и какого результата ожидали.',
+	PLATFORMIO_REPAIR_FEEDBACK_PREFILL: 'Проверка среды разработки завершилась не так, как ожидалось.\nОбщее состояние: {0}.\nЗатронутые проверки: {1}.\nОпишите, что вы делали и какого результата ожидали.',
 	PLATFORMIO_REPAIR_ISSUE_DRAFT_COPY_FAILED: "Не удалось создать черновик issue: {0}",
 
 	// Error Messages
@@ -1100,7 +1111,7 @@ window.languageManager.loadMessages('ru', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Компиляция успешна!',
 	ARDUINO_UPLOAD_SUCCESS: 'Загрузка успешна!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'Пути к файлам слишком длинные для этой Windows. Выберите в настройках папку с более коротким путём для Singular Core.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'Пути к файлам слишком длинные для этой системы Windows. Следуйте указаниям в уведомлении.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI не найден. Сначала установите PlatformIO.',

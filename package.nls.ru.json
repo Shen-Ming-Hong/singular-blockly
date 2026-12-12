@@ -1,6 +1,6 @@
 {
 	"singularBlockly.managedRuntime.path.markdownDescription": "Необязательная абсолютная локальная папка для среды Python и PlatformIO, которой управляет Singular. Оставьте поле пустым, чтобы использовать глобальное хранилище расширения VS Code. Пути UNC и сетевые пути не поддерживаются.",
-	"command.checkPlatformioStatus.title": "Проверить статус PlatformIO",
+	"command.checkPlatformioStatus.title": "Проверить среду разработки",
 	"command.provideFeedback.title": "Отправить отзыв",
 	"command.showMyFeedback.title": "Мои отзывы",
 	"command.openBlocklyEdit.title": "Открыть редактор Blockly",

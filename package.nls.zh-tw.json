@@ -1,6 +1,6 @@
 {
 	"singularBlockly.managedRuntime.path.markdownDescription": "Singular 管理的 Python 與 PlatformIO 執行環境要放在哪個本機資料夾（選填，請填完整路徑）。留空時使用 VS Code 擴充功能全域儲存空間；不支援 UNC 與網路路徑。",
-	"command.checkPlatformioStatus.title": "檢查 PlatformIO 狀態",
+	"command.checkPlatformioStatus.title": "檢查開發環境",
 	"command.provideFeedback.title": "提供回饋",
 	"command.showMyFeedback.title": "我的回饋",
 	"command.openBlocklyEdit.title": "開啟 Blockly 編輯器",
