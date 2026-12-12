@@ -10,6 +10,26 @@ import { FileService } from './fileService';
 import { ManagedRuntimeLayout } from '../types/managedRuntime';
 
 export const ROOT_OWNERSHIP_MARKER = '.singular-managed-runtime-root.json';
+
+/**
+ * Files Windows and macOS put into folders on their own (folder icons,
+ * thumbnail caches, Finder state). They never make a new folder count as
+ * "already used", and Singular Core never touches them.
+ */
+const OS_METADATA_ENTRIES = new Set(['desktop.ini', 'thumbs.db', 'ehthumbs.db', '.ds_store']);
+
+export function isOsMetadataEntry(name: string): boolean {
+	return OS_METADATA_ENTRIES.has(name.toLowerCase());
+}
+
+export type ManagedFolderContents = 'empty' | 'owned' | 'system-files-only' | 'other-files';
+
+/** Classify a Singular Core folder's entries without exposing their names. */
+export function classifyManagedFolderEntries(entries: readonly string[]): ManagedFolderContents {
+	if (entries.includes(ROOT_OWNERSHIP_MARKER)) {return 'owned';}
+	if (entries.length === 0) {return 'empty';}
+	return entries.every(isOsMetadataEntry) ? 'system-files-only' : 'other-files';
+}
 const ROOT_OWNER = 'singular-blockly-managed-runtime';
 
 export class ManagedRuntimeStorageError extends Error {
@@ -110,7 +130,7 @@ export class ManagedRuntimeStorage {
 			owner: ROOT_OWNER,
 		};
 		if (!this.files.fileExists(ROOT_OWNERSHIP_MARKER)) {
-			const entries = await this.files.listFiles('.');
+			const entries = (await this.files.listFiles('.')).filter(name => !isOsMetadataEntry(name));
 			if (entries.length > 0) {
 				throw new ManagedRuntimeStorageError(
 					'unowned-root-not-empty',

@@ -9,7 +9,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { LocaleService } from './localeService';
 import { log } from './logging';
-import { resolveManagedRuntimeRoot } from './managedRuntimeStorage';
+import { classifyManagedFolderEntries, resolveManagedRuntimeRoot } from './managedRuntimeStorage';
 import { createPlatformioPrivacyRedactor } from './platformioPrivacyRedactor';
 import { createExecFilePromise } from './platformioProcess';
 import {
@@ -72,6 +72,8 @@ export interface PlatformioDiagnosticServiceOptions {
 		getWorkRootSummary?(): Promise<string | null>;
 		getStorageRoot?(): string;
 	};
+	/** Reads a folder's entry names; resolves null when it does not exist. */
+	listFolder?: (folder: string) => Promise<string[] | null>;
 	coreEnvironmentManager?: {
 		getSelection(workload: CoreWorkload, workspaceUri: string): WorkloadSelection;
 	};
@@ -160,6 +162,7 @@ export class PlatformioDiagnosticService {
 	private readonly localeService?: MessageLocalizer;
 	private readonly versionProbeTimeoutMs: number;
 	private readonly managedRuntime?: PlatformioDiagnosticServiceOptions['managedRuntime'];
+	private readonly listFolder: (folder: string) => Promise<string[] | null>;
 	private readonly coreEnvironmentManager?: PlatformioDiagnosticServiceOptions['coreEnvironmentManager'];
 
 	constructor(options: PlatformioDiagnosticServiceOptions = {}) {
@@ -173,6 +176,14 @@ export class PlatformioDiagnosticService {
 		this.localeService = options.localeService;
 		this.versionProbeTimeoutMs = options.versionProbeTimeoutMs ?? 1800;
 		this.managedRuntime = options.managedRuntime;
+		this.listFolder = options.listFolder ?? (async folder => {
+			try {
+				return await fs.promises.readdir(folder);
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code === 'ENOENT') {return null;}
+				throw error;
+			}
+		});
 		this.coreEnvironmentManager = options.coreEnvironmentManager;
 	}
 
@@ -305,7 +316,7 @@ export class PlatformioDiagnosticService {
 		const managedStorageUsage = this.managedRuntime ? await this.managedRuntime.getStorageUsageBytes() : null;
 		const provisioning = this.managedRuntime?.getProvisioningState?.() ?? { status: 'idle', attempt: 0 };
 		const managed = this.buildManagedDiagnosticEnvironment(managedStatus, managedStorageUsage, provisioning);
-		managed.folderSetting = this.summarizeManagedFolderSetting();
+		managed.folderSetting = await this.summarizeManagedFolderSetting();
 		if (this.platform === 'win32') {
 			managed.workRootSummary = await this.managedRuntime?.getWorkRootSummary?.().catch(() => null) ?? null;
 			managed.windowsLongPaths = await this.readWindowsLongPaths();
@@ -628,7 +639,7 @@ export class PlatformioDiagnosticService {
 	}
 
 	/** Lengths and error codes only: the folder value can contain the user name. */
-	private summarizeManagedFolderSetting(): NonNullable<CoreDiagnosticEnvironmentFolderSetting> {
+	private async summarizeManagedFolderSetting(): Promise<NonNullable<CoreDiagnosticEnvironmentFolderSetting>> {
 		const configuredValue = this.readStringSetting('singularBlockly.managedRuntime', 'path');
 		const activeRoot = this.managedRuntime?.getStorageRoot?.() ?? null;
 		let problem: string | null = null;
@@ -644,13 +655,31 @@ export class PlatformioDiagnosticService {
 		const sameFolder = (left: string, right: string): boolean => this.platform === 'win32'
 			? left.toLowerCase() === right.toLowerCase()
 			: left === right;
+		const { contents, entryCount } = await this.summarizeFolderContents(activeRoot ?? resolved);
 		return {
 			configured: configuredValue ? 'custom' : 'default',
 			problem,
 			configuredLength: configuredValue ? configuredValue.length : null,
 			activeRootLength: activeRoot ? activeRoot.length : null,
 			reloadPending: Boolean(resolved && activeRoot && !sameFolder(resolved, activeRoot)),
+			contents,
+			entryCount,
 		};
+	}
+
+	/** Categorise what the Singular Core folder holds so feedback can explain `unowned-root-not-empty`. */
+	private async summarizeFolderContents(folder: string | null): Promise<{
+		contents: NonNullable<CoreDiagnosticEnvironmentFolderSetting>['contents'];
+		entryCount: number | null;
+	}> {
+		if (!folder) {return { contents: null, entryCount: null };}
+		try {
+			const entries = await this.listFolder(folder);
+			if (entries === null) {return { contents: 'missing', entryCount: null };}
+			return { contents: classifyManagedFolderEntries(entries), entryCount: Math.min(entries.length, 20) };
+		} catch {
+			return { contents: 'unreadable', entryCount: null };
+		}
 	}
 
 	private readStringSetting(section: string, key: string): string | null {

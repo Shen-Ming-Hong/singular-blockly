@@ -48,6 +48,8 @@ export interface ManagedRuntimeProgressUi {
 	showErrorMessage(message: string, ...actions: string[]): Promise<string | undefined>;
 	openDiagnostics(): Promise<void>;
 	chooseShorterFolder(): Promise<void>;
+	/** Store `<current folder>\\SingularCore` so a non-empty folder still works. */
+	useSubfolder(): Promise<void>;
 	copyRepairPacket(): Promise<void>;
 }
 
@@ -332,21 +334,19 @@ export class ManagedRuntimeProgressPresenter {
 
 	private async presentFailure(error: unknown): Promise<void> {
 		const code = this.errorCode(error);
+		if (code === 'unowned-root-not-empty' || code === 'invalid-root-owner') {
+			await this.presentFolderNotEmpty();
+			return;
+		}
 		const copy = code === 'path-too-long'
 			? {
 				key: 'MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG',
 				fallback: 'Singular Core needs a shorter local folder on this Windows system. The provider Core was not changed.',
 			}
-			: code === 'unowned-root-not-empty' || code === 'invalid-root-owner'
-				? {
-					// 自訂資料夾裡已有別的檔案時，Singular Core 不會接管，必須換一個空資料夾
-					key: 'MANAGED_RUNTIME_PATH_NOT_EMPTY',
-					fallback: 'The Singular Core folder already contains other files. Choose an empty folder, for example C:\\SingularCore. The provider Core was not changed.',
-				}
-				: {
-					key: 'MANAGED_RUNTIME_PROGRESS_FAILED',
-					fallback: 'Singular Core setup did not complete. The provider Core was not changed.',
-				};
+			: {
+				key: 'MANAGED_RUNTIME_PROGRESS_FAILED',
+				fallback: 'Singular Core setup did not complete. The provider Core was not changed.',
+			};
 		const [message, openDiagnostics, chooseShorterFolder, copyRepairPacket] = await Promise.all([
 			this.localizer.getLocalizedMessage(copy.key, copy.fallback),
 			this.localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Check environment'),
@@ -362,6 +362,25 @@ export class ManagedRuntimeProgressPresenter {
 		if (selection === openDiagnostics) {await this.ui.openDiagnostics();}
 		if (selection === chooseShorterFolder) {await this.ui.chooseShorterFolder();}
 		if (selection === copyRepairPacket) {await this.ui.copyRepairPacket();}
+	}
+
+	/**
+	 * The custom folder already holds other files, so Singular Core will not
+	 * claim it. The first action keeps the student's folder and uses a
+	 * `SingularCore` folder inside it; the second opens the folder picker.
+	 */
+	private async presentFolderNotEmpty(): Promise<void> {
+		const [message, useSubfolder, chooseFolder] = await Promise.all([
+			this.localizer.getLocalizedMessage(
+				'MANAGED_RUNTIME_PATH_NOT_EMPTY_IN_USE',
+				'The Singular Core folder already contains other files, so Singular Core did not use it. Use a SingularCore folder inside it, or choose another empty folder. The provider Core was not changed.'
+			),
+			this.localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_USE_SUBFOLDER', 'Use a SingularCore folder inside it'),
+			this.localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_CHOOSE_FOLDER', 'Choose folder'),
+		]);
+		const selection = await this.ui.showErrorMessage(message, useSubfolder, chooseFolder);
+		if (selection === useSubfolder) {await this.ui.useSubfolder();}
+		if (selection === chooseFolder) {await this.ui.chooseShorterFolder();}
 	}
 
 	private errorCode(error: unknown): string {

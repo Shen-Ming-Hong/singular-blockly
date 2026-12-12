@@ -48,7 +48,7 @@ function session(): any {
 					},
 					workRootSummary: 'custom <pio-work-root:0123456789ab>',
 					windowsLongPaths: 'disabled',
-					folderSetting: { configured: 'custom', problem: null, configuredLength: 11, activeRootLength: 73, reloadPending: true },
+					folderSetting: { configured: 'custom', problem: null, configuredLength: 11, activeRootLength: 73, reloadPending: true, contents: 'other-files', entryCount: 20 },
 				},
 			},
 			selection: {
@@ -63,7 +63,7 @@ suite('PlatformIO feedback technical details', () => {
 	test('names the Singular Core setup stage, code, folder setting, and route without user paths', () => {
 		const details = buildPlatformioFeedbackDetails(session(), createPrivacyRedactor({ homeDir: home }));
 		assert.match(details, /Singular Core setup: failed; attempt=2; trigger=activation; stage=downloading-python; code=download-failed/);
-		assert.match(details, /Singular Core folder setting: custom; problem=none; configuredLength=11; activeLength=73; reloadPending=true/);
+		assert.match(details, /Singular Core folder setting: custom; problem=none; configuredLength=11; activeLength=73; reloadPending=true; contents=other-files; entries=20\+/);
 		assert.match(details, /PlatformIO work folder: custom; Windows long paths=disabled/);
 		assert.match(details, /arduino route: provider -> managed; selected=provider/);
 		assert.match(details, /Check mpremote: error/);
@@ -82,11 +82,13 @@ suite('PlatformIO feedback technical details', () => {
 		assert.ok(!details.includes('student01'), details);
 	});
 
-	test('reports an unusable folder setting and a pending reload by length only', () => {
+	test('reports an unusable folder setting and a pending reload by length only', async () => {
 		const configured: Record<string, string> = { 'singularBlockly.managedRuntime.path': 'c/singular' };
+		const folders: Record<string, string[]> = { 'c:\\singular': ['desktop.ini', 'homework.sb3', 'notes.txt'] };
 		const make = (root: string | null) => new PlatformioDiagnosticService({
 			platform: 'win32',
 			configuration: { get: (section, key) => configured[`${section}.${key}`] },
+			listFolder: async folder => folders[folder.toLowerCase()] ?? null,
 			managedRuntime: root === null ? undefined : {
 				getStatus: async () => ({ status: 'missing' }),
 				getStorageSummary: () => '',
@@ -94,14 +96,20 @@ suite('PlatformIO feedback technical details', () => {
 				getStorageRoot: () => root,
 			},
 		}) as any;
-		assert.deepStrictEqual(make(null).summarizeManagedFolderSetting(), {
+		assert.deepStrictEqual(await make(null).summarizeManagedFolderSetting(), {
 			configured: 'custom', problem: 'path-not-absolute', configuredLength: 10, activeRootLength: null, reloadPending: false,
+			contents: null, entryCount: null,
 		});
 		configured['singularBlockly.managedRuntime.path'] = 'C:\\singular';
 		const old = `${home}\\AppData\\Roaming\\Code\\User\\globalStorage\\x\\runtime-v1`;
-		assert.strictEqual(make(old).summarizeManagedFolderSetting().reloadPending, true);
-		assert.strictEqual(make('c:\\SINGULAR').summarizeManagedFolderSetting().reloadPending, false);
+		const pending = await make(old).summarizeManagedFolderSetting();
+		assert.strictEqual(pending.reloadPending, true);
+		assert.strictEqual(pending.contents, 'missing');
+		const current = await make('c:\\SINGULAR').summarizeManagedFolderSetting();
+		assert.strictEqual(current.reloadPending, false);
+		assert.strictEqual(current.contents, 'other-files');
+		assert.strictEqual(current.entryCount, 3);
 		delete configured['singularBlockly.managedRuntime.path'];
-		assert.strictEqual(make(old).summarizeManagedFolderSetting().configured, 'default');
+		assert.strictEqual((await make(old).summarizeManagedFolderSetting()).configured, 'default');
 	});
 });

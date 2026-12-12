@@ -5,7 +5,7 @@
  */
 
 import * as path from 'path';
-import { ROOT_OWNERSHIP_MARKER, resolveManagedRuntimeRoot } from './managedRuntimeStorage';
+import { classifyManagedFolderEntries, resolveManagedRuntimeRoot } from './managedRuntimeStorage';
 import { checkWorkRootBudget, isShortPathEligible, WORK_ROOT_MAX_LENGTH } from './managedRuntimeWorkRoot';
 
 /** Sub-folder used when the chosen folder is a drive root or already holds other files. */
@@ -36,7 +36,7 @@ export async function checkPickedFolder(
 			return { ok: false, reason: 'unsuitable' };
 		}
 		const entries = await options.listFolder(resolved);
-		if (entries === null || entries.length === 0 || entries.includes(ROOT_OWNERSHIP_MARKER)) {
+		if (entries === null || classifyManagedFolderEntries(entries) !== 'other-files') {
 			return { ok: true, folder: resolved };
 		}
 		return { ok: false, reason: 'not-empty' };

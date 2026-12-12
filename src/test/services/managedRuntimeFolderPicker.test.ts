@@ -50,6 +50,10 @@ suite('Singular Core folder picker', () => {
 			}),
 			{ ok: false, reason: 'not-empty' }
 		);
+		assert.deepStrictEqual(
+			await checkPickedFolder('C:\\Core', { platform: 'win32', listFolder: lister({ 'c:\\core': ['desktop.ini'] }) }),
+			{ ok: true, folder: 'C:\\Core' }
+		);
 	});
 
 	test('rejects long, non-ASCII, or network folders on Windows', async () => {
