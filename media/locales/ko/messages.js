@@ -397,6 +397,14 @@ window.languageManager.loadMessages('ko', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core 설정을 완료하지 못했어요. Provider Core는 변경되지 않았어요.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '진단 열기',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: '더 짧은 폴더 선택',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'PlatformIO IDE 빌드에서 Windows 경로 길이 제한을 넘었습니다. Singular Core 폴더 설정은 PlatformIO IDE에 영향을 주지 않습니다. 프로젝트를 더 짧은 경로의 폴더로 옮긴 뒤 다시 빌드하세요.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: '새 Singular Core 폴더는 창을 다시 로드한 후에 적용됩니다.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: '창 다시 로드',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Singular Core 폴더 설정은 전체 로컬 경로여야 합니다(예: C:\\SingularCore). 수정하기 전까지 Singular Core를 사용하지 않습니다.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Singular Core 폴더로 드라이브 전체(예: C:\\)를 지정할 수 없습니다. 드라이브 안의 폴더를 사용하세요(예: C:\\SingularCore). 수정하기 전까지 Singular Core를 사용하지 않습니다.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Singular Core 폴더는 네트워크 경로가 아닌 이 컴퓨터에 있어야 합니다. 수정하기 전까지 Singular Core를 사용하지 않습니다.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Singular Core 폴더에 이미 다른 파일이 있습니다. 빈 폴더를 선택하세요(예: C:\\SingularCore). 공급자 Core는 변경되지 않았습니다.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: '설정 열기',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"확장 프로그램이 PlatformIO CLI, penv, CyberBrick 보조 도구를 찾을 수 있는지 확인해요.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "PlatformIO 환경을 확인하는 중...",
@@ -1096,7 +1104,7 @@ window.languageManager.loadMessages('ko', {
 	// Arduino 업로드 결과
 	ARDUINO_COMPILE_SUCCESS: '컴파일 성공!',
 	ARDUINO_UPLOAD_SUCCESS: '업로드 성공!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: '이 Windows 시스템에서는 파일 경로가 너무 길어요. 설정에서 Singular Core에 더 짧은 폴더를 지정해 주세요.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: '파일 경로가 이 Windows 시스템의 길이 제한을 넘었습니다. 알림의 안내에 따라 해결하세요.',
 
 	// Arduino 업로드 오류
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI를 찾을 수 없어요. 먼저 PlatformIO를 설치해 주세요.',

@@ -872,6 +872,31 @@ suite('ArduinoUploader Tests', () => {
 			assert.strictEqual(result.success, false);
 			assert.strictEqual(result.error?.stage, 'compiling');
 			assert.strictEqual(result.error?.errorCode, 'path-too-long');
+			// 沒有走 Singular Core：通知不能叫使用者去改 Singular Core 資料夾設定
+			assert.strictEqual(result.error?.coreSource, 'provider');
+		});
+
+		test('Should mark a Singular Core path-too-long build as managed', async () => {
+			const managed: CoreEnvironment = {
+				...coreEnvironment('managed'),
+				invocation: { command: 'managed-pio', prefixArgs: [], env: {}, source: 'managed' },
+			};
+			const manager = new CoreEnvironmentManager(
+				{ id: 'provider', resolve: async () => null },
+				{ id: 'managed', resolve: async () => managed }
+			);
+			(mockFileSystem.existsSync as sinon.SinonStub).returns(true);
+			(mockStreamingExecutor.spawn as sinon.SinonStub).callsFake(async (_command: string, args: string[]) => (
+				args[0] === 'pkg'
+					? { code: 0, stdout: '', stderr: '' }
+					: { code: 1, stdout: 'Compiling .pio/build/esp32/src/main.cpp.o', stderr: 'The filename or extension is too long.' }
+			));
+			const uploader = new ArduinoUploader(
+				testWorkspacePath, mockExecutor, mockFileSystem, mockSettingsManager, mockStreamingExecutor, undefined, manager, () => true
+			);
+			const result = await uploader.upload({ code: 'void setup() {}\nvoid loop() {}\n', board: 'esp32' });
+			assert.strictEqual(result.error?.errorCode, 'path-too-long');
+			assert.strictEqual(result.error?.coreSource, 'managed');
 		});
 
 		test('Should keep an ordinary missing include as a compile error', async () => {

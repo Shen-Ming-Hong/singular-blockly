@@ -82,6 +82,101 @@ export async function showManagedRuntimePathTooLong(
 	if (selection === chooseShorterFolder) {await ui.chooseShorterFolder();}
 }
 
+export interface ProviderPathTooLongUi {
+	showErrorMessage(message: string, ...actions: string[]): Promise<string | undefined>;
+	openDiagnostics(): Promise<void>;
+}
+
+/**
+ * Windows path-too-long notice for a build that ran on the PlatformIO IDE Core.
+ * The Singular Core folder setting does not move that Core's packages or the
+ * project's build folder, so offering it here sent users in a circle.
+ */
+export async function showProviderPathTooLong(
+	localizer: ManagedRuntimeProgressLocalizer,
+	ui: ProviderPathTooLongUi
+): Promise<void> {
+	const [message, openDiagnostics] = await Promise.all([
+		localizer.getLocalizedMessage(
+			'MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG',
+			'The PlatformIO IDE build hit the Windows path length limit. The Singular Core folder setting does not change PlatformIO IDE; move the project to a shorter folder, then build again.'
+		),
+		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Open diagnostics'),
+	]);
+	const selection = await ui.showErrorMessage(message, openDiagnostics);
+	if (selection === openDiagnostics) {await ui.openDiagnostics();}
+}
+
+export interface ManagedRuntimeReloadUi {
+	showInformationMessage(message: string, ...actions: string[]): Promise<string | undefined>;
+	reloadWindow(): Promise<void>;
+}
+
+/**
+ * The managed runtime folder is read once when the extension starts, so a new
+ * value only applies after the window reloads; say so and offer the reload.
+ */
+export async function promptReloadForManagedRuntimePath(
+	localizer: ManagedRuntimeProgressLocalizer,
+	ui: ManagedRuntimeReloadUi
+): Promise<void> {
+	const [message, reload] = await Promise.all([
+		localizer.getLocalizedMessage(
+			'MANAGED_RUNTIME_PATH_RELOAD_REQUIRED',
+			'The new Singular Core folder takes effect after you reload the window.'
+		),
+		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_RELOAD_WINDOW', 'Reload Window'),
+	]);
+	const selection = await ui.showInformationMessage(message, reload);
+	if (selection === reload) {await ui.reloadWindow();}
+}
+
+export interface ManagedRuntimePathInvalidUi {
+	showErrorMessage(message: string, ...actions: string[]): Promise<string | undefined>;
+	openSettings(): Promise<void>;
+}
+
+const INVALID_PATH_COPY: Record<string, { key: string; fallback: string }> = {
+	'path-not-absolute': {
+		key: 'MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE',
+		fallback: 'The Singular Core folder setting must be a full local path, for example C:\\SingularCore. Singular Core is not used until it is fixed.',
+	},
+	'root-path-not-allowed': {
+		key: 'MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT',
+		fallback: 'The Singular Core folder cannot be a whole drive such as C:\\. Use a folder on it, for example C:\\SingularCore. Singular Core is not used until it is fixed.',
+	},
+	'network-path-not-supported': {
+		key: 'MANAGED_RUNTIME_PATH_INVALID_NETWORK',
+		fallback: 'The Singular Core folder must be on this computer, not a network path. Singular Core is not used until it is fixed.',
+	},
+};
+
+/** Codes from resolveManagedRuntimeRoot that mean the user's folder setting itself is unusable. */
+export function isManagedRuntimePathSettingError(error: unknown): boolean {
+	const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code?: unknown }).code) : '';
+	return Object.prototype.hasOwnProperty.call(INVALID_PATH_COPY, code);
+}
+
+/**
+ * The folder setting is read when the extension starts. An unusable value used
+ * to turn Singular Core off with only a log line, so the user saw no install
+ * notice and kept getting the old error. Say what is wrong and open the setting.
+ */
+export async function showManagedRuntimePathInvalid(
+	localizer: ManagedRuntimeProgressLocalizer,
+	ui: ManagedRuntimePathInvalidUi,
+	error: unknown
+): Promise<void> {
+	const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code?: unknown }).code) : '';
+	const copy = INVALID_PATH_COPY[code] ?? INVALID_PATH_COPY['path-not-absolute'];
+	const [message, openSettings] = await Promise.all([
+		localizer.getLocalizedMessage(copy.key, copy.fallback),
+		localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_SETTINGS', 'Open setting'),
+	]);
+	const selection = await ui.showErrorMessage(message, openSettings);
+	if (selection === openSettings) {await ui.openSettings();}
+}
+
 const STAGE_COPY: Record<ManagedRuntimeInstallStage, { key: string; fallback: string }> = {
 	'waiting-lock': {
 		key: 'MANAGED_RUNTIME_PROGRESS_WAITING_LOCK',
@@ -236,14 +331,24 @@ export class ManagedRuntimeProgressPresenter {
 	}
 
 	private async presentFailure(error: unknown): Promise<void> {
-		const pathTooLong = this.errorCode(error) === 'path-too-long';
+		const code = this.errorCode(error);
+		const copy = code === 'path-too-long'
+			? {
+				key: 'MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG',
+				fallback: 'Singular Core needs a shorter local folder on this Windows system. The provider Core was not changed.',
+			}
+			: code === 'unowned-root-not-empty' || code === 'invalid-root-owner'
+				? {
+					// 自訂資料夾裡已有別的檔案時，Singular Core 不會接管，必須換一個空資料夾
+					key: 'MANAGED_RUNTIME_PATH_NOT_EMPTY',
+					fallback: 'The Singular Core folder already contains other files. Choose an empty folder, for example C:\\SingularCore. The provider Core was not changed.',
+				}
+				: {
+					key: 'MANAGED_RUNTIME_PROGRESS_FAILED',
+					fallback: 'Singular Core setup did not complete. The provider Core was not changed.',
+				};
 		const [message, openDiagnostics, chooseShorterFolder, copyRepairPacket] = await Promise.all([
-			this.localizer.getLocalizedMessage(
-				pathTooLong ? 'MANAGED_RUNTIME_PROGRESS_PATH_TOO_LONG' : 'MANAGED_RUNTIME_PROGRESS_FAILED',
-				pathTooLong
-					? 'Singular Core needs a shorter local folder on this Windows system. The provider Core was not changed.'
-					: 'Singular Core setup did not complete. The provider Core was not changed.'
-			),
+			this.localizer.getLocalizedMessage(copy.key, copy.fallback),
 			this.localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS', 'Open diagnostics'),
 			this.localizer.getLocalizedMessage('MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER', 'Choose shorter folder'),
 			this.localizer.getLocalizedMessage('PLATFORMIO_REPAIR_ACTION_COPY_AI_PACKET', 'Copy AI repair summary'),

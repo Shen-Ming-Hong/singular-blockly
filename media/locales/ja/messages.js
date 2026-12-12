@@ -396,6 +396,14 @@ window.languageManager.loadMessages('ja', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core の設定が完了しませんでした。PlatformIO 拡張機能の Core は変更していません。',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '診断を開く',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: '短いフォルダーを選ぶ',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'PlatformIO IDE のビルドで Windows のパス長の上限を超えました。Singular Core のフォルダー設定は PlatformIO IDE には影響しません。プロジェクトをより短いパスのフォルダーへ移動してから、もう一度ビルドしてください。',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: '新しい Singular Core フォルダーは、ウィンドウを再読み込みすると有効になります。',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'ウィンドウの再読み込み',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Singular Core のフォルダー設定には、ローカルの完全なパスを指定してください（例: C:\\SingularCore）。修正するまで Singular Core は使用されません。',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Singular Core のフォルダーにドライブ全体（C:\\ など）は指定できません。ドライブ内のフォルダーを指定してください（例: C:\\SingularCore）。修正するまで Singular Core は使用されません。',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Singular Core のフォルダーはこのコンピューター上に置く必要があり、ネットワーク パスは使えません。修正するまで Singular Core は使用されません。',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Singular Core のフォルダーに他のファイルがすでにあります。空のフォルダーを選んでください（例: C:\\SingularCore）。プロバイダーの Core は変更されていません。',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: '設定を開く',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"拡張機能が PlatformIO CLI、penv、CyberBrick 用の補助ツールを見つけられるか確認します。",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "PlatformIO 環境を確認しています...",
@@ -1096,7 +1104,7 @@ window.languageManager.loadMessages('ja', {
 	// Arduino アップロード結果
 	ARDUINO_COMPILE_SUCCESS: 'コンパイル成功！',
 	ARDUINO_UPLOAD_SUCCESS: 'アップロード成功！',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'この Windows ではファイルのパスが長すぎます。設定で Singular Core にもっと短いフォルダーを指定してください。',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'ファイル パスがこの Windows の長さの上限を超えています。通知の案内に従って対処してください。',
 
 	// Arduino アップロードエラー
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLIが見つかりません。先にPlatformIOをインストールしてください。',

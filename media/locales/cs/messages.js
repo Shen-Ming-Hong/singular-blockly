@@ -397,6 +397,14 @@ window.languageManager.loadMessages('cs', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Nastavení Singular Core nebylo dokončeno. Core rozšíření PlatformIO se nezměnilo.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Otevřít diagnostiku',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Vybrat kratší složku',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'Sestavení v PlatformIO IDE překročilo limit délky cesty ve Windows. Nastavení složky Singular Core PlatformIO IDE nemění; přesuňte projekt do složky s kratší cestou a sestavte ho znovu.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Nová složka Singular Core se použije po opětovném načtení okna.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Znovu načíst okno',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Nastavení složky Singular Core musí být úplná místní cesta, například C:\\SingularCore. Dokud to neopravíte, Singular Core se nepoužije.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Složkou Singular Core nemůže být celá jednotka, například C:\\. Použijte složku na ní, například C:\\SingularCore. Dokud to neopravíte, Singular Core se nepoužije.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Složka Singular Core musí být na tomto počítači, ne na síťové cestě. Dokud to neopravíte, Singular Core se nepoužije.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Složka Singular Core už obsahuje jiné soubory. Vyberte prázdnou složku, například C:\\SingularCore. Core poskytovatele se nezměnil.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Otevřít nastavení',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Zkontroluje, zda rozšíření dokáže najít PlatformIO CLI, penv a pomocné nástroje pro CyberBrick.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Kontrola prostředí PlatformIO...",
@@ -1101,7 +1109,7 @@ window.languageManager.loadMessages('cs', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Kompilace úspěšná!',
 	ARDUINO_UPLOAD_SUCCESS: 'Nahrávání úspěšné!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'Cesty k souborům jsou pro tento systém Windows příliš dlouhé. V nastavení zvolte pro Singular Core kratší složku.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'Cesty k souborům jsou pro tento systém Windows příliš dlouhé. Postupujte podle pokynů v oznámení.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI nenalezeno. Nejprve nainstalujte PlatformIO.',

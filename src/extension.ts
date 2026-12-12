@@ -19,7 +19,12 @@ import { WorkspaceCandidateService } from './services/workspaceCandidateService'
 import { createManagedRuntimeService } from './services/managedRuntimeFactory';
 import type { ManagedRuntimeService } from './services/managedRuntimeService';
 import { ManagedRuntimeInitializationCoordinator } from './services/managedRuntimeInitializationCoordinator';
-import { ManagedRuntimeProgressPresenter } from './services/managedRuntimeProgressPresenter';
+import {
+	isManagedRuntimePathSettingError,
+	ManagedRuntimeProgressPresenter,
+	promptReloadForManagedRuntimePath,
+	showManagedRuntimePathInvalid,
+} from './services/managedRuntimeProgressPresenter';
 import { CoreEnvironmentManager } from './services/coreEnvironmentManager';
 import { ManagedCoreEnvironmentProvider, ProviderCoreEnvironmentProvider } from './services/coreEnvironmentProviders';
 import { PlatformioAiRepairPacketService } from './services/platformioAiRepairPacketService';
@@ -65,6 +70,15 @@ export async function activate(context: vscode.ExtensionContext) {
 			log('Managed runtime configuration is unavailable; provider compatibility remains enabled', 'warn', {
 				code: error instanceof Error && 'code' in error ? String((error as Error & { code?: unknown }).code) : 'invalid-configuration',
 			});
+			if (isManagedRuntimePathSettingError(error)) {
+				// 設定值不能用時以前只寫日誌，使用者看不到安裝通知、也不知道設定沒生效
+				void showManagedRuntimePathInvalid(localeService, {
+					showErrorMessage: async (message, ...actions) => vscodeApi.window.showErrorMessage(message, ...actions),
+					openSettings: async () => {
+						await vscodeApi.commands.executeCommand('workbench.action.openSettings', 'singularBlockly.managedRuntime.path');
+					},
+				}, error).catch(() => undefined);
+			}
 		}
 		const coreEnvironmentManager = new CoreEnvironmentManager(
 			new ProviderCoreEnvironmentProvider({
@@ -573,6 +587,16 @@ function setupConfigurationListener(context: vscode.ExtensionContext) {
 	const disposable = vscodeApi.workspace.onDidChangeConfiguration(event => {
 		if (event.affectsConfiguration('singular-blockly.cyberbrick.uploadSettings')) {
 			log('CyberBrick upload settings configuration changed', 'debug');
+		}
+		if (event.affectsConfiguration('singularBlockly.managedRuntime.path')) {
+			// Singular Core 的資料夾只在啟動時讀一次（managedRuntimeFactory），改完要重新載入視窗才會生效
+			log('Managed runtime folder setting changed; reload required', 'info');
+			void promptReloadForManagedRuntimePath(new LocaleService(context.extensionPath), {
+				showInformationMessage: async (message, ...actions) => vscodeApi.window.showInformationMessage(message, ...actions),
+				reloadWindow: async () => {
+					await vscodeApi.commands.executeCommand('workbench.action.reloadWindow');
+				},
+			}).catch(() => undefined);
 		}
 	});
 

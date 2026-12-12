@@ -398,6 +398,14 @@ window.languageManager.loadMessages('pt-br', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'A configuração do Singular Core não foi concluída. O Core da extensão PlatformIO não foi alterado.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Abrir diagnóstico',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Escolher pasta mais curta',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'A compilação do PlatformIO IDE ultrapassou o limite de tamanho de caminho do Windows. A configuração da pasta do Singular Core não altera o PlatformIO IDE; mova o projeto para uma pasta com caminho mais curto e compile novamente.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'A nova pasta do Singular Core passa a valer depois que você recarregar a janela.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Recarregar janela',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'A configuração da pasta do Singular Core deve ser um caminho local completo, por exemplo C:\\SingularCore. O Singular Core não será usado até que isso seja corrigido.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'A pasta do Singular Core não pode ser uma unidade inteira como C:\\. Use uma pasta dentro dela, por exemplo C:\\SingularCore. O Singular Core não será usado até que isso seja corrigido.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'A pasta do Singular Core precisa estar neste computador, não em um caminho de rede. O Singular Core não será usado até que isso seja corrigido.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'A pasta do Singular Core já contém outros arquivos. Escolha uma pasta vazia, por exemplo C:\\SingularCore. O Core do provedor não foi alterado.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Abrir configuração',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Verifica se a extensão consegue localizar o PlatformIO CLI, o penv e as ferramentas auxiliares do CyberBrick.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Verificando o ambiente do PlatformIO...",
@@ -1097,7 +1105,7 @@ window.languageManager.loadMessages('pt-br', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Compilação bem-sucedida!',
 	ARDUINO_UPLOAD_SUCCESS: 'Envio bem-sucedido!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'Os caminhos de arquivo são longos demais para este Windows. Escolha uma pasta mais curta para o Singular Core nas configurações.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'Os caminhos de arquivo são longos demais para este sistema Windows. Siga as instruções da notificação.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI não encontrado. Por favor, instale o PlatformIO primeiro.',

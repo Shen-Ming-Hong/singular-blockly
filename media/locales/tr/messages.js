@@ -398,6 +398,14 @@ window.languageManager.loadMessages('tr', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core kurulumu tamamlanmadı. PlatformIO eklentisinin Core\'u değiştirilmedi.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Tanılamayı aç',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Daha kısa klasör seç',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'PlatformIO IDE derlemesi Windows yol uzunluğu sınırını aştı. Singular Core klasör ayarı PlatformIO IDE\'yi değiştirmez; projeyi daha kısa yollu bir klasöre taşıyıp yeniden derleyin.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Yeni Singular Core klasörü pencere yeniden yüklendikten sonra geçerli olur.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Pencereyi Yeniden Yükle',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Singular Core klasör ayarı tam bir yerel yol olmalıdır, örneğin C:\\SingularCore. Düzeltilene kadar Singular Core kullanılmaz.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Singular Core klasörü C:\\ gibi bir sürücünün tamamı olamaz. Sürücüdeki bir klasörü kullanın, örneğin C:\\SingularCore. Düzeltilene kadar Singular Core kullanılmaz.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Singular Core klasörü ağ yolunda değil, bu bilgisayarda olmalıdır. Düzeltilene kadar Singular Core kullanılmaz.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Singular Core klasöründe zaten başka dosyalar var. Boş bir klasör seçin, örneğin C:\\SingularCore. Sağlayıcının Core\'u değiştirilmedi.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Ayarı aç',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		'Uzantının PlatformIO CLI, penv ve CyberBrick yardımcı araçlarını çözümleyip çözümleyemediğini denetleyin.',
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'PlatformIO ortamı denetleniyor...',
@@ -1103,7 +1111,7 @@ window.languageManager.loadMessages('tr', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Derleme başarılı!',
 	ARDUINO_UPLOAD_SUCCESS: 'Yükleme başarılı!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'Dosya yolları bu Windows sistemi için çok uzun. Ayarlardan Singular Core için daha kısa bir klasör seçin.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'Dosya yolları bu Windows sistemi için çok uzun. Bildirimdeki adımları izleyin.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI bulunamadı. Lütfen önce PlatformIO kurun.',

@@ -398,6 +398,14 @@ window.languageManager.loadMessages('pl', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Konfiguracja Singular Core nie została ukończona. Core rozszerzenia PlatformIO nie został zmieniony.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Otwórz diagnostykę',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Wybierz krótszy folder',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'Kompilacja w PlatformIO IDE przekroczyła limit długości ścieżki w systemie Windows. Ustawienie folderu Singular Core nie zmienia PlatformIO IDE; przenieś projekt do folderu o krótszej ścieżce i skompiluj ponownie.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Nowy folder Singular Core zacznie działać po ponownym załadowaniu okna.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Załaduj ponownie okno',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Ustawienie folderu Singular Core musi być pełną ścieżką lokalną, na przykład C:\\SingularCore. Do czasu poprawienia Singular Core nie będzie używany.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Folderem Singular Core nie może być cały dysk, np. C:\\. Użyj folderu na tym dysku, na przykład C:\\SingularCore. Do czasu poprawienia Singular Core nie będzie używany.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Folder Singular Core musi znajdować się na tym komputerze, a nie w ścieżce sieciowej. Do czasu poprawienia Singular Core nie będzie używany.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Folder Singular Core zawiera już inne pliki. Wybierz pusty folder, na przykład C:\\SingularCore. Core dostawcy nie został zmieniony.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Otwórz ustawienie',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Sprawdza, czy rozszerzenie potrafi odnaleźć PlatformIO CLI, penv i narzędzia pomocnicze CyberBrick.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Sprawdzanie środowiska PlatformIO...",
@@ -1104,7 +1112,7 @@ window.languageManager.loadMessages('pl', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Kompilacja ukończona!',
 	ARDUINO_UPLOAD_SUCCESS: 'Wgrywanie ukończone!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'Ścieżki plików są za długie dla tego systemu Windows. Wybierz w ustawieniach krótszy folder dla Singular Core.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'Ścieżki plików są za długie dla tego systemu Windows. Postępuj zgodnie ze wskazówkami w powiadomieniu.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'Nie znaleziono PlatformIO CLI. Najpierw zainstaluj PlatformIO.',

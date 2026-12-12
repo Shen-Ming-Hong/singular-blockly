@@ -399,6 +399,14 @@ window.languageManager.loadMessages('it', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'La configurazione di Singular Core non è stata completata. Il Core dell’estensione PlatformIO non è stato modificato.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Apri diagnostica',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Scegli una cartella più breve',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'La compilazione di PlatformIO IDE ha superato il limite di lunghezza dei percorsi di Windows. L’impostazione della cartella di Singular Core non modifica PlatformIO IDE; sposta il progetto in una cartella con un percorso più breve e compila di nuovo.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'La nuova cartella di Singular Core avrà effetto dopo aver ricaricato la finestra.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Ricarica finestra',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'L’impostazione della cartella di Singular Core deve essere un percorso locale completo, ad esempio C:\\SingularCore. Singular Core non viene usato finché non è corretta.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'La cartella di Singular Core non può essere un’intera unità come C:\\. Usa una cartella al suo interno, ad esempio C:\\SingularCore. Singular Core non viene usato finché non è corretta.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'La cartella di Singular Core deve trovarsi su questo computer, non su un percorso di rete. Singular Core non viene usato finché non è corretta.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'La cartella di Singular Core contiene già altri file. Scegli una cartella vuota, ad esempio C:\\SingularCore. Il Core del provider non è stato modificato.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Apri impostazione',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Verifica se l'estensione riesce a individuare PlatformIO CLI, penv e gli strumenti di supporto per CyberBrick.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "Verifica dell'ambiente PlatformIO...",
@@ -1100,7 +1108,7 @@ window.languageManager.loadMessages('it', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Compilazione riuscita!',
 	ARDUINO_UPLOAD_SUCCESS: 'Caricamento riuscito!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'I percorsi dei file sono troppo lunghi per questo Windows. Scegli una cartella più corta per Singular Core nelle impostazioni.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'I percorsi dei file sono troppo lunghi per questo sistema Windows. Segui le indicazioni della notifica.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI non trovato. Installa prima PlatformIO.',

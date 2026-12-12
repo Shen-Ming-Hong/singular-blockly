@@ -398,6 +398,14 @@ window.languageManager.loadMessages('de', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Die Einrichtung von Singular Core wurde nicht abgeschlossen. Der Core der PlatformIO-Erweiterung wurde nicht verändert.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Diagnose öffnen',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Kürzeren Ordner wählen',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'Der PlatformIO-IDE-Build hat die Windows-Pfadlängengrenze überschritten. Die Ordnereinstellung von Singular Core ändert PlatformIO IDE nicht; verschieben Sie das Projekt in einen Ordner mit kürzerem Pfad und erstellen Sie es erneut.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Der neue Singular-Core-Ordner wird nach dem Neuladen des Fensters wirksam.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Fenster neu laden',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Die Ordnereinstellung von Singular Core muss ein vollständiger lokaler Pfad sein, zum Beispiel C:\\SingularCore. Bis zur Korrektur wird Singular Core nicht verwendet.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Der Singular-Core-Ordner darf kein ganzes Laufwerk wie C:\\ sein. Verwenden Sie einen Ordner darauf, zum Beispiel C:\\SingularCore. Bis zur Korrektur wird Singular Core nicht verwendet.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Der Singular-Core-Ordner muss auf diesem Computer liegen, nicht auf einem Netzwerkpfad. Bis zur Korrektur wird Singular Core nicht verwendet.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Der Singular-Core-Ordner enthält bereits andere Dateien. Wählen Sie einen leeren Ordner, zum Beispiel C:\\SingularCore. Der Core des Anbieters wurde nicht geändert.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Einstellung öffnen',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Prüft, ob die Erweiterung PlatformIO CLI, penv und die CyberBrick-Hilfswerkzeuge finden kann.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "PlatformIO-Umgebung wird geprüft...",
@@ -1103,7 +1111,7 @@ window.languageManager.loadMessages('de', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Kompilierung erfolgreich!',
 	ARDUINO_UPLOAD_SUCCESS: 'Hochladen erfolgreich!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'Die Dateipfade sind für dieses Windows-System zu lang. Wähle in den Einstellungen einen kürzeren Ordner für Singular Core.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'Dateipfade sind für dieses Windows-System zu lang. Folgen Sie den Hinweisen in der Benachrichtigung.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI nicht gefunden. Installiere bitte zuerst PlatformIO.',

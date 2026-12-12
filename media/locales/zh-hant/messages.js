@@ -393,6 +393,14 @@ window.languageManager.loadMessages('zh-hant', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core 沒有完成設定。PlatformIO 擴充功能的 Core 沒有被更動。',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: '開啟診斷',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: '選擇較短的資料夾',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'PlatformIO IDE 編譯時檔案路徑超過 Windows 的長度限制。Singular Core 資料夾設定不會影響 PlatformIO IDE；請把專案移到路徑比較短的資料夾後再編譯。',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: '新的 Singular Core 資料夾要重新載入視窗後才會生效。',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: '重新載入視窗',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'Singular Core 資料夾設定必須是完整的本機路徑，例如 C:\\SingularCore。修正之前不會使用 Singular Core。',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'Singular Core 資料夾不能是整個磁碟（例如 C:\\），請改用磁碟裡的資料夾，例如 C:\\SingularCore。修正之前不會使用 Singular Core。',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'Singular Core 資料夾必須在這台電腦上，不能是網路路徑。修正之前不會使用 Singular Core。',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'Singular Core 資料夾裡已經有其他檔案，請改選一個空的資料夾，例如 C:\\SingularCore。PlatformIO 擴充功能的 Core 沒有被更動。',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: '開啟設定',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE: '檢查擴充功能能不能正確找到 PlatformIO CLI、penv 和 CyberBrick 需要的輔助工具。',
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: '正在檢查 PlatformIO 環境...',
 	PLATFORMIO_DIAGNOSTIC_LOADING_DESCRIPTION: '通常幾秒內就會完成。如果某個工具回應太慢，面板會先顯示部分結果，不會一直等下去。',
@@ -1094,7 +1102,7 @@ window.languageManager.loadMessages('zh-hant', {
 	// Arduino 上傳結果
 	ARDUINO_COMPILE_SUCCESS: '編譯成功！',
 	ARDUINO_UPLOAD_SUCCESS: '上傳成功！',
-	ARDUINO_PATH_TOO_LONG_DETAILS: '檔案路徑超過這台 Windows 電腦的長度限制，請在設定中改用路徑比較短的 Singular Core 資料夾。',
+	ARDUINO_PATH_TOO_LONG_DETAILS: '檔案路徑超過這台 Windows 電腦的長度限制，請依右下角通知的說明處理。',
 
 	// Arduino 上傳錯誤
 	ERROR_ARDUINO_PIO_NOT_FOUND: '找不到 PlatformIO CLI，請先安裝 PlatformIO',

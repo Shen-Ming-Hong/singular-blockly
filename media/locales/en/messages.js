@@ -397,6 +397,14 @@ window.languageManager.loadMessages('en', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'Singular Core setup did not complete. The provider Core was not changed.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Open diagnostics',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Choose shorter folder',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'The PlatformIO IDE build hit the Windows path length limit. The Singular Core folder setting does not change PlatformIO IDE; move the project to a shorter folder, then build again.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'The new Singular Core folder takes effect after you reload the window.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Reload Window',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'The Singular Core folder setting must be a full local path, for example C:\\SingularCore. Singular Core is not used until it is fixed.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'The Singular Core folder cannot be a whole drive such as C:\\. Use a folder on it, for example C:\\SingularCore. Singular Core is not used until it is fixed.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'The Singular Core folder must be on this computer, not a network path. Singular Core is not used until it is fixed.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'The Singular Core folder already contains other files. Choose an empty folder, for example C:\\SingularCore. The provider Core was not changed.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Open setting',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		'Check whether the extension can resolve PlatformIO CLI, penv, and the CyberBrick helper tools.',
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: 'Checking PlatformIO environment...',
@@ -1108,7 +1116,7 @@ window.languageManager.loadMessages('en', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Compile successful!',
 	ARDUINO_UPLOAD_SUCCESS: 'Upload successful!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'File paths are too long for this Windows system. Choose a shorter Singular Core folder in Settings.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'File paths are too long for this Windows system. See the notification for how to fix it.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI not found. Please install PlatformIO first.',

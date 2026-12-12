@@ -1100,7 +1100,11 @@ export class ArduinoUploader {
 				const stage = isCompileError ? 'compiling' : 'uploading';
 				const stderrForParsing = stderrOutput || result.stderr || '';
 				if (isWindowsPathLengthFailure(`${stdoutContent}\n${stderrForParsing}`)) {
-					log(`[arduino] ${stage === 'compiling' ? '編譯' : '上傳'}失敗：Windows 路徑過長`, 'error', { code: result.code });
+					log(`[arduino] ${stage === 'compiling' ? '編譯' : '上傳'}失敗：Windows 路徑過長`, 'error', {
+						code: result.code,
+						core: this.coreId ?? 'path-search',
+						workRoot: this.managedWorkRoot ? 'short' : 'none',
+					});
 					return {
 						success: false,
 						error: 'Path too long',
@@ -1341,7 +1345,8 @@ export class ArduinoUploader {
 		stage: ArduinoUploadStage,
 		message: string,
 		details?: string,
-		errorCode?: 'path-too-long'
+		errorCode?: 'path-too-long',
+		coreSource: 'provider' | 'managed' = this.coreId === 'managed' ? 'managed' : 'provider'
 	): ArduinoUploadResult {
 		return {
 			success: false,
@@ -1352,7 +1357,7 @@ export class ArduinoUploader {
 				stage,
 				message: this.redactManagedStorage(message),
 				details: details === undefined ? undefined : this.redactManagedStorage(details),
-				...(errorCode ? { errorCode } : {}),
+				...(errorCode ? { errorCode, coreSource } : {}),
 			},
 		};
 	}
@@ -1404,7 +1409,8 @@ export class ArduinoUploader {
 				if (this.lastCoreSelectionFailure === 'path-too-long') {
 					sendProgress('failed', 15, PATH_TOO_LONG_MESSAGE, undefined, 'PATH_TOO_LONG');
 					return this.createFailureResult(
-						this.startTime, 'none', 'checking_pio', 'Path too long', PATH_TOO_LONG_MESSAGE, 'path-too-long'
+						// Core 選擇失敗時路徑過長只會來自 Singular Core 的短工作位置（spec 074）
+						this.startTime, 'none', 'checking_pio', 'Path too long', PATH_TOO_LONG_MESSAGE, 'path-too-long', 'managed'
 					);
 				}
 				const notReady = this.getPlatformioUnavailableMessage();
@@ -1528,7 +1534,10 @@ export class ArduinoUploader {
 			};
 		} catch (error: any) {
 			if (classifyCoreFailure(error, 'prepare') === 'path-too-long') {
-				log('[arduino] PlatformIO 套件或編譯路徑過長', 'error', { code: this.commandErrorCode(error) });
+				log('[arduino] PlatformIO 套件或編譯路徑過長', 'error', {
+					code: this.commandErrorCode(error),
+					core: this.coreId ?? 'path-search',
+				});
 				sendProgress('failed', 0, PATH_TOO_LONG_MESSAGE, undefined, 'PATH_TOO_LONG');
 				return this.createFailureResult(
 					this.startTime, 'auto', 'failed', 'Path too long', PATH_TOO_LONG_MESSAGE, 'path-too-long'

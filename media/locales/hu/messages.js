@@ -398,6 +398,14 @@ window.languageManager.loadMessages('hu', {
 	MANAGED_RUNTIME_PROGRESS_FAILED: 'A Singular Core beállítása nem fejeződött be. A PlatformIO bővítmény Core-ja nem változott.',
 	MANAGED_RUNTIME_ACTION_OPEN_DIAGNOSTICS: 'Diagnosztika megnyitása',
 	MANAGED_RUNTIME_ACTION_CHOOSE_SHORTER_FOLDER: 'Rövidebb mappa választása',
+	MANAGED_RUNTIME_PROVIDER_PATH_TOO_LONG: 'A PlatformIO IDE fordítása túllépte a Windows elérésiút-hosszkorlátját. A Singular Core mappabeállítása nem módosítja a PlatformIO IDE-t; helyezze át a projektet rövidebb elérési útú mappába, majd fordítsa újra.',
+	MANAGED_RUNTIME_PATH_RELOAD_REQUIRED: 'Az új Singular Core mappa az ablak újratöltése után lép életbe.',
+	MANAGED_RUNTIME_ACTION_RELOAD_WINDOW: 'Ablak újratöltése',
+	MANAGED_RUNTIME_PATH_INVALID_NOT_ABSOLUTE: 'A Singular Core mappabeállításának teljes helyi elérési útnak kell lennie, például C:\\SingularCore. Amíg nincs javítva, a Singular Core nincs használatban.',
+	MANAGED_RUNTIME_PATH_INVALID_DRIVE_ROOT: 'A Singular Core mappa nem lehet egy teljes meghajtó, például C:\\. Használjon egy mappát rajta, például C:\\SingularCore. Amíg nincs javítva, a Singular Core nincs használatban.',
+	MANAGED_RUNTIME_PATH_INVALID_NETWORK: 'A Singular Core mappának ezen a számítógépen kell lennie, nem hálózati elérési úton. Amíg nincs javítva, a Singular Core nincs használatban.',
+	MANAGED_RUNTIME_PATH_NOT_EMPTY: 'A Singular Core mappában már vannak más fájlok. Válasszon üres mappát, például C:\\SingularCore. A szolgáltató Core-ja nem változott.',
+	MANAGED_RUNTIME_ACTION_OPEN_SETTINGS: 'Beállítás megnyitása',
 	PLATFORMIO_DIAGNOSTIC_PANEL_SUBTITLE:
 		"Ellenőrzi, hogy a bővítmény megtalálja-e a PlatformIO CLI-t, a penv-et és a CyberBrick segédeszközöket.",
 	PLATFORMIO_DIAGNOSTIC_LOADING_TITLE: "A PlatformIO környezet ellenőrzése...",
@@ -1106,7 +1114,7 @@ window.languageManager.loadMessages('hu', {
 	// Arduino Upload Results
 	ARDUINO_COMPILE_SUCCESS: 'Fordítás sikeres!',
 	ARDUINO_UPLOAD_SUCCESS: 'Feltöltés sikeres!',
-	ARDUINO_PATH_TOO_LONG_DETAILS: 'A fájlok elérési útja túl hosszú ehhez a Windows rendszerhez. A beállításokban válassz rövidebb mappát a Singular Core számára.',
+	ARDUINO_PATH_TOO_LONG_DETAILS: 'A fájlok elérési útjai túl hosszúak ehhez a Windows-rendszerhez. Kövesse az értesítés útmutatását.',
 
 	// Arduino Upload Errors
 	ERROR_ARDUINO_PIO_NOT_FOUND: 'PlatformIO CLI nem található. Kérjük, először telepítse a PlatformIO-t.',
