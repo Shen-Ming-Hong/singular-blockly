@@ -5,7 +5,15 @@
  */
 
 import * as vscode from 'vscode';
-import { DEBOUNCE_MS, PREFIX_LIMIT, SUFFIX_LIMIT, clipPrefix, clipSuffix, isSuggestibleLineSuffix } from './academyAiProtocol';
+import {
+	DEBOUNCE_MS,
+	PREFIX_HEAD_LIMIT,
+	PREFIX_LIMIT,
+	SUFFIX_LIMIT,
+	clipSuffix,
+	isSuggestibleLineSuffix,
+	joinHeadAndTail,
+} from './academyAiProtocol';
 
 export interface AcademySuggestionSource {
 	/** Token to use, or undefined when suggestions must not be requested right now. */
@@ -65,9 +73,8 @@ export class AcademyAiInlineProvider implements vscode.InlineCompletionItemProvi
 		if (!bearer || token.isCancellationRequested || sequence !== this.sequence) {return undefined;}
 
 		const offset = document.offsetAt(position);
-		const prefixStart = document.positionAt(Math.max(0, offset - PREFIX_LIMIT - 1));
 		const suffixEnd = document.positionAt(offset + SUFFIX_LIMIT + 1);
-		const prefix = clipPrefix(document.getText(new vscode.Range(prefixStart, position)));
+		const prefix = this.readPrefix(document, position, offset);
 		const suffix = clipSuffix(document.getText(new vscode.Range(position, suffixEnd)));
 
 		const controller = new AbortController();
@@ -84,6 +91,15 @@ export class AcademyAiInlineProvider implements vscode.InlineCompletionItemProvi
 			cancel.dispose();
 			if (this.inFlight === controller) {this.inFlight = undefined;}
 		}
+	}
+
+	/** Reads only the slices that can be sent, so a long file is never copied whole. */
+	private readPrefix(document: vscode.TextDocument, position: vscode.Position, offset: number): string {
+		const start = new vscode.Position(0, 0);
+		if (offset <= PREFIX_LIMIT) {return document.getText(new vscode.Range(start, position));}
+		const head = document.getText(new vscode.Range(start, document.positionAt(PREFIX_HEAD_LIMIT)));
+		const tailStart = document.positionAt(offset - PREFIX_LIMIT - 1);
+		return joinHeadAndTail(head, document.getText(new vscode.Range(tailStart, position)));
 	}
 
 	dispose(): void {

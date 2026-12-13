@@ -17,7 +17,10 @@ export const ACADEMY_CONNECT_PATH = '/vscode/connect';
 export const ACADEMY_TOKEN_PATH = '/api/vscode/token';
 export const ACADEMY_SUGGEST_PATH = '/api/vscode/python-suggest';
 
-export const PREFIX_LIMIT = 6000;
+/** Total prefix budget; the platform keeps up to 12000 (Ray, 2026-12-13). */
+export const PREFIX_LIMIT = 12000;
+/** Part of the budget reserved for the top of the file (imports, classes) when it does not all fit. */
+export const PREFIX_HEAD_LIMIT = 3000;
 export const SUFFIX_LIMIT = 2000;
 export const SUGGESTION_TEXT_LIMIT = 2000;
 export const DEBOUNCE_MS = 300;
@@ -77,11 +80,35 @@ function isHighSurrogate(code: number): boolean {
 }
 
 /** Keeps the last `limit` UTF-16 code units without starting on half of a surrogate pair. */
-export function clipPrefix(text: string, limit = PREFIX_LIMIT): string {
+export function clipTail(text: string, limit: number): string {
 	if (text.length <= limit) {return text;}
 	let start = text.length - limit;
 	if (isLowSurrogate(text.charCodeAt(start))) {start += 1;}
 	return text.slice(start);
+}
+
+/**
+ * Joins the top of a file and the text just before the cursor when the whole prefix does not fit.
+ * `head` is the start of the file and `tail` at least the last `limit` units of a prefix longer than `limit`,
+ * so the kept top and the kept tail never overlap.
+ * Both are cut at line boundaries so the model sees whole lines (imports and class headers first,
+ * then the code around the cursor), like Copilot and Continue keep file-level context.
+ */
+export function joinHeadAndTail(head: string, tail: string, limit = PREFIX_LIMIT, headLimit = PREFIX_HEAD_LIMIT): string {
+	const headEnd = headLimit < limit ? head.slice(0, headLimit).lastIndexOf('\n') : -1;
+	if (headEnd < 0) {return clipTail(tail, limit);}
+	const top = head.slice(0, headEnd + 1);
+	const near = clipTail(tail, limit - top.length);
+	const lineStart = near.indexOf('\n');
+	// Drop the partial first line; keep it only when the tail is a single line (cursor line).
+	return top + (lineStart >= 0 ? near.slice(lineStart + 1) : near);
+}
+
+/** Whole prefix when it fits, otherwise the top of the file plus the text just before the cursor. */
+export function clipPrefix(text: string, limit = PREFIX_LIMIT, headLimit = PREFIX_HEAD_LIMIT): string {
+	if (text.length <= limit) {return text;}
+	if (headLimit >= limit) {return clipTail(text, limit);}
+	return joinHeadAndTail(text.slice(0, headLimit), text.slice(-limit - 1), limit, headLimit);
 }
 
 /** Keeps the first `limit` UTF-16 code units without ending on half of a surrogate pair. */
