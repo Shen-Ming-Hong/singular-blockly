@@ -24,6 +24,9 @@ import {
 	buildRedirectUri,
 	classifyAcademyError,
 	clipPrefix,
+	joinHeadAndTail,
+	PREFIX_HEAD_LIMIT,
+	PREFIX_LIMIT,
 	clipSuffix,
 	createCodeChallenge,
 	isSuggestibleLineSuffix,
@@ -117,8 +120,37 @@ suite('Academy AI protocol', () => {
 		const emoji = '😀';
 		assert.strictEqual(clipPrefix(`${emoji}xy`, 3), 'xy');
 		assert.strictEqual(clipSuffix(`xy${emoji}`, 3), 'xy');
-		assert.strictEqual(clipPrefix('x'.repeat(7000)).length, 6000);
+		assert.strictEqual(clipPrefix('x'.repeat(7000)).length, 7000);
+		assert.strictEqual(clipPrefix('x'.repeat(13000)).length, 12000);
 		assert.strictEqual(clipSuffix('x'.repeat(3000)).length, 2000);
+	});
+
+	test('a long prefix keeps whole lines from the top of the file and before the cursor', () => {
+		const head = 'import pygame\nimport random\n\nclass Player:\n';
+		const body = Array.from({ length: 2000 }, (_, i) => `    x${i} = ${i}\n`).join('');
+		const text = `${head}${body}    def update(self):\n        `;
+		assert.ok(text.length > PREFIX_LIMIT);
+		const prefix = clipPrefix(text);
+		assert.ok(prefix.length <= PREFIX_LIMIT);
+		assert.ok(prefix.startsWith(head));
+		assert.ok(prefix.endsWith('    def update(self):\n        '));
+		const lines = prefix.split('\n');
+		// Every kept line is a whole line of the original file (no line cut in half at either seam).
+		for (const line of lines.slice(0, -1)) {assert.ok(text.includes(`${line}\n`), line);}
+		assert.ok(lines.length < text.split('\n').length);
+		// The top part stays within its share and ends on a line break.
+		const top = prefix.slice(0, prefix.indexOf('    x'));
+		assert.ok(top.length <= PREFIX_HEAD_LIMIT);
+	});
+
+	test('a file with no line break near the top falls back to the text before the cursor', () => {
+		const text = 'x'.repeat(20000);
+		assert.strictEqual(joinHeadAndTail(text.slice(0, PREFIX_HEAD_LIMIT), text.slice(-PREFIX_LIMIT - 1)), 'x'.repeat(PREFIX_LIMIT));
+		const emoji = '😀';
+		const withEmoji = `${emoji.repeat(4000)}\n${'y'.repeat(9000)}`;
+		const clipped = clipPrefix(withEmoji);
+		assert.ok(clipped.length <= PREFIX_LIMIT);
+		assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(clipped));
 	});
 
 	test('only whitespace or closing brackets may follow the cursor', () => {
@@ -366,6 +398,21 @@ suite('Academy AI inline provider', () => {
 		assert.strictEqual(items?.[0].insertText, 'return a + b');
 		assert.strictEqual(s.calls[0].prefix, 'def add(a, b):\n    ');
 		assert.strictEqual(s.calls[0].suffix, '\n\nprint(add(1, 2))\n');
+	});
+
+	test('a long file sends the top of the file plus the code before the cursor', async () => {
+		const head = 'import pygame\n\nclass Enemy:\n';
+		const body = Array.from({ length: 1500 }, (_, i) => `    y${i} = ${i}\n`).join('');
+		const doc = await pythonDoc(`${head}${body}    def move(self):\n        \n`);
+		const s = source();
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const position = new vscode.Position(doc.lineCount - 2, 8);
+		await provider.provideInlineCompletionItems(doc, position, automatic, noCancel);
+		const sent = s.calls[0].prefix;
+		assert.ok(sent.length <= PREFIX_LIMIT);
+		assert.ok(sent.startsWith(head));
+		assert.ok(sent.endsWith('    def move(self):\n        '));
+		assert.strictEqual(s.calls[0].suffix, '\n');
 	});
 
 	test('does not request when code follows the cursor or the suggest widget is open', async () => {
