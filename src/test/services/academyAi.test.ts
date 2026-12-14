@@ -450,14 +450,149 @@ suite('Academy AI inline provider', () => {
 		assert.deepStrictEqual(await Promise.all(typing.slice(0, 4)), [undefined, undefined, undefined, undefined]);
 
 		const newer = provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
-		assert.ok(s.calls[0].signal.aborted, 'the older request is aborted as soon as a newer one starts');
-		assert.strictEqual(await typing[4], undefined);
+		assert.ok(!s.calls[0].signal.aborted, 'the older request keeps running while the newer one waits, so a late answer can be reused');
 		gates.at(-1)!();
 		await new Promise(resolve => setTimeout(resolve, 10));
+		assert.ok(s.calls[0].signal.aborted, 'the older request is aborted once a newer one goes to the network');
+		assert.strictEqual(await typing[4], undefined);
 		assert.strictEqual(s.calls.length, 2);
 		pending.at(-1)!();
 		assert.strictEqual((await newer)?.[0].insertText, '1');
 		assert.strictEqual(s.errors.length, 0, 'cancellation is not reported as an error');
+	});
+
+	const invoke = { ...automatic, triggerKind: vscode.InlineCompletionTriggerKind.Invoke } as vscode.InlineCompletionContext;
+
+	async function typeAt(doc: vscode.TextDocument, position: vscode.Position, text: string) {
+		const edit = new vscode.WorkspaceEdit();
+		edit.insert(doc.uri, position, text);
+		assert.ok(await vscode.workspace.applyEdit(edit));
+		return doc.positionAt(doc.offsetAt(position) + text.length);
+	}
+
+	async function deleteBefore(doc: vscode.TextDocument, position: vscode.Position) {
+		const edit = new vscode.WorkspaceEdit();
+		edit.delete(doc.uri, new vscode.Range(position.translate(0, -1), position));
+		assert.ok(await vscode.workspace.applyEdit(edit));
+		return position.translate(0, -1);
+	}
+
+	test('typing the start of the suggestion reuses the rest without waiting or a request', async () => {
+		const doc = await pythonDoc('def add(a, b):\n    \n');
+		const s = source();
+		let delays = 0;
+		const provider = new AcademyAiInlineProvider(s.value, () => {
+			delays += 1;
+			return Promise.resolve();
+		});
+		const first = await provider.provideInlineCompletionItems(doc, new vscode.Position(1, 4), automatic, noCancel);
+		assert.strictEqual(first?.[0].insertText, 'return a + b');
+
+		let pos = await typeAt(doc, new vscode.Position(1, 4), 'r');
+		const second = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(second?.[0].insertText, 'eturn a + b');
+		assert.ok((second?.[0].range as vscode.Range).start.isEqual(pos));
+		assert.strictEqual(s.calls.length, 1, 'no second request');
+		assert.strictEqual(delays, 1, 'no second debounce');
+
+		pos = await typeAt(doc, pos, 'eturn ');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'a + b');
+		assert.strictEqual(s.calls.length, 1);
+	});
+
+	test('a different character, a deletion or another file sends a new request', async () => {
+		const doc = await pythonDoc('def add(a, b):\n    \n');
+		const other = await pythonDoc('def add(a, b):\n    \n');
+		const s = source();
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const start = new vscode.Position(1, 4);
+
+		await provider.provideInlineCompletionItems(doc, start, automatic, noCancel);
+		let pos = await typeAt(doc, start, 'x');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'return a + b');
+		assert.strictEqual(s.calls.length, 2, 'a character that differs from the suggestion asks again');
+
+		pos = await typeAt(doc, pos, 'r');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'eturn a + b');
+		assert.strictEqual(s.calls.length, 2);
+		pos = await deleteBefore(doc, pos);
+		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(s.calls.length, 3, 'deleting asks again');
+
+		await provider.provideInlineCompletionItems(other, start, automatic, noCancel);
+		assert.strictEqual(s.calls.length, 4, 'another document asks again');
+	});
+
+	test('a suggestion that has been typed out completely is not offered as empty grey text', async () => {
+		const doc = await pythonDoc('x = \n');
+		const s = source({
+			suggest: (_t, prefix, suffix, signal) => {
+				s.calls.push({ prefix, suffix, signal });
+				return Promise.resolve(s.calls.length === 1 ? '42' : '  # done');
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 4), automatic, noCancel);
+		const pos = await typeAt(doc, new vscode.Position(0, 4), '42');
+		const items = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(s.calls.length, 2, 'asks for the next suggestion instead');
+		assert.strictEqual(items?.[0].insertText, '  # done');
+	});
+
+	test('an explicit request (Invoke) skips the debounce', async () => {
+		const doc = await pythonDoc('x = \n');
+		const s = source();
+		let delays = 0;
+		const provider = new AcademyAiInlineProvider(s.value, () => {
+			delays += 1;
+			return Promise.resolve();
+		});
+		const items = await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 4), invoke, noCancel);
+		assert.strictEqual(items?.[0].insertText, 'return a + b');
+		assert.strictEqual(delays, 0);
+	});
+
+	test('a late answer is kept when the newly typed text starts the suggestion, and only then', async () => {
+		const doc = await pythonDoc('def add(a, b):\n    \n');
+		let answer!: (text: string) => void;
+		const s = source({
+			suggest: (_t, prefix, suffix, signal) => {
+				s.calls.push({ prefix, suffix, signal });
+				return new Promise(resolve => (answer = resolve));
+			},
+		});
+		const gates: Array<() => void> = [];
+		const provider = new AcademyAiInlineProvider(s.value, () => new Promise<void>(resolve => gates.push(resolve)));
+		const cancelled = new vscode.CancellationTokenSource();
+		const older = provider.provideInlineCompletionItems(doc, new vscode.Position(1, 4), automatic, cancelled.token);
+		gates[0]();
+		await new Promise(resolve => setTimeout(resolve, 10));
+		assert.strictEqual(s.calls.length, 1);
+
+		// The student keeps typing while the answer is still on its way.
+		const pos = await typeAt(doc, new vscode.Position(1, 4), 'ret');
+		cancelled.cancel();
+		const newer = provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		answer('return a + b');
+		assert.strictEqual(await older, undefined, 'VS Code already moved on from the older call');
+		gates[1]();
+		assert.strictEqual((await newer)?.[0].insertText, 'urn a + b');
+		assert.strictEqual(s.calls.length, 1, 'the late answer is used instead of a new request');
+
+		// A late answer that no longer fits what was typed is not placed anywhere.
+		const doc2 = await pythonDoc('y = \n');
+		const older2 = provider.provideInlineCompletionItems(doc2, new vscode.Position(0, 4), automatic, noCancel);
+		gates[2]();
+		await new Promise(resolve => setTimeout(resolve, 10));
+		const pos2 = await typeAt(doc2, new vscode.Position(0, 4), 'z');
+		const newer2 = provider.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
+		answer('10');
+		await older2;
+		gates[3]();
+		await new Promise(resolve => setTimeout(resolve, 10));
+		assert.strictEqual(s.calls.length, 3, 'a mismatching late answer leads to a new request');
+		answer('0');
+		assert.strictEqual((await newer2)?.[0].insertText, '0');
 	});
 
 	test('does nothing while the source has no usable token', async () => {
