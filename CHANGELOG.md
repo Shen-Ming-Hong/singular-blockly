@@ -8,6 +8,23 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.102.0] - 2026-12-14
+
+### ⚡ 效能 Performance
+
+- 奇點學院 AI 灰字提示：照著灰字往下打時，灰字會直接接著顯示剩下的部分，不再消失後重等；按 Alt+\ 主動要提示時不再先等 0.3 秒；等待期間晚到的建議只要還對得上目前的程式就照用
+  Singular Academy AI grey-text suggestions: when you keep typing what the grey text suggests, the rest of the suggestion stays on screen instead of disappearing and loading again; asking for a suggestion with Alt+\ no longer waits 0.3 seconds first; a suggestion that arrives late is still shown if it matches the code you have now
+
+### ✨ 新功能 Features
+
+- 奇點學院 AI 灰字提示在長的 Python 檔案裡更準：游標前的程式超過 12,000 字元時，會一併送出檔案開頭約 3,000 字元（`import`、類別定義），不再只送游標前 6,000 字元
+  Singular Academy AI grey-text suggestions are more accurate in long Python files: when the code before the cursor is longer than 12,000 characters, about the first 3,000 characters of the file (`import` lines, class definitions) are sent too, instead of only the 6,000 characters before the cursor
+
+### 📝 文件 Documentation
+
+- PRIVACY.md 與 README 更新奇點學院 AI 灰字提示送出的內容：目前檔案游標前最多 12,000 字元（含檔案開頭）與游標後最多 2,000 字元
+  PRIVACY.md and the README now describe what Singular Academy AI suggestions send: up to 12,000 characters before the cursor in the current file (including the start of the file) and up to 2,000 characters after it
+
 ## [0.101.1] - 2026-12-12
 
 ### 🐛 修復 Bug Fixes

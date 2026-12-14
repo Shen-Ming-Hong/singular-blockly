@@ -41,7 +41,7 @@
 
 - `redirect_uri` = `<vscode.env.uriScheme>://Singular-Ray.singular-blockly/academy-auth`，scheme 白名單 `vscode`、`vscode-insiders`、`vscodium`。
 - 每個請求帶 `X-Singular-Client: singular-blockly/<版本>`。
-- prefix ≤ 6000、suffix ≤ 2000（UTF-16 code unit），擴充先截，平台也會截。
+- prefix ≤ 12000（放不下時保留檔案開頭約 3000，其餘給游標前，切在行首行尾）、suffix ≤ 2000（UTF-16 code unit），擴充先截，平台也會截。
 
 | 錯誤 | 擴充行為 |
 | --- | --- |
@@ -58,7 +58,7 @@
 - 平台網址固定 `https://academy.singular-ai.org`，沒有使用者設定；只有非 Production 的 extensionMode 可用 `SINGULAR_ACADEMY_ORIGIN` 指向 loopback mock。
 - PKCE S256；`state` 與 `code_verifier` 只在記憶體、10 分鐘、一次性，以 `timingSafeEqual` 比對。
 - token 只存 SecretStorage（`singular-blockly.academyAi.session`），不寫設定、不進 log、不進 WebView。
-- 只送游標前後片段；不送檔名、路徑、專案或遙測。見 `PRIVACY.md`。
+- 只送目前檔案的開頭與游標前後片段；不送檔名、路徑、專案或遙測。見 `PRIVACY.md`。
 
 ## 程式位置
 
