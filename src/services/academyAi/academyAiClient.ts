@@ -11,7 +11,10 @@ import {
 	SUGGEST_TIMEOUT_MS,
 	SUGGESTION_TEXT_LIMIT,
 	TOKEN_TIMEOUT_MS,
+	parseServerTimingTotal,
 	type AcademyErrorInfo,
+	type AcademySuggestOptions,
+	type AcademySuggestReply,
 } from './academyAiProtocol';
 
 const MAX_RESPONSE_CHARS = 64 * 1024;
@@ -79,13 +82,18 @@ export class AcademyAiClient {
 		private readonly fetchImpl: typeof fetch = globalThis.fetch
 	) {}
 
-	private headers(token?: string): Record<string, string> {
+	private headers(token?: string, options: AcademySuggestOptions = {}): Record<string, string> {
 		const headers: Record<string, string> = {
 			'Content-Type': 'application/json',
 			Accept: 'application/json',
 			'X-Singular-Client': `singular-blockly/${this.clientVersion || '0.0.0'}`,
 		};
 		if (token) {headers.Authorization = `Bearer ${token}`;}
+		if (options.prefetch) {headers['X-Singular-Prefetch'] = '1';}
+		// Built only by formatTimingHeader; the pattern keeps anything else (code, names) out.
+		if (options.timing && /^v1( [A-Za-z]+=\w+)+$/.test(options.timing) && options.timing.length <= 200) {
+			headers['X-Singular-Timing'] = options.timing;
+		}
 		return headers;
 	}
 
@@ -128,17 +136,31 @@ export class AcademyAiClient {
 	}
 
 	/** Returns the suggestion text ('' when there is none). Throws AbortError when `signal` is aborted. */
-	async suggest(token: string, prefix: string, suffix: string, signal?: AbortSignal): Promise<string> {
+	async suggest(token: string, prefix: string, suffix: string, signal?: AbortSignal, options?: AcademySuggestOptions): Promise<string> {
+		return (await this.suggestWithTiming(token, prefix, suffix, signal, options)).text;
+	}
+
+	/** Same as `suggest`, plus the platform's own `Server-Timing` total when it sends one. */
+	async suggestWithTiming(
+		token: string,
+		prefix: string,
+		suffix: string,
+		signal?: AbortSignal,
+		options: AcademySuggestOptions = {}
+	): Promise<AcademySuggestReply> {
 		const response = await this.request(
 			ACADEMY_SUGGEST_PATH,
-			{ method: 'POST', headers: this.headers(token), body: JSON.stringify({ prefix, suffix }) },
+			{ method: 'POST', headers: this.headers(token, options), body: JSON.stringify({ prefix, suffix }) },
 			SUGGEST_TIMEOUT_MS,
 			signal
 		);
 		const body = await readJson(response);
 		if (!response.ok) {throw new AcademyAiError(toErrorInfo(response, body));}
 		const text = body && typeof body === 'object' ? (body as { text?: unknown }).text : undefined;
-		return typeof text === 'string' ? text.slice(0, SUGGESTION_TEXT_LIMIT) : '';
+		return {
+			text: typeof text === 'string' ? text.slice(0, SUGGESTION_TEXT_LIMIT) : '',
+			serverMs: parseServerTimingTotal(response.headers.get('server-timing')),
+		};
 	}
 
 	/** Best effort; the platform always answers 204. Errors are swallowed. */

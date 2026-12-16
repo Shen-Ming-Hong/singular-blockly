@@ -20,6 +20,7 @@ import {
 import { AcademyAiInlineProvider, type AcademySuggestionSource } from '../../services/academyAi/academyAiInlineProvider';
 import {
 	ACADEMY_ORIGIN,
+	type AcademySuggestOptions,
 	buildConnectUrl,
 	buildRedirectUri,
 	classifyAcademyError,
@@ -29,6 +30,9 @@ import {
 	PREFIX_LIMIT,
 	clipSuffix,
 	createCodeChallenge,
+	DEBOUNCE_MS,
+	formatTimingHeader,
+	parseServerTimingTotal,
 	isSuggestibleLineSuffix,
 	nextTaipeiMidnight,
 } from '../../services/academyAi/academyAiProtocol';
@@ -189,6 +193,25 @@ suite('Academy AI protocol', () => {
 		}
 	});
 
+	test('timing header carries only clamped whole numbers and omits a missing srv', () => {
+		assert.strictEqual(
+			formatTimingHeader({ total: 412.6, wait: 100, net: 300, srv: 250, hits: 2, prefetchHits: 1 }),
+			'v1 src=net total=413 wait=100 net=300 srv=250 hits=2 prefetchHits=1'
+		);
+		assert.strictEqual(
+			formatTimingHeader({ total: 90000, wait: -5, net: Number.NaN, hits: 70000, prefetchHits: 0 }),
+			'v1 src=net total=60000 wait=0 net=0 hits=60000 prefetchHits=0'
+		);
+	});
+
+	test('Server-Timing total is read from the total metric only', () => {
+		assert.strictEqual(parseServerTimingTotal('db;dur=12, total;dur=245.6'), 246);
+		assert.strictEqual(parseServerTimingTotal('total;desc="all";dur=80'), 80);
+		assert.strictEqual(parseServerTimingTotal('upstream;dur=200'), undefined);
+		assert.strictEqual(parseServerTimingTotal('total;dur=999999'), 60000);
+		assert.strictEqual(parseServerTimingTotal(null), undefined);
+	});
+
 	test('origin override only applies outside production and only to safe origins', () => {
 		const env = { SINGULAR_ACADEMY_ORIGIN: 'http://127.0.0.1:4321' };
 		assert.strictEqual(resolveAcademyOrigin(vscode.ExtensionMode.Production, env), ACADEMY_ORIGIN);
@@ -236,6 +259,26 @@ suite('Academy AI client against a mock platform', () => {
 		const request = mock.requests[0];
 		assert.deepStrictEqual(Object.keys(JSON.parse(request.body)), ['prefix', 'suffix']);
 		assert.strictEqual(request.headers.authorization, 'Bearer tok');
+	});
+
+	test('suggest adds the prefetch and timing headers and reads Server-Timing', async () => {
+		mock.replies['POST /api/vscode/python-suggest'] = { status: 200, body: { text: 'x' }, headers: { 'Server-Timing': 'model;dur=200, total;dur=231.4' } };
+		const client = new AcademyAiClient(mock.origin, '1.0.0');
+		const timing = 'v1 src=net total=420 wait=100 net=320 srv=250 hits=2 prefetchHits=1';
+		assert.deepStrictEqual(await client.suggestWithTiming('tok', 'a', 'b', undefined, { prefetch: true, timing }), { text: 'x', serverMs: 231 });
+		const request = mock.requests[0];
+		assert.strictEqual(request.headers['x-singular-prefetch'], '1');
+		assert.strictEqual(request.headers['x-singular-timing'], timing);
+		assert.deepStrictEqual(Object.keys(JSON.parse(request.body)), ['prefix', 'suffix']);
+
+		// A platform that does not send Server-Timing yet still answers; the plain call sends neither header.
+		mock.replies['POST /api/vscode/python-suggest'] = { status: 200, body: { text: 'y' } };
+		assert.deepStrictEqual(await client.suggestWithTiming('tok', 'a', 'b'), { text: 'y', serverMs: undefined });
+		assert.strictEqual(mock.requests[1].headers['x-singular-prefetch'], undefined);
+		assert.strictEqual(mock.requests[1].headers['x-singular-timing'], undefined);
+		// Anything that is not the numbers-only format is never sent.
+		await client.suggest('tok', 'a', 'b', undefined, { timing: 'v1 src=net code="print(1)"' });
+		assert.strictEqual(mock.requests[2].headers['x-singular-timing'], undefined);
 	});
 
 	test('suggest truncates long text and exposes reset_at and Retry-After on errors', async () => {
@@ -365,12 +408,12 @@ suite('Academy AI inline provider', () => {
 	} as unknown as vscode.InlineCompletionContext;
 
 	function source(overrides: Partial<AcademySuggestionSource> = {}) {
-		const calls: Array<{ prefix: string; suffix: string; signal: AbortSignal }> = [];
+		const calls: Array<{ prefix: string; suffix: string; signal: AbortSignal; options?: AcademySuggestOptions }> = [];
 		const errors: unknown[] = [];
 		const value: AcademySuggestionSource = {
 			getTokenIfAllowed: () => Promise.resolve('tok'),
-			suggest: (_token, prefix, suffix, signal) => {
-				calls.push({ prefix, suffix, signal });
+			suggest: (_token, prefix, suffix, signal, options) => {
+				calls.push({ prefix, suffix, signal, options });
 				return Promise.resolve('return a + b');
 			},
 			reportError: error => errors.push(error),
@@ -378,6 +421,9 @@ suite('Academy AI inline provider', () => {
 		};
 		return { value, calls, errors };
 	}
+
+	const netCalls = <T extends { options?: AcademySuggestOptions }>(calls: T[]) => calls.filter(call => !call.options?.prefetch);
+	const prefetchCalls = <T extends { options?: AcademySuggestOptions }>(calls: T[]) => calls.filter(call => call.options?.prefetch);
 
 	async function pythonDoc(content: string) {
 		return vscode.workspace.openTextDocument({ language: 'python', content });
@@ -393,7 +439,8 @@ suite('Academy AI inline provider', () => {
 		});
 		const position = new vscode.Position(1, 4);
 		const items = await provider.provideInlineCompletionItems(doc, position, automatic, noCancel);
-		assert.strictEqual(waited, 300);
+		assert.strictEqual(waited, 100);
+		assert.strictEqual(DEBOUNCE_MS, 100);
 		assert.strictEqual(items?.length, 1);
 		assert.strictEqual(items?.[0].insertText, 'return a + b');
 		assert.strictEqual(s.calls[0].prefix, 'def add(a, b):\n    ');
@@ -492,12 +539,12 @@ suite('Academy AI inline provider', () => {
 		const second = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
 		assert.strictEqual(second?.[0].insertText, 'eturn a + b');
 		assert.ok((second?.[0].range as vscode.Range).start.isEqual(pos));
-		assert.strictEqual(s.calls.length, 1, 'no second request');
+		assert.strictEqual(netCalls(s.calls).length, 1, 'no second request');
 		assert.strictEqual(delays, 1, 'no second debounce');
 
 		pos = await typeAt(doc, pos, 'eturn ');
 		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'a + b');
-		assert.strictEqual(s.calls.length, 1);
+		assert.strictEqual(netCalls(s.calls).length, 1);
 	});
 
 	test('a different character, a deletion or another file sends a new request', async () => {
@@ -510,32 +557,35 @@ suite('Academy AI inline provider', () => {
 		await provider.provideInlineCompletionItems(doc, start, automatic, noCancel);
 		let pos = await typeAt(doc, start, 'x');
 		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'return a + b');
-		assert.strictEqual(s.calls.length, 2, 'a character that differs from the suggestion asks again');
+		assert.strictEqual(netCalls(s.calls).length, 2, 'a character that differs from the suggestion asks again');
 
 		pos = await typeAt(doc, pos, 'r');
 		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'eturn a + b');
-		assert.strictEqual(s.calls.length, 2);
+		assert.strictEqual(netCalls(s.calls).length, 2);
 		pos = await deleteBefore(doc, pos);
 		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
-		assert.strictEqual(s.calls.length, 3, 'deleting asks again');
+		assert.strictEqual(netCalls(s.calls).length, 3, 'deleting asks again');
 
 		await provider.provideInlineCompletionItems(other, start, automatic, noCancel);
-		assert.strictEqual(s.calls.length, 4, 'another document asks again');
+		assert.strictEqual(netCalls(s.calls).length, 4, 'another document asks again');
 	});
 
 	test('a suggestion that has been typed out completely is not offered as empty grey text', async () => {
 		const doc = await pythonDoc('x = \n');
 		const s = source({
-			suggest: (_t, prefix, suffix, signal) => {
-				s.calls.push({ prefix, suffix, signal });
-				return Promise.resolve(s.calls.length === 1 ? '42' : '  # done');
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				// The prefetch past `42` finds nothing, so the typed-out case falls back to asking.
+				if (options?.prefetch) {return Promise.resolve('');}
+				return Promise.resolve(netCalls(s.calls).length === 1 ? '42' : '  # done');
 			},
 		});
 		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
 		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 4), automatic, noCancel);
+		await new Promise(resolve => setTimeout(resolve, 10));
 		const pos = await typeAt(doc, new vscode.Position(0, 4), '42');
 		const items = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
-		assert.strictEqual(s.calls.length, 2, 'asks for the next suggestion instead');
+		assert.strictEqual(netCalls(s.calls).length, 2, 'asks for the next suggestion instead');
 		assert.strictEqual(items?.[0].insertText, '  # done');
 	});
 
@@ -593,6 +643,230 @@ suite('Academy AI inline provider', () => {
 		assert.strictEqual(s.calls.length, 3, 'a mismatching late answer leads to a new request');
 		answer('0');
 		assert.strictEqual((await newer2)?.[0].insertText, '0');
+	});
+
+	/** Lets background prefetches settle. */
+	const settle = () => new Promise(resolve => setTimeout(resolve, 10));
+
+	/** Answers `x = 1` first, then `\ny = 2` for a prefetch past it, then `\nz = 3`, and `0` for anything else. */
+	function chainSource(overrides: Partial<AcademySuggestionSource> = {}) {
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				if (prefix === '') {return Promise.resolve('x = 1');}
+				if (prefix === 'x = 1') {return Promise.resolve('\ny = 2');}
+				if (prefix === 'x = 1\ny = 2') {return Promise.resolve('\nz = 3');}
+				return Promise.resolve('0');
+			},
+			...overrides,
+		});
+		return s;
+	}
+
+	test('a shown suggestion prefetches the next part with X-Singular-Prefetch', async () => {
+		const doc = await pythonDoc('\n');
+		const s = chainSource();
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const items = await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), automatic, noCancel);
+		assert.strictEqual(items?.[0].insertText, 'x = 1');
+		assert.strictEqual(s.calls.length, 2);
+		assert.deepStrictEqual(s.calls[1].options, { prefetch: true });
+		assert.strictEqual(s.calls[1].prefix, 'x = 1', 'prefix is the text before the cursor plus the shown suggestion');
+		assert.strictEqual(s.calls[1].suffix, '\n', 'suffix is unchanged');
+	});
+
+	test('accepting the suggestion shows the prefetched next part without a request, then prefetches again', async () => {
+		const doc = await pythonDoc('\n');
+		const s = chainSource();
+		let delays = 0;
+		const provider = new AcademyAiInlineProvider(s.value, () => {
+			delays += 1;
+			return Promise.resolve();
+		});
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), automatic, noCancel);
+		await settle();
+		// Tab inserts the whole suggestion at once.
+		let pos = await typeAt(doc, new vscode.Position(0, 0), 'x = 1');
+		const next = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(next?.[0].insertText, '\ny = 2');
+		assert.strictEqual(netCalls(s.calls).length, 1, 'no network request for the accepted part');
+		assert.strictEqual(delays, 1, 'no debounce either');
+		assert.strictEqual(provider.lastTiming?.src, 'prefetch');
+		assert.strictEqual(prefetchCalls(s.calls).length, 2);
+		assert.strictEqual(prefetchCalls(s.calls)[1].prefix, 'x = 1\ny = 2', 'the next part is prefetched in turn');
+
+		// The prefetched part works like any suggestion: typing through it reuses it.
+		pos = await typeAt(doc, pos, '\ny');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, ' = 2');
+		assert.strictEqual(provider.lastTiming?.src, 'cache');
+		await settle();
+		pos = await typeAt(doc, pos, ' = 2');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, '\nz = 3');
+		assert.strictEqual(netCalls(s.calls).length, 1);
+	});
+
+	test('different text of the same length is not mistaken for the accepted suggestion', async () => {
+		const doc = await pythonDoc('\n');
+		const s = chainSource();
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), automatic, noCancel);
+		await settle();
+		// Pasted in one edit, so the cursor lands exactly where the prefetch expects it.
+		const pos = await typeAt(doc, new vscode.Position(0, 0), 'q = 9');
+		const items = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(items?.[0].insertText, '0');
+		assert.strictEqual(netCalls(s.calls).length, 2);
+		assert.strictEqual(provider.lastTiming?.src, 'net');
+	});
+
+	test('an accepted suggestion waits for a prefetch that is still on its way instead of asking again', async () => {
+		const doc = await pythonDoc('\n');
+		let answerPrefetch!: (text: string) => void;
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				return options?.prefetch ? new Promise(resolve => (answerPrefetch = resolve)) : Promise.resolve('x = 1');
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), automatic, noCancel);
+		const pos = await typeAt(doc, new vscode.Position(0, 0), 'x = 1');
+		const next = provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		await settle();
+		answerPrefetch('\ny = 2');
+		assert.strictEqual((await next)?.[0].insertText, '\ny = 2');
+		assert.strictEqual(netCalls(s.calls).length, 1);
+	});
+
+	test('a different character, a deletion or another file cancels and clears the prefetch', async () => {
+		const doc = await pythonDoc('\n');
+		const never = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				never.calls.push({ prefix, suffix, signal, options });
+				return options?.prefetch ? new Promise(() => undefined) : Promise.resolve('x = 1');
+			},
+		});
+		const provider = new AcademyAiInlineProvider(never.value, () => Promise.resolve());
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), automatic, noCancel);
+		const pending = prefetchCalls(never.calls)[0];
+		let pos = await typeAt(doc, new vscode.Position(0, 0), 'x');
+		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.ok(!pending.signal.aborted, 'typing the suggestion keeps the prefetch');
+		pos = await typeAt(doc, pos, '!');
+		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.ok(pending.signal.aborted, 'a different character cancels it');
+		assert.strictEqual(netCalls(never.calls).length, 2, 'and asks the network as usual');
+		const second = prefetchCalls(never.calls)[1];
+		assert.ok(second && !second.signal.aborted);
+		pos = await deleteBefore(doc, pos);
+		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.ok(second.signal.aborted, 'a deletion cancels it');
+		const third = prefetchCalls(never.calls)[2];
+		assert.ok(third && !third.signal.aborted);
+		await provider.provideInlineCompletionItems(await pythonDoc('\n'), new vscode.Position(0, 0), automatic, noCancel);
+		assert.ok(third.signal.aborted, 'another file cancels it');
+
+		// A finished prefetch is dropped after a deletion, so typing the suggestion out later asks again.
+		const doc2 = await pythonDoc('\n');
+		const s = chainSource();
+		const provider2 = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		await provider2.provideInlineCompletionItems(doc2, new vscode.Position(0, 0), automatic, noCancel);
+		await settle();
+		let pos2 = await typeAt(doc2, new vscode.Position(0, 0), 'x');
+		await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
+		pos2 = await deleteBefore(doc2, pos2);
+		await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
+		assert.strictEqual(netCalls(s.calls).length, 2, 'deleting asks again');
+		// The new request prefetched again; switching files drops that one too.
+		await settle();
+		await provider2.provideInlineCompletionItems(await pythonDoc('\n'), new vscode.Position(0, 0), automatic, noCancel);
+		await settle();
+		await provider2.provideInlineCompletionItems(await pythonDoc('\n'), new vscode.Position(0, 0), automatic, noCancel);
+		await settle();
+		pos2 = await typeAt(doc2, new vscode.Position(0, 0), 'x = 1');
+		const netBefore = netCalls(s.calls).length;
+		const after = await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
+		assert.strictEqual(netCalls(s.calls).length, netBefore + 1, 'a cleared prefetch is not used');
+		assert.strictEqual(after?.[0].insertText, '\ny = 2');
+		assert.strictEqual(provider2.lastTiming?.src, 'net');
+	});
+
+	test('a rate-limited prefetch stays quiet and pauses prefetching for 60 seconds', async () => {
+		const doc = await pythonDoc('\n');
+		let clock = 1_000_000;
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				if (options?.prefetch) {return Promise.reject(new AcademyAiError({ status: 429, code: 'RATE_LIMITED', retryAfter: '5' }));}
+				return Promise.resolve('x = 1');
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve(), DEBOUNCE_MS, () => clock);
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), automatic, noCancel);
+		await settle();
+		assert.strictEqual(prefetchCalls(s.calls).length, 1);
+		assert.deepStrictEqual(s.errors, [], 'no error is reported for a prefetch');
+
+		const other = await pythonDoc('\n');
+		clock += 59_000;
+		await provider.provideInlineCompletionItems(other, new vscode.Position(0, 0), automatic, noCancel);
+		assert.strictEqual(prefetchCalls(s.calls).length, 1, 'no prefetch within 60 seconds');
+		clock += 2_000;
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), automatic, noCancel);
+		assert.strictEqual(prefetchCalls(s.calls).length, 2, 'prefetching resumes after 60 seconds');
+		assert.deepStrictEqual(s.errors, []);
+	});
+
+	test('the next network request reports the last one with X-Singular-Timing, then counts restart', async () => {
+		const doc = await pythonDoc('\n');
+		let clock = 5_000;
+		let netMs = 250;
+		let serverMs: number | undefined = 180;
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				if (options?.prefetch) {return Promise.resolve(prefix === 'x = 1' ? '\ny = 2' : '');}
+				clock += netMs;
+				return Promise.resolve({ text: 'x = 1', serverMs });
+			},
+		});
+		const provider = new AcademyAiInlineProvider(
+			s.value,
+			ms => {
+				clock += ms;
+				return Promise.resolve();
+			},
+			DEBOUNCE_MS,
+			() => clock
+		);
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), automatic, noCancel);
+		assert.deepStrictEqual(provider.lastTiming, { src: 'net', total: 350, wait: 100, net: 250, srv: 180 });
+		assert.strictEqual(s.calls[0].options?.timing, undefined, 'nothing to report on the first request');
+		assert.strictEqual(prefetchCalls(s.calls)[0].options?.timing, undefined, 'prefetches carry no timing');
+		await settle();
+
+		let pos = await typeAt(doc, new vscode.Position(0, 0), 'x');
+		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		pos = await typeAt(doc, pos, ' = 1');
+		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(provider.lastTiming?.src, 'prefetch');
+		await settle();
+
+		netMs = 70_000;
+		serverMs = undefined;
+		pos = await typeAt(doc, pos, '#');
+		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		const second = netCalls(s.calls)[1].options?.timing;
+		assert.strictEqual(second, 'v1 src=net total=350 wait=100 net=250 srv=180 hits=1 prefetchHits=1');
+		assert.match(second!, /^v1 src=net( [a-zA-Z]+=\d+)+$/);
+
+		pos = await typeAt(doc, pos, '!');
+		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(
+			netCalls(s.calls)[2].options?.timing,
+			'v1 src=net total=60000 wait=100 net=60000 hits=0 prefetchHits=0',
+			'clamped to 60000, srv omitted without Server-Timing, counts restarted'
+		);
 	});
 
 	test('does nothing while the source has no usable token', async () => {
