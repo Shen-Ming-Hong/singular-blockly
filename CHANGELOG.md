@@ -8,6 +8,18 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.103.0] - 2026-12-16
+
+### ⚡ 效能 Performance
+
+- 奇點學院 AI 灰字提示更快出現：停止打字後只等 0.1 秒（原本 0.3 秒）就要建議；灰字出現時會先在背景準備好接下來的一段，按 Tab 接受後下一段幾乎立刻出現
+  Singular Academy AI grey-text suggestions show up sooner: a suggestion is requested 0.1 seconds after you stop typing (was 0.3 seconds); while grey text is shown, the next part is prepared in the background, so after you accept with Tab the next part appears almost at once
+
+### 📝 文件 Documentation
+
+- PRIVACY.md 與 README 說明奇點學院 AI 灰字提示也會送出提示的耗時數字（毫秒與次數，不含程式碼），以及背景準備下一段時會送出「游標前的程式碼加上目前灰字」
+  PRIVACY.md and the README now say that Singular Academy AI suggestions also send timing numbers for the suggestions (milliseconds and counts, never code), and that preparing the next part sends the code before the cursor plus the current grey text
+
 ## [0.102.0] - 2026-12-14
 
 ### ⚡ 效能 Performance
