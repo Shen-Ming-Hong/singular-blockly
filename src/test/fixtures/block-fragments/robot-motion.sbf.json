@@ -1,0 +1,71 @@
+{
+  "format": "singular-blockly-fragment",
+  "formatVersion": 1,
+  "minExtensionVersion": "0.103.0",
+  "board": "cyberbrick",
+  "source": { "title": "人形機器人動作設計", "key": "academy:robot-motion" },
+  "variables": [{ "name": "速度", "type": "" }],
+  "definitions": [
+    {
+      "key": "motion-walk",
+      "block": {
+        "type": "arduino_function",
+        "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\"></mutation>",
+        "fields": { "NAME": "走路" },
+        "inputs": {
+          "STACK": {
+            "block": {
+              "type": "x11_servo_180_angle",
+              "fields": { "PORT": "1" },
+              "inputs": { "ANGLE": { "shadow": { "type": "math_number", "fields": { "NUM": 60 } } } },
+              "next": {
+                "block": {
+                  "type": "cyberbrick_delay_ms",
+                  "inputs": { "TIME": { "shadow": { "type": "math_number", "fields": { "NUM": 300 } } } },
+                  "next": {
+                    "block": {
+                      "type": "x11_servo_180_angle",
+                      "fields": { "PORT": "2" },
+                      "inputs": { "ANGLE": { "shadow": { "type": "math_number", "fields": { "NUM": 120 } } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "motion-stand",
+      "block": {
+        "type": "arduino_function",
+        "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\"></mutation>",
+        "fields": { "NAME": "立正" },
+        "inputs": {
+          "STACK": {
+            "block": {
+              "type": "x11_servo_180_angle",
+              "fields": { "PORT": "1" },
+              "inputs": { "ANGLE": { "shadow": { "type": "math_number", "fields": { "NUM": 90 } } } }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "main": {
+    "key": "main",
+    "functionName": "執行動作",
+    "blocks": {
+      "type": "arduino_function_call",
+      "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" version=\"1\" name=\"走路\" has_return=\"false\" return_type=\"void\"></mutation>",
+      "next": {
+        "block": {
+          "type": "arduino_function_call",
+          "extraState": "<mutation xmlns=\"http://www.w3.org/1999/xhtml\" version=\"1\" name=\"立正\" has_return=\"false\" return_type=\"void\"></mutation>"
+        }
+      }
+    }
+  }
+}
