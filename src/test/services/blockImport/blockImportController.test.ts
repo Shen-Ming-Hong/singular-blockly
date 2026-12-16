@@ -6,6 +6,8 @@
 
 import * as assert from 'assert';
 import * as path from 'path';
+import * as sinon from 'sinon';
+import * as logging from '../../../services/logging';
 import { BlockImportController, BlockImportFiles, importBackupName } from '../../../services/blockImport/blockImportController';
 import { BOARDS, robotMotionFragment } from './fixture';
 
@@ -189,6 +191,24 @@ suite('Block import controller (spec 085)', () => {
 		await h.controller.handleUri(uri(`src=${encodeURIComponent('https://academy.example.org/f/1.json?t=secret')}`));
 		assert.deepStrictEqual(h.fetchCalls, ['https://academy.example.org/f/1.json?t=secret']);
 		assert.deepStrictEqual(h.posted[0].origin, { kind: 'link', label: 'academy.example.org' });
+	});
+
+	test('the log keeps the host and result but never the link path, query or fragment', async () => {
+		const logStub = sinon.stub(logging, 'log');
+		try {
+			const h = createHarness(fragmentText());
+			await h.controller.handleUri(uri(`src=${encodeURIComponent('https://academy.example.org/f/secret-path.json?t=token123')}`));
+			const requestId = h.posted[0].requestId;
+			await h.controller.handleEditorMessage({ command: 'blockImportDone', requestId, outcome: 'applied', summary: { blockCount: 12 } });
+			const logged = JSON.stringify(logStub.getCalls().map(call => call.args));
+			assert.match(logged, /academy\.example\.org/);
+			assert.match(logged, /"blockCount":12/);
+			assert.ok(!logged.includes('secret-path'), 'no link path');
+			assert.ok(!logged.includes('token123'), 'no query');
+			assert.ok(!logged.includes('人形機器人'), 'no fragment content');
+		} finally {
+			logStub.restore();
+		}
 	});
 
 	test('a turned-off setting stops links before any download', async () => {
