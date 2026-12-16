@@ -55,14 +55,18 @@
 
 	const MUTATION_NAME = /(<mutation\b[^>]*?\sname=")([^"]*)(")/;
 
-	/** The function name a call block refers to, from its XML mutation. */
+	/** The function name a call block refers to: an XML mutation (fragments) or a JSON extra state (saved workspaces). */
 	function callName(state) {
-		if (!state || state.type !== CALL_TYPE || typeof state.extraState !== 'string') return null;
-		const match = MUTATION_NAME.exec(state.extraState);
+		if (!state || state.type !== CALL_TYPE) return null;
+		const extraState = state.extraState;
+		if (extraState && typeof extraState === 'object') return typeof extraState.name === 'string' ? extraState.name : null;
+		if (typeof extraState !== 'string') return null;
+		const match = MUTATION_NAME.exec(extraState);
 		return match ? unescapeXmlAttribute(match[2]) : null;
 	}
 
 	function withCallName(extraState, name) {
+		if (extraState && typeof extraState === 'object') return Object.assign({}, extraState, { name });
 		return extraState.replace(MUTATION_NAME, (_, start, __, end) => `${start}${escapeXmlAttribute(name)}${end}`);
 	}
 
@@ -394,20 +398,6 @@
 		return Array.from(types);
 	}
 
-	/**
-	 * Backup name before import: 匯入前-<title (cleaned, first 20 chars)>-<YYYYMMDD-HHmmss>, or
-	 * before-import-<timestamp> when the cleaned title is empty.
-	 */
-	function backupName(title, date) {
-		const pad = value => String(value).padStart(2, '0');
-		const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-		const cleaned = Array.from(String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim())
-			.slice(0, 20)
-			.join('')
-			.trim();
-		return cleaned && cleaned !== '.' && cleaned !== '..' ? `匯入前-${cleaned}-${stamp}` : `before-import-${stamp}`;
-	}
-
 	return Object.freeze({
 		TAG_PREFIX,
 		MAIN_INPUTS,
@@ -422,7 +412,6 @@
 		summarize,
 		buildMergedState,
 		fragmentBlockTypes,
-		backupName,
 		isMainEmpty,
 		findMainRoot,
 	});

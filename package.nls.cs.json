@@ -18,5 +18,7 @@
 	"singularBlockly.academyAi.enabled.markdownDescription": "Zapne šedé návrhy Singular Academy AI pro soubory Pythonu (`.py`). Ve výchozím stavu vypnuto. Po zapnutí se přihlásíte účtem Singular Academy v prohlížeči a do Singular Academy se pro návrh odesílá jen kód těsně před kurzorem a za ním (až 6 000 a 2 000 znaků). Viz [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
 	"command.academyAi.signIn.title": "Přihlásit se do Singular Academy AI",
 	"command.academyAi.signOut.title": "Odhlásit se ze Singular Academy AI",
-	"command.academyAi.showMenu.title": "Možnosti Singular Academy AI"
+	"command.academyAi.showMenu.title": "Možnosti Singular Academy AI",
+	"command.importFragment.title": "Importovat fragment bloků…",
+	"singular-blockly.blockImport.enabled.markdownDescription": "**Přidává fragmenty bloků** do otevřeného projektu z odkazu na webu, ze souboru nebo ze schránky. Před přidáním se vytvoří záloha a nic se nenahrává. Vypněte, aby se odkazy pro import ignorovaly."
 }

@@ -56,7 +56,9 @@ async function readCapped(response: Response, abort: () => void): Promise<string
 	let total = 0;
 	for (;;) {
 		const { done, value } = await reader.read();
-		if (done) {break;}
+		if (done) {
+			break;
+		}
 		total += value.byteLength;
 		if (total > MAX_FRAGMENT_BYTES) {
 			abort();
@@ -124,7 +126,9 @@ export async function fetchFragment(
 			try {
 				text = await readCapped(response, () => controller.abort());
 			} catch (error) {
-				if (error instanceof FragmentError) {throw error;}
+				if (error instanceof FragmentError) {
+					throw error;
+				}
 				throw new FragmentError('FRAGMENT_FETCH_FAILED', controller.signal.aborted ? 'timeout' : 'body');
 			}
 			return { text, host: url.hostname };

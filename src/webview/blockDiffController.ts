@@ -10,7 +10,10 @@ import { log } from '../services/logging';
 import { TxtPreviewPayload, buildTxtPreviewPayload } from './txtPreviewPayload';
 
 /** 要比較的一份程式：目前的程式或一份備份 */
-export type VersionRef = { kind: 'current' } | { kind: 'backup'; name: string };
+export type VersionRef = { kind: 'current' } | { kind: 'backup'; name: string } | { kind: 'candidate' };
+
+/** 積木匯入預覽的決定（spec 085）：加入或取消；關掉分頁算取消 */
+export type ImportPreviewDecision = 'add' | 'cancel';
 
 export interface ProgramSnapshot {
 	state: unknown;
@@ -45,6 +48,8 @@ export interface BlockDiffHost {
 	/** 局部還原寫入前，先把目前的 main.json 存成「還原前」備份；回傳備份名稱，沒有 main.json 時回傳 undefined，失敗就丟錯 */
 	backupBeforeRestore(): Promise<string | undefined>;
 	getTheme(): Promise<string>;
+	/** 積木匯入預覽有了決定（按鈕或關掉分頁） */
+	onImportPreviewDecision?(requestId: string, decision: ImportPreviewDecision): void;
 }
 
 const BACKUP_DIR = path.join('blockly', 'backup');
@@ -65,7 +70,10 @@ export function parseVersionRef(value: unknown): VersionRef | null {
 }
 
 function refKey(ref: VersionRef): string {
-	return ref.kind === 'current' ? 'current' : `backup:${ref.name}`;
+	if (ref.kind === 'backup') {
+		return `backup:${ref.name}`;
+	}
+	return ref.kind;
 }
 
 /**
@@ -80,6 +88,8 @@ export class BlockDiffController {
 	/** requestId → 這次局部還原前建立的備份名稱，回覆結果時一起告訴比較頁 */
 	private readonly backupNames = new Map<string, string | undefined>();
 	private ready = false;
+	/** 積木匯入預覽：右邊是還沒寫入的合併結果，只在記憶體裡 */
+	private importPreview: { requestId: string; candidate: ProgramSnapshot } | undefined;
 
 	constructor(private readonly host: BlockDiffHost) {}
 
@@ -93,6 +103,7 @@ export class BlockDiffController {
 			log('Block diff is disabled; ignoring open request', 'warn');
 			return;
 		}
+		this.finishImportPreview('cancel');
 		this.left = left;
 		this.right = right;
 		if (current && current.state) {
@@ -109,9 +120,51 @@ export class BlockDiffController {
 		this.panel = await this.host.createPanel();
 	}
 
+	/**
+	 * 開啟積木匯入預覽：左邊是目前的程式，右邊是加入後的樣子。
+	 * 比較頁只顯示「加入」與「取消」，不能改選版本或還原；關掉分頁算取消。
+	 */
+	async openImportPreview(requestId: string, candidate: ProgramSnapshot, current?: ProgramSnapshot): Promise<boolean> {
+		if (!this.host.isEnabled()) {
+			return false;
+		}
+		this.finishImportPreview('cancel');
+		this.left = { kind: 'current' };
+		this.right = { kind: 'candidate' };
+		if (current && current.state) {
+			this.current = current;
+		}
+		this.importPreview = { requestId, candidate };
+		if (this.panel) {
+			this.panel.reveal();
+			if (this.ready) {
+				await this.sendLoad();
+			}
+			return true;
+		}
+		this.ready = false;
+		this.panel = await this.host.createPanel();
+		return true;
+	}
+
+	/** 匯入預覽有了決定就通知一次，並把比較頁還原成一般模式 */
+	private finishImportPreview(decision: ImportPreviewDecision): boolean {
+		const preview = this.importPreview;
+		if (!preview) {
+			return false;
+		}
+		this.importPreview = undefined;
+		if (this.right.kind === 'candidate') {
+			this.right = { kind: 'current' };
+		}
+		this.host.onImportPreviewDecision?.(preview.requestId, decision);
+		return true;
+	}
+
 	handlePanelDisposed(): void {
 		this.panel = undefined;
 		this.ready = false;
+		this.finishImportPreview('cancel');
 	}
 
 	/**
@@ -167,7 +220,19 @@ export class BlockDiffController {
 				this.ready = true;
 				await this.sendLoad();
 				return;
+			case 'blockImportPreviewDecision': {
+				const requestId = typeof message.requestId === 'string' ? message.requestId : '';
+				if (!this.importPreview || this.importPreview.requestId !== requestId) {
+					return;
+				}
+				this.finishImportPreview(message.decision === 'add' ? 'add' : 'cancel');
+				this.panel?.dispose();
+				return;
+			}
 			case 'blockDiffSelectVersions': {
+				if (this.importPreview) {
+					return;
+				}
 				const left = parseVersionRef(message.left);
 				const right = parseVersionRef(message.right);
 				if (left && right) {
@@ -236,6 +301,9 @@ export class BlockDiffController {
 
 	/** 讀一份程式；備份不存在或壞掉時回傳 null */
 	async readVersion(ref: VersionRef): Promise<ProgramSnapshot | null> {
+		if (ref.kind === 'candidate') {
+			return this.importPreview ? this.importPreview.candidate : null;
+		}
 		if (ref.kind === 'current' && this.current) {
 			// 主編輯器存檔只送積木；TXT 面板一律從 main.json 讀（面板改動會立刻存檔）
 			return this.current.board === 'txt' ? { ...this.current, txt: await this.readCurrentTxt(this.current.state) } : this.current;
@@ -322,7 +390,8 @@ export class BlockDiffController {
 			versions,
 			left: { ref: this.left, ...left },
 			right: { ref: this.right, ...right },
-			canRestore: this.right.kind === 'current' && this.left.kind !== 'current',
+			canRestore: !this.importPreview && this.right.kind === 'current' && this.left.kind !== 'current',
+			...(this.importPreview ? { importPreview: { requestId: this.importPreview.requestId } } : {}),
 			enabled: this.host.isEnabled(),
 			theme,
 			...extra,

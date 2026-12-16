@@ -18,5 +18,7 @@
 	"singularBlockly.academyAi.enabled.markdownDescription": "Python 파일(`.py`)에서 Singular Academy AI 회색 글자 제안을 켭니다. 기본값은 꺼짐입니다. 켜면 브라우저에서 Singular Academy 계정으로 로그인하며, 제안을 받기 위해 커서 앞뒤의 코드(최대 6,000자와 2,000자)만 Singular Academy로 전송됩니다. [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md)를 참고하세요.",
 	"command.academyAi.signIn.title": "Singular Academy AI에 로그인",
 	"command.academyAi.signOut.title": "Singular Academy AI에서 로그아웃",
-	"command.academyAi.showMenu.title": "Singular Academy AI 옵션"
+	"command.academyAi.showMenu.title": "Singular Academy AI 옵션",
+	"command.importFragment.title": "블록 조각 가져오기…",
+	"singular-blockly.blockImport.enabled.markdownDescription": "웹사이트 링크, 파일, 클립보드에서 열린 프로젝트로 **블록 조각을 추가**합니다. 추가하기 전에 백업을 만들고, 업로드는 하지 않습니다. 끄면 가져오기 링크를 무시합니다."
 }

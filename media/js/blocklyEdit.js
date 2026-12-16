@@ -2777,6 +2777,11 @@ function updateBackupModalTexts() {
 
 	// 更新重新整理按鈕標題
 	setTitle('refreshButton', languageManager.getMessage('REFRESH_BUTTON_TITLE', '重新整理程式碼'));
+
+	// spec 085：工具列「更多」裡的匯入積木片段
+	const blockImportLabel = languageManager.getMessage('BLOCK_IMPORT_BUTTON_TITLE', 'Import block fragment…');
+	setTitle('blockImportButton', blockImportLabel);
+	document.getElementById('blockImportButton')?.setAttribute('aria-label', blockImportLabel);
 }
 
 /**
@@ -5306,9 +5311,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 	};
 
 	// 處理開發板選擇
+	let switchBoardTo = null;
 	if (boardSelect) {
-		boardSelect.addEventListener('change', async event => {
-			const selectedBoard = event.target.value;
+		/** Switches the board (the select's change event, and an import into an empty project). */
+		switchBoardTo = async selectedBoard => {
 			const previousBoard = window.currentBoard || 'none';
 
 			// 取得舊板子和新板子的語言類型
@@ -5448,7 +5454,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 			} else {
 				saveWorkspaceState();
 			}
-		});
+		};
+		boardSelect.addEventListener('change', event => switchBoardTo(event.target.value));
 	}
 
 	const postWorkspaceLoadFailure = (message, code = 'LIVE_LOAD_FAILED') => {
@@ -6135,11 +6142,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 		}
 	};
 
+	// spec 085：積木片段匯入（media/js/blockImport.js）
+	document.getElementById('blockImportButton')?.addEventListener('click', () => {
+		vscode.postMessage({ command: 'blockImportRequest' });
+	});
+	window.blockImport?.init({
+		getWorkspace: () => window.getBlocklyWorkspace(),
+		getBoard: () => (boardSelect ? boardSelect.value : window.currentBoard),
+		isProjectEmpty: target => {
+			const hasTxt = isTxtVirtualBoard(window.currentBoard) && hasTxtVirtualControlsData();
+			return !hasTxt && (target.getTopBlocks(false).length === 0 || isOnlyEmptyMainBlock(target));
+		},
+		mainBlockTypeFor: board => getMainBlockType(board),
+		switchBoard: async board => {
+			if (!boardSelect || !switchBoardTo) {
+				return;
+			}
+			boardSelect.value = board;
+			await switchBoardTo(board);
+		},
+		validateCandidate: request => validateWorkspaceCandidateDocument(request),
+		appendTxtPayload: (message, board) => appendTxtVirtualControlsPayload(message, board),
+		save: () => saveWorkspaceState(),
+		postMessage: message => vscode.postMessage(message),
+		toast: (text, type) => toast.show(text, type, 6000),
+		openBackups: () => backupManager.openModal(),
+	});
+
 	// 監聽來自擴充功能的訊息
 	window.addEventListener('message', async event => {
 		const message = event.data;
 		const workspace = window.getBlocklyWorkspace();
-		const containsWorkspaceDocument = ['validateWorkspaceCandidate', 'init', 'loadWorkspace'].includes(message.command);
+		const containsWorkspaceDocument = ['validateWorkspaceCandidate', 'init', 'loadWorkspace', 'blockImportStart'].includes(message.command);
 		log.info(
 			`收到訊息: ${message.command}`,
 			containsWorkspaceDocument
@@ -6150,6 +6184,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 		switch (message.command) {
 			case 'validateWorkspaceCandidate':
 				vscode.postMessage(validateWorkspaceCandidateDocument(message));
+				break;
+			case 'blockImportStart':
+			case 'blockImportBackupResult':
+			case 'blockImportPreviewDecision':
+				window.blockImport?.handleMessage(message);
 				break;
 			case 'blockPackReady':
 			case 'blockPackRejected':

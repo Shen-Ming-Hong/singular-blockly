@@ -18,5 +18,7 @@
 	"singularBlockly.academyAi.enabled.markdownDescription": "Включва сивите предложения на Singular Academy AI за файлове на Python (`.py`). По подразбиране е изключено. Когато е включено, влизате с акаунта си в Singular Academy в браузъра, а към Singular Academy се изпраща само кодът точно преди и след курсора (до 6000 и 2000 знака), за да се получи предложение. Вижте [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
 	"command.academyAi.signIn.title": "Вход в Singular Academy AI",
 	"command.academyAi.signOut.title": "Изход от Singular Academy AI",
-	"command.academyAi.showMenu.title": "Опции на Singular Academy AI"
+	"command.academyAi.showMenu.title": "Опции на Singular Academy AI",
+	"command.importFragment.title": "Импортиране на фрагмент от блокове…",
+	"singular-blockly.blockImport.enabled.markdownDescription": "**Добавя фрагменти от блокове** в отворения проект от връзка в уебсайт, файл или клипборда. Преди добавяне се прави резервно копие и нищо не се качва. Изключете, за да се игнорират връзките за импортиране."
 }

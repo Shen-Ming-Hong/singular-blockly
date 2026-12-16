@@ -220,3 +220,75 @@ describe('BlockDiffController', () => {
 	});
 
 });
+
+describe('BlockDiffController import preview (spec 085)', () => {
+	let panelMessages: any[];
+	let decisions: Array<[string, string]>;
+	let disposed: number;
+	let controller: BlockDiffController;
+	const candidate = { state: { blocks: { blocks: [{ type: 'arduino_function', id: 'new' }] } }, board: 'uno' };
+
+	beforeEach(() => {
+		panelMessages = [];
+		decisions = [];
+		disposed = 0;
+		const fileApi: BlockDiffFiles = {
+			fileExists: p => p === MAIN,
+			readFile: async () => program('current'),
+			listFiles: async () => [],
+			getFileStats: async () => undefined,
+		};
+		controller = new BlockDiffController({
+			isEnabled: () => true,
+			files: () => fileApi,
+			createPanel: async () => ({
+				webview: { postMessage: (m: unknown) => (panelMessages.push(m), true) },
+				reveal: () => undefined,
+				dispose: () => {
+					disposed++;
+					controller.handlePanelDisposed();
+				},
+			}),
+			postToMain: () => true,
+			backupBeforeRestore: async () => undefined,
+			getTheme: async () => 'light',
+			onImportPreviewDecision: (requestId, decision) => decisions.push([requestId, decision]),
+		});
+	});
+
+	it('shows the current program against the unsaved result, without restore', async () => {
+		assert.strictEqual(await controller.openImportPreview('import-1', candidate), true);
+		await controller.handleCompareMessage({ command: 'blockDiffReady' });
+		const load = panelMessages.find(m => m.command === 'blockDiffLoad');
+		assert.deepStrictEqual(load.left.ref, { kind: 'current' });
+		assert.deepStrictEqual(load.right.ref, { kind: 'candidate' });
+		assert.deepStrictEqual(load.right.state, candidate.state);
+		assert.strictEqual(load.canRestore, false);
+		assert.deepStrictEqual(load.importPreview, { requestId: 'import-1' });
+	});
+
+	it('reports Add once and closes the tab', async () => {
+		await controller.openImportPreview('import-1', candidate);
+		await controller.handleCompareMessage({ command: 'blockDiffReady' });
+		await controller.handleCompareMessage({ command: 'blockImportPreviewDecision', requestId: 'import-1', decision: 'add' });
+		assert.deepStrictEqual(decisions, [['import-1', 'add']]);
+		assert.strictEqual(disposed, 1);
+	});
+
+	it('treats closing the tab as cancel and ignores other request ids', async () => {
+		await controller.openImportPreview('import-1', candidate);
+		await controller.handleCompareMessage({ command: 'blockImportPreviewDecision', requestId: 'import-2', decision: 'add' });
+		assert.deepStrictEqual(decisions, []);
+		controller.handlePanelDisposed();
+		assert.deepStrictEqual(decisions, [['import-1', 'cancel']]);
+	});
+
+	it('does not let the preview switch versions or accept a candidate ref from the page', async () => {
+		await controller.openImportPreview('import-1', candidate);
+		await controller.handleCompareMessage({ command: 'blockDiffReady' });
+		panelMessages.length = 0;
+		await controller.handleCompareMessage({ command: 'blockDiffSelectVersions', left: { kind: 'current' }, right: { kind: 'current' } });
+		assert.strictEqual(panelMessages.length, 0);
+		assert.strictEqual(parseVersionRef({ kind: 'candidate' }), null);
+	});
+});

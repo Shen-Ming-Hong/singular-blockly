@@ -35,6 +35,10 @@ import { FeedbackIdentityService } from './services/feedbackIdentity';
 import { createManagedRuntimeFetch } from './services/managedRuntimeProxy';
 import { FeedbackPanel } from './webview/feedbackPanel';
 import { AcademyAiController, resolveAcademyOrigin } from './services/academyAi/academyAiController';
+import { UriRouter } from './services/uriRouter';
+import { BLOCK_IMPORT_COMMAND, BlockImportController } from './services/blockImport/blockImportController';
+import { BlockContractService } from './services/blockContractService';
+import { FileService } from './services/fileService';
 
 // VSCode API 引用（可在測試中注入）
 let vscodeApi: typeof vscode = vscode;
@@ -214,6 +218,10 @@ export async function activate(context: vscode.ExtensionContext) {
 		// 註冊活動欄視圖
 		registerActivityBarView(context);
 
+		// 擴充只能註冊一個 URI handler：/academy-auth 與 /import 各走各的（spec 085）
+		const uriRouter = new UriRouter();
+		context.subscriptions.push(vscodeApi.window.registerUriHandler(uriRouter));
+
 		// 註冊命令
 		registerCommands(
 			context,
@@ -223,7 +231,8 @@ export async function activate(context: vscode.ExtensionContext) {
 			coreEnvironmentManager,
 			managedRuntimeService,
 			managedRuntimeProgress,
-			() => initializeManagedRuntime('editor-open')
+			() => initializeManagedRuntime('editor-open'),
+			uriRouter
 		);
 
 		setupConfigurationListener(context);
@@ -243,6 +252,7 @@ export async function activate(context: vscode.ExtensionContext) {
 					noProxy: configuration.get<string[]>('noProxy', []),
 				};
 			}),
+			registerUriRoute: (routePath, handler) => uriRouter.register(routePath, handler),
 		});
 		context.subscriptions.push(academyAi);
 		void academyAi.start();
@@ -296,12 +306,25 @@ function registerCommands(
 	coreEnvironmentManager?: CoreEnvironmentManager,
 	managedRuntimeService?: ManagedRuntimeService,
 	managedRuntimeProgress?: ManagedRuntimeProgressPresenter,
-	initializeManagedRuntime?: () => void
+	initializeManagedRuntime?: () => void,
+	uriRouter?: UriRouter
 ) {
 	log('Registering commands...', 'info');
 
 	// WebView 管理器（單例）
 	let webViewManager: WebViewManager | undefined;
+	let blockImport: BlockImportController | undefined;
+	const getWebViewManager = (): WebViewManager => {
+		if (!webViewManager) {
+			webViewManager = new WebViewManager(context, undefined, undefined, undefined, coreEnvironmentManager);
+			webViewManager.setBlockImportHooks({
+				onMessage: async message => (await blockImport?.handleEditorMessage(message)) ?? false,
+				onEditorClosed: () => blockImport?.onEditorClosed(),
+				onPreviewDecision: (requestId, decision) => blockImport?.handlePreviewDecision(requestId, decision),
+			});
+		}
+		return webViewManager;
+	};
 	let editorOpenInFlight: Promise<void> | undefined;
 	const diagnosticManagedRuntime = managedRuntimeService
 		? {
@@ -354,12 +377,10 @@ function registerCommands(
 		try {
 			initializeManagedRuntime?.();
 			// 懶初始化 WebView 管理器
-			if (!webViewManager) {
-				webViewManager = new WebViewManager(context, undefined, undefined, undefined, coreEnvironmentManager);
-			}
+			const lazyManager = getWebViewManager();
 
 			if (!editorOpenInFlight) {
-				const manager = webViewManager;
+				const manager = lazyManager;
 				const requestedPrimaryPath = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
 				editorOpenInFlight = (async () => {
 					const openResult = await manager.createAndShowWebView();
@@ -393,6 +414,40 @@ function registerCommands(
 			vscodeApi.window.showErrorMessage(errorMsg);
 		}
 	});
+
+	// 從網站、檔案或剪貼簿把積木片段加進專案（spec 085）
+	blockImport = new BlockImportController({
+		vscodeApi,
+		localizer: localeService,
+		files: root => new FileService(root),
+		fetchImpl: feedbackFetch,
+		extensionVersion: typeof context.extension?.packageJSON?.version === 'string' ? context.extension.packageJSON.version : '0.0.0',
+		boards: () => {
+			try {
+				return new BlockContractService(context.extensionPath).load().contract.boards.map(board => board.id);
+			} catch (error) {
+				log('[block-import] Block contract unavailable', 'warn', error);
+				return [];
+			}
+		},
+		editor: {
+			ensureEditorReady: async () => {
+				await vscodeApi.commands.executeCommand('singular-blockly.openBlocklyEdit');
+				const manager = getWebViewManager();
+				return manager.isPanelCreated() && (await manager.waitForEditorReady());
+			},
+			postToEditor: message => getWebViewManager().postToEditor(message),
+			openPreview: (requestId, state, board) => getWebViewManager().openImportPreview(requestId, state, board),
+			isPreviewAvailable: () => getWebViewManager().isImportPreviewAvailable(),
+		},
+	});
+	const importController = blockImport;
+	if (uriRouter) {
+		context.subscriptions.push(uriRouter.register('/import', uri => importController.handleUri(uri)));
+	}
+	context.subscriptions.push(
+		vscodeApi.commands.registerCommand(BLOCK_IMPORT_COMMAND, () => importController.importFromPicker())
+	);
 
 	// 註冊預覽備份命令
 	const previewBackupCommand = vscodeApi.commands.registerCommand('singular-blockly.previewBackup', async (backupPath?: string) => {
@@ -455,12 +510,8 @@ function registerCommands(
 			log(`Attempting to preview backup: ${backupPath}`, 'info');
 
 			// 懶初始化 WebView 管理器
-			if (!webViewManager) {
-				webViewManager = new WebViewManager(context, undefined, undefined, undefined, coreEnvironmentManager);
-			}
-
 			// 調用預覽功能
-			await webViewManager.previewBackup(backupPath);
+			await getWebViewManager().previewBackup(backupPath);
 		} catch (error) {
 			log('Error previewing backup:', 'error', error);
 			const errorMsg = await localeService.getLocalizedMessage(

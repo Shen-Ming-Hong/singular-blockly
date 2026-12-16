@@ -18,5 +18,7 @@
 	"singularBlockly.academyAi.enabled.markdownDescription": "Activa las sugerencias en gris de Singular Academy AI para archivos de Python (`.py`). Desactivado de forma predeterminada. Al activarlo, inicias sesión con tu cuenta de Singular Academy en el navegador y solo se envía a Singular Academy el código justo antes y después del cursor (hasta 6.000 y 2.000 caracteres) para obtener una sugerencia. Consulta [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
 	"command.academyAi.signIn.title": "Iniciar sesión en Singular Academy AI",
 	"command.academyAi.signOut.title": "Cerrar sesión de Singular Academy AI",
-	"command.academyAi.showMenu.title": "Opciones de Singular Academy AI"
+	"command.academyAi.showMenu.title": "Opciones de Singular Academy AI",
+	"command.importFragment.title": "Importar fragmento de bloques…",
+	"singular-blockly.blockImport.enabled.markdownDescription": "**Añade fragmentos de bloques** al proyecto abierto desde un enlace de un sitio web, un archivo o el portapapeles. Antes de añadir se hace una copia de seguridad y no se sube nada. Desactívalo para ignorar los enlaces de importación."
 }

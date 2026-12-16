@@ -18,5 +18,7 @@
 	"singularBlockly.academyAi.enabled.markdownDescription": "Bekapcsolja a Singular Academy AI szürke szöveges javaslatait Python-fájlokban (`.py`). Alapértelmezés szerint ki van kapcsolva. Bekapcsolás után a böngészőben jelentkezel be a Singular Academy-fiókoddal, és a javaslathoz csak a kurzor előtti és utáni kód (legfeljebb 6000 és 2000 karakter) kerül a Singular Academyhez. Lásd: [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
 	"command.academyAi.signIn.title": "Bejelentkezés a Singular Academy AI-ba",
 	"command.academyAi.signOut.title": "Kijelentkezés a Singular Academy AI-ból",
-	"command.academyAi.showMenu.title": "Singular Academy AI beállításai"
+	"command.academyAi.showMenu.title": "Singular Academy AI beállításai",
+	"command.importFragment.title": "Blokkrészlet importálása…",
+	"singular-blockly.blockImport.enabled.markdownDescription": "**Blokkrészleteket ad hozzá** a megnyitott projekthez webhelyhivatkozásból, fájlból vagy a vágólapról. Hozzáadás előtt biztonsági mentés készül, és semmi sem töltődik fel. Kapcsold ki, ha az importálási hivatkozásokat figyelmen kívül akarod hagyni."
 }

@@ -18,5 +18,7 @@
 	"singularBlockly.academyAi.enabled.markdownDescription": "Python ファイル（`.py`）で Singular Academy AI のグレー表示の提案を有効にします。既定ではオフです。オンにするとブラウザーで Singular Academy アカウントにサインインし、カーソルの前後のコード（最大 6,000 文字と 2,000 文字）だけが提案のために Singular Academy に送信されます。[PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md) を参照してください。",
 	"command.academyAi.signIn.title": "Singular Academy AI にサインイン",
 	"command.academyAi.signOut.title": "Singular Academy AI からサインアウト",
-	"command.academyAi.showMenu.title": "Singular Academy AI のオプション"
+	"command.academyAi.showMenu.title": "Singular Academy AI のオプション",
+	"command.importFragment.title": "ブロックの断片をインポート…",
+	"singular-blockly.blockImport.enabled.markdownDescription": "Web サイトのリンク、ファイル、クリップボードから、開いているプロジェクトに**ブロックの断片を追加**します。追加する前にバックアップを作成し、アップロードは行いません。オフにするとインポートリンクを無視します。"
 }

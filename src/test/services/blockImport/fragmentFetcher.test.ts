@@ -15,7 +15,9 @@ function fakeFetch(responses: Array<Response | (() => Promise<Response>)>): { fe
 	const fetchImpl = (async (url: string, init?: RequestInit) => {
 		calls.push({ url, init });
 		const next = responses.shift();
-		if (!next) {throw new Error('no more responses');}
+		if (!next) {
+			throw new Error('no more responses');
+		}
 		return typeof next === 'function' ? next() : next;
 	}) as unknown as typeof fetch;
 	return { fetchImpl, calls };
@@ -35,7 +37,9 @@ async function expectCode(promise: Promise<unknown>, code: string, detail?: RegE
 	} catch (error) {
 		assert.ok(error instanceof FragmentError, `expected FragmentError, got ${String(error)}`);
 		assert.strictEqual(error.code, code);
-		if (detail) {assert.match(error.detail ?? '', detail);}
+		if (detail) {
+			assert.match(error.detail ?? '', detail);
+		}
 		return;
 	}
 	assert.fail(`expected ${code}`);

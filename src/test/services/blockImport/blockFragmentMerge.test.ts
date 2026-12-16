@@ -9,7 +9,6 @@ import * as path from 'path';
 import { validateFragment } from '../../../services/blockImport/fragmentProtocol';
 import { BOARDS, robotMotionFragment } from './fixture';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const merge = require(path.resolve(__dirname, '../../../../media/js/blockFragmentMerge.js'));
 
 const context = { extensionVersion: '0.104.0', boards: BOARDS };
@@ -176,12 +175,5 @@ suite('Block fragment merge plan (spec 085)', () => {
 			'math_number',
 			'x11_servo_180_angle',
 		]);
-	});
-
-	test('backup names', () => {
-		const date = new Date(2026, 11, 16, 9, 5, 7);
-		assert.strictEqual(merge.backupName('人形機器人動作設計', date), '匯入前-人形機器人動作設計-20261216-090507');
-		assert.strictEqual(merge.backupName('a/b:c'.repeat(10), date).length <= '匯入前-'.length + 20 + 16, true);
-		assert.strictEqual(merge.backupName('///', date), 'before-import-20261216-090507');
 	});
 });

@@ -22,7 +22,9 @@ function expectCode(run: () => unknown, code: string, detail?: RegExp): void {
 	} catch (error) {
 		assert.ok(error instanceof FragmentError, `expected FragmentError, got ${String(error)}`);
 		assert.strictEqual(error.code, code);
-		if (detail) {assert.match(error.detail ?? '', detail);}
+		if (detail) {
+			assert.match(error.detail ?? '', detail);
+		}
 		return;
 	}
 	assert.fail(`expected ${code}`);

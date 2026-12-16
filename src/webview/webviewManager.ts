@@ -25,7 +25,7 @@ import {
 import { getWorkspaceCandidateService, WorkspaceCandidateService } from '../services/workspaceCandidateService';
 import { BLOCK_PACKS_SETTING_SECTION, isBlockPacksEnabled } from '../services/blockPackService';
 import { BLOCK_DIFF_SETTING_SECTION, isBlockDiffEnabled } from '../services/blockDiffSettings';
-import { BlockDiffController, BlockDiffFiles, BlockDiffPanel, parseVersionRef } from './blockDiffController';
+import { BlockDiffController, BlockDiffFiles, BlockDiffPanel, ImportPreviewDecision, parseVersionRef } from './blockDiffController';
 import {
 	ValidateWorkspaceCandidateMessage,
 	WorkspaceCandidateValidationResult,
@@ -133,8 +133,19 @@ export function _reset(): void {
  * WebView 管理類別
  * 負責建立和管理擴充功能的 WebView 面板
  */
+/** spec 085: how the editor and the compare tab hand block-import events to the import controller. */
+export interface BlockImportHooks {
+	onMessage(message: unknown): Promise<boolean>;
+	onEditorClosed(): void;
+	onPreviewDecision(requestId: string, decision: ImportPreviewDecision): void;
+}
+
 export class WebViewManager {
 	private panel: vscode.WebviewPanel | undefined;
+	/** True after the editor reported its first workspace load (spec 085 waits for it before importing). */
+	private editorReady = false;
+	private editorReadyWaiters: Array<(ready: boolean) => void> = [];
+	private blockImportHooks?: BlockImportHooks;
 	private messageHandler: WebViewMessageHandler | undefined;
 	private fileService: FileService | undefined;
 	private extensionFileService: FileService;
@@ -176,6 +187,7 @@ export class WebViewManager {
 			const root = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
 			return root ? new SettingsManager(root).getTheme() : 'light';
 		},
+		onImportPreviewDecision: (requestId, decision) => this.blockImportHooks?.onPreviewDecision(requestId, decision),
 	});
 	private currentTempToolboxFile: string | null = null;
 	private currentCyberbrickTempToolboxFile: string | null = null;
@@ -383,7 +395,17 @@ export class WebViewManager {
 		);
 
 		// 監聽 WebView 訊息
+		this.editorReady = false;
 		this.panel.webview.onDidReceiveMessage(async message => {
+			if (message?.command === 'workspaceInitialLoadResult' && !this.editorReady) {
+				this.editorReady = true;
+				const waiters = this.editorReadyWaiters.splice(0);
+				queueMicrotask(() => waiters.forEach(resolve => resolve(true)));
+			}
+			if (typeof message?.command === 'string' && message.command.startsWith('blockImport') && this.blockImportHooks) {
+				await this.blockImportHooks.onMessage(message);
+				return;
+			}
 			if (message.command === 'workspaceCandidateValidationResult') {
 				const pending = this.pendingCandidateValidations.get(message.requestId);
 				if (pending) {
@@ -434,6 +456,9 @@ export class WebViewManager {
 			this.pendingLiveLoads.clear();
 			this.panel = undefined;
 			this.messageHandler = undefined;
+			this.editorReady = false;
+			this.editorReadyWaiters.splice(0).forEach(resolve => resolve(false));
+			this.blockImportHooks?.onEditorClosed();
 			this.cleanupTempFile();
 			log('WebView panel disposed', 'info');
 		});
@@ -770,6 +795,8 @@ export class WebViewManager {
 				['{sbTooltipUri}', 'media/js/sbTooltip.js'],
 				['{blockDiffApplyUri}', 'media/js/blockDiffApply.js'],
 				['{blockDiffRestoreUri}', 'media/js/blockDiffRestore.js'],
+				['{blockFragmentMergeUri}', 'media/js/blockFragmentMerge.js'],
+				['{blockImportUri}', 'media/js/blockImport.js'],
 				['{backupManagerV2Uri}', 'media/js/backupManagerV2.js'],
 				['{backupManagerCssUri}', 'media/css/backupManager.css'],
 			]) {
@@ -1077,6 +1104,50 @@ export class WebViewManager {
 				log(`Warning: Failed to cleanup CyberBrick temp file ${this.currentCyberbrickTempToolboxFile}`, 'warn', error);
 			}
 		}
+	}
+
+	/** spec 085: block import routes its editor messages here and learns when the editor closes. */
+	setBlockImportHooks(hooks: BlockImportHooks): void {
+		this.blockImportHooks = hooks;
+	}
+
+	/** Resolves true once the open editor finished its first load; false if it closes or times out. */
+	waitForEditorReady(timeoutMs = 30_000): Promise<boolean> {
+		if (!this.panel) {
+			return Promise.resolve(false);
+		}
+		if (this.editorReady) {
+			return Promise.resolve(true);
+		}
+		return new Promise(resolve => {
+			const timer = setTimeout(() => {
+				this.editorReadyWaiters = this.editorReadyWaiters.filter(waiter => waiter !== done);
+				resolve(false);
+			}, timeoutMs);
+			const done = (ready: boolean) => {
+				clearTimeout(timer);
+				resolve(ready);
+			};
+			this.editorReadyWaiters.push(done);
+		});
+	}
+
+	postToEditor(message: unknown): boolean {
+		if (!this.panel) {
+			return false;
+		}
+		void this.panel.webview.postMessage(message);
+		return true;
+	}
+
+	/** The import preview reuses the compare tab, so it follows the block diff setting. */
+	isImportPreviewAvailable(): boolean {
+		return isBlockDiffEnabled(vscodeApi.workspace.getConfiguration(BLOCK_DIFF_SETTING_SECTION));
+	}
+
+	/** Opens the compare tab with the current program on the left and the import result on the right. */
+	async openImportPreview(requestId: string, state: unknown, board?: string): Promise<boolean> {
+		return this.blockDiff.openImportPreview(requestId, { state, board });
 	}
 
 	/**
