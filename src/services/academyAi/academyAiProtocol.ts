@@ -23,12 +23,17 @@ export const PREFIX_LIMIT = 12000;
 export const PREFIX_HEAD_LIMIT = 3000;
 export const SUFFIX_LIMIT = 2000;
 export const SUGGESTION_TEXT_LIMIT = 2000;
-export const DEBOUNCE_MS = 300;
+/** Short pause after typing stops; GitHub Copilot found sending while typing does not hurt, and only the newest request is kept. */
+export const DEBOUNCE_MS = 100;
 export const SUGGEST_TIMEOUT_MS = 8000;
 export const TOKEN_TIMEOUT_MS = 15000;
 export const REVOKE_TIMEOUT_MS = 5000;
 export const PENDING_SIGN_IN_TTL_MS = 10 * 60 * 1000;
 export const DEFAULT_RATE_LIMIT_PAUSE_MS = 60 * 1000;
+/** After a prefetch is rate limited (429), no prefetch for this long. */
+export const PREFETCH_PAUSE_MS = 60 * 1000;
+/** Every number in the timing header is a whole number in 0..TIMING_MAX. */
+export const TIMING_MAX = 60000;
 const MAX_RATE_LIMIT_PAUSE_MS = 60 * 60 * 1000;
 const MAX_QUOTA_PAUSE_MS = 32 * 24 * 60 * 60 * 1000;
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -179,4 +184,62 @@ export function classifyAcademyError(info: AcademyErrorInfo, now: number): Acade
 		default:
 			return { kind: 'skip' };
 	}
+}
+
+/** Optional request flags. The body stays `{ prefix, suffix }`; these only add headers. */
+export interface AcademySuggestOptions {
+	/** Background request for the text after the shown suggestion (`X-Singular-Prefetch: 1`). */
+	prefetch?: boolean;
+	/** Value for `X-Singular-Timing`, from `formatTimingHeader`. */
+	timing?: string;
+}
+
+export interface AcademySuggestReply {
+	text: string;
+	/** `total` duration from the response's `Server-Timing` header, in ms, when present. */
+	serverMs?: number;
+}
+
+/** Whole number in 0..TIMING_MAX; anything that is not a finite number becomes 0. */
+export function clampTiming(value: number): number {
+	if (!Number.isFinite(value)) {return 0;}
+	return Math.min(TIMING_MAX, Math.max(0, Math.round(value)));
+}
+
+/** Reads the `total` metric's `dur` from a `Server-Timing` header (RFC: `name;dur=123.4, other;dur=5`). */
+export function parseServerTimingTotal(header: string | null | undefined): number | undefined {
+	if (!header) {return undefined;}
+	for (const metric of header.slice(0, 1024).split(',')) {
+		const [name, ...params] = metric.split(';').map(part => part.trim());
+		if (name.toLowerCase() !== 'total') {continue;}
+		for (const param of params) {
+			const match = /^dur\s*=\s*"?([0-9]+(?:\.[0-9]+)?)"?$/i.exec(param);
+			if (match) {return clampTiming(Number(match[1]));}
+		}
+	}
+	return undefined;
+}
+
+/** The last network suggestion that was shown, plus how many suggestions were reused since. */
+export interface AcademyTimingReport {
+	total: number;
+	wait: number;
+	net: number;
+	srv?: number;
+	hits: number;
+	prefetchHits: number;
+}
+
+/** `v1 src=net total=<ms> wait=<ms> net=<ms> [srv=<ms>] hits=<n> prefetchHits=<n>`: numbers only, no code or identity. */
+export function formatTimingHeader(report: AcademyTimingReport): string {
+	const parts = [
+		'v1',
+		'src=net',
+		`total=${clampTiming(report.total)}`,
+		`wait=${clampTiming(report.wait)}`,
+		`net=${clampTiming(report.net)}`,
+	];
+	if (report.srv !== undefined) {parts.push(`srv=${clampTiming(report.srv)}`);}
+	parts.push(`hits=${clampTiming(report.hits)}`, `prefetchHits=${clampTiming(report.prefetchHits)}`);
+	return parts.join(' ');
 }

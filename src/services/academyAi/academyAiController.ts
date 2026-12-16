@@ -9,7 +9,14 @@ import { log } from '../logging';
 import { AcademyAiAuth, type AcademySession } from './academyAiAuth';
 import { AcademyAiClient, AcademyAiError } from './academyAiClient';
 import { AcademyAiInlineProvider } from './academyAiInlineProvider';
-import { ACADEMY_ORIGIN, ACADEMY_REDIRECT_PATH, PENDING_SIGN_IN_TTL_MS, classifyAcademyError } from './academyAiProtocol';
+import {
+	ACADEMY_ORIGIN,
+	ACADEMY_REDIRECT_PATH,
+	PENDING_SIGN_IN_TTL_MS,
+	classifyAcademyError,
+	type AcademySuggestOptions,
+	type AcademySuggestReply,
+} from './academyAiProtocol';
 
 export const ACADEMY_AI_SETTING_SECTION = 'singularBlockly.academyAi';
 export const ACADEMY_AI_ENABLED_SETTING = `${ACADEMY_AI_SETTING_SECTION}.enabled`;
@@ -209,7 +216,7 @@ export class AcademyAiController implements vscode.Disposable {
 		if (this.providerRegistration) {return;}
 		const provider = new AcademyAiInlineProvider({
 			getTokenIfAllowed: () => Promise.resolve(this.getTokenIfAllowed()),
-			suggest: (token, prefix, suffix, signal) => this.suggestWithStatus(token, prefix, suffix, signal),
+			suggest: (token, prefix, suffix, signal, options) => this.suggestWithStatus(token, prefix, suffix, signal, options),
 			reportError: error => void this.handleSuggestError(error),
 		});
 		this.provider = provider;
@@ -235,7 +242,15 @@ export class AcademyAiController implements vscode.Disposable {
 	}
 
 	/** Wraps a request so the status bar can show a delayed spinner and recover from connection trouble. */
-	private async suggestWithStatus(token: string, prefix: string, suffix: string, signal: AbortSignal): Promise<string> {
+	private async suggestWithStatus(
+		token: string,
+		prefix: string,
+		suffix: string,
+		signal: AbortSignal,
+		options: AcademySuggestOptions = {}
+	): Promise<AcademySuggestReply> {
+		// A background prefetch nobody is waiting for never shows the busy spinner.
+		if (options.prefetch) {return this.client.suggestWithTiming(token, prefix, suffix, signal, options);}
 		this.pendingRequests += 1;
 		const busyTimer = setTimeout(() => {
 			if (this.pendingRequests > 0 && !this.busy) {
@@ -245,12 +260,12 @@ export class AcademyAiController implements vscode.Disposable {
 		}, ACADEMY_AI_BUSY_DELAY_MS);
 		let changed = false;
 		try {
-			const text = await this.client.suggest(token, prefix, suffix, signal);
+			const reply = await this.client.suggestWithTiming(token, prefix, suffix, signal, options);
 			if (this.offline) {
 				this.offline = false;
 				changed = true;
 			}
-			return text;
+			return reply;
 		} finally {
 			clearTimeout(busyTimer);
 			this.pendingRequests -= 1;

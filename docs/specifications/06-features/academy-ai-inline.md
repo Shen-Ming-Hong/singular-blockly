@@ -10,7 +10,9 @@
 
 - 設定關閉：不建立狀態列、不註冊 InlineCompletionItemProvider、不發任何請求。
 - 設定開啟、未登入：狀態列「✨ 登入奇點 AI」，點擊開瀏覽器登入，等待回呼時顯示轉圈的「登入中…」（10 分鐘後失效）。
-- 已登入：對 `python` 語言的 `file`、`untitled` 文件註冊 provider。停止打字 300 ms 才送，主動要提示（Alt+\ 或命令，`InlineCompletionTriggerKind.Invoke`）不等；同時只一個請求，新請求送出時才取消舊的，等待期間舊請求晚到的回應仍可沿用；照著灰字打字時直接回傳剩下的建議，不等也不送請求（記憶體只留最近一筆：文件 URI、版本、請求時游標位置與游標前文字的 SHA-256、建議文字；刪字、移到別處、換檔或建議已打完就清掉）；游標後同一行只剩空白或 `)]}` 才送；建議選單開著時不送；8 秒逾時。
+- 已登入：對 `python` 語言的 `file`、`untitled` 文件註冊 provider。停止打字 100 ms 才送（0.103 前為 300 ms），主動要提示（Alt+\ 或命令，`InlineCompletionTriggerKind.Invoke`）不等；同時只一個請求，新請求送出時才取消舊的，等待期間舊請求晚到的回應仍可沿用；照著灰字打字時直接回傳剩下的建議，不等也不送請求（記憶體只留最近一筆：文件 URI、版本、請求時游標位置與游標前文字的 SHA-256、建議文字；刪字、移到別處、換檔或建議已打完就清掉）；游標後同一行只剩空白或 `)]}` 才送；建議選單開著時不送；8 秒逾時。
+- 預取下一段：網路回來的建議 S 顯示後，立刻在背景送一個 `X-Singular-Prefetch: 1` 請求，prefix 是「游標前文字 + S」（同樣截成 12000），suffix 不變。結果只放記憶體、只留一筆，key 是文件 URI、那段 prefix 的長度與 SHA-256。游標前文字剛好等於那段 prefix（按 Tab 或自己打完 S）時立刻回傳，不等也不送；預取還在路上就等它，不另送。回傳後它成為照著打可沿用的那一筆，並照同樣規則再預取下一段。同時最多一個預取；打了和 S 不同的字、刪字、換檔時取消並清掉。預取失敗、空白或 429 一律安靜略過（不跳通知、不改狀態列、不顯示讀取中）；429 後 60 秒內不預取。
+- 耗時量測：起點是 `provideInlineCompletionItems` 被呼叫，終點是回傳灰字；來源 `net`／`cache`（照著打）／`prefetch`（預取命中）／`late`（晚到回應）。`net` 另記等待、網路往返與回應 `Server-Timing` 的 `total`。下一個非預取請求帶 `X-Singular-Timing: v1 src=net total=<ms> wait=<ms> net=<ms> [srv=<ms>] hits=<n> prefetchHits=<n>`（上一筆 `net` 加上之後的 cache、prefetch 命中次數），數字一律是 0–60000 的整數，送出後歸零；只放記憶體，不寫磁碟。平台還沒處理這兩個標頭時照常回應。
 - 狀態列點擊開選單：暫停建議 15 分鐘（或恢復建議）、登出、關閉 Python 建議、隱私說明。
 
 ## 狀態列（2026-11-29 Ray 選定方案 A）
@@ -40,7 +42,7 @@
 | 撤銷 | `DELETE /api/vscode/token` Bearer | 一律 204 |
 
 - `redirect_uri` = `<vscode.env.uriScheme>://Singular-Ray.singular-blockly/academy-auth`，scheme 白名單 `vscode`、`vscode-insiders`、`vscodium`。
-- 每個請求帶 `X-Singular-Client: singular-blockly/<版本>`。
+- 每個請求帶 `X-Singular-Client: singular-blockly/<版本>`；建議請求另可帶 `X-Singular-Prefetch: 1`、`X-Singular-Timing`（只有數字，格式見上），body 仍只有 `prefix`、`suffix`。平台回應可帶 `Server-Timing: total;dur=<ms>`。
 - prefix ≤ 12000（放不下時保留檔案開頭約 3000，其餘給游標前，切在行首行尾）、suffix ≤ 2000（UTF-16 code unit），擴充先截，平台也會截。
 
 | 錯誤 | 擴充行為 |
