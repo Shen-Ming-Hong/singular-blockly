@@ -5,6 +5,8 @@
  */
 
 import * as assert from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
 import {
 	FragmentError,
 	MAX_FRAGMENT_BYTES,
@@ -173,5 +175,25 @@ suite('Block fragment protocol (spec 085)', () => {
 		const fragment = validateFragment(raw, context);
 		const block: any = fragment.definitions[0].block;
 		assert.deepStrictEqual(block.inputs.STACK.block.next.block.next.block.fields.VAR, { name: '速度', type: '' });
+	});
+
+	test('the packaged product Skill schema matches the checks in the extension', () => {
+		const schemaPath = path.resolve(
+			__dirname,
+			'../../../../resources/project-skills/singular-blockly/canonical/references/fragment.schema.json'
+		);
+		const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
+		const contract = JSON.parse(
+			fs.readFileSync(path.resolve(__dirname, '../../../../resources/project-skills/singular-blockly/canonical/references/block-contract.json'), 'utf8')
+		);
+		const contractBoards = contract.boards.map((board: { id: string }) => board.id).sort();
+		assert.deepStrictEqual([...schema.properties.board.enum].sort(), contractBoards);
+		assert.deepStrictEqual([...BOARDS].sort(), contractBoards);
+		assert.strictEqual(schema.properties.format.const, 'singular-blockly-fragment');
+		assert.strictEqual(schema.properties.formatVersion.const, 1);
+		assert.strictEqual(schema.properties.source.properties.title.maxLength, 40);
+		assert.strictEqual(schema.properties.definitions.maxItems, 50);
+		assert.strictEqual(schema.properties.variables.maxItems, 100);
+		assert.strictEqual(schema.additionalProperties, false);
 	});
 });

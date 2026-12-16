@@ -12,3 +12,4 @@ description: Understand existing Singular Blockly workspaces and create or modif
 5. Before edits or when relevant to an answer, read [project-notes.md](project-notes.md) if present; preserve its constraints.
 6. Edit the complete `blockly/main.json` document. Never invent block metadata or change the board without a request. Let Singular Blockly generate source at the paths in [workspace-format.md](references/workspace-format.md).
 7. After writing, wait for runtime validation; report it as unverified if unavailable. If quarantined, inspect `blockly/.singular-blockly/workspace-validation-status.json`, correct the candidate, and retry. Never delete `blockly/main.json.bak`, `blockly/main.invalid.json`, or recovery history.
+8. To give blocks to another project, a website, or another person, generate a block fragment instead of a workspace: read [fragment-format.md](references/fragment-format.md) and [fragment.schema.json](references/fragment.schema.json).

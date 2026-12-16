@@ -96,6 +96,23 @@
 	}
 
 	/**
+	 * Fragments write call and function mutations as XML text; the editor's loader turns them into the JSON
+	 * extra state these blocks read. Blocks appended outside a full workspace load need the same step.
+	 */
+	function prepare(state) {
+		const copy = JSON.parse(JSON.stringify(state));
+		const runtime = window.blocklyRuntime;
+		if (runtime && typeof runtime.normalizeWorkspaceState === 'function') {
+			runtime.normalizeWorkspaceState({ blocks: { languageVersion: 0, blocks: [copy] } });
+		}
+		return copy;
+	}
+
+	function append(state, ws) {
+		return Blockly.serialization.blocks.append(prepare(state), ws, { recordUndo: true });
+	}
+
+	/**
 	 * Loads a function definition in a scratch workspace and saves it again, so a fragment that leaves out
 	 * default fields still compares equal to the same function already in the project. Variable fields come
 	 * back as name and type (the scratch workspace's variable ids mean nothing elsewhere).
@@ -105,7 +122,7 @@
 		const originalGetter = window.getBlocklyWorkspace;
 		try {
 			window.getBlocklyWorkspace = () => scratch;
-			const block = Blockly.serialization.blocks.append(state, scratch, { recordUndo: false });
+			const block = Blockly.serialization.blocks.append(prepare(state), scratch, { recordUndo: false });
 			const saved = Blockly.serialization.blocks.save(block, { addCoordinates: false, saveIds: false });
 			const visit = node => {
 				if (!node || typeof node !== 'object') return;
@@ -293,6 +310,8 @@
 
 		if (switching) {
 			await deps.switchBoard(fragment.board);
+			// Let the board switch's own changes reach the undo stack first; they are not part of the import.
+			await new Promise(resolve => setTimeout(resolve, 100));
 		}
 		// Plan again against the live workspace right before applying, and check it once more.
 		const live = Blockly.serialization.workspaces.save(ws);
@@ -325,8 +344,26 @@
 		}
 	}
 
+	const FOLLOW_UP_MS = 500;
+
+	/**
+	 * Some blocks react to the import a moment later (call blocks refresh their shape after 100ms). Those
+	 * follow-up changes join the import's group so one Ctrl+Z, or Undo, still takes back the whole import.
+	 */
+	function adoptFollowUps(ws, group, firstIndex) {
+		setTimeout(() => {
+			const stack = typeof ws.getUndoStack === 'function' ? ws.getUndoStack() : null;
+			if (!stack) return;
+			for (let i = firstIndex; i < stack.length; i++) {
+				stack[i].group = group;
+			}
+		}, FOLLOW_UP_MS);
+	}
+
 	/** Applies the plan in one event group. Returns the group id and the first function to show. */
 	function apply(ws, plan, includeMainCall) {
+		const undoStack = typeof ws.getUndoStack === 'function' ? ws.getUndoStack() : null;
+		const firstIndex = undoStack ? undoStack.length : 0;
 		Blockly.Events.setGroup(true);
 		const group = Blockly.Events.getGroup();
 		let focusId = null;
@@ -365,7 +402,7 @@
 						...(update.extraState !== undefined ? { extraState: update.extraState } : {}),
 						...(update.stack ? { inputs: { STACK: update.stack } } : {}),
 					};
-					const block = Blockly.serialization.blocks.append(state, ws, { recordUndo: true });
+					const block = append(state, ws);
 					focusId = focusId || block.id;
 				}
 				// New functions go to the right of everything, top to bottom.
@@ -375,7 +412,7 @@
 					const x = hasBlocks ? box.right + PLACE_GAP_X : 40;
 					let y = hasBlocks ? box.top : 40;
 					for (const root of plan.newRoots) {
-						const block = Blockly.serialization.blocks.append(Object.assign({}, root.state, { x, y }), ws, { recordUndo: true });
+						const block = append(Object.assign({}, root.state, { x, y }), ws);
 						focusId = focusId || block.id;
 						y += block.getHeightWidth().height + PLACE_GAP_Y;
 					}
@@ -384,7 +421,7 @@
 				const mainRoot = call && (ws.getBlockById(plan.mainRootId) || ws.getTopBlocks(false).find(block => merge.MAIN_INPUTS[block.type]));
 				const input = mainRoot && mainRoot.getInput(merge.MAIN_INPUTS[mainRoot.type]);
 				if (call && input && input.connection) {
-					const callBlock = Blockly.serialization.blocks.append(call, ws, { recordUndo: true });
+					const callBlock = append(call, ws);
 					let last = input.connection.targetBlock();
 					if (!last) {
 						input.connection.connect(callBlock.previousConnection);
@@ -397,6 +434,7 @@
 		} finally {
 			Blockly.Events.setGroup(false);
 		}
+		adoptFollowUps(ws, group, firstIndex);
 		return { group, focusId };
 	}
 
@@ -491,7 +529,12 @@
 			const block = ws.getBlockById(applied.focusId);
 			if (block) {
 				ws.centerOnBlock(block.id);
-				block.select();
+				const focus = typeof Blockly.getFocusManager === 'function' ? Blockly.getFocusManager() : null;
+				if (focus) {
+					focus.focusNode(block);
+				} else {
+					block.select();
+				}
 			}
 		}
 		const added = summary.added.length + summary.renamed.length;

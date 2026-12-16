@@ -219,8 +219,9 @@
 				const oldName = functionName(tagged);
 				let finalName = name;
 				if (name !== oldName) {
-					if (taken.has(name)) finalName = uniqueName(name);
+					// The function being updated gives up its old name first, so sending again keeps `walk2`.
 					taken.delete(oldName);
+					if (taken.has(name)) finalName = uniqueName(name);
 				}
 				entry = { key: item.key, action: 'update', name, finalName, oldName, targetId: tagged.id };
 			} else if (byName.has(name) && !updatedTargets.has(byName.get(name).id)) {
@@ -337,6 +338,14 @@
 	 * The merged workspace JSON (for the round-trip gate and the preview). Positions of new roots are
 	 * rough here; the live apply places them next to the existing blocks.
 	 */
+	/** Gives every block without an id a new one, so the compare tab can mark the added blocks. */
+	function assignIds(rootState, createId) {
+		forEachBlock(rootState, state => {
+			if (typeof state.id !== 'string') state.id = createId();
+		});
+		return rootState;
+	}
+
 	function buildMergedState(currentState, plan, options) {
 		const includeMainCall = Boolean(options && options.includeMainCall);
 		const createId = (options && options.createId) || (() => `sbf_${Math.random().toString(36).slice(2)}`);
@@ -355,14 +364,15 @@
 			if (typeof update.extraState === 'string') target.extraState = update.extraState;
 			target.data = update.data;
 			target.inputs = Object.assign({}, target.inputs);
-			if (update.stack) target.inputs.STACK = clone(update.stack);
+			if (update.stack && update.stack.block) target.inputs.STACK = { block: assignIds(clone(update.stack.block), createId) };
+			else if (update.stack) target.inputs.STACK = clone(update.stack);
 			else delete target.inputs.STACK;
 		}
 		let maxX = 0;
 		for (const rootState of roots) maxX = Math.max(maxX, Number(rootState.x) || 0);
 		let y = 0;
 		for (const newRoot of plan.newRoots) {
-			roots.push(Object.assign(clone(newRoot.state), { x: maxX + 400, y }));
+			roots.push(assignIds(Object.assign(clone(newRoot.state), { x: maxX + 400, y }), createId));
 			y += 200;
 		}
 		if (plan.variablesToCreate.length > 0) {
@@ -371,6 +381,7 @@
 			);
 		}
 		const call = mainCallState(plan);
+		if (call) call.id = createId();
 		if (includeMainCall && call && plan.mainInput) {
 			const mainRoot = roots.find(rootState => rootState.id === plan.mainRootId) || findMainRoot(roots);
 			if (mainRoot) {

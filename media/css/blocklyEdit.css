@@ -6168,6 +6168,7 @@ body.theme-dark #confirmDialog.is-destructive .primary-btn {
 	display: flex;
 	align-items: flex-start;
 	gap: 8px;
+	min-height: 24px;
 	margin-top: 14px;
 	font-size: 0.95rem;
 	line-height: 1.4;
@@ -6180,9 +6181,9 @@ body.theme-dark #confirmDialog.is-destructive .primary-btn {
 
 #confirmDialog .confirm-dialog-option input {
 	flex: none;
-	width: 16px;
-	height: 16px;
-	margin: 2px 0 0;
+	width: 18px;
+	height: 18px;
+	margin: 1px 0 0;
 	accent-color: var(--ui-primary);
 	cursor: pointer;
 }
