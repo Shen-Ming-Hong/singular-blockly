@@ -6133,3 +6133,54 @@ body.theme-dark #confirmDialog.is-destructive .primary-btn {
 #backupModal .backup-item.is-selected {
 	background-color: color-mix(in srgb, var(--ui-primary) 10%, transparent);
 }
+
+/* 共用確認框的清單、勾選框與次要按鈕（積木匯入：新增／更新清單、「也在主程式最後執行」） */
+#confirmDialog .confirm-dialog-content {
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100vh - 18vh - 24px);
+	box-sizing: border-box;
+}
+
+#confirmDialog .confirm-dialog-list {
+	flex: 0 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	margin: 10px 0 0;
+	padding-left: 1.25em;
+	font-size: 0.95rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+#confirmDialog .confirm-dialog-list li + li {
+	margin-top: 2px;
+}
+
+#confirmDialog .confirm-dialog-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin-top: 14px;
+	font-size: 0.95rem;
+	line-height: 1.4;
+	cursor: pointer;
+}
+
+#confirmDialog .confirm-dialog-option[hidden] {
+	display: none;
+}
+
+#confirmDialog .confirm-dialog-option input {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 2px 0 0;
+	accent-color: var(--ui-primary);
+	cursor: pointer;
+}
+
+#confirmDialog .confirm-dialog-option input:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}

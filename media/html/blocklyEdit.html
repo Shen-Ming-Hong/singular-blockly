@@ -555,9 +555,15 @@
         <div class="modal-content confirm-dialog-content">
             <h2 id="confirmDialogTitle" class="confirm-dialog-title"></h2>
             <p id="confirmDialogMessage" class="confirm-dialog-message"></p>
+            <ul id="confirmDialogList" class="confirm-dialog-list" hidden></ul>
             <p id="confirmDialogDetail" class="confirm-dialog-detail" hidden></p>
+            <label id="confirmDialogOption" class="confirm-dialog-option" hidden>
+                <input id="confirmDialogCheckbox" type="checkbox">
+                <span id="confirmDialogCheckboxLabel"></span>
+            </label>
             <div class="confirm-dialog-actions">
                 <button id="confirmDialogConfirm" class="primary-btn" type="button"></button>
+                <button id="confirmDialogSecondary" class="secondary-btn" type="button" hidden></button>
                 <button id="confirmDialogCancel" class="secondary-btn" type="button"></button>
             </div>
         </div>
