@@ -1743,6 +1743,8 @@ window.languageManager.loadMessages('ja', {
 	GUIDED_TOUR_CYBERBRICK_DONE: "OK",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "マイ CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_BODY: "設定済みの CyberBrick です。USB でつながっているボードには USB でプログラムが送られます。USB がないときは「Wi-Fi の送信先」の印があるボードに Wi-Fi で送られます。変えるには「Wi-Fi の送信先にする」をクリックします。",
+	GUIDED_TOUR_CYBERBRICK_RENAME_TITLE: "CyberBrickの名前を変える",
+	GUIDED_TOUR_CYBERBRICK_RENAME_BODY: "名前の横のえんぴつを押すと、CyberBrickに好きな名前をつけられます。名前はこのパソコンだけに保存されるので、USBケーブルはいりません。",
 	GUIDED_TOUR_CYBERBRICK_ADD_TITLE: "CyberBrick をもう 1 台追加",
 	GUIDED_TOUR_CYBERBRICK_ADD_BODY: "別の CyberBrick を使うときは、ここをクリックして USB ケーブルで 1 回設定します。",
 	GUIDED_TOUR_CYBERBRICK_USB_TITLE: "USB で接続する",

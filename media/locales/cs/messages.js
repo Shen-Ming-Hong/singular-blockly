@@ -1750,6 +1750,8 @@ window.languageManager.loadMessages('cs', {
 	GUIDED_TOUR_CYBERBRICK_DONE: "Rozumím",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Tvoje CyberBricky",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_BODY: "Tohle jsou CyberBricky, které máš nastavené. Ten připojený přes USB dostane program přes USB. Jinak ho přes Wi-Fi dostane ten označený Cíl nahrávání přes Wi-Fi. Klikni na Použít pro Wi-Fi a cíl změníš.",
+	GUIDED_TOUR_CYBERBRICK_RENAME_TITLE: "Přejmenovat CyberBrick",
+	GUIDED_TOUR_CYBERBRICK_RENAME_BODY: "Klikni na tužku a dej CyberBricku vlastní název. Název se uloží jen na tomto počítači, takže USB kabel nepotřebuješ.",
 	GUIDED_TOUR_CYBERBRICK_ADD_TITLE: "Přidat další CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_ADD_BODY: "Chceš-li použít další CyberBrick, klikni sem a jednou ho nastav kabelem USB.",
 	GUIDED_TOUR_CYBERBRICK_USB_TITLE: "Připoj přes USB",

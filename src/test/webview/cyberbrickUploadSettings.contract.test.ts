@@ -749,4 +749,23 @@ describe('CyberBrick upload settings WebView contract', () => {
 		assert(/#cyberbrickUploadSettingsModal \.cyberbrick-rename-btn \{[^}]*width: 28px;[^}]*height: 28px;/s.test(css), 'rename button is at least 24px (WCAG 2.2 SC 2.5.8)');
 		assert(css.includes('#cyberbrickUploadSettingsModal .cyberbrick-rename-btn:focus-visible'), 'rename button shows keyboard focus');
 	});
+
+	it('explains renaming with a tip card, once more for people who already saw the connection tips', () => {
+		const tour = readWorkspaceFile('media/js/guidedTour.js');
+		const step = extractFunctionBody(tour, 'buildCyberBrickRenameStep');
+		assertContainsAll(step, ["key: 'CYBERBRICK_RENAME'", "'#cyberbrickPairedDevicesList .cyberbrick-rename-btn'"], 'rename tip points at the pencil');
+		const steps = extractFunctionBody(tour, 'buildCyberBrickSteps');
+		assert(steps.indexOf("key: 'CYBERBRICK_PAIRED'") < steps.indexOf('buildCyberBrickRenameStep()'), 'rename tip follows the paired list');
+		assert(steps.indexOf('buildCyberBrickRenameStep()') < steps.indexOf("key: 'CYBERBRICK_ADD'"));
+		const starter = tour.slice(tour.indexOf('function maybeStartCyberBrickConnectionTour('), tour.indexOf('function maybeStartBackupTour('));
+		assertContainsAll(
+			starter,
+			['hasSeenTour(CYBERBRICK_RENAME_SEEN_KEY)', 'steps: [buildCyberBrickRenameStep()]', 'seenKey: [CYBERBRICK_SEEN_KEY, CYBERBRICK_RENAME_SEEN_KEY]'],
+			'people who saw the connection tips get only the rename card once; the full tour marks both'
+		);
+		for (const locale of ['en', 'zh-hant', 'ja', 'ko', 'de', 'fr', 'es', 'it', 'pt-br', 'ru', 'pl', 'cs', 'hu', 'tr', 'bg']) {
+			const messages = readWorkspaceFile(`media/locales/${locale}/messages.js`);
+			assert(messages.includes('GUIDED_TOUR_CYBERBRICK_RENAME_TITLE') && messages.includes('GUIDED_TOUR_CYBERBRICK_RENAME_BODY'), `${locale} has the rename tip`);
+		}
+	});
 });

@@ -1732,6 +1732,8 @@ window.languageManager.loadMessages('zh-hant', {
 	GUIDED_TOUR_CYBERBRICK_DONE: "知道了",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "我的 CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_BODY: "這裡是你設定過的 CyberBrick。插著 USB 的那台會用 USB 收到程式；沒插 USB 時，標著「Wi-Fi 上傳目標」的那台會用 Wi-Fi 收到。按「設成 Wi-Fi 目標」就能換。",
+	GUIDED_TOUR_CYBERBRICK_RENAME_TITLE: "幫 CyberBrick 改名",
+	GUIDED_TOUR_CYBERBRICK_RENAME_BODY: "按名稱旁的鉛筆，就能幫 CyberBrick 取個好認的名字。名稱只存在這台電腦上，不用接 USB 傳輸線。",
 	GUIDED_TOUR_CYBERBRICK_ADD_TITLE: "再加一台 CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_ADD_BODY: "要用另一台 CyberBrick，按這裡，用 USB 線設定一次就好。",
 	GUIDED_TOUR_CYBERBRICK_USB_TITLE: "先接上 USB",

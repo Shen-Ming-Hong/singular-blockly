@@ -1749,6 +1749,8 @@ window.languageManager.loadMessages('ru', {
 	GUIDED_TOUR_CYBERBRICK_DONE: "Понятно",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Твои CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_BODY: "Это CyberBrick, которые уже настроены. Подключённый по USB получает программу по USB. Если такого нет, её по Wi-Fi получает отмеченный «Цель загрузки по Wi-Fi». Нажми «Сделать целью Wi-Fi», чтобы сменить его.",
+	GUIDED_TOUR_CYBERBRICK_RENAME_TITLE: "Переименовать CyberBrick",
+	GUIDED_TOUR_CYBERBRICK_RENAME_BODY: "Нажмите на карандаш, чтобы дать CyberBrick своё имя. Имя сохраняется только на этом компьютере, поэтому USB-кабель не нужен.",
 	GUIDED_TOUR_CYBERBRICK_ADD_TITLE: "Добавить ещё один CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_ADD_BODY: "Чтобы использовать другой CyberBrick, нажми здесь и один раз настрой его через USB-кабель.",
 	GUIDED_TOUR_CYBERBRICK_USB_TITLE: "Подключи через USB",

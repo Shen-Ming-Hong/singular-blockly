@@ -18,6 +18,8 @@
 	const SEEN_KEY = 'singularBlockly.guidedTour.seen.v1';
 	// 第一次打開 CyberBrick 連線設定（齒輪）時的說明卡片，和主導覽分開記錄。
 	const CYBERBRICK_SEEN_KEY = 'singularBlockly.cyberbrickConnectionTour.seen.v1';
+	// 已配對板子改名（Ray 2026-12-17 要求補卡片）：看過連線說明的人下次打開設定時只補這一張。
+	const CYBERBRICK_RENAME_SEEN_KEY = 'singularBlockly.cyberbrickRenameTip.seen.v1';
 	// 第一次打開新版備份管理時的說明卡片。
 	const BACKUP_SEEN_KEY = 'singularBlockly.backupManagerTour.seen.v1';
 	// 第一次打開積木比較頁時的說明卡片。
@@ -58,9 +60,12 @@
 		}
 	}
 
+	// key 可以是陣列：一次走完的導覽同時把其中各張「新功能卡片」也記成看過。
 	function markTourSeen(key = SEEN_KEY) {
 		try {
-			window.localStorage.setItem(key, '1');
+			for (const item of [].concat(key)) {
+				window.localStorage.setItem(item, '1');
+			}
 		} catch {
 			// 寫不進去也不影響使用。
 		}
@@ -199,6 +204,7 @@
 				target: () => byId('cyberbrickPairedDevicesList'),
 				manual: true,
 			},
+			buildCyberBrickRenameStep(),
 			{
 				key: 'CYBERBRICK_ADD',
 				fallbackTitle: 'Add another CyberBrick',
@@ -232,7 +238,21 @@
 		];
 	}
 
+	/** 圈第一台板子名稱旁的鉛筆按鈕；沒有已配對的板子時自動略過。 */
+	function buildCyberBrickRenameStep() {
+		return {
+			key: 'CYBERBRICK_RENAME',
+			fallbackTitle: 'Rename a CyberBrick',
+			target: () => document.querySelector('#cyberbrickPairedDevicesList .cyberbrick-rename-btn'),
+			// 圈名稱和鉛筆，讓人看出是改哪一個名字。
+			extra: () => [document.querySelector('#cyberbrickPairedDevicesList .cyberbrick-paired-device-title')],
+			manual: true,
+		};
+	}
+
 	const CYBERBRICK_FALLBACK_BODIES = {
+		CYBERBRICK_RENAME:
+			'Click the pencil to give a CyberBrick your own name. The new name is only saved on this computer, so no USB cable is needed.',
 		CYBERBRICK_PAIRED:
 			'These are the CyberBricks you have set up. A board plugged in by USB gets your program over USB. Otherwise the Wi-Fi upload target gets it over Wi-Fi. Click Use for Wi-Fi upload to change the target.',
 		CYBERBRICK_ADD: 'To use another CyberBrick, click here and set it up once with a USB cable.',
@@ -681,12 +701,23 @@
 		const dialog = document.getElementById('cyberbrickUploadSettingsModal');
 		if (!dialog?.open) return false;
 		// 按標題旁的「?」可以隨時重看；自動顯示只在第一次，而且不打斷正在進行的主導覽。
-		if (!options.force && (active || hasSeenTour(CYBERBRICK_SEEN_KEY))) return false;
+		if (!options.force && active) return false;
+		if (!options.force && hasSeenTour(CYBERBRICK_SEEN_KEY)) {
+			// 看過連線說明、還沒看過改名的人：清單裡有板子時只補改名這一張卡片
+			if (hasSeenTour(CYBERBRICK_RENAME_SEEN_KEY) || !document.querySelector('#cyberbrickPairedDevicesList .cyberbrick-rename-btn')) return false;
+			return start({
+				container: dialog,
+				steps: [buildCyberBrickRenameStep()],
+				bodies: CYBERBRICK_FALLBACK_BODIES,
+				seenKey: CYBERBRICK_RENAME_SEEN_KEY,
+				returnFocus: options.returnFocus || null,
+			});
+		}
 		return start({
 			container: dialog,
 			steps: buildCyberBrickSteps(),
 			bodies: CYBERBRICK_FALLBACK_BODIES,
-			seenKey: CYBERBRICK_SEEN_KEY,
+			seenKey: [CYBERBRICK_SEEN_KEY, CYBERBRICK_RENAME_SEEN_KEY],
 			returnFocus: options.returnFocus || null,
 		});
 	}

@@ -1753,6 +1753,8 @@ window.languageManager.loadMessages('pl', {
 	GUIDED_TOUR_CYBERBRICK_DONE: "Rozumiem",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Twoje CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_BODY: "To CyberBricki, które już skonfigurowano. Ten podłączony przez USB dostaje program przez USB. W przeciwnym razie dostaje go przez Wi-Fi ten oznaczony jako Cel przesyłania przez Wi-Fi. Kliknij Użyj do Wi-Fi, aby zmienić cel.",
+	GUIDED_TOUR_CYBERBRICK_RENAME_TITLE: "Zmień nazwę CyberBricka",
+	GUIDED_TOUR_CYBERBRICK_RENAME_BODY: "Kliknij ołówek, aby nadać CyberBrickowi własną nazwę. Nazwa jest zapisywana tylko na tym komputerze, więc kabel USB nie jest potrzebny.",
 	GUIDED_TOUR_CYBERBRICK_ADD_TITLE: "Dodaj kolejny CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_ADD_BODY: "Aby użyć innego CyberBricka, kliknij tutaj i skonfiguruj go raz kablem USB.",
 	GUIDED_TOUR_CYBERBRICK_USB_TITLE: "Podłącz przez USB",

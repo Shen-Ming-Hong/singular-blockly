@@ -1752,6 +1752,8 @@ window.languageManager.loadMessages('en', {
 	GUIDED_TOUR_CYBERBRICK_DONE: "Got it",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "Your CyberBricks",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_BODY: "These are the CyberBricks you have set up. A board plugged in by USB gets your program over USB. Otherwise the Wi-Fi upload target gets it over Wi-Fi. Click Use for Wi-Fi upload to change the target.",
+	GUIDED_TOUR_CYBERBRICK_RENAME_TITLE: "Rename a CyberBrick",
+	GUIDED_TOUR_CYBERBRICK_RENAME_BODY: "Click the pencil to give a CyberBrick your own name. The new name is only saved on this computer, so no USB cable is needed.",
 	GUIDED_TOUR_CYBERBRICK_ADD_TITLE: "Add another CyberBrick",
 	GUIDED_TOUR_CYBERBRICK_ADD_BODY: "To use another CyberBrick, click here and set it up once with a USB cable.",
 	GUIDED_TOUR_CYBERBRICK_USB_TITLE: "Plug in with USB",

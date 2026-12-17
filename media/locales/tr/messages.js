@@ -1753,6 +1753,8 @@ window.languageManager.loadMessages('tr', {
 	GUIDED_TOUR_CYBERBRICK_DONE: "Anladım",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "CyberBrick'lerin",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_BODY: "Bunlar ayarladığın CyberBrick'ler. USB ile bağlı olan programını USB ile alır. Yoksa Wi-Fi yükleme hedefi olarak işaretli olan Wi-Fi ile alır. Hedefi değiştirmek için Wi-Fi hedefi yap'a tıkla.",
+	GUIDED_TOUR_CYBERBRICK_RENAME_TITLE: "CyberBrick'i yeniden adlandır",
+	GUIDED_TOUR_CYBERBRICK_RENAME_BODY: "Bir CyberBrick'e kendi adını vermek için kaleme tıkla. Ad yalnızca bu bilgisayara kaydedilir, bu yüzden USB kablosu gerekmez.",
 	GUIDED_TOUR_CYBERBRICK_ADD_TITLE: "Başka bir CyberBrick ekle",
 	GUIDED_TOUR_CYBERBRICK_ADD_BODY: "Başka bir CyberBrick kullanmak için buraya tıkla ve onu bir kez USB kablosuyla ayarla.",
 	GUIDED_TOUR_CYBERBRICK_USB_TITLE: "USB ile bağla",

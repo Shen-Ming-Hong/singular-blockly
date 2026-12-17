@@ -1755,6 +1755,8 @@ window.languageManager.loadMessages('hu', {
 	GUIDED_TOUR_CYBERBRICK_DONE: "Értem",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_TITLE: "A CyberBrick-jeid",
 	GUIDED_TOUR_CYBERBRICK_PAIRED_BODY: "Ezeket a CyberBrick-eket állítottad be. Az USB-n csatlakozó USB-n kapja a programot. Ha nincs ilyen, a Wi-Fi feltöltési cél jelölésű kapja Wi-Fi-n. Kattints a Legyen Wi-Fi cél gombra a cél módosításához.",
+	GUIDED_TOUR_CYBERBRICK_RENAME_TITLE: "CyberBrick átnevezése",
+	GUIDED_TOUR_CYBERBRICK_RENAME_BODY: "Kattints a ceruzára, és adj saját nevet a CyberBricknek. A név csak ezen a számítógépen tárolódik, ezért nem kell USB-kábel.",
 	GUIDED_TOUR_CYBERBRICK_ADD_TITLE: "Újabb CyberBrick hozzáadása",
 	GUIDED_TOUR_CYBERBRICK_ADD_BODY: "Másik CyberBrick használatához kattints ide, és állítsd be egyszer USB-kábellel.",
 	GUIDED_TOUR_CYBERBRICK_USB_TITLE: "Csatlakoztatás USB-vel",
