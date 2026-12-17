@@ -108,6 +108,15 @@
 		return copy;
 	}
 
+	/** The same step for a whole merged workspace, so the preview compares JSON extra state with JSON. */
+	function prepareWorkspace(state) {
+		const runtime = window.blocklyRuntime;
+		if (runtime && typeof runtime.normalizeWorkspaceState === 'function') {
+			runtime.normalizeWorkspaceState(state);
+		}
+		return state;
+	}
+
 	function append(state, ws) {
 		return Blockly.serialization.blocks.append(prepare(state), ws, { recordUndo: true });
 	}
@@ -279,7 +288,8 @@
 			post({
 				command: 'blockImportPreview',
 				requestId,
-				state: merge.buildMergedState(base, plan, { includeMainCall }),
+				state: prepareWorkspace(merge.buildMergedState(base, plan, { includeMainCall })),
+				...(switching ? {} : { current: base }),
 				board: fragment.board,
 			});
 			const decision = await waitFor('blockImportPreviewDecision', requestId);

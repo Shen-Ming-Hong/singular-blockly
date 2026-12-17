@@ -94,6 +94,8 @@ suite('Block import WebView contract (spec 085)', () => {
 		assert.match(html, /id="bdImportActions" hidden><button class="bd-btn bd-primary" id="bdImportAdd"/);
 		const compare = read('media', 'js', 'blocklyCompare.js');
 		assert.match(compare, /command: 'blockImportPreviewDecision', requestId, decision/);
+		// Fragments carry function mutations as XML text; the preview must compare JSON with JSON.
+		assert.match(read('media', 'js', 'blockImport.js'), /state: prepareWorkspace\(merge\.buildMergedState\(/);
 		const controller = read('src', 'webview', 'blockDiffController.ts');
 		assert.match(controller, /canRestore: !this\.importPreview &&/);
 	});

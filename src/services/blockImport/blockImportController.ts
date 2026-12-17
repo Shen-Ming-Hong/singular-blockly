@@ -33,7 +33,8 @@ export interface BlockImportEditorPort {
 	ensureEditorReady(): Promise<boolean>;
 	postToEditor(message: unknown): boolean;
 	/** Opens the compare tab in import-preview mode; false when block diff is off. */
-	openPreview(requestId: string, state: unknown, board: string): Promise<boolean>;
+	/** `current` is the editor's program the merge was planned from, shown on the left. */
+	openPreview(requestId: string, state: unknown, board: string, current?: unknown): Promise<boolean>;
 	isPreviewAvailable(): boolean;
 }
 
@@ -290,7 +291,7 @@ export class BlockImportController {
 				return true;
 			case 'blockImportPreview': {
 				const board = typeof message.board === 'string' && BOARD_PATTERN.test(message.board) ? message.board : active.fragment.board;
-				const opened = isPlainRecord(message.state) && (await this.options.editor.openPreview(active.requestId, message.state, board));
+				const opened = isPlainRecord(message.state) && (await this.options.editor.openPreview(active.requestId, message.state, board, isPlainRecord(message.current) ? message.current : undefined));
 				if (!opened) {
 					this.options.editor.postToEditor({ command: 'blockImportPreviewDecision', requestId: active.requestId, decision: 'unavailable' });
 				}

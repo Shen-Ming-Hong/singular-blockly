@@ -91,7 +91,8 @@ suite('Block fragment merge plan (spec 085)', () => {
 		const second = merge.planMerge(fragment(raw => {
 			raw.definitions[0].block.inputs.STACK.block.inputs.ANGLE.shadow.fields.NUM = 75;
 		}), workspace(roots, [{ name: '速度', type: '', id: 'v1' }]));
-		assert.deepStrictEqual(second.entries.map((entry: any) => entry.action), ['update', 'update', 'update']);
+		assert.deepStrictEqual(second.entries.map((entry: any) => entry.action), ['update', 'reuse', 'reuse']);
+		assert.deepStrictEqual(second.updates.map((update: any) => update.targetId), ['f0'], 'unchanged functions are left alone');
 		assert.strictEqual(second.newRoots.length, 0);
 		assert.deepStrictEqual(second.variablesToCreate, []);
 		const merged = merge.buildMergedState(workspace(roots), second, {});
@@ -99,6 +100,25 @@ suite('Block fragment merge plan (spec 085)', () => {
 		assert.strictEqual(walk.inputs.STACK.block.inputs.ANGLE.shadow.fields.NUM, 75);
 		assert.strictEqual(walk.x, 500, 'position kept');
 		assert.strictEqual(merged.blocks.blocks.length, roots.length, 'no new functions');
+	});
+
+	test('sending identical blocks again changes nothing, even after a rename on the first import', () => {
+		// The project already had its own 立正, so the first import added 立正2.
+		const own = fn('own', '立正', { type: 'cyberbrick_delay_ms', id: 'd' });
+		const first = merge.planMerge(fragment(), workspace([mainBlock(), own]));
+		assert.deepStrictEqual(first.entries.map((entry: any) => entry.finalName), ['走路', '立正2', '執行動作']);
+		const roots = [mainBlock(), own];
+		first.newRoots.forEach((root: any, index: number) => roots.push({ ...root.state, id: `f${index}`, x: 500, y: index * 100 }));
+		const second = merge.planMerge(fragment(), workspace(roots, [{ name: '速度', type: '', id: 'v1' }]));
+		assert.deepStrictEqual(second.entries.map((entry: any) => [entry.action, entry.finalName]), [
+			['reuse', '走路'],
+			['reuse', '立正2'],
+			['reuse', '執行動作'],
+		]);
+		assert.deepStrictEqual(second.updates, []);
+		assert.deepStrictEqual(second.newRoots, []);
+		const merged = merge.buildMergedState(workspace(roots), second, {});
+		assert.deepStrictEqual(merged.blocks.blocks, roots, 'the preview shows no change');
 	});
 
 	test('an update that renames the function renames calls already in the project', () => {

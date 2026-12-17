@@ -438,7 +438,7 @@ function registerCommands(
 				return manager.isPanelCreated() && (await manager.waitForEditorReady());
 			},
 			postToEditor: message => getWebViewManager().postToEditor(message),
-			openPreview: (requestId, state, board) => getWebViewManager().openImportPreview(requestId, state, board),
+			openPreview: (requestId, state, board, current) => getWebViewManager().openImportPreview(requestId, state, board, current),
 			isPreviewAvailable: () => getWebViewManager().isImportPreviewAvailable(),
 		},
 	});

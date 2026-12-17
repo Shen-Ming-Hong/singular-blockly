@@ -267,6 +267,17 @@ describe('BlockDiffController import preview (spec 085)', () => {
 		assert.deepStrictEqual(load.importPreview, { requestId: 'import-1' });
 	});
 
+	it('shows the program the editor planned from, not a snapshot left from an earlier preview', async () => {
+		const stale = { state: { blocks: { languageVersion: 0, blocks: [{ type: 'stale' }] } }, board: 'cyberbrick' };
+		const live = { state: { blocks: { languageVersion: 0, blocks: [{ type: 'live' }] } }, board: 'cyberbrick' };
+		await controller.openImportPreview('import-1', candidate, stale);
+		await controller.handleCompareMessage({ command: 'blockImportPreviewDecision', requestId: 'import-1', decision: 'add' });
+		await controller.openImportPreview('import-2', candidate, live);
+		await controller.handleCompareMessage({ command: 'blockDiffReady' });
+		const load = panelMessages.filter(m => m.command === 'blockDiffLoad').pop();
+		assert.deepStrictEqual(load.left.state, live.state);
+	});
+
 	it('reports Add once and closes the tab', async () => {
 		await controller.openImportPreview('import-1', candidate);
 		await controller.handleCompareMessage({ command: 'blockDiffReady' });

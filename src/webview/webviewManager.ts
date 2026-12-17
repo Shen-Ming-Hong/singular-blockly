@@ -1146,8 +1146,8 @@ export class WebViewManager {
 	}
 
 	/** Opens the compare tab with the current program on the left and the import result on the right. */
-	async openImportPreview(requestId: string, state: unknown, board?: string): Promise<boolean> {
-		return this.blockDiff.openImportPreview(requestId, { state, board });
+	async openImportPreview(requestId: string, state: unknown, board?: string, current?: unknown): Promise<boolean> {
+		return this.blockDiff.openImportPreview(requestId, { state, board }, current ? { state: current, board } : undefined);
 	}
 
 	/**

@@ -223,7 +223,7 @@
 					taken.delete(oldName);
 					if (taken.has(name)) finalName = uniqueName(name);
 				}
-				entry = { key: item.key, action: 'update', name, finalName, oldName, targetId: tagged.id };
+				entry = { key: item.key, action: 'update', name, finalName, oldName, targetId: tagged.id, target: tagged };
 			} else if (byName.has(name) && !updatedTargets.has(byName.get(name).id)) {
 				entry = { key: item.key, action: 'samename', name, target: byName.get(name) };
 			} else {
@@ -252,6 +252,18 @@
 				entry.finalName = uniqueName(entry.name);
 				taken.add(entry.finalName);
 				renames[entry.name] = entry.finalName;
+			}
+			delete entry.target;
+		}
+		// Pass 3: sending the same blocks again leaves an unchanged function alone instead of rebuilding it.
+		for (const entry of entries) {
+			if (entry.action !== 'update') continue;
+			const candidate = clone(entry.item.state);
+			renameCallsInTree(candidate, renames);
+			candidate.fields = Object.assign({}, candidate.fields, { NAME: entry.finalName });
+			if (comparable(normalize(candidate), new Map()) === comparable(entry.target, variablesById)) {
+				entry.action = 'reuse';
+				delete entry.oldName;
 			}
 			delete entry.target;
 		}

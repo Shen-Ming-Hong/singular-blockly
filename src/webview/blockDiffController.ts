@@ -106,9 +106,9 @@ export class BlockDiffController {
 		this.finishImportPreview('cancel');
 		this.left = left;
 		this.right = right;
-		if (current && current.state) {
-			this.current = current;
-		}
+		// Saves only reach this controller while its tab is open, so an older snapshot may be stale:
+		// use the editor's program when given, otherwise read main.json again.
+		this.current = current && current.state ? current : undefined;
 		if (this.panel) {
 			this.panel.reveal();
 			if (this.ready) {
