@@ -175,12 +175,22 @@ External changes to `blockly/main.json` pass through disposable Blockly runtimes
 
 ### Block Fragments
 
-Add a set of blocks (functions) to the open project from a Singular Academy website link, a `.sbf.json` file, or the clipboard, using the **Import block fragment…** toolbar button or the **Import Block Fragment…** command.
+Send a set of blocks (functions) into the open project with a link. Clicking a link like the one below on a web page, in a handout, or in a message opens VS Code and adds the blocks; a `.sbf.json` file or the clipboard works too, through the **Import block fragment…** toolbar button or the **Import Block Fragment…** command.
+
+```text
+vscode://Singular-Ray.singular-blockly/import?src=https%3A%2F%2Fexample.com%2Fwalk.sbf.json
+```
 
 - Before anything changes, the editor lists which functions will be added, reused, or renamed, and you can preview the result.
-- A named backup is written to `blockly/backup/` first; one Ctrl+Z or **Undo** on the completion message takes the whole import back.
-- Links are fetched over HTTPS only, with size and time limits. Nothing is uploaded to a board.
-- Fragments from the Singular Academy website need version 0.104.0 or later.
+- A named backup is written to `blockly/backup/` first; one Ctrl+Z or **Undo** on the completion message takes the whole import back. Nothing is uploaded to a board.
+- Turn off `singular-blockly.blockImport.enabled` to ignore import links.
+
+To make a working link:
+
+1. **Write the fragment.** A JSON document with `"format": "singular-blockly-fragment"`, `"formatVersion": 1`, `"minExtensionVersion": "0.104.0"`, the `board`, a `source` (`title` shown to the user, and a stable `key` so sending again updates the same functions), and `definitions` (Blockly JSON block trees whose root is `arduino_function`). See the [fragment format guide](resources/project-skills/singular-blockly/canonical/references/fragment-format.md) and [JSON Schema](resources/project-skills/singular-blockly/canonical/references/fragment.schema.json); AI agents in a Singular Blockly project can generate fragments from the same guide.
+2. **Serve it over HTTPS.** No user name or password, the default port, no `#`, `Content-Type: application/json` or `text/plain`, at most 256 KiB, and at most 3 redirects on the same host.
+3. **Build the link.** URL-encode the address into the `src` parameter (other parameters are ignored). Use `vscode-insiders://` for VS Code Insiders and `vscodium://` for VSCodium.
+4. **Offer the file as well.** A web page cannot tell whether the extension is installed, so put a download of the `.sbf.json` file and an install or update link next to the import link.
 
 ## Project Files
 

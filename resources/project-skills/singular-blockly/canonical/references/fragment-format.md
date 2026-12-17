@@ -10,7 +10,7 @@ A block fragment is a small JSON document that adds functions to another Singula
   "formatVersion": 1,
   "minExtensionVersion": "0.104.0",
   "board": "cyberbrick",
-  "source": { "title": "Robot moves", "key": "academy:robot-motion" },
+  "source": { "title": "Robot moves", "key": "example:robot-moves" },
   "variables": [{ "name": "speed", "type": "" }],
   "definitions": [
     {
@@ -66,7 +66,7 @@ Files are at most 256 KiB (UTF-8 bytes), 5,000 blocks, 200 levels deep, and 2,00
 
 - File: save it as `<name>.sbf.json`. The user runs **Singular Blockly: Import Block Fragment…** and picks **From file…**.
 - Clipboard: the same JSON text; the user picks **From clipboard**.
-- Link: `vscode://Singular-Ray.singular-blockly/import?src=<URL-encoded https address>`. The extension downloads `src` itself (https only, no credentials, at most 3 same-host redirects, `application/json` or `text/plain`).
+- Link: `vscode://Singular-Ray.singular-blockly/import?src=<URL-encoded https address>` (`vscode-insiders://` and `vscodium://` work too). The extension downloads `src` itself (https only, no credentials, default port, no `#`, at most 3 same-host redirects, `application/json` or `text/plain`, at most 256 KiB). Offer the file as a download next to the link for people without the extension.
 
 ## What the extension does
 
