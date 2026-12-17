@@ -85,6 +85,8 @@ suite('Block fragment protocol (spec 085)', () => {
 		const tooNew = robotMotionFragment();
 		tooNew.minExtensionVersion = '0.104.1';
 		expectCode(() => validateFragment(tooNew, context), 'FRAGMENT_EXTENSION_TOO_OLD');
+		// A development host still reports the last released version, so it skips this check.
+		assert.ok(validateFragment(tooNew, { ...context, skipMinExtensionVersion: true }));
 		tooNew.minExtensionVersion = '0.104.0';
 		assert.ok(validateFragment(tooNew, context));
 		tooNew.minExtensionVersion = 'latest';

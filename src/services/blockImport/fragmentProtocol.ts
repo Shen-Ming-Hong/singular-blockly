@@ -84,6 +84,11 @@ export interface FragmentParseContext {
 	extensionVersion: string;
 	/** Board ids from the block contract. */
 	boards: readonly string[];
+	/**
+	 * Skips the `minExtensionVersion` check. Only for an extension development host, whose
+	 * version is still the last released one while it already carries the next release's code.
+	 */
+	skipMinExtensionVersion?: boolean;
 }
 
 const TOP_LEVEL_KEYS = new Set(['format', 'formatVersion', 'minExtensionVersion', 'board', 'source', 'variables', 'definitions', 'main']);
@@ -304,7 +309,7 @@ export function validateFragment(raw: unknown, context: FragmentParseContext): B
 			invalid('minExtensionVersion');
 		}
 		minExtensionVersion = raw.minExtensionVersion;
-		if (VERSION_PATTERN.test(context.extensionVersion) && compareVersions(minExtensionVersion, context.extensionVersion) > 0) {
+		if (!context.skipMinExtensionVersion && VERSION_PATTERN.test(context.extensionVersion) && compareVersions(minExtensionVersion, context.extensionVersion) > 0) {
 			throw new FragmentError('FRAGMENT_EXTENSION_TOO_OLD', minExtensionVersion);
 		}
 	}

@@ -422,6 +422,7 @@ function registerCommands(
 		files: root => new FileService(root),
 		fetchImpl: feedbackFetch,
 		extensionVersion: typeof context.extension?.packageJSON?.version === 'string' ? context.extension.packageJSON.version : '0.0.0',
+		developmentMode: context.extensionMode === vscode.ExtensionMode.Development,
 		boards: () => {
 			try {
 				return new BlockContractService(context.extensionPath).load().contract.boards.map(board => board.id);

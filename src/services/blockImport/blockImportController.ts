@@ -51,6 +51,8 @@ export interface BlockImportControllerOptions {
 	files: (workspaceRoot: string) => BlockImportFiles;
 	fetchImpl: typeof fetch;
 	extensionVersion: string;
+	/** True in an extension development host: the version check would block code that is not released yet. */
+	developmentMode?: boolean;
 	boards: () => readonly string[];
 	now?: () => Date;
 }
@@ -231,6 +233,7 @@ export class BlockImportController {
 			const fragment = parseFragmentText(acquired.text, {
 				extensionVersion: this.options.extensionVersion,
 				boards: this.options.boards(),
+				skipMinExtensionVersion: this.options.developmentMode === true,
 			});
 			if (!(await this.options.editor.ensureEditorReady())) {
 				this.active = undefined;
