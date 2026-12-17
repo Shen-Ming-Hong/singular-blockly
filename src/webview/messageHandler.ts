@@ -50,7 +50,7 @@ import { fetchSampleIndex, fetchSampleWorkspace, validateSampleWorkspace, applyN
 import { TxtConnectionService } from '../services/txtConnectionService';
 import { TxtUploader } from '../services/txtUploader';
 import { TxtTestService } from '../services/txtTestService';
-import { CyberBrickUploadSettingsService } from '../services/cyberbrickUploadSettingsService';
+import { CyberBrickUploadSettingsService, normalizeCyberBrickFriendlyName } from '../services/cyberbrickUploadSettingsService';
 import { CyberBrickOtaProvisioningService } from '../services/cyberbrickOtaProvisioningService';
 import { BoardUsbPortService } from '../services/boardUsbPortService';
 import { CyberBrickOtaUploader } from '../services/cyberbrickOtaUploader';
@@ -2523,9 +2523,10 @@ export class WebViewMessageHandler {
 			const payload = message?.payload || message || {};
 			const service = this.getCyberBrickUploadSettingsService();
 			const current = await service.loadSettings();
+			// 只改名稱時不帶 primaryDeviceId：保留原本的 Wi-Fi 上傳目標，不要因為沒帶就清掉
 			const primaryDeviceId = typeof payload.primaryDeviceId === 'string' && payload.primaryDeviceId.trim()
 				? payload.primaryDeviceId.trim()
-				: undefined;
+				: current.primaryDeviceId;
 			const friendlyNameUpdates = new Map<string, string>();
 			if (Array.isArray(payload.pairedDeviceUpdates)) {
 				for (const update of payload.pairedDeviceUpdates) {
@@ -2533,9 +2534,9 @@ export class WebViewMessageHandler {
 						continue;
 					}
 					const deviceId = typeof update.deviceId === 'string' ? update.deviceId.trim() : '';
-					const friendlyName = typeof update.friendlyName === 'string' ? update.friendlyName.trim() : '';
-					if (deviceId && friendlyName) {
-						friendlyNameUpdates.set(deviceId, friendlyName);
+					// 名稱只存在這台電腦的設定裡（不寫回板子）；空字串代表清除名稱、回到預設「CyberBrick xxxx」
+					if (deviceId && typeof update.friendlyName === 'string') {
+						friendlyNameUpdates.set(deviceId, normalizeCyberBrickFriendlyName(update.friendlyName, deviceId));
 					}
 				}
 			}

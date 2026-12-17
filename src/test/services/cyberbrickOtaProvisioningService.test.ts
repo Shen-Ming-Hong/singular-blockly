@@ -160,6 +160,17 @@ suite('CyberBrickOtaProvisioningService', () => {
 		assert(secrets.values.size >= 3);
 	});
 
+	test('keeps a name the user gave in My CyberBrick when the same board is set up again with the name left empty', async () => {
+		await settingsService.upsertPairedDevice(createCyberBrickDevice({ deviceId: CYBERBRICK_TEST_DEVICE_ID, friendlyName: '小明的車' }));
+		const service = new CyberBrickOtaProvisioningService(settingsService, uploader, { randomBytes: size => Buffer.alloc(size, 2) });
+
+		const { result, panelState } = await service.provision({ usbPort: '/dev/cu.usbmodem1', friendlyName: '', ssid: 'Classroom' });
+
+		assert.strictEqual(result.success, true);
+		assert.strictEqual(panelState.settings.pairedDevices.length, 1);
+		assert.strictEqual(panelState.settings.pairedDevices[0].friendlyName, '小明的車');
+	});
+
 	test('succeeds provisioning through workspaceState fallback when VS Code rejects the CyberBrick workspace setting', async () => {
 		configuration.update.rejects(new Error('因為 singular-blockly.cyberbrick.uploadSettings 非已註冊的組態，所以無法寫入至 工作區設定。'));
 		const service = new CyberBrickOtaProvisioningService(settingsService, uploader, { randomBytes: size => Buffer.alloc(size, 3) });

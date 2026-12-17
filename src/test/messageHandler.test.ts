@@ -945,6 +945,52 @@ describe('WebView Message Handler', () => {
 			assert.strictEqual(JSON.stringify(response).includes('super-secret-token'), false);
 		});
 
+		it('renames a paired CyberBrick on this computer without changing the Wi-Fi upload target', async () => {
+			const deviceA = createCyberBrickDevice({ deviceId: 'cyberbrick-aaaa1111', friendlyName: 'CyberBrick 1111' });
+			const deviceB = createCyberBrickDevice({ deviceId: 'cyberbrick-bbbb2222', friendlyName: 'CyberBrick 2222' });
+			const { configuration } = createCyberBrickMessageHandler(
+				createCyberBrickUploadSettings({ pairedDevices: [deviceA, deviceB], primaryDeviceId: deviceB.deviceId })
+			);
+
+			await messageHandler.handleMessage({
+				command: 'cyberbrickUploadSettingsSave',
+				requestId: 'rename-1',
+				payload: { pairedDeviceUpdates: [{ deviceId: deviceA.deviceId, friendlyName: '  小明的\u0007車\n  ' }] },
+			});
+
+			const response = webviewMock.postMessage.firstCall.args[0];
+			assert.strictEqual(response.command, 'cyberbrickUploadSettingsSaved');
+			assert.strictEqual(response.success, true);
+			const saved = (configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_PROPERTY) ?? configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_KEY)) as any;
+			assert.strictEqual(saved.primaryDeviceId, deviceB.deviceId, 'renaming keeps the current Wi-Fi upload target');
+			assert.strictEqual(saved.pairedDevices.find((d: any) => d.deviceId === deviceA.deviceId).friendlyName, '小明的 車');
+			assert.strictEqual(saved.pairedDevices.find((d: any) => d.deviceId === deviceB.deviceId).friendlyName, 'CyberBrick 2222');
+		});
+
+		it('clears a CyberBrick name back to the default and caps long names', async () => {
+			const deviceA = createCyberBrickDevice({ deviceId: 'cyberbrick-aaaa1111', friendlyName: 'Robot' });
+			const deviceB = createCyberBrickDevice({ deviceId: 'cyberbrick-bbbb2222', friendlyName: 'Car' });
+			const { configuration } = createCyberBrickMessageHandler(
+				createCyberBrickUploadSettings({ pairedDevices: [deviceA, deviceB], primaryDeviceId: deviceA.deviceId })
+			);
+
+			await messageHandler.handleMessage({
+				command: 'cyberbrickUploadSettingsSave',
+				requestId: 'rename-2',
+				payload: {
+					pairedDeviceUpdates: [
+						{ deviceId: deviceA.deviceId, friendlyName: '   ' },
+						{ deviceId: deviceB.deviceId, friendlyName: 'x'.repeat(100) },
+					],
+				},
+			});
+
+			const saved = (configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_PROPERTY) ?? configuration.values.get(CYBERBRICK_UPLOAD_SETTINGS_KEY)) as any;
+			assert.strictEqual(saved.pairedDevices.find((d: any) => d.deviceId === deviceA.deviceId).friendlyName, 'CyberBrick 1111');
+			assert.strictEqual(saved.pairedDevices.find((d: any) => d.deviceId === deviceB.deviceId).friendlyName, 'x'.repeat(40));
+			assert.strictEqual(saved.primaryDeviceId, deviceA.deviceId);
+		});
+
 		it('preserves USB mode as the default branch for existing requestUpload flow', async () => {
 			const { configuration } = createCyberBrickMessageHandler();
 
