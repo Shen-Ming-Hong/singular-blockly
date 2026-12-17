@@ -729,6 +729,8 @@
 		let tries = 0;
 		const attempt = () => {
 			if (active || hasSeenTour(COMPARE_SEEN_KEY)) return;
+			// 積木匯入預覽只有「加入」「取消」，不介紹版本選單與還原；留到下次一般比較再自動顯示
+			if (document.querySelector('.bd-frame.import-preview')) return;
 			// 比較結果畫好：有差異標記，或顯示「兩份一樣」之類的說明
 			const ready = document.querySelector('.blocklySvg') && (document.querySelector('.bd-badges .bd-badge') || isVisible(document.getElementById('bdNote')));
 			if (!ready || isBusy()) {

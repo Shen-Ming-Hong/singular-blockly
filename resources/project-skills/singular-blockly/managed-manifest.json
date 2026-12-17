@@ -7,7 +7,7 @@
     {
       "source": "canonical/SKILL.md",
       "target": ".agents/skills/singular-blockly/SKILL.md",
-      "sha256": "d3e352dd988bf4207cb774c4bcbd3f2acd4108e32218874febc4c3b7cf101987",
+      "sha256": "cf2a7a304dc4ae853e280f4e80cbf52a5800fbd159b31ef2d981ab89068397e8",
       "kind": "canonical"
     },
     {
@@ -32,6 +32,18 @@
       "source": "canonical/references/block-packs.md",
       "target": ".agents/skills/singular-blockly/references/block-packs.md",
       "sha256": "1def63fef6a5c43ecc0f67d58a56e4845d2dbd9c5cc20f0ac8965aed65910132",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/fragment-format.md",
+      "target": ".agents/skills/singular-blockly/references/fragment-format.md",
+      "sha256": "8da4e0ffca97bf5127db88fafcb92858f1a6af058f3397f7f55d670532f5fead",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/fragment.schema.json",
+      "target": ".agents/skills/singular-blockly/references/fragment.schema.json",
+      "sha256": "1defe3dd1d6551800c318e2dbfea1a064712b298e3adbb8e16b920128cbb583a",
       "kind": "reference"
     },
     {

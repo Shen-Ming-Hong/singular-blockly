@@ -18,5 +18,7 @@
 	"singularBlockly.academyAi.enabled.markdownDescription": "Active les suggestions grisées de Singular Academy AI pour les fichiers Python (`.py`). Désactivé par défaut. Une fois activé, vous vous connectez avec votre compte Singular Academy dans le navigateur, et seul le code juste avant et après le curseur (jusqu'à 6 000 et 2 000 caractères) est envoyé à Singular Academy pour obtenir une suggestion. Voir [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
 	"command.academyAi.signIn.title": "Se connecter à Singular Academy AI",
 	"command.academyAi.signOut.title": "Se déconnecter de Singular Academy AI",
-	"command.academyAi.showMenu.title": "Options de Singular Academy AI"
+	"command.academyAi.showMenu.title": "Options de Singular Academy AI",
+	"command.importFragment.title": "Importer un fragment de blocs…",
+	"singular-blockly.blockImport.enabled.markdownDescription": "**Ajoute des fragments de blocs** au projet ouvert depuis un lien de site web, un fichier ou le presse-papiers. Une sauvegarde est faite avant l’ajout et rien n’est téléversé. Désactivez cette option pour ignorer les liens d’importation."
 }

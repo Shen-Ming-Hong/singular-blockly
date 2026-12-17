@@ -60,6 +60,7 @@ const S = {
 	left: null, // { ref, state, board }
 	right: null,
 	canRestore: false,
+	importPreview: null, // { requestId } while previewing a block import (spec 085)
 	enabled: true,
 	items: [],
 	sel: 0,
@@ -85,7 +86,7 @@ let toastTimer = null;
 const $ = id => document.getElementById(id);
 
 // ---------- 版本 ----------
-const refKey = ref => (!ref ? '' : ref.kind === 'current' ? 'current' : `backup:${ref.name}`);
+const refKey = ref => (!ref ? '' : ref.kind === 'backup' ? `backup:${ref.name}` : ref.kind);
 const keyToRef = key => (key === 'current' ? { kind: 'current' } : { kind: 'backup', name: key.slice('backup:'.length) });
 
 function formatDate(iso) {
@@ -114,6 +115,9 @@ function readOnlyTag(ref) {
 }
 
 function versionName(ref) {
+	if (ref && ref.kind === 'candidate') {
+		return t('BLOCK_IMPORT_PREVIEW_AFTER', 'After adding the blocks');
+	}
 	if (!ref || ref.kind === 'current') {
 		return t('BLOCK_DIFF_CURRENT', 'Current program');
 	}
@@ -1572,6 +1576,26 @@ function updateRelatedTxt(rel) {
 	}
 }
 
+/** spec 085: the import preview shows Add and Cancel instead of the version pickers and restore buttons. */
+function renderImportPreview() {
+	const preview = Boolean(S.importPreview);
+	$('frame').classList.toggle('import-preview', preview);
+	$('bdImportActions').hidden = !preview;
+	for (const id of ['bdFrom', 'bdTo', 'bdSwap']) {
+		$(id).disabled = preview;
+	}
+}
+
+function decideImportPreview(decision) {
+	if (!S.importPreview) {
+		return;
+	}
+	const { requestId } = S.importPreview;
+	S.importPreview = null;
+	renderImportPreview();
+	vscode.postMessage({ command: 'blockImportPreviewDecision', requestId, decision });
+}
+
 function renderNote() {
 	const note = $('bdNote');
 	note.innerHTML = '';
@@ -1579,6 +1603,8 @@ function renderNote() {
 	let action = null;
 	if (S.loadError) {
 		text = t('BLOCK_DIFF_ERROR_MISSING', 'This backup no longer exists. Pick another version.');
+	} else if (S.importPreview) {
+		text = t('BLOCK_IMPORT_PREVIEW_NOTE', 'Preview only: the right side shows the project after adding the blocks. Nothing is written until you choose Add.');
 	} else if (!S.enabled) {
 		text = t('BLOCK_DIFF_DISABLED', 'Block comparison was turned off in settings, so restore is unavailable.');
 	} else if (S.left && S.right && !canEdit()) {
@@ -1868,6 +1894,8 @@ function updateTexts() {
 		$(id).setAttribute('aria-label', label);
 	}
 	$('bdStageAll').textContent = t('BLOCK_DIFF_STAGE_ALL', 'Mark all to apply');
+	$('bdImportAdd').textContent = t('BLOCK_IMPORT_ADD', 'Add');
+	$('bdImportCancel').textContent = t('CONFIRM_DIALOG_CANCEL', 'Cancel');
 	if (S.versions.length) {
 		fillSelects();
 	}
@@ -1913,6 +1941,8 @@ function bindEvents() {
 		renderTxt();
 	});
 	$('bdRestoreSel').addEventListener('click', confirmApply);
+	$('bdImportAdd').addEventListener('click', () => decideImportPreview('add'));
+	$('bdImportCancel').addEventListener('click', () => decideImportPreview('cancel'));
 	$('bdClearStaged').addEventListener('click', () => {
 		S.checked.clear();
 		refreshPreview();
@@ -1983,6 +2013,8 @@ window.addEventListener('message', async event => {
 			S.left = msg.left;
 			S.right = msg.right;
 			S.canRestore = Boolean(msg.canRestore);
+			S.importPreview = msg.importPreview && typeof msg.importPreview.requestId === 'string' ? msg.importPreview : null;
+			renderImportPreview();
 			S.enabled = msg.enabled !== false;
 			S.loadError = null;
 			if (!sameRefs) {

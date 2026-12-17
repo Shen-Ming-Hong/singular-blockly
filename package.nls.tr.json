@@ -18,5 +18,7 @@
 	"singularBlockly.academyAi.enabled.markdownDescription": "Python dosyaları (`.py`) için Singular Academy AI gri metin önerilerini açar. Varsayılan olarak kapalıdır. Açıldığında tarayıcıda Singular Academy hesabınızla oturum açarsınız ve öneri almak için yalnızca imlecin hemen öncesindeki ve sonrasındaki kod (en fazla 6.000 ve 2.000 karakter) Singular Academy'ye gönderilir. Bkz. [PRIVACY.md](https://github.com/Shen-Ming-Hong/singular-blockly/blob/master/PRIVACY.md).",
 	"command.academyAi.signIn.title": "Singular Academy AI'da oturum aç",
 	"command.academyAi.signOut.title": "Singular Academy AI oturumunu kapat",
-	"command.academyAi.showMenu.title": "Singular Academy AI seçenekleri"
+	"command.academyAi.showMenu.title": "Singular Academy AI seçenekleri",
+	"command.importFragment.title": "Blok parçasını içe aktar…",
+	"singular-blockly.blockImport.enabled.markdownDescription": "Açık projeye bir web sitesi bağlantısından, dosyadan veya panodan **blok parçaları ekler**. Eklemeden önce yedek alınır ve hiçbir şey yüklenmez. İçe aktarma bağlantılarını yok saymak için kapatın."
 }

@@ -60,6 +60,11 @@ export interface AcademyAiControllerOptions {
 	fetchImpl?: typeof fetch;
 	origin?: string;
 	now?: () => number;
+	/**
+	 * Registers the `/academy-auth` route with the extension's shared URI router. Without it (tests),
+	 * the controller registers its own URI handler.
+	 */
+	registerUriRoute?: (path: string, handler: (uri: vscode.Uri) => Promise<void>) => vscode.Disposable;
 }
 
 /**
@@ -106,24 +111,28 @@ export class AcademyAiController implements vscode.Disposable {
 	private statusTooltip?: string;
 	private sessionExpiredNotified = false;
 	private refreshChain: Promise<void> = Promise.resolve();
+	private readonly registerUriRoute?: AcademyAiControllerOptions['registerUriRoute'];
 
 	constructor(options: AcademyAiControllerOptions) {
 		this.vscodeApi = options.vscodeApi ?? vscode;
 		this.localizer = options.localizer;
 		this.now = options.now ?? Date.now;
+		this.registerUriRoute = options.registerUriRoute;
 		const origin = options.origin ?? ACADEMY_ORIGIN;
 		this.client = new AcademyAiClient(origin, options.clientVersion, options.fetchImpl);
 		this.auth = new AcademyAiAuth(options.secrets, this.client, origin, this.now);
 	}
 
-	/** Registers commands and the URI handler, then applies the current setting. */
+	/** Registers commands and the `/academy-auth` route, then applies the current setting. */
 	start(): Promise<void> {
 		const api = this.vscodeApi;
 		this.disposables.push(
 			api.commands.registerCommand(ACADEMY_AI_COMMANDS.signIn, () => this.signIn()),
 			api.commands.registerCommand(ACADEMY_AI_COMMANDS.signOut, () => this.signOut()),
 			api.commands.registerCommand(ACADEMY_AI_COMMANDS.showMenu, () => this.showMenu()),
-			api.window.registerUriHandler({ handleUri: uri => this.handleUri(uri) }),
+			this.registerUriRoute
+				? this.registerUriRoute(ACADEMY_REDIRECT_PATH, uri => this.handleUri(uri))
+				: api.window.registerUriHandler({ handleUri: uri => this.handleUri(uri) }),
 			api.workspace.onDidChangeConfiguration(event => {
 				if (event.affectsConfiguration(ACADEMY_AI_ENABLED_SETTING)) {void this.refresh();}
 			}),

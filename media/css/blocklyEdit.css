@@ -3500,6 +3500,7 @@ body.preview-mode .txt-preview-canvas,
 	scrollbar-color: auto;
 }
 
+#confirmDialog .confirm-dialog-list,
 .backup-list-container,
 .modal-content .search-results-container {
 	scrollbar-width: auto !important;
@@ -3528,6 +3529,7 @@ body.preview-mode .txt-preview-canvas,
 		scrollbar-color: var(--editor-scrollbar-thumb) var(--editor-scrollbar-track);
 	}
 
+	#confirmDialog .confirm-dialog-list,
 	.backup-list-container,
 	.modal-content .search-results-container {
 		scrollbar-width: thin !important;
@@ -3557,6 +3559,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
 	height: var(--editor-scrollbar-size);
 }
 
+#confirmDialog .confirm-dialog-list::-webkit-scrollbar,
 .backup-list-container::-webkit-scrollbar,
 .modal-content .search-results-container::-webkit-scrollbar {
 	width: var(--editor-scrollbar-size) !important;
@@ -3585,6 +3588,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
 	box-shadow: var(--editor-scrollbar-track-shadow);
 }
 
+#confirmDialog .confirm-dialog-list::-webkit-scrollbar-track,
 .backup-list-container::-webkit-scrollbar-track,
 .modal-content .search-results-container::-webkit-scrollbar-track {
 	background: var(--editor-scrollbar-track) !important;
@@ -3614,6 +3618,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
 	border-radius: var(--editor-scrollbar-radius);
 }
 
+#confirmDialog .confirm-dialog-list::-webkit-scrollbar-thumb,
 .backup-list-container::-webkit-scrollbar-thumb,
 .modal-content .search-results-container::-webkit-scrollbar-thumb {
 	background: var(--editor-scrollbar-thumb) !important;
@@ -3641,6 +3646,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
 	background: var(--editor-scrollbar-thumb-hover);
 }
 
+#confirmDialog .confirm-dialog-list::-webkit-scrollbar-thumb:hover,
 .backup-list-container::-webkit-scrollbar-thumb:hover,
 .modal-content .search-results-container::-webkit-scrollbar-thumb:hover {
 	background: var(--editor-scrollbar-thumb-hover) !important;
@@ -3664,6 +3670,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-corner,
 	background: var(--editor-scrollbar-track);
 }
 
+#confirmDialog .confirm-dialog-list::-webkit-scrollbar-corner,
 .backup-list-container::-webkit-scrollbar-corner,
 .modal-content .search-results-container::-webkit-scrollbar-corner {
 	background: var(--editor-scrollbar-track) !important;
@@ -6132,4 +6139,185 @@ body.theme-dark #confirmDialog.is-destructive .primary-btn {
 
 #backupModal .backup-item.is-selected {
 	background-color: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+}
+
+/* 共用確認框的清單、勾選框與次要按鈕（積木匯入：新增／更新清單、「也在主程式最後執行」） */
+#confirmDialog .confirm-dialog-content {
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100vh - 18vh - 24px);
+	box-sizing: border-box;
+}
+
+#confirmDialog .confirm-dialog-list {
+	flex: 0 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	margin: 10px 0 0;
+	padding-left: 1.25em;
+	font-size: 0.95rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+#confirmDialog .confirm-dialog-list li + li {
+	margin-top: 2px;
+}
+
+#confirmDialog .confirm-dialog-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	min-height: 24px;
+	margin-top: 14px;
+	font-size: 0.95rem;
+	line-height: 1.4;
+	cursor: pointer;
+}
+
+#confirmDialog .confirm-dialog-option[hidden] {
+	display: none;
+}
+
+#confirmDialog .confirm-dialog-option input {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	margin: 1px 0 0;
+	accent-color: var(--ui-primary);
+	cursor: pointer;
+}
+
+#confirmDialog .confirm-dialog-option input:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+/* spec 085：積木匯入完成提示。放左下角，避開 VS Code 右下角的通知；滑鼠停著或焦點在上面時不消失（WCAG 2.2.1）。
+   參考 Material 3 Snackbar（一行訊息＋最多兩個動作）與 VS Code 通知的「動作按鈕」做法。 */
+.block-import-snackbar {
+	position: fixed;
+	left: 136px;
+	bottom: 20px;
+	z-index: 9999;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	box-sizing: border-box;
+	max-width: min(520px, calc(100vw - 160px));
+	padding: 10px 12px 10px 16px;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background-color: var(--ui-surface);
+	color: var(--ui-text);
+	box-shadow: var(--ui-dialog-shadow);
+	font-size: 0.95rem;
+	opacity: 0;
+	transform: translateY(10px);
+	transition:
+		opacity 0.2s ease,
+		transform 0.2s ease;
+}
+
+.block-import-snackbar.visible {
+	opacity: 1;
+	transform: translateY(0);
+}
+
+.block-import-snackbar-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.block-import-snackbar :is(.primary-btn, .secondary-btn) {
+	flex: none;
+	min-height: 32px;
+	padding: 0 12px;
+	border-radius: 6px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.block-import-snackbar .primary-btn {
+	border: 0;
+	background-color: var(--ui-primary);
+	color: var(--ui-on-primary);
+}
+
+.block-import-snackbar .primary-btn:hover {
+	background-color: var(--ui-primary-hover);
+}
+
+.block-import-snackbar .secondary-btn {
+	border: 1px solid var(--ui-border);
+	background-color: transparent;
+	color: var(--ui-text);
+}
+
+.block-import-snackbar .secondary-btn:hover {
+	background-color: var(--ui-hover);
+}
+
+.block-import-snackbar :is(.primary-btn, .secondary-btn):focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+	.block-import-snackbar {
+		left: 12px;
+		right: 12px;
+		max-width: none;
+		flex-wrap: wrap;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.block-import-snackbar {
+		transition: none;
+	}
+}
+
+@media (forced-colors: active) {
+	.block-import-snackbar {
+		forced-color-adjust: auto;
+		border: 1px solid CanvasText;
+		box-shadow: none;
+	}
+}
+
+/* 工具列「更多」裡的「匯入積木片段」按鈕，外觀同導覽按鈕 */
+#blockImportButton {
+	background-color: #f0f0f0;
+	color: #333;
+	border: none;
+	cursor: pointer;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: 50%;
+	transition: background-color 0.2s;
+}
+
+#blockImportButton:hover {
+	background-color: #e0e0e0;
+}
+
+#blockImportButton:focus-visible {
+	outline: 2px solid var(--editor-focus-ring);
+	outline-offset: 2px;
+}
+
+body.theme-dark #blockImportButton {
+	background-color: #444444;
+	color: #e0e0e0;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+body.theme-dark #blockImportButton:hover {
+	background-color: #555555;
 }

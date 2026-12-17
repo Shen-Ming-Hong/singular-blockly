@@ -111,6 +111,11 @@
 				"command": "singular-blockly.academyAi.showMenu",
 				"title": "%command.academyAi.showMenu.title%",
 				"category": "Singular Blockly"
+			},
+			{
+				"command": "singular-blockly.importFragment",
+				"title": "%command.importFragment.title%",
+				"category": "Singular Blockly"
 			}
 		],
 		"menus": {
@@ -176,6 +181,11 @@
 					"type": "boolean",
 					"default": false,
 					"markdownDescription": "%singular-blockly.experimental.blockPacks.markdownDescription%"
+				},
+				"singular-blockly.blockImport.enabled": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "%singular-blockly.blockImport.enabled.markdownDescription%"
 				},
 				"singular-blockly.experimental.blockDiff": {
 					"type": "boolean",

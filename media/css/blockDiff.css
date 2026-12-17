@@ -866,3 +866,18 @@ body.theme-dark .sb-diff-rest > .blocklyPath {
 .bd-plain .bd-tghost {
 	display: none;
 }
+
+/* spec 085：積木匯入預覽只留「加入」「取消」，不能換版本或還原 */
+.bd-import-actions {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+}
+
+.bd-import-actions[hidden] {
+	display: none;
+}
+
+.bd-import-actions .bd-btn {
+	white-space: nowrap;
+}

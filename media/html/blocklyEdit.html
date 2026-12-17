@@ -334,6 +334,17 @@
                     </svg>
                 </button>
             </div>
+            <div class="block-import-switch">
+                <button id="blockImportButton" type="button" title="" aria-label="">
+                    <!-- Lucide file-down (ISC) -->
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                        <path d="M12 18v-6" />
+                        <path d="m9 15 3 3 3-3" />
+                    </svg>
+                </button>
+            </div>
             <div class="guided-tour-switch">
                 <button id="guidedTourButton" type="button" title="" aria-label="">
                     <!-- Lucide circle-help (ISC) -->
@@ -555,9 +566,15 @@
         <div class="modal-content confirm-dialog-content">
             <h2 id="confirmDialogTitle" class="confirm-dialog-title"></h2>
             <p id="confirmDialogMessage" class="confirm-dialog-message"></p>
+            <ul id="confirmDialogList" class="confirm-dialog-list" hidden></ul>
             <p id="confirmDialogDetail" class="confirm-dialog-detail" hidden></p>
+            <label id="confirmDialogOption" class="confirm-dialog-option" hidden>
+                <input id="confirmDialogCheckbox" type="checkbox">
+                <span id="confirmDialogCheckboxLabel"></span>
+            </label>
             <div class="confirm-dialog-actions">
                 <button id="confirmDialogConfirm" class="primary-btn" type="button"></button>
+                <button id="confirmDialogSecondary" class="secondary-btn" type="button" hidden></button>
                 <button id="confirmDialogCancel" class="secondary-btn" type="button"></button>
             </div>
         </div>
@@ -995,6 +1012,8 @@
     <script src="{sbTooltipUri}"></script>
     <script src="{blockDiffApplyUri}"></script>
     <script src="{blockDiffRestoreUri}"></script>
+    <script src="{blockFragmentMergeUri}"></script>
+    <script src="{blockImportUri}"></script>
     <script src="{backupManagerV2Uri}"></script>
     <script src="{experimentalMarkerUri}"></script>
     <script src="{blockDesignerUri}"></script>

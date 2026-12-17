@@ -108,6 +108,7 @@ export class VSCodeMock {
 			return panel;
 		}),
 		showInputBox: sinon.stub().returns(Promise.resolve('test')),
+		registerUriHandler: sinon.stub().returns({ dispose: sinon.stub() }),
 		createStatusBarItem: sinon.stub().returns({
 			show: sinon.stub(),
 			hide: sinon.stub(),
