@@ -297,35 +297,35 @@
 		"ci:static": "npm run check:skills && npm run check:project-skills && npm run check:managed-runtime && npm run test:managed-runtime:evidence && npm run compile-tests && npm run compile && npm run lint && npm run lint:i18n && npm run lint:release && npm run validate:i18n && npm run test:i18n && npm run test:release && npm run feedback:portal-locales:check && npm run feedback:contracts && npm run feedback:typecheck && npm run feedback:verify-vsix:test && npm run feedback:triage-skill:test && npm run feedback:test"
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-plugin": "^1.10.3",
+		"@cloudflare/vitest-plugin": "^1.11.3",
 		"@types/mocha": "^10.0.10",
-		"@types/node": "~24.19.4",
+		"@types/node": "~24.19.5",
 		"@types/sinon": "^22.0.2",
 		"@types/vscode": "~1.125.0",
-		"@typescript-eslint/eslint-plugin": "^8.74.0",
+		"@typescript-eslint/eslint-plugin": "^8.75.0",
 		"@typescript-eslint/parser": "^8.70.0",
-		"@vscode/test-cli": "^0.0.15",
+		"@vscode/test-cli": "^0.0.16",
 		"@vscode/test-electron": "^3.1.0",
 		"@vscode/vsce": "4.1.1",
 		"ajv": "^8.20.0",
 		"blockly": "^13.4.0",
 		"copy-webpack-plugin": "^14.0.0",
-		"eslint": "^10.16.0",
+		"eslint": "^10.17.0",
 		"jpeg-js": "^0.4.4",
-		"ovsx": "1.4.0",
+		"ovsx": "1.5.0",
 		"sinon": "^22.1.0",
 		"ts-loader": "^9.6.2",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.12",
 		"webpack": "^5.113.0",
-		"webpack-cli": "^7.3.1",
-		"wrangler": "^4.171.0"
+		"webpack-cli": "^7.3.3",
+		"wrangler": "^4.173.1"
 	},
 	"dependencies": {
-		"@blockly/theme-modern": "^13.5.0",
-		"@vscode/proxy-agent": "0.46.0",
+		"@blockly/theme-modern": "^13.5.1",
+		"@vscode/proxy-agent": "0.47.0",
 		"node-ssh": "^14.0.0",
-		"tar": "8.1.2"
+		"tar": "8.1.8"
 	},
 	"overrides": {
 		"sharp": "0.35.5",
