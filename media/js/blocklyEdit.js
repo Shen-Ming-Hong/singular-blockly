@@ -7392,6 +7392,7 @@ function openCyberBrickUploadSettingsModal() {
 	hideCyberBrickProvisioningDone();
 	clearFinishedCyberBrickProvisioning();
 	resetCyberBrickProvisioningAutoView();
+	cyberBrickRenameState = null;
 	showModalDialog(document.getElementById('cyberbrickUploadSettingsModal'));
 	renderCyberBrickUploadSettings();
 	if (cyberBrickUploadSettingsState.otaProvisioningState.status === 'running') {
@@ -8501,6 +8502,18 @@ function renderCyberBrickPairedDevices() {
 	if (!list) {
 		return;
 	}
+	// 改名中不要重畫：清單每幾秒會因即時狀態重畫，重畫會打斷輸入（中文輸入法的組字也會被打斷）。
+	// 結束改名（儲存或取消）時會再畫一次。
+	if (cyberBrickRenameState && list.querySelector('.cyberbrick-rename-form')?.isConnected) {
+		return;
+	}
+	// 即時狀態重畫會換掉整個清單：焦點在某台的鉛筆按鈕上時，重畫後放回同一台（鍵盤使用者不會掉到對話框外）
+	const focusedRename = document.activeElement?.classList?.contains('cyberbrick-rename-btn') && list.contains(document.activeElement)
+		? document.activeElement.dataset.deviceId
+		: '';
+	if (focusedRename && !cyberBrickRenameFocusAfterRender) {
+		cyberBrickRenameFocusAfterRender = { kind: 'button', deviceId: focusedRename };
+	}
 	list.textContent = '';
 	const devices = cyberBrickUploadSettingsState.settings.pairedDevices || [];
 	if (devices.length === 0) {
@@ -8531,9 +8544,8 @@ function renderCyberBrickPairedDevices() {
 		}
 
 		const body = document.createElement('div');
-		const title = document.createElement('div');
-		title.className = 'cyberbrick-paired-device-title';
-		title.textContent = device.friendlyName || 'CyberBrick';
+		const isRenaming = cyberBrickRenameState?.deviceId === device.deviceId;
+		const title = isRenaming ? createCyberBrickRenameForm(device) : createCyberBrickDeviceTitleRow(device);
 		const meta = document.createElement('div');
 		meta.className = 'cyberbrick-paired-device-meta';
 		let metaText = `${getCyberBrickShortDeviceLabel(device.deviceId)} · ${device.lastKnownIp || (window.languageManager?.getMessage('CYBERBRICK_DEVICE_IP_UNKNOWN', 'IP not known') || 'IP not known')}`;
@@ -8620,10 +8632,224 @@ function renderCyberBrickPairedDevices() {
 		actions.appendChild(deleteButton);
 
 		card.appendChild(body);
-		card.appendChild(actions);
+		// 改名時名稱欄用整張卡片的寬度，其他按鈕先收起來（PatternFly Inline edit：編輯列只留儲存與取消）
+		if (isRenaming) {
+			card.classList.add('is-renaming');
+		} else {
+			card.appendChild(actions);
+		}
 		list.appendChild(card);
 	}
 	updateCyberBrickUploadButtonTitle();
+	const focusTarget = cyberBrickRenameFocusAfterRender;
+	cyberBrickRenameFocusAfterRender = null;
+	if (focusTarget) {
+		focusCyberBrickRenameTarget(list, focusTarget);
+	}
+}
+
+// 已配對板子的名稱只存在這台電腦的設定裡，就地改名不用接 USB、也不寫回板子（Ray 2026-12-17）。
+// 互動照 VS Code 檔案總管的就地改名與 PatternFly Inline edit：鉛筆按鈕 → 輸入框，Enter 儲存、Esc 取消。
+const CYBERBRICK_FRIENDLY_NAME_MAX_LENGTH = 40;
+let cyberBrickRenameState = null;
+let cyberBrickRenameFocusAfterRender = null;
+
+function getCyberBrickDefaultFriendlyName(deviceId) {
+	return `CyberBrick ${String(deviceId || '').slice(-4) || 'device'}`;
+}
+
+function createCyberBrickDeviceTitleRow(device) {
+	const row = document.createElement('div');
+	row.className = 'cyberbrick-paired-device-title-row';
+	const title = document.createElement('div');
+	title.className = 'cyberbrick-paired-device-title';
+	title.textContent = device.friendlyName || 'CyberBrick';
+	const renameButton = document.createElement('button');
+	renameButton.type = 'button';
+	renameButton.className = 'cyberbrick-rename-btn';
+	renameButton.dataset.deviceId = device.deviceId;
+	const label = getCyberBrickMessage('CYBERBRICK_RENAME_DEVICE_BUTTON', 'Rename {0}').replace('{0}', device.friendlyName || 'CyberBrick');
+	renameButton.setAttribute('aria-label', label);
+	renameButton.title = label;
+	// Lucide「pencil」（ISC）
+	renameButton.innerHTML =
+		'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></svg>';
+	renameButton.addEventListener('click', event => {
+		event.preventDefault();
+		event.stopPropagation();
+		startCyberBrickRename(device.deviceId);
+	});
+	row.appendChild(title);
+	row.appendChild(renameButton);
+	return row;
+}
+
+function createCyberBrickRenameForm(device) {
+	const state = cyberBrickRenameState;
+	const defaultName = getCyberBrickDefaultFriendlyName(device.deviceId);
+	const form = document.createElement('form');
+	form.className = 'cyberbrick-rename-form';
+	form.noValidate = true;
+	const inputId = `cyberbrickRenameInput-${String(device.deviceId).replace(/[^A-Za-z0-9_-]/g, '')}`;
+	const hintId = `${inputId}-hint`;
+	const label = document.createElement('label');
+	label.className = 'cyberbrick-rename-label';
+	label.htmlFor = inputId;
+	label.textContent = getCyberBrickMessage('CYBERBRICK_RENAME_INPUT_LABEL', 'Name for this CyberBrick');
+	const row = document.createElement('div');
+	row.className = 'cyberbrick-rename-row';
+	const input = document.createElement('input');
+	input.type = 'text';
+	input.id = inputId;
+	input.className = 'cyberbrick-upload-input cyberbrick-rename-input';
+	input.autocomplete = 'off';
+	input.spellcheck = false;
+	input.maxLength = CYBERBRICK_FRIENDLY_NAME_MAX_LENGTH;
+	input.placeholder = defaultName;
+	input.value = state?.draft ?? device.friendlyName ?? '';
+	input.setAttribute('aria-describedby', hintId);
+	input.disabled = Boolean(state?.saving);
+	input.addEventListener('input', () => {
+		if (cyberBrickRenameState) {
+			cyberBrickRenameState.draft = input.value;
+		}
+	});
+	input.addEventListener('keydown', event => {
+		// Esc 只取消改名，不關掉整個設定對話框；輸入法組字中的 Esc 留給輸入法
+		if (event.key === 'Escape' && !event.isComposing) {
+			event.preventDefault();
+			event.stopPropagation();
+			cancelCyberBrickRename();
+		}
+	});
+	const saveButton = document.createElement('button');
+	saveButton.type = 'submit';
+	saveButton.className = 'primary-btn';
+	saveButton.textContent = getCyberBrickMessage('CYBERBRICK_RENAME_SAVE', 'Save');
+	saveButton.disabled = Boolean(state?.saving);
+	const cancelButton = document.createElement('button');
+	cancelButton.type = 'button';
+	cancelButton.className = 'secondary-btn';
+	cancelButton.textContent = getCyberBrickMessage('CYBERBRICK_RENAME_CANCEL', 'Cancel');
+	cancelButton.disabled = Boolean(state?.saving);
+	cancelButton.addEventListener('click', event => {
+		event.preventDefault();
+		cancelCyberBrickRename();
+	});
+	form.addEventListener('submit', event => {
+		event.preventDefault();
+		submitCyberBrickRename(device, input.value);
+	});
+	const hint = document.createElement('div');
+	hint.id = hintId;
+	hint.className = 'cyberbrick-rename-hint';
+	hint.textContent = getCyberBrickMessage(
+		'CYBERBRICK_RENAME_HINT',
+		'Only changes the name shown on this computer; no USB cable needed. Leave it empty to go back to "{0}".'
+	).replace('{0}', defaultName);
+	row.appendChild(input);
+	row.appendChild(saveButton);
+	row.appendChild(cancelButton);
+	form.appendChild(label);
+	form.appendChild(row);
+	form.appendChild(hint);
+	return form;
+}
+
+function startCyberBrickRename(deviceId) {
+	const device = (cyberBrickUploadSettingsState.settings.pairedDevices || []).find(item => item.deviceId === deviceId);
+	if (!device) {
+		return;
+	}
+	cyberBrickRenameState = { deviceId, draft: device.friendlyName || '', saving: false, requestId: '' };
+	cyberBrickRenameFocusAfterRender = { kind: 'input', deviceId };
+	renderCyberBrickPairedDevices();
+}
+
+function finishCyberBrickRename() {
+	const deviceId = cyberBrickRenameState?.deviceId;
+	cyberBrickRenameState = null;
+	cyberBrickRenameFocusAfterRender = deviceId ? { kind: 'button', deviceId } : null;
+	renderCyberBrickPairedDevices();
+}
+
+function cancelCyberBrickRename() {
+	if (cyberBrickRenameState?.saving) {
+		return;
+	}
+	finishCyberBrickRename();
+}
+
+function submitCyberBrickRename(device, rawValue) {
+	const state = cyberBrickRenameState;
+	if (!state || state.saving || state.deviceId !== device.deviceId) {
+		return;
+	}
+	const nextName = String(rawValue || '').replace(/\s+/g, ' ').trim();
+	const effectiveName = nextName || getCyberBrickDefaultFriendlyName(device.deviceId);
+	if (effectiveName === (device.friendlyName || '')) {
+		finishCyberBrickRename();
+		return;
+	}
+	state.saving = true;
+	state.draft = rawValue;
+	state.requestId = createCyberBrickUploadRequestId('cyberbrick-rename-save');
+	// 先把輸入框與按鈕停用（不重畫，保留焦點位置），等擴充端回覆
+	document.querySelectorAll('#cyberbrickPairedDevicesList .cyberbrick-rename-form :is(input, button)').forEach(element => {
+		element.disabled = true;
+	});
+	vscode.postMessage({
+		command: 'cyberbrickUploadSettingsSave',
+		requestId: state.requestId,
+		payload: {
+			pairedDeviceUpdates: [{ deviceId: device.deviceId, friendlyName: nextName }],
+		},
+	});
+}
+
+/** 改名的儲存回覆：成功就回到清單、焦點回到鉛筆按鈕；失敗就留在輸入框讓使用者再試。回傳 true 代表已處理。 */
+function handleCyberBrickRenameSaved(message) {
+	const state = cyberBrickRenameState;
+	if (!state || !state.requestId || message.requestId !== state.requestId) {
+		return false;
+	}
+	if (!message.success) {
+		state.saving = false;
+		state.requestId = '';
+		document.querySelectorAll('#cyberbrickPairedDevicesList .cyberbrick-rename-form :is(input, button)').forEach(element => {
+			element.disabled = false;
+		});
+		document.querySelector('#cyberbrickPairedDevicesList .cyberbrick-rename-input')?.focus();
+		toast.show(
+			message.error?.message || getCyberBrickMessage('CYBERBRICK_RENAME_FAILED', 'Could not rename this CyberBrick. Try again.'),
+			'error',
+			5000
+		);
+		return true;
+	}
+	const deviceId = state.deviceId;
+	cyberBrickRenameState = null;
+	cyberBrickRenameFocusAfterRender = { kind: 'button', deviceId };
+	// 套用新狀態時會重畫清單，重畫完焦點回到這台的鉛筆按鈕
+	applyCyberBrickUploadPanelState(message.payload);
+	const renamed = (cyberBrickUploadSettingsState.settings.pairedDevices || []).find(item => item.deviceId === deviceId);
+	if (renamed) {
+		toast.show(getCyberBrickMessage('CYBERBRICK_RENAME_SAVED', 'Renamed to "{0}".').replace('{0}', renamed.friendlyName), 'success');
+	}
+	return true;
+}
+
+function focusCyberBrickRenameTarget(list, target) {
+	if (target.kind === 'input') {
+		const input = list.querySelector('.cyberbrick-rename-input');
+		if (input) {
+			input.focus();
+			input.select();
+		}
+		return;
+	}
+	const button = Array.from(list.querySelectorAll('.cyberbrick-rename-btn')).find(item => item.dataset.deviceId === target.deviceId);
+	button?.focus();
 }
 
 function renderCyberBrickSecretPresenceHint() {
@@ -8940,6 +9166,10 @@ function handleCyberBrickUploadSettingsLoaded(message) {
 
 function handleCyberBrickUploadSettingsSaved(message) {
 	cyberBrickUploadSettingsState.saving = false;
+	// 改名不關對話框，也不顯示「上傳設定已儲存」
+	if (handleCyberBrickRenameSaved(message)) {
+		return;
+	}
 	if (!message.success) {
 		cyberBrickAutoSwitchSave = null;
 		const errorMessage = message.error?.message || window.languageManager?.getMessage('CYBERBRICK_UPLOAD_SETTINGS_SAVE_FAILED', 'Could not save CyberBrick upload settings.');

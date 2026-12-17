@@ -5513,6 +5513,85 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	font-size: 12px;
 }
 
+/*
+ * 已配對板子就地改名（Ray 2026-12-17）：名稱旁的鉛筆按鈕 → 輸入框與「儲存／取消」。
+ * 參考 VS Code 檔案總管的就地改名、PatternFly Inline edit；按鈕至少 24px（WCAG 2.2 SC 2.5.8）。
+ */
+#cyberbrickUploadSettingsModal .cyberbrick-paired-device-title-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	margin-bottom: 3px;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-paired-device-title-row .cyberbrick-paired-device-title {
+	min-width: 0;
+	margin-bottom: 0;
+	overflow-wrap: anywhere;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-rename-btn {
+	display: grid;
+	place-items: center;
+	flex: 0 0 28px;
+	width: 28px;
+	height: 28px;
+	min-width: 28px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background-color: transparent;
+	color: var(--ui-muted);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-rename-btn:hover {
+	background-color: var(--ui-hover);
+	color: var(--ui-text);
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-rename-btn:focus-visible {
+	outline: 2px solid var(--ui-primary);
+	outline-offset: 1px;
+	color: var(--ui-text);
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-paired-device-card.is-renaming {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-rename-form {
+	display: grid;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-rename-label {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--ui-text);
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-rename-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-rename-row .cyberbrick-rename-input {
+	flex: 1 1 180px;
+	min-width: 0;
+}
+
+#cyberbrickUploadSettingsModal .cyberbrick-rename-hint {
+	font-size: 12px;
+	line-height: 1.45;
+	color: var(--ui-muted);
+}
+
 #cyberbrickUploadSettingsModal .cyberbrick-danger-btn {
 	color: var(--ui-danger);
 	border-color: color-mix(in srgb, var(--ui-danger) 45%, transparent);

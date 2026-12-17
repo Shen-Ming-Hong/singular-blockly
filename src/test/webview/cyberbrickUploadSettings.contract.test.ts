@@ -708,4 +708,45 @@ describe('CyberBrick upload settings WebView contract', () => {
 		assertContainsAll(wifiLine, ["live === 'not-found'", "'is-stale'", 'CYBERBRICK_WIFI_LAST_SEEN'], 'a board that cannot be found shows its Wi-Fi only as last seen');
 		assert(wifiLine.indexOf("'is-stale'") < wifiLine.indexOf('getCyberBrickWifiSignalText'), 'last-seen line drops the signal strength');
 	});
+
+	it('renames a paired CyberBrick in place without a USB cable (Ray 2026-12-17)', () => {
+		const script = readWorkspaceFile(scriptPath);
+		const css = readWorkspaceFile(cssPath);
+		const titleRow = extractFunctionBody(script, 'createCyberBrickDeviceTitleRow');
+		assertContainsAll(
+			titleRow,
+			["'CYBERBRICK_RENAME_DEVICE_BUTTON'", "setAttribute('aria-label', label)", 'renameButton.title = label', 'aria-hidden="true"'],
+			'icon-only rename button has the same accessible name and tooltip'
+		);
+		const form = extractFunctionBody(script, 'createCyberBrickRenameForm');
+		assertContainsAll(
+			form,
+			[
+				'input.maxLength = CYBERBRICK_FRIENDLY_NAME_MAX_LENGTH',
+				'input.placeholder = defaultName',
+				"setAttribute('aria-describedby', hintId)",
+				"event.key === 'Escape' && !event.isComposing",
+				'event.stopPropagation()',
+				"saveButton.type = 'submit'",
+				"'CYBERBRICK_RENAME_HINT'",
+			],
+			'rename form: labelled input, Enter saves, Esc cancels only the rename'
+		);
+		const submit = extractFunctionBody(script, 'submitCyberBrickRename');
+		assertContainsAll(submit, ["command: 'cyberbrickUploadSettingsSave'", 'pairedDeviceUpdates: [{ deviceId: device.deviceId, friendlyName: nextName }]'], 'rename sends only the name');
+		assert(!submit.includes('primaryDeviceId'), 'renaming must not send a Wi-Fi target');
+		const render = extractFunctionBody(script, 'renderCyberBrickPairedDevices');
+		assert(
+			render.indexOf(".cyberbrick-rename-form')?.isConnected") < render.indexOf("list.textContent = '';"),
+			'the live-status re-render waits while the user is typing a name'
+		);
+		const saved = extractFunctionBody(script, 'handleCyberBrickUploadSettingsSaved');
+		assert(
+			saved.indexOf('handleCyberBrickRenameSaved(message)') < saved.indexOf('closeCyberBrickUploadSettingsModal();'),
+			'saving a name keeps the dialog open'
+		);
+		assert(extractFunctionBody(script, 'openCyberBrickUploadSettingsModal').includes('cyberBrickRenameState = null;'));
+		assert(/#cyberbrickUploadSettingsModal \.cyberbrick-rename-btn \{[^}]*width: 28px;[^}]*height: 28px;/s.test(css), 'rename button is at least 24px (WCAG 2.2 SC 2.5.8)');
+		assert(css.includes('#cyberbrickUploadSettingsModal .cyberbrick-rename-btn:focus-visible'), 'rename button shows keyboard focus');
+	});
 });

@@ -79,6 +79,27 @@ interface LegacySettingsShape {
 /** 只有「上次看到」時間變了時，最多每 10 分鐘寫一次設定檔。 */
 const CYBERBRICK_SEEN_AT_SAVE_INTERVAL_MS = 10 * 60 * 1000;
 
+/** 板子名稱最多幾個字（只存在這台電腦的設定裡，不寫回板子）。 */
+export const CYBERBRICK_FRIENDLY_NAME_MAX_LENGTH = 40;
+
+/** 預設名稱：「CyberBrick」加上裝置 id 後四碼，跟設定時沒取名的板子一樣。 */
+export function getDefaultCyberBrickFriendlyName(deviceId: string): string {
+	return `CyberBrick ${deviceId.slice(-4) || 'device'}`;
+}
+
+/**
+ * 整理使用者取的板子名稱：去掉控制字元、把連續空白合成一個、超過上限就截斷；
+ * 整理後是空的就回到預設名稱（「清除名稱」就是送空字串）。
+ */
+export function normalizeCyberBrickFriendlyName(value: unknown, deviceId: string): string {
+	if (typeof value !== 'string') {
+		return getDefaultCyberBrickFriendlyName(deviceId);
+	}
+	const cleaned = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim();
+	const limited = Array.from(cleaned).slice(0, CYBERBRICK_FRIENDLY_NAME_MAX_LENGTH).join('').trim();
+	return limited || getDefaultCyberBrickFriendlyName(deviceId);
+}
+
 export class CyberBrickUploadSettingsService {
 	private readonly now: () => Date;
 	private readonly configuration?: Pick<vscode.WorkspaceConfiguration, 'get' | 'update'>;
@@ -469,9 +490,7 @@ export class CyberBrickUploadSettingsService {
 	private normalizeDevice(rawDevice: Partial<PairedCyberBrickDevice>): PairedCyberBrickDevice {
 		const deviceId = this.normalizeDeviceId(rawDevice.deviceId || '');
 		const now = this.nowIso();
-		const friendlyName = typeof rawDevice.friendlyName === 'string' && rawDevice.friendlyName.trim()
-			? rawDevice.friendlyName.trim()
-			: `CyberBrick ${deviceId.slice(-4) || 'device'}`;
+		const friendlyName = normalizeCyberBrickFriendlyName(rawDevice.friendlyName, deviceId);
 		const otaPort = this.normalizePort(rawDevice.otaPort);
 		return {
 			deviceId,

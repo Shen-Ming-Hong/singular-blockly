@@ -254,10 +254,12 @@ export class CyberBrickOtaProvisioningService {
 
 			const now = this.nowIso();
 			const existingSettings = await this.settingsService.loadSettings();
+			const existingDevice = existingSettings.pairedDevices.find(item => item.deviceId === deviceId);
 			const device: PairedCyberBrickDevice = {
 				deviceId,
-				friendlyName: request.friendlyName?.trim() || `CyberBrick ${deviceId.slice(-4)}`,
-				createdAt: existingSettings.pairedDevices.find(item => item.deviceId === deviceId)?.createdAt || now,
+				// 重新設定同一台、名稱欄留空時，保留之前在「我的 CyberBrick」改好的名稱
+				friendlyName: request.friendlyName?.trim() || existingDevice?.friendlyName || `CyberBrick ${deviceId.slice(-4)}`,
+				createdAt: existingDevice?.createdAt || now,
 				updatedAt: now,
 				otaPort: CYBERBRICK_OTA_DEFAULT_PORT,
 				protocolVersion: CYBERBRICK_OTA_PROTOCOL_VERSION,
