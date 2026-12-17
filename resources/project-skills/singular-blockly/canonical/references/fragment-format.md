@@ -39,7 +39,7 @@ A block fragment is a small JSON document that adds functions to another Singula
 | `board` | yes | One of the block contract `boards[].id` values. |
 | `source.title` | yes | 1-40 characters, shown in the confirmation dialog. Display text only. |
 | `source.key` | yes | `^[a-z0-9][a-z0-9:._-]{0,63}$`. Keep it the same for the same source so sending again updates. |
-| `variables[]` | no | Up to 100. `name` is 1-40 characters; `type` is a string (`""` for ordinary variables). Matched to existing variables by name and type. |
+| `variables[]` | no | Up to 100. `name` is 1-40 characters; `type` is a string (`""` for ordinary variables, the default when omitted); optional `id` (1-100 characters) lets block fields refer to the variable as `{ "id": ... }`. Matched to existing variables by name and type; the id is never kept. |
 | `definitions[]` | yes | 1-50 items. |
 | `definitions[].key` | yes | `^[A-Za-z0-9_-]{1,64}$`, unique in the fragment and different from `main.key`. |
 | `definitions[].block` | yes | One Blockly JSON block tree whose root `type` is `arduino_function`. |
@@ -55,7 +55,7 @@ No other top-level fields are accepted, including `workspace`, `customBlocks`, a
 - Use only block types whose contract entry lists the fragment `board`, with the fields, inputs, and connections of `variants[board]`.
 - Never use `micropython_main`, `arduino_setup_loop`, `txt_setup`, or any `pack_` block. Block packs are not part of format 1.
 - Leave out `id`, `x`, `y`, `collapsed`, `deletable`, `movable`, `editable`, and `data`; the extension resets them.
-- Write variable fields as `{ "name": "speed", "type": "" }`, never with an `id`.
+- Write variable fields as `{ "name": "speed", "type": "" }`. A field written as `{ "id": "..." }` must match an `id` in `variables[]`.
 - Call functions with `arduino_function_call`; its `extraState` `name` should be a function in this fragment's `definitions`.
 
 ## Limits

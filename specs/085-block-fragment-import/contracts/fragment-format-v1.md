@@ -49,7 +49,7 @@ Ray 2026-12-16 同意四個預設：主程式預設不動、同一來源重送�
 | `board` | 是 | 積木合約 `boards[].id` 之一（目前 cyberbrick、esp32、mega、nano、supermini、txt、uno） |
 | `source.title` | 是 | 1–40 字，顯示在確認視窗。只當顯示文字，不當網域證明 |
 | `source.key` | 是 | `^[a-z0-9][a-z0-9:._-]{0,63}$`。同一個來源固定不變，用來辨認「重送」 |
-| `variables[]` | 否 | 最多 100 個；`name` 1–40 字、`type` 字串（一般變數為 `""`）。以名稱＋型別對應現有變數 |
+| `variables[]` | 否 | 最多 100 個；`name` 1–40 字、`type` 字串（一般變數為 `""`，省略時視為 `""`）、`id` 可省略（1–100 字）。以名稱＋型別對應現有變數 |
 | `definitions[]` | 是 | 1–50 個 |
 | `definitions[].key` | 是 | `^[A-Za-z0-9_-]{1,64}$`，同一片段內不可重複，也不可等於 `main.key` |
 | `definitions[].block` | 是 | Blockly JSON 序列化的一棵積木樹。根的 `type` v1 只允許 `arduino_function` |
@@ -63,7 +63,8 @@ Ray 2026-12-16 同意四個預設：主程式預設不動、同一來源重送�
 - 只能用積木合約裡、`boards` 含片段 `board` 的積木類型，欄位、輸入、接點依該板子的 `variants[board]`。
 - 不可出現 `micropython_main`、`arduino_setup_loop`、`txt_setup` 或任何以 `pack_` 開頭的積木。
 - `id`、`x`、`y`、`collapsed`、`deletable`、`movable`、`editable`、`data` 可以省略；有填也會被擴充丟掉重設。
-- 變數欄位寫 `{ "name": "速度", "type": "" }`，不要寫 `id`。
+- 變數欄位寫 `{ "name": "速度", "type": "" }`。
+- 擴充端相容（2026-12-17，學院正式站實際輸出）：`variables[]` 可帶 `id`，變數欄位也可只寫 `{ "id": "…" }`，擴充用 `variables[]` 的 `id` 換成名稱與型別後丟掉 `id`；對不到宣告的 `id` 仍視為格式錯誤。
 - 呼叫自訂函式用 `arduino_function_call`，`extraState` 裡的 `name` 必須是本片段 `definitions` 裡的函式名稱，或專案裡一定存在的函式（後者擴充不保證，不建議）。
 
 ### 上限

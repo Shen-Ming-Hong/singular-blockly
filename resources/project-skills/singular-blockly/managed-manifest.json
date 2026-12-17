@@ -37,13 +37,13 @@
     {
       "source": "canonical/references/fragment-format.md",
       "target": ".agents/skills/singular-blockly/references/fragment-format.md",
-      "sha256": "8da4e0ffca97bf5127db88fafcb92858f1a6af058f3397f7f55d670532f5fead",
+      "sha256": "fe4b5f4d73609b0463819294f504f3630187b4b2b531251e0b3abc13240da0d3",
       "kind": "reference"
     },
     {
       "source": "canonical/references/fragment.schema.json",
       "target": ".agents/skills/singular-blockly/references/fragment.schema.json",
-      "sha256": "1defe3dd1d6551800c318e2dbfea1a064712b298e3adbb8e16b920128cbb583a",
+      "sha256": "c5a76c61355c6bff0a3995c167f29ca867c6a77559cda8bf7a7fa1a6c5af35c2",
       "kind": "reference"
     },
     {
