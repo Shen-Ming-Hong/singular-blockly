@@ -148,6 +148,7 @@ Arduino projects keep `platformio.ini`; CyberBrick and TXT projects use Python w
 - Keep compatible OTA agents current during network uploads; an agent-update warning does not discard the main program upload.
 - Monitor MicroPython `print()` output through `mpremote` from a VS Code terminal.
 - Browse localized CyberBrick samples with a packaged offline fallback.
+- Rename a paired CyberBrick from **My CyberBricks** in the upload settings without reconnecting USB. The name is stored only in this computer's settings.
 - Keep Wi-Fi passwords, OTA tokens, and pairing secrets in VS Code SecretStorage. OTA setup does not modify firmware, `/boot.py`, WebREPL, or unrelated device files.
 
 [CyberBrick details](docs/specifications/03-hardware-support/cyberbrick-micropython.md) · [Expansion boards](docs/specifications/03-hardware-support/cyberbrick-expansion-boards.md) · [RC pairing](docs/specifications/03-hardware-support/cyberbrick-rc.md)
@@ -172,6 +173,15 @@ External changes to `blockly/main.json` pass through disposable Blockly runtimes
 
 [Agent Skills and workspace safety](docs/specifications/06-features/agent-skills.md)
 
+### Block Fragments
+
+Add a set of blocks (functions) to the open project from a Singular Academy website link, a `.sbf.json` file, or the clipboard, using the **Import block fragment…** toolbar button or the **Import Block Fragment…** command.
+
+- Before anything changes, the editor lists which functions will be added, reused, or renamed, and you can preview the result.
+- A named backup is written to `blockly/backup/` first; one Ctrl+Z or **Undo** on the completion message takes the whole import back.
+- Links are fetched over HTTPS only, with size and time limits. Nothing is uploaded to a board.
+- Fragments from the Singular Academy website need version 0.104.0 or later.
+
 ## Project Files
 
 | Path                    | Purpose                                                    |
@@ -192,6 +202,7 @@ Settings are available through VS Code's Settings UI. Defaults below match the e
 | `singularBlockly.managedRuntime.path`               | `""`                                         | Optional folder for the managed runtime      |
 | `singularBlockly.safetyGuard.suppressWarning`       | `false`                                      | Hide the non-Blockly-project safety warning  |
 | `singularBlockly.academyAi.enabled`                 | `false`                                      | Singular Academy AI suggestions in `.py` files |
+| `singular-blockly.blockImport.enabled`              | `true`                                       | Accept block fragment import links           |
 | `singular-blockly.txt.host`                         | `192.168.7.2`                                | TXT Controller host                          |
 | `singular-blockly.txt.username`                     | `ftc`                                        | TXT SSH username                             |
 | `singular-blockly.txt.remotePath`                   | `/tmp/singular_blockly/main.py`              | TXT upload destination                       |

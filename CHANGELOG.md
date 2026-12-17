@@ -8,6 +8,20 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.104.0] - 2026-12-17
+
+### ✨ 新功能 Features
+
+- 把積木片段加進專案：可以從奇點學院網站的連結、`.sbf.json` 檔案或剪貼簿，把一段積木（函式）加進目前開著的專案。入口是編輯器工具列的「匯入積木片段…」按鈕與命令「Import Block Fragment…」。加入前會列出要新增、沿用或改名的函式並可先預覽，確認後先建立具名備份再寫入；整次加入可以用一次 Ctrl+Z 或完成提示的「復原」退回。不會自動上傳。設定 `singular-blockly.blockImport.enabled`（預設開啟）關掉後會忽略匯入連結。奇點學院網站提供的積木片段需要 0.104.0 以上版本
+  Add block fragments to a project: add a set of blocks (functions) to the open project from a Singular Academy website link, a `.sbf.json` file, or the clipboard. Use the "Import block fragment…" toolbar button or the "Import Block Fragment…" command. Before anything is added, you see which functions will be added, reused, or renamed and can preview the result; after you confirm, a named backup is made first. One Ctrl+Z or the "Undo" button on the completion message takes the whole import back. Nothing is uploaded. Turn off `singular-blockly.blockImport.enabled` (on by default) to ignore import links. Block fragments from the Singular Academy website need version 0.104.0 or later
+- 幫已配對的 CyberBrick 改名：在「CyberBrick 上傳設定 → 我的 CyberBrick」按名稱旁的鉛筆就能就地改名，不用重新接 USB 傳輸線設定。名稱只存在這台電腦的設定，不寫到板子上；留空就回到預設名稱。已看過 CyberBrick 連線說明的人，下次打開設定時會看到一張介紹改名的說明卡片
+  Rename a paired CyberBrick: in "CyberBrick upload settings → My CyberBricks", press the pencil next to a name to rename the board in place, without connecting the USB cable and setting it up again. The name is stored only in this computer's settings, not on the board; leave it empty to go back to the default name. If you have already seen the CyberBrick connection tips, one tip card introduces renaming the next time you open the settings
+
+### 📝 文件 Documentation
+
+- README 說明積木片段匯入、CyberBrick 改名，以及 `singular-blockly.blockImport.enabled` 設定
+  The README describes block fragment import, renaming a CyberBrick, and the `singular-blockly.blockImport.enabled` setting
+
 ## [0.103.0] - 2026-12-16
 
 ### ⚡ 效能 Performance
