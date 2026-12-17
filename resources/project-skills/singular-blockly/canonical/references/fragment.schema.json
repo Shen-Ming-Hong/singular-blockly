@@ -70,7 +70,13 @@
             "maxLength": 40
           },
           "type": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 40
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         }
       }

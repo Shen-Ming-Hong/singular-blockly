@@ -91,6 +91,8 @@ export interface FragmentParseContext {
 	skipMinExtensionVersion?: boolean;
 }
 
+/** Blockly variable ids are 20 characters; site-made ids are readable slugs. */
+const MAX_VARIABLE_ID_LENGTH = 100;
 const TOP_LEVEL_KEYS = new Set(['format', 'formatVersion', 'minExtensionVersion', 'board', 'source', 'variables', 'definitions', 'main']);
 
 function invalid(detail: string): never {
@@ -142,7 +144,12 @@ interface WalkStats {
  * Walks one block tree iteratively (long `next` chains must not blow the stack), checks types,
  * limits and shape, and returns a copy without reset properties.
  */
-function sanitizeBlockTree(root: unknown, where: string, stats: WalkStats): BlockState {
+function sanitizeBlockTree(
+	root: unknown,
+	where: string,
+	stats: WalkStats,
+	variablesById: ReadonlyMap<string, FragmentVariable> = new Map(),
+): BlockState {
 	type Frame = { source: unknown; depth: number; assign: (value: BlockState) => void };
 	let result: BlockState | undefined;
 	const stack: Frame[] = [{ source: root, depth: 1, assign: value => { result = value; } }];
@@ -176,11 +183,19 @@ function sanitizeBlockTree(root: unknown, where: string, stats: WalkStats): Bloc
 							throw new FragmentError('FRAGMENT_LIMIT_EXCEEDED', 'text');
 						}
 						if (isPlainObject(fieldValue)) {
-							// Variable fields reference variables by name and type, never by id.
+							// Variable fields are matched by name and type. An id is only used to look up a
+							// variable declared in `variables[]` (Blockly saves fields as `{ id }`), then dropped.
 							const variable: Record<string, unknown> = {};
-							if (typeof fieldValue.name === 'string') {variable.name = shortText(fieldValue.name, `${where}: variable`);}
+							const declared = typeof fieldValue.id === 'string' ? variablesById.get(fieldValue.id) : undefined;
+							if (typeof fieldValue.name === 'string') {
+								variable.name = shortText(fieldValue.name, `${where}: variable`);
+							} else if (declared) {
+								variable.name = declared.name;
+							}
 							if (typeof fieldValue.type === 'string') {
 								variable.type = fieldValue.type;
+							} else if (declared) {
+								variable.type = declared.type;
 							}
 							if (variable.name === undefined) {invalid(`${where}: variable`);}
 							fields[name] = variable;
@@ -330,6 +345,7 @@ export function validateFragment(raw: unknown, context: FragmentParseContext): B
 	const sourceKey = raw.source.key;
 
 	const variables: FragmentVariable[] = [];
+	const variablesById = new Map<string, FragmentVariable>();
 	if (raw.variables !== undefined) {
 		if (!Array.isArray(raw.variables)) {
 			invalid('variables');
@@ -341,12 +357,22 @@ export function validateFragment(raw: unknown, context: FragmentParseContext): B
 			if (!isPlainObject(variable)) {
 				invalid('variables[]');
 			}
-			onlyKeys(variable, ['name', 'type'], 'variables[]');
+			// `id` is what Blockly's own serializer writes; it is accepted so block fields can refer
+			// to the variable, and never kept: the import matches variables by name and type.
+			onlyKeys(variable, ['name', 'type', 'id'], 'variables[]');
 			const name = shortText(variable.name, 'variables[].name');
-			if (typeof variable.type !== 'string' || variable.type.length > 40) {
+			const type = variable.type ?? '';
+			if (typeof type !== 'string' || type.length > 40) {
 				invalid('variables[].type');
 			}
-			variables.push({ name, type: variable.type });
+			if (variable.id !== undefined && (typeof variable.id !== 'string' || variable.id.length === 0 || variable.id.length > MAX_VARIABLE_ID_LENGTH)) {
+				invalid('variables[].id');
+			}
+			const entry = { name, type };
+			variables.push(entry);
+			if (typeof variable.id === 'string' && !variablesById.has(variable.id)) {
+				variablesById.set(variable.id, entry);
+			}
 		}
 	}
 
@@ -364,7 +390,7 @@ export function validateFragment(raw: unknown, context: FragmentParseContext): B
 		if (typeof definition.key !== 'string' || !ITEM_KEY_PATTERN.test(definition.key)) {invalid(`definitions[${index}].key`);}
 		if (usedKeys.has(definition.key)) {invalid(`definitions[${index}].key duplicate`);}
 		usedKeys.add(definition.key);
-		const block = sanitizeBlockTree(definition.block, `definitions[${index}]`, stats);
+		const block = sanitizeBlockTree(definition.block, `definitions[${index}]`, stats, variablesById);
 		if (block.type !== 'arduino_function') {invalid(`definitions[${index}].block.type`);}
 		return { key: definition.key, block };
 	});
@@ -384,7 +410,7 @@ export function validateFragment(raw: unknown, context: FragmentParseContext): B
 		const functionName = raw.main.functionName === undefined
 			? DEFAULT_MAIN_FUNCTION_NAME
 			: shortText(raw.main.functionName, 'main.functionName');
-		const blocks = sanitizeBlockTree(raw.main.blocks, 'main', stats);
+		const blocks = sanitizeBlockTree(raw.main.blocks, 'main', stats, variablesById);
 		if (blocks.type === 'arduino_function') {
 			invalid('main.blocks.type');
 		}

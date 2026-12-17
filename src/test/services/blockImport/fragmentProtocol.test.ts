@@ -179,6 +179,35 @@ suite('Block fragment protocol (spec 085)', () => {
 		assert.deepStrictEqual(block.inputs.STACK.block.next.block.next.block.fields.VAR, { name: '速度', type: '' });
 	});
 
+	test('variables[] from the academy site may carry an id and omit type', () => {
+		// The academy motion designer writes Blockly's own variable shape, e.g. a "steps" loop.
+		const raw = robotMotionFragment();
+		raw.variables = [{ name: 'step', id: 'robot-motion-step-var' }];
+		raw.definitions[0].block.inputs.STACK.block.next.block.next.block = {
+			type: 'variables_set',
+			fields: { VAR: { id: 'robot-motion-step-var' } },
+		};
+		const fragment = parseFragmentText(JSON.stringify(raw), context);
+		assert.deepStrictEqual(fragment.variables, [{ name: 'step', type: '' }]);
+		const block: any = fragment.definitions[0].block;
+		assert.deepStrictEqual(block.inputs.STACK.block.next.block.next.block.fields.VAR, { name: 'step', type: '' });
+	});
+
+	test('variables[].id must be a short string and an unknown field id is still rejected', () => {
+		for (const id of [12, '', 'x'.repeat(101)]) {
+			const raw = robotMotionFragment();
+			raw.variables = [{ name: 'step', type: '', id }];
+			expectCode(() => validateFragment(raw, context), 'FRAGMENT_INVALID_FORMAT', /variables\[\]\.id/);
+		}
+		const raw = robotMotionFragment();
+		raw.variables = [{ name: 'step', id: 'robot-motion-step-var' }];
+		raw.definitions[0].block.inputs.STACK.block.next.block.next.block = {
+			type: 'variables_set',
+			fields: { VAR: { id: 'not-declared' } },
+		};
+		expectCode(() => validateFragment(raw, context), 'FRAGMENT_INVALID_FORMAT', /variable/);
+	});
+
 	test('the packaged product Skill schema matches the checks in the extension', () => {
 		const schemaPath = path.resolve(
 			__dirname,
