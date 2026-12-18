@@ -13,7 +13,7 @@
     {
       "source": "canonical/references/block-contract.json",
       "target": ".agents/skills/singular-blockly/references/block-contract.json",
-      "sha256": "9cd4d37021b2d15f5c4d23098330c20471e7c2c5af7ec09918368526f90f4a22",
+      "sha256": "0ff2a12eadeb2f73f570a9fe5181ca108db8e198f4f71474553809de6d577118",
       "kind": "reference"
     },
     {
