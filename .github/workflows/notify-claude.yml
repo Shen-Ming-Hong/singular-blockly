@@ -8,7 +8,9 @@ name: Notify Claude
 # 需要的設定：
 #   - secrets.CLAUDE_ROUTINE_TOKEN：排程 API 觸發的權杖（sk-ant-oat01-…）。
 #     Dependabot 觸發的 job 讀的是 Dependabot secrets，所以 Actions 與 Dependabot
-#     兩邊都要建立同名 secret。沒設定時 job 只留 notice，不會失敗。
+#     兩邊都要建立同名 secret（Settings → Secrets and variables → Actions／Dependabot）。
+#     Dependabot PR 的 job 讀不到時會失敗並留 error，避免通知默默沒送出
+#     （2026-12-14、12-16 的 Dependabot PR 都因 Dependabot secret 不存在而只留 notice）。
 # 用 pull_request 而不是 pull_request_target：GitHub 自 2026-12-02 起在公開 repo
 # 預設封鎖 pull_request_target，run 會直接 startup_failure、job 不會執行。
 # Dependabot 觸發的 pull_request 一樣讀得到 Dependabot secrets；fork PR 讀不到任何 secret，
@@ -51,8 +53,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$TOKEN" ]]; then
-            echo "::notice::CLAUDE_ROUTINE_TOKEN 未設定，略過通知。"
-            exit 0
+            echo "::error::讀不到 CLAUDE_ROUTINE_TOKEN，Claude 沒有收到這個 Dependabot PR。請在 Settings → Secrets and variables → Dependabot 建立同名 secret。"
+            exit 1
           fi
           payload=$(jq -cn --arg action "$ACTION" --argjson number "$NUMBER" --arg run "$RUN_URL" \
             '{source:"github-actions",event:"dependabot_pr",action:$action,repo:"Shen-Ming-Hong/singular-blockly",number:$number,run:$run}')
