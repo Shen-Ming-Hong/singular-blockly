@@ -18,7 +18,10 @@ export type ArduinoUploadStage =
 	| 'checking_pio' // 檢查 PlatformIO CLI 是否存在
 	| 'detecting' // 偵測連接的 Arduino 板子
 	| 'compiling' // 編譯中
+	| 'connecting' // 用 Wi-Fi 找板子（ESP32 Wi-Fi 上傳，spec 086）
 	| 'uploading' // 上傳中（僅當偵測到板子時）
+	| 'verifying' // 板子比對並寫入收到的程式（ESP32 Wi-Fi 上傳）
+	| 'restarting' // 板子用新程式重新開機（ESP32 Wi-Fi 上傳）
 	| 'completed' // 完成
 	| 'failed'; // 失敗
 

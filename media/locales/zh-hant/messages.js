@@ -1135,6 +1135,8 @@ window.languageManager.loadMessages('zh-hant', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "清除板子和這台電腦上的 Wi-Fi 名稱與密碼，改回只用 USB 上傳。",
 	ESP32_OTA_DONE_SUMMARY: "它記住了 Wi-Fi「{0}」。沒插 USB 時，按上傳會透過 Wi-Fi 把程式送給它。",
 	ESP32_OTA_DONE_BACK: "回到 Wi-Fi 上傳設定",
+	ESP32_OTA_BOOT_ROLLED_BACK: "新程式沒有正常啟動，板子已回到上一版程式。請用 USB 上傳一次看看錯誤。",
+	ESP32_OTA_BOOT_NO_ANSWER: "程式已送出，但板子還沒回到 Wi-Fi。如果沒有執行，請用 USB 上傳一次看看錯誤。",
 	CYBERBRICK_TOOLBAR_UPLOADING: "上傳中",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "點一下開啟 CyberBrick 上傳設定",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0}（透過 USB）",
@@ -1156,6 +1158,7 @@ window.languageManager.loadMessages('zh-hant', {
 	UPLOAD_STAGE_RESETTING: '重設裝置',
 	UPLOAD_STAGE_BACKUP: '備份程式',
 	UPLOAD_STAGE_UPLOADING: '上傳程式',
+	UPLOAD_STAGE_VERIFYING: "板子檢查並寫入程式",
 	UPLOAD_STAGE_RESTARTING: '重新啟動裝置',
 	UPLOAD_STAGE_COMPLETED: '完成',
 

@@ -89,6 +89,13 @@ export interface Esp32OtaUploadResult {
 	bytes: number;
 	sha256: string;
 	durationMs: number;
+	/**
+	 * When the board answered 200 (it received everything, the SHA-256 matched and the image is
+	 * written), the upload counts as done right away like CyberBrick; this then confirms in the
+	 * background that the board restarted into the same image ('ok'), went back to the old one
+	 * ('rolled-back'), or did not answer in time ('timeout').
+	 */
+	bootCheck?: Promise<'ok' | 'rolled-back' | 'timeout'>;
 }
 
 export interface Esp32OtaUploaderOptions {
@@ -119,12 +126,17 @@ export function classifyEsp32OtaResponse(status: number, body: unknown): Esp32Ot
 	return new Esp32OtaError('write', `HTTP ${status}${typeof code === 'string' ? ` ${code}` : ''}`);
 }
 
+/** Steps of one Wi-Fi upload, shown like CyberBrick's: connect, send, board checks, restart. */
+export type Esp32OtaPushStage = 'connecting' | 'uploading' | 'verifying' | 'restarting' | 'completed';
+
 export class Esp32OtaUploader {
 	private readonly transport: Esp32OtaTransport;
 	private readonly finder: CyberBrickOtaAddressFinder;
 	private readonly sleep: (ms: number) => Promise<void>;
 	private readonly now: () => number;
 	private readonly rebootWaitMs: number;
+	/** appSha256 the board last reported while waiting for the new image (tells a rollback from no answer). */
+	private lastSeenSha: string | undefined;
 
 	constructor(private readonly settings: Esp32OtaSettingsService, private readonly options: Esp32OtaUploaderOptions) {
 		this.transport = options.transport ?? nodeEsp32OtaTransport;
@@ -139,7 +151,7 @@ export class Esp32OtaUploader {
 	}
 
 	/** Push firmware.bin to the paired board, then confirm it booted the same image (FR-007, FR-009). */
-	async upload(firmwarePath: string, onProgress?: (percent: number, message: string) => void): Promise<Esp32OtaUploadResult> {
+	async upload(firmwarePath: string, onProgress?: (percent: number, message: string, stage?: Esp32OtaPushStage) => void): Promise<Esp32OtaUploadResult> {
 		const startedAt = this.now();
 		const device = await this.settings.primaryDevice();
 		if (!device) {throw new Esp32OtaError('not-paired');}
@@ -154,7 +166,7 @@ export class Esp32OtaUploader {
 		}
 		const sha256 = crypto.createHash('sha256').update(firmware).digest('hex');
 
-		onProgress?.(0, 'Looking for the board on Wi-Fi...');
+		onProgress?.(0, 'Looking for the board on Wi-Fi...', 'connecting');
 		const ipAddress = await this.locate(device, token);
 		const base = `http://${ipAddress}:${device.otaPort}/api/v1`;
 		log('[esp32-ota] uploading over Wi-Fi', 'info', { deviceId: device.deviceId, bytes: firmware.length });
@@ -169,7 +181,12 @@ export class Esp32OtaUploader {
 				timeoutMs: UPLOAD_TIMEOUT_MS,
 				onSent: bytes => {
 					sentAll = bytes >= firmware.length;
-					onProgress?.(Math.min(95, Math.round((bytes / firmware.length) * 95)), `Sending over Wi-Fi... ${Math.round((bytes / firmware.length) * 100)}%`);
+					if (sentAll) {
+						// 全部送出後板子還要幾秒比對 SHA-256 並寫入，這段要有自己的說明，不要停在 100%
+						onProgress?.(100, 'The board is checking and saving the program...', 'verifying');
+					} else {
+						onProgress?.(Math.round((bytes / firmware.length) * 100), `Sending over Wi-Fi... ${Math.round((bytes / firmware.length) * 100)}%`, 'uploading');
+					}
 				},
 			});
 		} catch (error) {
@@ -183,13 +200,28 @@ export class Esp32OtaUploader {
 			throw classifyEsp32OtaResponse(response.status, response.body);
 		}
 
-		onProgress?.(96, 'Restarting the board...');
+		if (response?.status === 200) {
+			// 板子已回覆收到、比對 SHA-256 並寫入：和 CyberBrick 一樣馬上算完成，重新開機的確認放到背景
+			const bootCheck = this.waitForImage(base, device.deviceId, token, sha256).then(async health => {
+				if (health) {
+					await this.settings.updateAddress(device.deviceId, { ipAddress: health.ipAddress, ssid: health.ssid, runtimeVersion: health.runtimeVersion });
+					return 'ok' as const;
+				}
+				log('[esp32-ota] the new program did not come back on Wi-Fi with the uploaded image', 'warn', { deviceId: device.deviceId });
+				return this.lastSeenSha && this.lastSeenSha !== sha256 ? ('rolled-back' as const) : ('timeout' as const);
+			});
+			onProgress?.(100, 'Upload successful!', 'completed');
+			return { deviceId: device.deviceId, ipAddress, bytes: firmware.length, sha256, durationMs: this.now() - startedAt, bootCheck };
+		}
+
+		// 送完之後連線就斷了、沒收到回覆：不知道有沒有寫進去，要等板子用新程式回來才算成功
+		onProgress?.(100, 'Waiting for the board to restart with the new program...', 'restarting');
 		const health = await this.waitForImage(base, device.deviceId, token, sha256);
 		if (!health) {
 			throw new Esp32OtaError('timeout');
 		}
 		await this.settings.updateAddress(device.deviceId, { ipAddress: health.ipAddress, ssid: health.ssid, runtimeVersion: health.runtimeVersion });
-		onProgress?.(100, 'Upload successful!');
+		onProgress?.(100, 'Upload successful!', 'completed');
 		return { deviceId: device.deviceId, ipAddress, bytes: firmware.length, sha256, durationMs: this.now() - startedAt };
 	}
 
@@ -293,11 +325,15 @@ export class Esp32OtaUploader {
 
 	private async waitForImage(base: string, deviceId: string, token: string, sha256: string): Promise<Esp32OtaHealth | undefined> {
 		const deadline = this.now() + this.rebootWaitMs;
+		this.lastSeenSha = undefined;
 		while (this.now() < deadline) {
 			await this.sleep(REBOOT_POLL_MS);
 			const result = await this.tryHealth(base, deviceId, token);
-			if (result.kind === 'ok' && result.health.appSha256 === sha256) {
-				return result.health;
+			if (result.kind === 'ok') {
+				this.lastSeenSha = result.health.appSha256;
+				if (result.health.appSha256 === sha256) {
+					return result.health;
+				}
 			}
 		}
 		return undefined;

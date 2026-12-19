@@ -1144,6 +1144,8 @@ window.languageManager.loadMessages('bg', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "Изтрива името и паролата на Wi-Fi от платката и от този компютър и връща качването само през USB.",
 	ESP32_OTA_DONE_SUMMARY: "Запомнила е Wi-Fi мрежата „{0}“. Без USB бутонът „Качване“ ѝ изпраща програмата по Wi-Fi.",
 	ESP32_OTA_DONE_BACK: "Назад към настройките на качването по Wi-Fi",
+	ESP32_OTA_BOOT_ROLLED_BACK: "Новата програма не стартира правилно, затова платката се върна към предишната. Качи веднъж през USB, за да видиш грешката.",
+	ESP32_OTA_BOOT_NO_ANSWER: "Програмата е изпратена, но платката още не се е върнала в Wi-Fi. Ако не работи, качи веднъж през USB, за да видиш грешката.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Качване",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Щракнете, за да отворите настройките за качване на CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (през USB)",
@@ -1165,6 +1167,7 @@ window.languageManager.loadMessages('bg', {
 	UPLOAD_STAGE_RESETTING: 'Рестартиране на устройство',
 	UPLOAD_STAGE_BACKUP: 'Архивиране',
 	UPLOAD_STAGE_UPLOADING: 'Качване',
+	UPLOAD_STAGE_VERIFYING: "Платката проверява програмата",
 	UPLOAD_STAGE_RESTARTING: 'Рестартиране на устройство',
 	UPLOAD_STAGE_COMPLETED: 'Завършено',
 

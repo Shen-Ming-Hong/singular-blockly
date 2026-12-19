@@ -1143,6 +1143,8 @@ window.languageManager.loadMessages('de', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "WLAN-Name und Passwort vom Board und von diesem Computer löschen und wieder nur per USB hochladen.",
 	ESP32_OTA_DONE_SUMMARY: "Es merkt sich das WLAN „{0}“. Ohne USB sendet „Hochladen“ das Programm über WLAN.",
 	ESP32_OTA_DONE_BACK: "Zurück zu den WLAN-Upload-Einstellungen",
+	ESP32_OTA_BOOT_ROLLED_BACK: "Das neue Programm ist nicht richtig gestartet, deshalb ist das Board zum vorherigen zurückgekehrt. Lade einmal per USB hoch, um den Fehler zu sehen.",
+	ESP32_OTA_BOOT_NO_ANSWER: "Das Programm wurde gesendet, aber das Board ist noch nicht wieder im WLAN. Wenn es nicht läuft, lade einmal per USB hoch, um den Fehler zu sehen.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Wird hochgeladen",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Klicken, um die CyberBrick-Upload-Einstellungen zu öffnen",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (per USB)",
@@ -1164,6 +1166,7 @@ window.languageManager.loadMessages('de', {
 	UPLOAD_STAGE_RESETTING: 'Gerät zurücksetzen',
 	UPLOAD_STAGE_BACKUP: 'Sicherung',
 	UPLOAD_STAGE_UPLOADING: 'Hochladen',
+	UPLOAD_STAGE_VERIFYING: "Board prüft das Programm",
 	UPLOAD_STAGE_RESTARTING: 'Gerät neu starten',
 	UPLOAD_STAGE_COMPLETED: 'Abgeschlossen',
 

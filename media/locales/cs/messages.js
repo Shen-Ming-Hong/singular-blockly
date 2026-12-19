@@ -1141,6 +1141,8 @@ window.languageManager.loadMessages('cs', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "Smaže název a heslo Wi-Fi z desky i z tohoto počítače a vrátí nahrávání jen přes USB.",
 	ESP32_OTA_DONE_SUMMARY: "Pamatuje si Wi-Fi „{0}“. Bez USB tlačítko Nahrát pošle program do ní přes Wi-Fi.",
 	ESP32_OTA_DONE_BACK: "Zpět na nastavení nahrávání přes Wi-Fi",
+	ESP32_OTA_BOOT_ROLLED_BACK: "Nový program se nespustil správně, takže se deska vrátila k předchozímu. Nahraj jednou přes USB a uvidíš chybu.",
+	ESP32_OTA_BOOT_NO_ANSWER: "Program byl odeslán, ale deska se ještě nevrátila do Wi-Fi. Pokud nefunguje, nahraj jednou přes USB a uvidíš chybu.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Nahrávání",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Klikněte pro otevření nastavení nahrávání CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (přes USB)",
@@ -1162,6 +1164,7 @@ window.languageManager.loadMessages('cs', {
 	UPLOAD_STAGE_RESETTING: 'Resetování zařízení',
 	UPLOAD_STAGE_BACKUP: 'Zálohování',
 	UPLOAD_STAGE_UPLOADING: 'Nahrávání',
+	UPLOAD_STAGE_VERIFYING: "Deska kontroluje program",
 	UPLOAD_STAGE_RESTARTING: 'Restartování zařízení',
 	UPLOAD_STAGE_COMPLETED: 'Dokončeno',
 

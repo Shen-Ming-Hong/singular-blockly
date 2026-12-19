@@ -113,8 +113,13 @@ export interface Esp32OtaBuildHooks {
 	beforeBuild(board: string): Promise<void>;
 	/** True when this upload should go over Wi-Fi instead of USB. */
 	wifiTarget(board: string): Promise<boolean>;
+	/**
+	 * Before building, check the paired board answers on Wi-Fi (searching the LAN if its IP changed),
+	 * so a board that is off fails in seconds instead of after the build (like CyberBrick's connect step).
+	 */
+	findBoard?(): Promise<boolean>;
 	/** Send the built firmware over Wi-Fi; throws Esp32OtaError. */
-	push(firmwarePath: string, onProgress: (percent: number, message: string) => void): Promise<void>;
+	push(firmwarePath: string, onProgress: (percent: number, message: string, stage?: 'connecting' | 'uploading' | 'verifying' | 'restarting' | 'completed') => void): Promise<void>;
 }
 
 export class ArduinoUploader {
@@ -1029,6 +1034,14 @@ export class ArduinoUploader {
 		if (!hooks) {
 			return { success: false, stage: 'uploading', error: 'Wi-Fi upload is not available', wifiErrorCode: 'not-paired' };
 		}
+		// 先找板子再編譯（比照 CyberBrick 先連線）：板子沒開時幾秒內就說找不到，不用等編譯完
+		if (hooks.findBoard) {
+			sendProgress('connecting', 15, 'Looking for the board on Wi-Fi...');
+			if (!(await hooks.findBoard())) {
+				log('[arduino] Wi-Fi 上傳前找不到板子', 'info');
+				return { success: false, stage: 'uploading', error: 'Wi-Fi upload failed', details: 'offline', wifiErrorCode: 'offline' };
+			}
+		}
 		const fingerprint = await this.computeBuildInputs();
 		const reusable = fingerprint ? await this.buildCache.canReuseBuild(fingerprint.inputs, fingerprint.core) : false;
 		if (!reusable) {
@@ -1058,10 +1071,25 @@ export class ArduinoUploader {
 			return { success: false, stage: 'uploading', error: 'Wi-Fi upload failed', wifiErrorCode: 'firmware-missing' };
 		}
 		const firmwarePath = path.join(resolveBuildRoot(this.workspacePath, this.pioEnvironment ?? process.env), env, 'firmware.bin');
-		sendProgress('uploading', 60, 'Sending over Wi-Fi...', 0);
-		try {
-			await hooks.push(firmwarePath, (percent, message) => {
-				sendProgress('uploading', 60 + Math.round(percent * 0.35), message, percent);
+				try {
+			// 和 CyberBrick 一樣分段顯示：連接裝置 → 上傳程式 → 驗證（板子比對並寫入）→ 重啟裝置，進度一路往上
+			await hooks.push(firmwarePath, (percent, message, stage) => {
+				switch (stage) {
+					case 'connecting':
+						sendProgress('connecting', 60, message);
+						break;
+					case 'verifying':
+						sendProgress('verifying', 88, message);
+						break;
+					case 'restarting':
+						sendProgress('restarting', 93, message);
+						break;
+					case 'completed':
+						sendProgress('restarting', 98, message);
+						break;
+					default:
+						sendProgress('uploading', 63 + Math.round(percent * 0.25), message, percent);
+				}
 			});
 			return { success: true };
 		} catch (error) {

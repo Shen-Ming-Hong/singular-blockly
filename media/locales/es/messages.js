@@ -1141,6 +1141,8 @@ window.languageManager.loadMessages('es', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "Borra el nombre y la contraseña del Wi-Fi de la placa y de esta computadora, y vuelve a cargar solo por USB.",
 	ESP32_OTA_DONE_SUMMARY: "Recuerda el Wi-Fi «{0}». Sin USB, Subir le envía el programa por Wi-Fi.",
 	ESP32_OTA_DONE_BACK: "Volver a los ajustes de carga por Wi-Fi",
+	ESP32_OTA_BOOT_ROLLED_BACK: "El programa nuevo no arrancó bien, así que la placa volvió al anterior. Súbelo una vez por USB para ver el error.",
+	ESP32_OTA_BOOT_NO_ANSWER: "El programa se envió, pero la placa aún no ha vuelto al Wi-Fi. Si no se ejecuta, súbelo una vez por USB para ver el error.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Subiendo",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Haz clic para abrir la configuración de carga de CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (por USB)",
@@ -1162,6 +1164,7 @@ window.languageManager.loadMessages('es', {
 	UPLOAD_STAGE_RESETTING: 'Reiniciando dispositivo',
 	UPLOAD_STAGE_BACKUP: 'Respaldando',
 	UPLOAD_STAGE_UPLOADING: 'Cargando',
+	UPLOAD_STAGE_VERIFYING: "La placa verifica el programa",
 	UPLOAD_STAGE_RESTARTING: 'Reiniciando dispositivo',
 	UPLOAD_STAGE_COMPLETED: 'Completado',
 

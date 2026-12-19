@@ -1142,6 +1142,8 @@ window.languageManager.loadMessages('fr', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "Efface le nom et le mot de passe Wi-Fi de la carte et de cet ordinateur, et revient au téléversement par USB uniquement.",
 	ESP32_OTA_DONE_SUMMARY: "Elle retient le Wi-Fi « {0} ». Sans USB, Téléverser lui envoie le programme par Wi-Fi.",
 	ESP32_OTA_DONE_BACK: "Retour aux paramètres du téléversement Wi-Fi",
+	ESP32_OTA_BOOT_ROLLED_BACK: "Le nouveau programme n’a pas démarré correctement, la carte est donc revenue au précédent. Téléverse une fois par USB pour voir l’erreur.",
+	ESP32_OTA_BOOT_NO_ANSWER: "Le programme a été envoyé, mais la carte n’est pas encore revenue sur le Wi-Fi. S’il ne s’exécute pas, téléverse une fois par USB pour voir l’erreur.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Téléversement",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Cliquez pour ouvrir les paramètres de téléversement CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (par USB)",
@@ -1163,6 +1165,7 @@ window.languageManager.loadMessages('fr', {
 	UPLOAD_STAGE_RESETTING: 'Réinitialisation du dispositif',
 	UPLOAD_STAGE_BACKUP: 'Sauvegarde',
 	UPLOAD_STAGE_UPLOADING: 'Téléversement',
+	UPLOAD_STAGE_VERIFYING: "La carte vérifie le programme",
 	UPLOAD_STAGE_RESTARTING: 'Redémarrage du dispositif',
 	UPLOAD_STAGE_COMPLETED: 'Terminé',
 

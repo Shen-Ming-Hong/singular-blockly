@@ -1140,6 +1140,8 @@ window.languageManager.loadMessages('ru', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "Стереть имя и пароль Wi-Fi с платы и с этого компьютера и вернуться к загрузке только по USB.",
 	ESP32_OTA_DONE_SUMMARY: "Она помнит Wi-Fi «{0}». Без USB кнопка «Загрузить» отправляет программу на неё по Wi-Fi.",
 	ESP32_OTA_DONE_BACK: "Назад к настройкам загрузки по Wi-Fi",
+	ESP32_OTA_BOOT_ROLLED_BACK: "Новая программа не запустилась как следует, поэтому плата вернулась к предыдущей. Загрузи один раз по USB, чтобы увидеть ошибку.",
+	ESP32_OTA_BOOT_NO_ANSWER: "Программа отправлена, но плата ещё не вернулась в Wi-Fi. Если она не работает, загрузи один раз по USB, чтобы увидеть ошибку.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Загрузка",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Нажмите, чтобы открыть настройки загрузки CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (через USB)",
@@ -1161,6 +1163,7 @@ window.languageManager.loadMessages('ru', {
 	UPLOAD_STAGE_RESETTING: 'Сброс устройства',
 	UPLOAD_STAGE_BACKUP: 'Резервное копирование',
 	UPLOAD_STAGE_UPLOADING: 'Загрузка',
+	UPLOAD_STAGE_VERIFYING: "Плата проверяет программу",
 	UPLOAD_STAGE_RESTARTING: 'Перезапуск устройства',
 	UPLOAD_STAGE_COMPLETED: 'Завершено',
 

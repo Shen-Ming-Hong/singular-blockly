@@ -156,7 +156,7 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			return { transport, calls };
 		}
 
-		test('pushes the firmware and waits until the board runs the same image', async () => {
+		test('pushes the firmware, finishes when the board accepts it, and confirms the boot in the background', async () => {
 			const { settings } = await pairedSettings();
 			const board = fakeBoard();
 			const progress: number[] = [];
@@ -165,6 +165,18 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			assert.strictEqual(result.sha256, sha);
 			assert.ok(board.calls.some(call => call.startsWith('POST http://192.168.0.20:8266/api/v1/upload')));
 			assert.strictEqual(progress[progress.length - 1], 100);
+			assert.strictEqual(await result.bootCheck, 'ok');
+
+			// 板子收下了但新程式起不來、回到舊程式：上傳照樣算完成，背景確認回報 rolled-back
+			let clock = 0;
+			const rollback: Esp32OtaTransport = async (url, request) => {
+				if (url.endsWith('/health')) {return { status: 200, body: { deviceId: DEVICE, protocolVersion: 1, appSha256: 'old' } };}
+				request.onSent?.(request.body!.length);
+				return { status: 200, body: { ok: true } };
+			};
+			const rolled = new Esp32OtaUploader(settings, { transport: rollback, finder: notFound, readFile: async () => firmware, sleep: async () => void (clock += 1000), now: () => clock });
+			const accepted = await rolled.upload('/x');
+			assert.strictEqual(await accepted.bootCheck, 'rolled-back');
 		});
 
 		test('maps board errors and never reports success for a wrong hash', async () => {

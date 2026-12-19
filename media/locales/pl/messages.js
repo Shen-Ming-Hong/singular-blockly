@@ -1144,6 +1144,8 @@ window.languageManager.loadMessages('pl', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "Usuń nazwę i hasło Wi-Fi z płytki i z tego komputera i wróć do przesyłania tylko przez USB.",
 	ESP32_OTA_DONE_SUMMARY: "Pamięta sieć Wi-Fi „{0}”. Bez USB przycisk Prześlij wysyła do niej program przez Wi-Fi.",
 	ESP32_OTA_DONE_BACK: "Wróć do ustawień przesyłania przez Wi-Fi",
+	ESP32_OTA_BOOT_ROLLED_BACK: "Nowy program nie uruchomił się poprawnie, więc płytka wróciła do poprzedniego. Prześlij raz przez USB, aby zobaczyć błąd.",
+	ESP32_OTA_BOOT_NO_ANSWER: "Program został wysłany, ale płytka jeszcze nie wróciła do Wi-Fi. Jeśli nie działa, prześlij raz przez USB, aby zobaczyć błąd.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Wgrywanie",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Kliknij, aby otworzyć ustawienia wgrywania CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (przez USB)",
@@ -1165,6 +1167,7 @@ window.languageManager.loadMessages('pl', {
 	UPLOAD_STAGE_RESETTING: 'Resetowanie urządzenia',
 	UPLOAD_STAGE_BACKUP: 'Tworzenie kopii zapasowej',
 	UPLOAD_STAGE_UPLOADING: 'Przesyłanie',
+	UPLOAD_STAGE_VERIFYING: "Płytka sprawdza program",
 	UPLOAD_STAGE_RESTARTING: 'Restartowanie urządzenia',
 	UPLOAD_STAGE_COMPLETED: 'Zakończono',
 

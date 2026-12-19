@@ -1148,6 +1148,8 @@ window.languageManager.loadMessages('en', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "Erase the Wi-Fi name and password from the board and from this computer, and go back to USB-only upload.",
 	ESP32_OTA_DONE_SUMMARY: "It remembers the Wi-Fi \"{0}\". Without USB, Upload sends the program to it over Wi-Fi.",
 	ESP32_OTA_DONE_BACK: "Back to Wi-Fi upload settings",
+	ESP32_OTA_BOOT_ROLLED_BACK: "The new program did not start properly, so the board went back to the previous one. Upload once over USB to see the error.",
+	ESP32_OTA_BOOT_NO_ANSWER: "The program was sent, but the board has not come back on Wi-Fi yet. If it does not run, upload once over USB to see the error.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Uploading",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Click to open CyberBrick upload settings",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (over USB)",
@@ -1169,6 +1171,7 @@ window.languageManager.loadMessages('en', {
 	UPLOAD_STAGE_RESETTING: 'Resetting device',
 	UPLOAD_STAGE_BACKUP: 'Backing up',
 	UPLOAD_STAGE_UPLOADING: 'Uploading',
+	UPLOAD_STAGE_VERIFYING: "Board checking program",
 	UPLOAD_STAGE_RESTARTING: 'Restarting device',
 	UPLOAD_STAGE_COMPLETED: 'Completed',
 

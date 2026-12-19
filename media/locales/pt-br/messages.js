@@ -1137,6 +1137,8 @@ window.languageManager.loadMessages('pt-br', {
 	ESP32_OTA_CLEAR_DESCRIPTION: "Apaga o nome e a senha do Wi-Fi da placa e deste computador e volta a enviar só por USB.",
 	ESP32_OTA_DONE_SUMMARY: "Ela lembra o Wi-Fi \"{0}\". Sem USB, Enviar manda o programa para ela por Wi-Fi.",
 	ESP32_OTA_DONE_BACK: "Voltar para as configurações do envio por Wi-Fi",
+	ESP32_OTA_BOOT_ROLLED_BACK: "O programa novo não iniciou direito, então a placa voltou ao anterior. Envie uma vez por USB para ver o erro.",
+	ESP32_OTA_BOOT_NO_ANSWER: "O programa foi enviado, mas a placa ainda não voltou ao Wi-Fi. Se ele não rodar, envie uma vez por USB para ver o erro.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Enviando",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Clique para abrir as configurações de envio do CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (via USB)",
@@ -1158,6 +1160,7 @@ window.languageManager.loadMessages('pt-br', {
 	UPLOAD_STAGE_RESETTING: 'Reiniciando dispositivo',
 	UPLOAD_STAGE_BACKUP: 'Fazendo backup',
 	UPLOAD_STAGE_UPLOADING: 'Enviando',
+	UPLOAD_STAGE_VERIFYING: "A placa verifica o programa",
 	UPLOAD_STAGE_RESTARTING: 'Reiniciando dispositivo',
 	UPLOAD_STAGE_COMPLETED: 'Concluído',
 

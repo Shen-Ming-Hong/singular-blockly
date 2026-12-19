@@ -6325,6 +6325,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			case 'esp32OtaScanResult':
 			case 'esp32OtaReleaseResult':
 			case 'esp32OtaWifiCheckResult':
+			case 'esp32OtaBootResult':
 				handleEsp32OtaMessage(message);
 				break;
 
@@ -7095,6 +7096,7 @@ function updateUIForBoard(boardId, isCyberBrick, isTxt = false) {
 			uploadButton.classList.add('txt-mode');
 		} else {
 			uploadButton.title = window.languageManager.getMessage('UPLOAD_BUTTON_TITLE_ARDUINO', 'Compile and Upload');
+			updateEsp32OtaUploadButtonTitle();
 			uploadButton.classList.remove('spinning', 'txt-mode', 'txt-running', 'txt-uploading');
 		}
 	}
@@ -8259,6 +8261,24 @@ function getBoardUsbShortPortName(path) {
 	return text.startsWith('/dev/') ? text.slice(5) : text;
 }
 
+/** ESP32 設定過 Wi-Fi 上傳時，上傳按鈕的提示寫出這次走哪條路（和 CyberBrick 上傳按鈕同一套句子）。 */
+function updateEsp32OtaUploadButtonTitle() {
+	const uploadButton = document.getElementById('uploadButton');
+	const device = getEsp32OtaPrimaryDevice();
+	if (!uploadButton || !device || uploadState.isUploading) {
+		return;
+	}
+	const baseTitle = getCyberBrickMessage('UPLOAD_BUTTON_TITLE_ARDUINO', 'Compile and Upload');
+	const name = device.friendlyName || 'ESP32';
+	if ((boardUsbState.ports || []).length > 0) {
+		uploadButton.title = getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_USB', '{0} (over USB)').replace('{0}', baseTitle);
+	} else if (esp32OtaLive.state === 'not-found') {
+		uploadButton.title = getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_LOST', '{0} (over Wi-Fi to {1}, which cannot be found right now)').replace('{0}', baseTitle).replace('{1}', name);
+	} else {
+		uploadButton.title = getCyberBrickMessage('UPLOAD_BUTTON_TITLE_CYBERBRICK_TARGET', '{0} (without USB, over Wi-Fi to {1})').replace('{0}', baseTitle).replace('{1}', name);
+	}
+}
+
 function renderBoardUsbStatus() {
 	const button = document.getElementById('boardUsbStatusButton');
 	const icon = document.getElementById('boardUsbStatusIcon');
@@ -8292,6 +8312,7 @@ function renderBoardUsbStatus() {
 		icon.dataset.key = key;
 	}
 	textEl.textContent = text;
+	updateEsp32OtaUploadButtonTitle();
 	const hint = getCyberBrickMessage('BOARD_USB_STATUS_OPEN_HINT', 'Click to see the detected USB ports');
 	const lines = [text, ...(boardUsbState.ports || []).map(port => (port.chip ? `${port.path} · ${port.chip}` : port.path)), hint];
 	button.title = lines.join('\n');
@@ -8407,11 +8428,12 @@ const esp32OtaLive = {
 	recheckTimer: null,
 	refusedInstantly: false,
 	rediscovered: false,
+	holdUntil: 0,
 };
 
 function resetEsp32OtaLive(deviceId = '') {
 	clearTimeout(esp32OtaLive.recheckTimer);
-	Object.assign(esp32OtaLive, { state: '', deviceId, lostSince: 0, lastCheckAt: 0, pending: null, recheckTimer: null, refusedInstantly: false, rediscovered: false });
+	Object.assign(esp32OtaLive, { state: '', deviceId, lostSince: 0, lastCheckAt: 0, pending: null, recheckTimer: null, refusedInstantly: false, rediscovered: false, holdUntil: 0 });
 }
 
 function setEsp32OtaLiveState(state) {
@@ -8450,8 +8472,8 @@ function tickEsp32OtaWifiCheck(force = false) {
 	if (esp32OtaLive.deviceId !== device.deviceId) {
 		resetEsp32OtaLive(device.deviceId);
 	}
-	// 設定或掃描 Wi-Fi 時板子在跑設定程式，不要打擾
-	if (esp32OtaState.busy || esp32OtaLive.recheckTimer) {
+	// 設定或掃描 Wi-Fi 時板子在跑設定程式，不要打擾；Wi-Fi 上傳後板子重新開機時由背景確認回報，不另外問
+	if (esp32OtaState.busy || esp32OtaLive.recheckTimer || Date.now() < esp32OtaLive.holdUntil) {
 		return;
 	}
 	const now = Date.now();
@@ -9091,6 +9113,23 @@ function handleEsp32OtaMessage(message) {
 			break;
 		case 'esp32OtaWifiCheckResult':
 			handleEsp32OtaWifiCheckResult(message);
+			return;
+		case 'esp32OtaBootResult':
+			// 上傳完成後的背景確認：板子用新程式回到 Wi-Fi 就顯示在線；回到舊程式或沒回來才提醒
+			esp32OtaLive.holdUntil = 0;
+			esp32OtaLive.lastCheckAt = Date.now();
+			if (message.success) {
+				setEsp32OtaLiveState('wifi');
+			} else {
+				setEsp32OtaLiveState('checking');
+				toast.show(
+					message.payload?.status === 'rolled-back'
+						? getCyberBrickMessage('ESP32_OTA_BOOT_ROLLED_BACK', 'The new program did not start properly, so the board went back to the previous one. Upload once over USB to see the error.')
+						: getCyberBrickMessage('ESP32_OTA_BOOT_NO_ANSWER', 'The program was sent, but the board has not come back on Wi-Fi yet. If it does not run, upload once over USB to see the error.'),
+					'warning',
+					9000
+				);
+			}
 			return;
 		case 'esp32OtaReleaseResult':
 			if (!message.success) {
@@ -10896,6 +10935,7 @@ function handleUploadProgress(message) {
 		resetting: window.languageManager?.getMessage('UPLOAD_STAGE_RESETTING', '重置裝置'),
 		backing_up: window.languageManager?.getMessage('UPLOAD_STAGE_BACKUP', '備份程式'),
 		uploading: window.languageManager?.getMessage('UPLOAD_STAGE_UPLOADING', '上傳程式'),
+		verifying: window.languageManager?.getMessage('UPLOAD_STAGE_VERIFYING', 'Board checking program'),
 		restarting: window.languageManager?.getMessage('UPLOAD_STAGE_RESTARTING', '重啟裝置'),
 		completed: window.languageManager?.getMessage('UPLOAD_STAGE_COMPLETED', '完成'),
 		// T039: Arduino 階段
@@ -10933,6 +10973,11 @@ function handleUploadProgress(message) {
  * @param {Object} message - 結果訊息
  */
 function handleUploadResult(message) {
+	// ESP32 經 Wi-Fi 上傳成功：板子正在用新程式重新開機，膠囊先顯示確認中，等背景確認回報（最多 40 秒）
+	if (message.success && isEsp32OtaBoard(getCurrentBoardId()) && getEsp32OtaPrimaryDevice() && !(boardUsbState.ports || []).length) {
+		esp32OtaLive.holdUntil = Date.now() + 40000;
+		esp32OtaLive.state = 'checking';
+	}
 	log.info('[blockly] 上傳結果', { success: message.success, hasError: Boolean(message.error), mode: message.mode });
 
 	// 重置按鈕狀態並結束進度提示
@@ -10981,7 +11026,7 @@ function handleUploadResult(message) {
 		if (infoParts.length > 0) {
 			failedMsg += ` (${infoParts.join(' | ')})`;
 		}
-		const wifiHint = getCyberBrickWifiNotFoundHint(message.error?.errorCode);
+		const wifiHint = getCyberBrickWifiNotFoundHint(message.error?.errorCode) || getEsp32OtaWifiNotFoundHint(message.error?.wifiErrorCode);
 		if (wifiHint) {
 			failedMsg += ` ${wifiHint}`;
 		}
@@ -10991,6 +11036,18 @@ function handleUploadResult(message) {
 
 // Wi-Fi 上傳找不到板子時，說出板子上次連在哪個 Wi-Fi，以及怎麼修（WCAG 2.2 SC 3.3.3 錯誤建議）。
 const CYBERBRICK_WIFI_HINT_ERROR_CODES = new Set(['offline', 'timeout', 'upload-timeout', 'agent-unreachable', 'network-error']);
+
+/** ESP32 Wi-Fi 上傳找不到板子時，和 CyberBrick 一樣說出它上次連的 Wi-Fi 與怎麼辦。 */
+function getEsp32OtaWifiNotFoundHint(wifiErrorCode) {
+	const device = getEsp32OtaPrimaryDevice();
+	if (wifiErrorCode !== 'offline' || !device?.ssid) {
+		return '';
+	}
+	return getCyberBrickMessage('CYBERBRICK_WIFI_NOT_FOUND_HINT', '{0} was last on Wi-Fi "{1}". Connect this computer to "{1}", or plug in USB and upload.')
+		.replace('{0}', device.friendlyName || 'ESP32')
+		.split('{1}')
+		.join(device.ssid);
+}
 
 function getCyberBrickWifiNotFoundHint(errorCode) {
 	if (!CYBERBRICK_WIFI_HINT_ERROR_CODES.has(errorCode)) {

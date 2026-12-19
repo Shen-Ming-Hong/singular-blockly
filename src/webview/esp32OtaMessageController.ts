@@ -98,8 +98,19 @@ export class Esp32OtaMessageController {
 				await this.injector.apply(this.deps.workspaceRoot, board, isEsp32OtaBoard(board) && (await this.settings.isPaired(board)));
 			},
 			wifiTarget: async board => isEsp32OtaBoard(board) && (await this.settings.isPaired(board)) && !(await this.deps.usbBoardPresent()),
+			findBoard: async () => {
+				try {
+					return (await this.uploader.checkOnline({ timeoutMs: 1500, rediscover: true }))?.reachable === true;
+				} catch {
+					return false;
+				}
+			},
 			push: async (firmwarePath, onProgress) => {
-				await this.uploader.upload(firmwarePath, onProgress);
+				const result = await this.uploader.upload(firmwarePath, onProgress);
+				// 上傳已算完成；新程式有沒有正常開機在背景確認，有問題才另外提醒（比照 CyberBrick）
+				void result.bootCheck?.then(status => {
+					this.deps.post({ command: 'esp32OtaBootResult', success: status === 'ok', payload: { status } });
+				});
 			},
 		};
 	}

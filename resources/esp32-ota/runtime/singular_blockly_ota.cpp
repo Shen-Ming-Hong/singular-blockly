@@ -20,6 +20,7 @@
 #define SB_OTA_MAX_NETS 5
 #define SB_OTA_VALID_AFTER_MS 30000UL
 #define SB_OTA_CONNECT_WAIT_MS 10000UL
+#define SB_OTA_FAST_CONNECT_WAIT_MS 6000UL
 
 #ifndef SB_OTA_BOARD
 #define SB_OTA_BOARD "esp32"
@@ -257,6 +258,16 @@ bool sbConnectWifi() {
   if (WiFi.status() == WL_CONNECTED) return true;
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(sbHostName.c_str());
+  // Fast path after an upload restart: join the newest remembered network directly; scanning first
+  // costs a few seconds before the board answers again. Fall back to scanning all remembered networks.
+  if (sbNetCount > 0) {
+    WiFi.begin(sbNetSsid[0].c_str(), sbNetPassword[0].c_str());
+    const unsigned long started = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - started < SB_OTA_FAST_CONNECT_WAIT_MS) {
+      vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    if (WiFi.status() == WL_CONNECTED) return true;
+  }
   const int found = WiFi.scanNetworks(false, false);
   for (int i = 0; i < sbNetCount; ++i) {
     bool inRange = found <= 0;
