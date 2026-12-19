@@ -776,6 +776,10 @@
 					this.searchLibraries();
 				}
 			});
+			this.tabs().forEach((tab, index) => {
+				tab.addEventListener('click', () => this.selectTab(index, true));
+				tab.addEventListener('keydown', event => this.handleTabKey(event, index));
+			});
 			this.buildShapePicker();
 			on('blockDesignerCategoryName', 'input', () => this.markDirty());
 			on('blockDesignerColour', 'input', () => {
@@ -881,9 +885,8 @@
 			document.getElementById('blockDesignerLibDeps').value = (this.draft.target.libDeps || []).join('\n');
 			document.getElementById('blockDesignerGlobals').value = this.draft.designerGlobals;
 			document.getElementById('blockDesignerSetup').value = this.draft.target.setup || '';
-			document.getElementById('blockDesignerAdvanced').open = Boolean(
-				this.draft.target.includes?.length || this.draft.target.libDeps?.length || this.draft.designerGlobals || this.draft.target.setup
-			);
+			// 每次開啟都從「積木外形」開始，Blockly 工作區要在看得見時建立才量得到大小
+			this.selectTab(0);
 			const notice = document.getElementById('blockDesignerNotice');
 			notice.hidden = !this.draft.converted;
 			notice.textContent = this.draft.converted
@@ -911,6 +914,35 @@
 
 		canEdit(pack) {
 			return Boolean(pack.designer) || designFromPack(pack, text => window.blockPacks.localize(text, pack)).ok;
+		},
+
+		tabs() {
+			return [...document.querySelectorAll('#blockDesignerModal [role="tab"]')];
+		},
+
+		/** 切換中間主區的分頁；focus 為 true 時焦點移到分頁按鈕（鍵盤切換） */
+		selectTab(index, focus = false) {
+			this.tabs().forEach((tab, position) => {
+				const selected = position === index;
+				tab.setAttribute('aria-selected', String(selected));
+				tab.tabIndex = selected ? 0 : -1;
+				document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+				if (selected && focus) tab.focus();
+			});
+			// 拼零件的工作區被藏起來時量不到大小；藏著時換過積木，回到這一頁要重新載入才排得正確
+			if (index === 0 && this.workspace) {
+				Blockly.svgResize(this.workspace);
+				if (this.loadedHidden) this.loadEntry(this.selected);
+			}
+		},
+
+		/** WAI-ARIA Tabs：左右鍵切換、Home／End 到第一個與最後一個 */
+		handleTabKey(event, index) {
+			const count = this.tabs().length;
+			const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: count - 1 }[event.key];
+			if (next === undefined) return;
+			event.preventDefault();
+			this.selectTab((next + count) % count, true);
 		},
 
 		ensureWorkspaces() {
@@ -1134,6 +1166,7 @@
 
 		loadEntry(index) {
 			this.selected = index;
+			this.loadedHidden = document.getElementById('blockDesignerShapePanel').hidden;
 			this.loading = true;
 			Blockly.Events.disable();
 			try {
@@ -1229,6 +1262,8 @@
 			while (used.has(`block${index}`)) index++;
 			this.draft.entries.push({ state: starterState(`block${index}`, t('BLOCK_DESIGNER_DEFAULT_TEXT', 'read sensor')), body: null });
 			this.markDirty();
+			// 新積木先從外形開始做
+			this.selectTab(0);
 			this.loadEntry(this.draft.entries.length - 1);
 		},
 
