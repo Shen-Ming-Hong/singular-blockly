@@ -3488,6 +3488,8 @@ body.preview-mode .txt-preview-canvas,
 .block-pack-code,
 .block-designer-list,
 .block-designer-side,
+.block-designer-advanced,
+.block-designer-code textarea,
 .block-designer-body,
 #functionSearchModal,
 #backupModal .backup-list,
@@ -3517,6 +3519,8 @@ body.preview-mode .txt-preview-canvas,
 	.block-pack-code,
 	.block-designer-list,
 	.block-designer-side,
+	.block-designer-advanced,
+	.block-designer-code textarea,
 	.block-designer-body,
 	#functionSearchModal,
 	#backupModal .backup-list,
@@ -3547,6 +3551,8 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
 .block-pack-code::-webkit-scrollbar,
 .block-designer-list::-webkit-scrollbar,
 .block-designer-side::-webkit-scrollbar,
+.block-designer-advanced::-webkit-scrollbar,
+.block-designer-code textarea::-webkit-scrollbar,
 .block-designer-body::-webkit-scrollbar,
 #functionSearchModal::-webkit-scrollbar,
 #backupModal .backup-list::-webkit-scrollbar,
@@ -3575,6 +3581,8 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
 .block-pack-code::-webkit-scrollbar-track,
 .block-designer-list::-webkit-scrollbar-track,
 .block-designer-side::-webkit-scrollbar-track,
+.block-designer-advanced::-webkit-scrollbar-track,
+.block-designer-code textarea::-webkit-scrollbar-track,
 .block-designer-body::-webkit-scrollbar-track,
 #functionSearchModal::-webkit-scrollbar-track,
 #backupModal .backup-list::-webkit-scrollbar-track,
@@ -3605,6 +3613,8 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
 .block-pack-code::-webkit-scrollbar-thumb,
 .block-designer-list::-webkit-scrollbar-thumb,
 .block-designer-side::-webkit-scrollbar-thumb,
+.block-designer-advanced::-webkit-scrollbar-thumb,
+.block-designer-code textarea::-webkit-scrollbar-thumb,
 .block-designer-body::-webkit-scrollbar-thumb,
 #functionSearchModal::-webkit-scrollbar-thumb,
 #backupModal .backup-list::-webkit-scrollbar-thumb,
@@ -3635,6 +3645,8 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
 .block-pack-code::-webkit-scrollbar-thumb:hover,
 .block-designer-list::-webkit-scrollbar-thumb:hover,
 .block-designer-side::-webkit-scrollbar-thumb:hover,
+.block-designer-advanced::-webkit-scrollbar-thumb:hover,
+.block-designer-code textarea::-webkit-scrollbar-thumb:hover,
 .block-designer-body::-webkit-scrollbar-thumb:hover,
 #functionSearchModal::-webkit-scrollbar-thumb:hover,
 #backupModal .backup-list::-webkit-scrollbar-thumb:hover,
@@ -3661,6 +3673,8 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-corner,
 .block-pack-code::-webkit-scrollbar-corner,
 .block-designer-list::-webkit-scrollbar-corner,
 .block-designer-side::-webkit-scrollbar-corner,
+.block-designer-advanced::-webkit-scrollbar-corner,
+.block-designer-code textarea::-webkit-scrollbar-corner,
 .block-designer-body::-webkit-scrollbar-corner,
 #functionSearchModal::-webkit-scrollbar-corner,
 .search-history-container::-webkit-scrollbar-corner,
@@ -4484,11 +4498,68 @@ body.theme-dark .toast.info {
 	outline-offset: 2px;
 }
 
+.block-designer-notice {
+	margin: 8px 16px 0;
+}
+
+.block-designer-notice[hidden] {
+	display: none;
+}
+
 .block-designer-body {
 	flex: 1;
 	min-height: 0;
 	display: grid;
-	grid-template-columns: 200px minmax(0, 1fr) minmax(320px, 400px);
+	grid-template-columns: 200px minmax(0, 1fr) minmax(260px, 320px);
+}
+
+/* 中間主區的三個分頁（WAI-ARIA Tabs）：積木外形、函式程式碼、函式庫與初始化 */
+.block-designer-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	margin-top: -4px;
+	border-bottom: 1px solid var(--editor-surface-border);
+}
+
+.block-designer-tab {
+	min-height: 32px;
+	padding: 6px 12px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	margin-bottom: -1px;
+	background: none;
+	color: var(--editor-description-fg);
+	font: inherit;
+	font-size: 0.95rem;
+	cursor: pointer;
+}
+
+.block-designer-tab:hover {
+	color: var(--editor-surface-fg);
+}
+
+.block-designer-tab[aria-selected='true'] {
+	border-bottom-color: var(--editor-focus-ring);
+	color: var(--editor-surface-fg);
+	font-weight: 600;
+}
+
+.block-designer-tab:focus-visible {
+	outline: 2px solid var(--editor-focus-ring);
+	outline-offset: -2px;
+}
+
+.block-designer-panel {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.block-designer-panel[hidden] {
+	display: none;
 }
 
 .block-designer-list,
@@ -4597,6 +4668,8 @@ body.theme-dark .toast.info {
 }
 
 .block-designer-code {
+	flex: 1;
+	min-height: 0;
 	display: flex;
 	flex-direction: column;
 	border-radius: 6px;
@@ -4618,8 +4691,12 @@ body.theme-dark .toast.info {
 }
 
 .block-designer-code textarea {
+	flex: 1;
 	min-height: 160px;
-	resize: vertical;
+	resize: none;
+	/* 程式碼不自動換行，與 VS Code 編輯器預設相同，過長時橫向捲動 */
+	white-space: pre;
+	overflow: auto;
 	margin: 0 6px;
 	padding: 6px 8px;
 	border: 1px solid var(--editor-field-border);
@@ -4640,20 +4717,9 @@ body.theme-dark .toast.info {
 }
 
 .block-designer-advanced {
-	display: flex;
-	flex-direction: column;
 	gap: 6px;
+	overflow-y: auto;
 	font-size: 0.9rem;
-}
-
-.block-designer-advanced summary {
-	cursor: pointer;
-	font-weight: 600;
-	color: var(--editor-surface-fg);
-}
-
-.block-designer-advanced[open] {
-	display: flex;
 }
 
 .block-designer-advanced label {
@@ -4694,8 +4760,7 @@ body.theme-dark .toast.info {
 }
 
 .block-designer-list-item:focus-visible,
-.block-designer-list-remove:focus-visible,
-.block-designer-advanced summary:focus-visible {
+.block-designer-list-remove:focus-visible {
 	outline: 2px solid var(--editor-focus-ring);
 	outline-offset: 2px;
 }
@@ -4714,7 +4779,21 @@ body.theme-dark .toast.info {
 		border-top: 1px solid var(--editor-surface-border);
 	}
 
+	/* 窄螢幕：學生看到的積木放在分頁上方，寫程式時仍看得到 */
+	.block-designer-side {
+		order: 1;
+	}
+
+	.block-designer-canvas {
+		order: 2;
+		border-top: 1px solid var(--editor-surface-border);
+	}
+
 	#blockDesignerWorkspace {
+		min-height: 320px;
+	}
+
+	.block-designer-code textarea {
 		min-height: 320px;
 	}
 }

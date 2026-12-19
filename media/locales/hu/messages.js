@@ -1656,6 +1656,8 @@ window.languageManager.loadMessages('hu', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'OTA-fájlok eltávolítása',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Változások elvetése',
 	BLOCK_DESIGNER_EDIT: "Szerkesztés",
+	BLOCK_DESIGNER_CONVERTED: "Ez a csomag nem a blokktervezővel készült, ezért itt szerkeszthető tervvé alakítottuk. A projektben már elhelyezett blokkok továbbra is működnek. Mentéskor a csomag a tervező formátumában kerül tárolásra.",
+	BLOCK_PACK_NOT_EDITABLE: "Nem a blokktervezővel készült, ezért ott nem nyitható meg. Szerkeszd a .sbpack.json fájlját, majd importáld újra.",
 	BLOCK_DESIGNER_EXPORT: "Blokkcsomag exportálása…",
 	BLOCK_DESIGNER_GLOBALS: "Közös változók és objektumok",
 	BLOCK_DESIGNER_INCLUDES: "Fejlécfájlok (vesszővel elválasztva)",

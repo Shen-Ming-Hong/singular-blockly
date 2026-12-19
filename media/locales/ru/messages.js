@@ -1650,6 +1650,8 @@ window.languageManager.loadMessages('ru', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'Удалить файлы OTA',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Отменить изменения',
 	BLOCK_DESIGNER_EDIT: "Изменить",
+	BLOCK_DESIGNER_CONVERTED: "Этот набор блоков создан не в конструкторе блоков, поэтому он преобразован в проект, который можно редактировать здесь. Блоки, уже размещённые в проекте, продолжат работать. При сохранении набор будет записан в формате конструктора.",
+	BLOCK_PACK_NOT_EDITABLE: "Набор создан не в конструкторе блоков, и его нельзя там открыть. Измените файл .sbpack.json и импортируйте его снова.",
 	BLOCK_DESIGNER_EXPORT: "Экспортировать набор блоков…",
 	BLOCK_DESIGNER_GLOBALS: "Общие переменные и объекты",
 	BLOCK_DESIGNER_INCLUDES: "Заголовочные файлы (через запятую)",

@@ -1644,6 +1644,8 @@ window.languageManager.loadMessages('ko', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'OTA 파일 제거',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: '변경 사항 버리기',
 	BLOCK_DESIGNER_EDIT: "편집",
+	BLOCK_DESIGNER_CONVERTED: "이 블록 팩은 블록 디자이너로 만든 것이 아니어서, 여기서 편집할 수 있는 디자인으로 자동 변환했습니다. 프로젝트에 이미 놓인 블록은 그대로 동작합니다. 저장하면 팩이 디자이너 형식으로 저장됩니다.",
+	BLOCK_PACK_NOT_EDITABLE: "블록 디자이너로 만든 팩이 아니어서 디자이너에서 열 수 없습니다. .sbpack.json 파일을 수정한 뒤 다시 가져오세요.",
 	BLOCK_DESIGNER_EXPORT: "블록 팩 내보내기…",
 	BLOCK_DESIGNER_GLOBALS: "공유 변수와 객체",
 	BLOCK_DESIGNER_INCLUDES: "헤더 파일(쉼표로 구분)",

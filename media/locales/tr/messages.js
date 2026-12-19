@@ -1654,6 +1654,8 @@ window.languageManager.loadMessages('tr', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'OTA dosyalarını kaldır',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Değişiklikleri at',
 	BLOCK_DESIGNER_EDIT: "Düzenle",
+	BLOCK_DESIGNER_CONVERTED: "Bu paket blok tasarımcısında oluşturulmadığı için burada düzenleyebileceğin bir tasarıma dönüştürüldü. Projendeki bloklar çalışmaya devam eder. Kaydettiğinde paket tasarımcı biçiminde saklanır.",
+	BLOCK_PACK_NOT_EDITABLE: "Blok tasarımcısında oluşturulmadığı için orada açılamaz. .sbpack.json dosyasını düzenleyip yeniden içe aktar.",
 	BLOCK_DESIGNER_EXPORT: "Blok paketini dışa aktar…",
 	BLOCK_DESIGNER_GLOBALS: "Ortak değişkenler ve nesneler",
 	BLOCK_DESIGNER_INCLUDES: "Başlık dosyaları (virgülle ayrılmış)",

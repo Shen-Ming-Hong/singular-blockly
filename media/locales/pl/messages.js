@@ -1654,6 +1654,8 @@ window.languageManager.loadMessages('pl', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'Usuń pliki OTA',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Odrzuć zmiany',
 	BLOCK_DESIGNER_EDIT: "Edytuj",
+	BLOCK_DESIGNER_CONVERTED: "Ten pakiet nie powstał w projektancie bloków, więc został zamieniony na projekt, który możesz tu edytować. Bloki już umieszczone w projekcie nadal działają. Po zapisaniu pakiet zostanie zapisany w formacie projektanta.",
+	BLOCK_PACK_NOT_EDITABLE: "Nie powstał w projektancie bloków i nie można go tam otworzyć. Zmień jego plik .sbpack.json i zaimportuj go ponownie.",
 	BLOCK_DESIGNER_EXPORT: "Eksportuj pakiet bloków…",
 	BLOCK_DESIGNER_GLOBALS: "Wspólne zmienne i obiekty",
 	BLOCK_DESIGNER_INCLUDES: "Pliki nagłówkowe (oddzielone przecinkami)",

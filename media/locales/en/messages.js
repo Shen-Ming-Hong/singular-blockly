@@ -1658,6 +1658,8 @@ window.languageManager.loadMessages('en', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'Remove OTA files',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Discard changes',
 	BLOCK_DESIGNER_EDIT: "Edit",
+	BLOCK_DESIGNER_CONVERTED: "This pack was not made in the block designer, so it was turned into a design you can edit here. The blocks already in your project keep working. When you save, the pack is stored in the designer format.",
+	BLOCK_PACK_NOT_EDITABLE: "Not made in the block designer and cannot be opened there. Edit its .sbpack.json file and import it again.",
 	BLOCK_DESIGNER_EXPORT: "Export block pack…",
 	BLOCK_DESIGNER_GLOBALS: "Shared variables and objects",
 	BLOCK_DESIGNER_INCLUDES: "Header files (comma separated)",
