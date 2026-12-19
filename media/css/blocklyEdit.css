@@ -4484,6 +4484,14 @@ body.theme-dark .toast.info {
 	outline-offset: 2px;
 }
 
+.block-designer-notice {
+	margin: 8px 16px 0;
+}
+
+.block-designer-notice[hidden] {
+	display: none;
+}
+
 .block-designer-body {
 	flex: 1;
 	min-height: 0;

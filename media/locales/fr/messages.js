@@ -1641,6 +1641,8 @@ window.languageManager.loadMessages('fr', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'Supprimer les fichiers OTA',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Abandonner les modifications',
 	BLOCK_DESIGNER_EDIT: "Modifier",
+	BLOCK_DESIGNER_CONVERTED: "Ce pack n'a pas été créé avec le concepteur de blocs ; il a donc été converti en une conception modifiable ici. Les blocs déjà placés dans votre projet continuent de fonctionner. À l'enregistrement, le pack est stocké au format du concepteur.",
+	BLOCK_PACK_NOT_EDITABLE: "Non créé avec le concepteur de blocs, il ne peut pas y être ouvert. Modifiez son fichier .sbpack.json puis importez-le de nouveau.",
 	BLOCK_DESIGNER_EXPORT: "Exporter le pack de blocs…",
 	BLOCK_DESIGNER_GLOBALS: "Variables et objets partagés",
 	BLOCK_DESIGNER_INCLUDES: "Fichiers d'en-tête (séparés par des virgules)",

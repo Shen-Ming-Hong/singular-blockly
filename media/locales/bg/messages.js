@@ -1656,6 +1656,8 @@ window.languageManager.loadMessages('bg', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'Премахни OTA файловете',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Отхвърли промените',
 	BLOCK_DESIGNER_EDIT: "Редактирай",
+	BLOCK_DESIGNER_CONVERTED: "Този пакет не е създаден в дизайнера на блокове, затова е превърнат в дизайн, който можете да редактирате тук. Блоковете, които вече са в проекта, продължават да работят. При запазване пакетът се записва във формата на дизайнера.",
+	BLOCK_PACK_NOT_EDITABLE: "Не е създаден в дизайнера на блокове и не може да се отвори там. Редактирайте файла .sbpack.json и го импортирайте отново.",
 	BLOCK_DESIGNER_EXPORT: "Експортирай пакет блокове…",
 	BLOCK_DESIGNER_GLOBALS: "Общи променливи и обекти",
 	BLOCK_DESIGNER_INCLUDES: "Заглавни файлове (разделени със запетая)",

@@ -1638,6 +1638,8 @@ window.languageManager.loadMessages('zh-hant', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: '移除無線上傳檔案',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: '捨棄變更',
 	BLOCK_DESIGNER_EDIT: "編輯",
+	BLOCK_DESIGNER_CONVERTED: "這個積木包不是用積木設計器做的，已自動轉成可以在這裡編輯的設計。專案中已經放好的積木照常可用；儲存後，積木包會改存成設計器的格式。",
+	BLOCK_PACK_NOT_EDITABLE: "不是用積木設計器做的，無法在設計器開啟。請修改它的 .sbpack.json 檔案後重新匯入。",
 	BLOCK_DESIGNER_EXPORT: "匯出積木包…",
 	BLOCK_DESIGNER_GLOBALS: "共用的變數與物件",
 	BLOCK_DESIGNER_INCLUDES: "標頭檔（以逗號分隔）",

@@ -1651,6 +1651,8 @@ window.languageManager.loadMessages('cs', {
 	CYBERBRICK_OTA_CLEANUP_CONFIRM_BUTTON: 'Odebrat soubory OTA',
 	BLOCK_DESIGNER_DISCARD_CONFIRM: 'Zahodit změny',
 	BLOCK_DESIGNER_EDIT: "Upravit",
+	BLOCK_DESIGNER_CONVERTED: "Tento balíček nebyl vytvořen v návrháři bloků, proto byl převeden na návrh, který můžete upravit zde. Bloky, které už v projektu máte, dál fungují. Po uložení se balíček uloží ve formátu návrháře.",
+	BLOCK_PACK_NOT_EDITABLE: "Nebyl vytvořen v návrháři bloků a nelze ho v něm otevřít. Upravte jeho soubor .sbpack.json a importujte ho znovu.",
 	BLOCK_DESIGNER_EXPORT: "Exportovat balíček bloků…",
 	BLOCK_DESIGNER_GLOBALS: "Sdílené proměnné a objekty",
 	BLOCK_DESIGNER_INCLUDES: "Hlavičkové soubory (oddělené čárkou)",
