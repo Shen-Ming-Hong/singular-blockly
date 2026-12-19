@@ -158,18 +158,31 @@ export class Esp32OtaServiceFirmware {
 	async flash(pio: Esp32PlatformioRunner, board: Esp32OtaBoard, port: string, onOutput?: (line: string) => void): Promise<string | undefined> {
 		const dir = await this.prepare(board);
 		let mac: string | null = null;
+		const started = Date.now();
+		let buildMs: number | undefined;
+		const tail: string[] = [];
+		log('[esp32-ota] setup firmware build and flash started', 'info', { board, port });
 		const result = await pio.run(['run', '--target', 'upload', '--upload-port', port, '--project-dir', dir], {
 			cwd: dir,
 			timeoutMs: SERVICE_BUILD_TIMEOUT_MS,
 			onOutput: line => {
 				mac = mac ?? parseEsptoolMac(line);
+				// esptool starts talking to the chip once the build is done
+				if (buildMs === undefined && /esptool|Serial port|Connecting\.\.\./.test(line)) {buildMs = Date.now() - started;}
+				const trimmed = line.trim();
+				if (trimmed) {
+					tail.push(trimmed.slice(0, 300));
+					if (tail.length > 12) {tail.shift();}
+				}
 				onOutput?.(line);
 			},
 		});
+		const totalMs = Date.now() - started;
 		if (result.code !== 0) {
-			log('[esp32-ota] setup firmware flash failed', 'warn', { board, exitCode: result.code });
+			log('[esp32-ota] setup firmware flash failed', 'warn', { board, port, exitCode: result.code, buildMs, totalMs, tail });
 			throw new Esp32OtaError('serial', 'Could not flash the Wi-Fi setup program over USB');
 		}
+		log('[esp32-ota] setup firmware flashed', 'info', { board, port, buildMs, flashMs: buildMs === undefined ? undefined : totalMs - buildMs, totalMs, macFound: Boolean(mac) });
 		return mac ? (mac as string).replace(/:/g, '') : undefined;
 	}
 
@@ -180,12 +193,15 @@ export class Esp32OtaServiceFirmware {
 		log('[esp32-ota] setup session', 'info', { commands: commands.map(describeServiceCommand) });
 		const script = path.join(this.options.resourceRoot, 'serial_session.py');
 		const stdin = JSON.stringify({ port, timeoutSeconds: SESSION_TIMEOUT_SECONDS, commands });
+		const started = Date.now();
 		const { stdout } = await this.spawnWithStdin(python, ['-I', script], stdin, (SESSION_TIMEOUT_SECONDS + 15) * 1000);
 		const parsed = parseServiceSessionOutput(stdout);
+		const elapsedMs = Date.now() - started;
 		if (parsed.error || parsed.replies.length !== commands.length) {
-			log('[esp32-ota] setup session failed', 'warn', { error: parsed.error ?? 'incomplete', replies: parsed.replies.length });
+			log('[esp32-ota] setup session failed', 'warn', { error: parsed.error ?? 'incomplete', replies: parsed.replies.length, elapsedMs });
 			throw new Esp32OtaError('serial');
 		}
+		log('[esp32-ota] setup session done', 'info', { elapsedMs, ok: parsed.replies.map(reply => reply.ok === true) });
 		return parsed.replies;
 	}
 }
