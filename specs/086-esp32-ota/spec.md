@@ -10,7 +10,7 @@
 
 **範圍**：Arduino 語言的 ESP32 板型 `esp32`（ESP32 DevKit，`esp32dev`）與 `supermini`（ESP32-C3 Super Mini，`lolin_c3_mini`）。Arduino Uno／Nano／Mega 沒有 Wi-Fi，不在範圍內；CyberBrick 既有的 OTA（spec 059、061、064、079、081）不改。
 
-**方向待 Ray 確認**：傳送方式有兩種做法，已用決策卡請 Ray 選（2026-12-19）。本規格先照推薦的「HTTP 推送」寫；Ray 改選標準 ArduinoOTA（espota）時，FR-008、FR-009 與 Assumptions 要改寫。
+**方向已確認**：Ray（2026-12-19 12:38 台北）在決策卡選「比照 CyberBrick 的 HTTP 推送」，不用 PlatformIO 內建的 espota。
 
 ## 使用者情境與測試 *(必填)*
 
@@ -119,10 +119,11 @@
 
 ## Assumptions
 
-- 傳送方式採 HTTP 推送（待 Ray 在決策卡確認）。理由：PlatformIO 內建的 espota 要電腦接受板子連回，macOS Sequoia 與 Windows 防火牆常擋（PlatformIO 社群多篇回報），教室裡不易排除；HTTP 推送可以沿用 CyberBrick OTA v1 的 token、雜湊與錯誤分類。
+- 傳送方式採 HTTP 推送（Ray 2026-12-19 決策卡確認）。理由：PlatformIO 內建的 espota 要電腦接受板子連回，macOS Sequoia 與 Windows 防火牆常擋（PlatformIO 社群多篇回報），教室裡不易排除；HTTP 推送可以沿用 CyberBrick OTA v1 的 token、雜湊與錯誤分類。
 - 機密不編進韌體，而是在 USB 設定時寫進板子的非揮發儲存區（NVS）；具體交接方式（例如燒錄後透過序列埠交接）在 plan 決定。
 - 板子身分使用晶片 MAC；esptool 燒錄時已會印出（spec 077 已解析）。
 - 預設分割區（`esp32dev` 與 `lolin_c3_mini` 的 4 MB 預設表）已有兩個 OTA app 分割區，不需要改分割區表；plan 要確認實際大小與韌體成長量。
-- 開機失敗自動退回需要 bootloader 啟用 app rollback；Arduino 預建 bootloader 是否支援在 plan 查證。不支援時，退而求其次：新韌體在 OTA 服務啟動並連上網路後才標記為有效，否則以看門狗重開機後退回，仍做不到時錯誤訊息改請學生用 USB。
+- 開機失敗自動退回：`platformio/espressif32@7.0.1` 附的 Arduino core 2.0.17 預建 sdkconfig 已開 `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`（2026-12-19 在容器內查證），core 提供可覆寫的 `verifyRollbackLater()`。新韌體在 OTA 服務啟動後才標記為有效；Wi-Fi 一直連不上時的標記時機在 plan 決定。
+- 韌體大小：容器內實際編譯的雛型（Wi-Fi、HTTP 服務、Update、mDNS、Preferences）約 780 KB，空程式約 230 KB；預設分割區每個 app 1.25 MB，學生程式約剩 500 KB。
 - Wi-Fi 序列監看不在範圍內；序列監看仍用 USB。
 - 涉及上傳流程，屬硬體發布門檻：合併前需要 Ray 以實體 ESP32 測試；新的設定畫面也需要 Ray 確認外觀。
