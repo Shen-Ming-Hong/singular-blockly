@@ -8410,7 +8410,7 @@ const esp32OtaState = {
 	lastResult: null, // { kind: 'success' | 'error', text }
 	opener: null,
 	// 掃描 Wi-Fi（比照 CyberBrick）：ESP32 要先燒設定程式才能掃，掃完留在板上給設定沿用
-	scan: { networks: null, port: null, usedSetupFirmware: false, status: '' },
+	scan: { networks: null, port: null, usedSetupFirmware: false, status: '', selected: null },
 };
 
 function isEsp32OtaBoard(boardId) {
@@ -8478,12 +8478,13 @@ function openEsp32OtaModal(opener) {
 	esp32OtaState.opener = opener || document.activeElement;
 	document.getElementById('boardUsbStatusPopover')?.hidePopover?.();
 	esp32OtaState.lastResult = null;
-	esp32OtaState.scan = { networks: null, port: null, usedSetupFirmware: false, status: '' };
+	esp32OtaState.scan = { networks: null, port: null, usedSetupFirmware: false, status: '', selected: null };
+	document.getElementById('esp32OtaSsidInput').value = '';
 	renderEsp32OtaModal();
 	modal.showModal();
 	requestEsp32OtaState();
 	tickBoardUsbStatus(true);
-	const focusTarget = getEsp32OtaPrimaryDevice() ? document.getElementById('esp32OtaClose') : document.getElementById('esp32OtaSsidInput');
+	const focusTarget = getEsp32OtaPrimaryDevice() ? document.getElementById('esp32OtaClose') : document.getElementById('esp32OtaScanButton');
 	focusTarget?.focus();
 }
 
@@ -8597,22 +8598,7 @@ function renderEsp32OtaModal() {
 		'ESP32_OTA_PRIVACY',
 		'The board restarts a few times and your program is uploaded again at the end. The password is kept only on this computer and on the board.'
 	);
-	const datalist = document.getElementById('esp32OtaSsidList');
-	const remembered = device?.rememberedNetworks || [];
-	const scanned = (esp32OtaState.scan.networks || []).filter(net => !remembered.includes(net.ssid));
-	datalist.replaceChildren(
-		...remembered.map(ssid => {
-			const option = document.createElement('option');
-			option.value = ssid;
-			return option;
-		}),
-		...scanned.map(net => {
-			const option = document.createElement('option');
-			option.value = net.ssid;
-			option.label = getEsp32OtaSignalText(net);
-			return option;
-		})
-	);
+	renderEsp32OtaSsidOptions(device);
 	const scanButton = document.getElementById('esp32OtaScanButton');
 	scanButton.textContent = esp32OtaState.scan.networks
 		? getCyberBrickMessage('ESP32_OTA_SCAN_AGAIN', 'Scan again')
@@ -8628,7 +8614,7 @@ function renderEsp32OtaModal() {
 	scanButton.title = !hasPort
 		? getCyberBrickMessage('ESP32_OTA_NO_PORT', 'Plug the board in with a USB cable')
 		: getCyberBrickMessage('ESP32_OTA_SCAN_HINT', 'Loads the Wi-Fi setup program on the board to list nearby Wi-Fi. Your program goes back on the board when you finish or close.');
-	for (const id of ['esp32OtaPortSelect', 'esp32OtaSsidInput', 'esp32OtaPasswordInput', 'esp32OtaPasswordToggle']) {
+	for (const id of ['esp32OtaPortSelect', 'esp32OtaSsidSelect', 'esp32OtaSsidInput', 'esp32OtaPasswordInput', 'esp32OtaPasswordToggle']) {
 		document.getElementById(id).disabled = busy;
 	}
 
@@ -8758,17 +8744,57 @@ function finishEsp32OtaScan(message) {
 	const networks = Array.isArray(message.payload?.networks) ? message.payload.networks : [];
 	esp32OtaState.scan.networks = networks;
 	esp32OtaState.scan.status = networks.length
-		? getCyberBrickMessage('ESP32_OTA_SCAN_FOUND', 'Found {0} Wi-Fi networks. Pick one from the list or type the name. The board only sees 2.4 GHz Wi-Fi.').replace('{0}', String(networks.length))
-		: getCyberBrickMessage('ESP32_OTA_SCAN_NONE', 'No Wi-Fi found. Bring the board closer, or type the name. The board only sees 2.4 GHz Wi-Fi.');
+		? getCyberBrickMessage('ESP32_OTA_SCAN_FOUND', 'Found {0} Wi-Fi networks, strongest first. For a hidden network, choose Other network. The board only sees 2.4 GHz Wi-Fi.').replace('{0}', String(networks.length))
+		: getCyberBrickMessage('ESP32_OTA_SCAN_NONE', 'No Wi-Fi found. Bring the board closer and scan again, or type the name. The board only sees 2.4 GHz Wi-Fi.');
 	esp32OtaState.lastResult = null;
-	const input = document.getElementById('esp32OtaSsidInput');
-	if (input && !input.value && networks[0]) {
-		input.value = networks[0].ssid;
-	}
+	const select = document.getElementById('esp32OtaSsidSelect');
+	// 掃描後預設選訊號最強的網路，焦點移到下拉選單（比照 CyberBrick 的 Wi-Fi 選單）
+	esp32OtaState.scan.selected = networks[0]?.ssid ?? ESP32_OTA_OTHER_NETWORK;
 	requestAnimationFrame(() => {
-		input?.focus();
-		input?.select();
+		(esp32OtaState.scan.selected === ESP32_OTA_OTHER_NETWORK ? document.getElementById('esp32OtaSsidInput') : select)?.focus();
 	});
+}
+
+const ESP32_OTA_OTHER_NETWORK = '\u0000other';
+
+/** Wi-Fi 名稱下拉選單：記住的網路、掃描到的網路（依訊號強弱），最後是「其他網路…」可自行輸入。 */
+function renderEsp32OtaSsidOptions(device) {
+	const select = document.getElementById('esp32OtaSsidSelect');
+	const input = document.getElementById('esp32OtaSsidInput');
+	if (!select || !input) {
+		return;
+	}
+	const remembered = device?.rememberedNetworks || [];
+	const scannedAll = esp32OtaState.scan.networks || [];
+	const scanned = scannedAll.filter(net => !remembered.includes(net.ssid));
+	const option = (value, text) => {
+		const el = document.createElement('option');
+		el.value = value;
+		el.textContent = text;
+		return el;
+	};
+	const rememberedText = getCyberBrickMessage('ESP32_OTA_REMEMBERED', 'remembered');
+	select.replaceChildren(
+		...remembered.map(ssid => {
+			const net = scannedAll.find(item => item.ssid === ssid);
+			return option(ssid, `${ssid} — ${net ? `${getEsp32OtaSignalText(net)} · ` : ''}${rememberedText}`);
+		}),
+		...scanned.map(net => option(net.ssid, `${net.ssid} — ${getEsp32OtaSignalText(net)}`)),
+		option(ESP32_OTA_OTHER_NETWORK, getCyberBrickMessage('ESP32_OTA_OTHER_NETWORK', 'Other network…'))
+	);
+	const values = [...select.options].map(item => item.value);
+	const wanted = esp32OtaState.scan.selected ?? values[0];
+	select.value = values.includes(wanted) ? wanted : values[0];
+	esp32OtaState.scan.selected = select.value;
+	const typing = select.value === ESP32_OTA_OTHER_NETWORK;
+	input.hidden = !typing;
+	input.placeholder = getCyberBrickMessage('ESP32_OTA_SSID_PLACEHOLDER', 'Type the Wi-Fi name');
+	input.setAttribute('aria-label', getCyberBrickMessage('ESP32_OTA_SSID_OTHER_LABEL', 'Other Wi-Fi name'));
+}
+
+function getEsp32OtaSelectedSsid() {
+	const select = document.getElementById('esp32OtaSsidSelect');
+	return select?.value === ESP32_OTA_OTHER_NETWORK ? document.getElementById('esp32OtaSsidInput').value.trim() : (select?.value || '');
 }
 
 /** 掃描後沒有完成設定就關掉對話框：用 USB 把原本的程式燒回去，板子不會停在設定程式。 */
@@ -8789,13 +8815,14 @@ function submitEsp32OtaSetup() {
 		return;
 	}
 	const port = document.getElementById('esp32OtaPortSelect').value;
+	const ssidSelect = document.getElementById('esp32OtaSsidSelect');
 	const ssidInput = document.getElementById('esp32OtaSsidInput');
-	const ssid = ssidInput.value.trim();
+	const ssid = getEsp32OtaSelectedSsid();
 	const password = document.getElementById('esp32OtaPasswordInput').value;
 	if (!ssid || (password.length > 0 && password.length < 8)) {
 		esp32OtaState.lastResult = { kind: 'error', text: getEsp32OtaErrorText('wifi') };
 		renderEsp32OtaModal();
-		(ssid ? document.getElementById('esp32OtaPasswordInput') : ssidInput).focus();
+		(ssid ? document.getElementById('esp32OtaPasswordInput') : ssidInput.hidden ? ssidSelect : ssidInput).focus();
 		return;
 	}
 	startEsp32OtaFlow('setup');
@@ -8897,6 +8924,13 @@ function initEsp32OtaPanel() {
 	document.getElementById('esp32OtaClose')?.addEventListener('click', closeEsp32OtaModal);
 	document.getElementById('esp32OtaSetupButton')?.addEventListener('click', submitEsp32OtaSetup);
 	document.getElementById('esp32OtaScanButton')?.addEventListener('click', submitEsp32OtaScan);
+	document.getElementById('esp32OtaSsidSelect')?.addEventListener('change', event => {
+		esp32OtaState.scan.selected = event.currentTarget.value;
+		renderEsp32OtaModal();
+		if (esp32OtaState.scan.selected === ESP32_OTA_OTHER_NETWORK) {
+			document.getElementById('esp32OtaSsidInput').focus();
+		}
+	});
 	document.getElementById('esp32OtaPasswordToggle')?.addEventListener('click', () => {
 		const input = document.getElementById('esp32OtaPasswordInput');
 		const toggle = document.getElementById('esp32OtaPasswordToggle');

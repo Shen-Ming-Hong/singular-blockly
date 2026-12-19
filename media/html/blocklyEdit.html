@@ -849,12 +849,14 @@
                     <div class="cyberbrick-upload-grid">
                         <label for="esp32OtaPortSelect" id="esp32OtaPortLabel">USB port</label>
                         <select id="esp32OtaPortSelect" class="cyberbrick-upload-input"></select>
-                        <label for="esp32OtaSsidInput" id="esp32OtaSsidLabel">Wi-Fi name</label>
-                        <div class="cyberbrick-upload-inline-field">
+                        <label for="esp32OtaSsidSelect" id="esp32OtaSsidLabel">Wi-Fi name</label>
+                        <div class="esp32-ota-ssid-field">
+                            <div class="cyberbrick-upload-inline-field">
+                                <select id="esp32OtaSsidSelect" class="cyberbrick-upload-input" aria-describedby="esp32OtaScanStatus"></select>
+                                <button id="esp32OtaScanButton" class="secondary-btn esp32-ota-scan-button" type="button">Scan Wi-Fi</button>
+                            </div>
                             <input id="esp32OtaSsidInput" class="cyberbrick-upload-input" type="text" maxlength="32"
-                                autocomplete="off" list="esp32OtaSsidList" aria-describedby="esp32OtaScanStatus" />
-                            <datalist id="esp32OtaSsidList"></datalist>
-                            <button id="esp32OtaScanButton" class="secondary-btn esp32-ota-scan-button" type="button">Scan Wi-Fi</button>
+                                autocomplete="off" hidden />
                         </div>
                         <p id="esp32OtaScanStatus" class="cyberbrick-upload-help esp32-ota-scan-status" aria-live="polite"></p>
                         <label for="esp32OtaPasswordInput" id="esp32OtaPasswordLabel">Wi-Fi password</label>

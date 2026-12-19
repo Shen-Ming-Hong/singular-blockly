@@ -1425,6 +1425,17 @@ body .controls-container .toolbar-action-group .board-usb-popover button.board-u
 	background-color: var(--ui-hover);
 }
 
+.esp32-ota-ssid-field {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.esp32-ota-ssid-field > .cyberbrick-upload-input[hidden] {
+	display: none;
+}
+
 .esp32-ota-scan-button {
 	flex: none;
 	white-space: nowrap;
