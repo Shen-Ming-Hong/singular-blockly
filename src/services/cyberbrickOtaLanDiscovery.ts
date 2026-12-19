@@ -43,6 +43,12 @@ export interface CyberBrickOtaLanDiscoveryOptions {
 	/** 解析 `<主機名稱>.local`（spec 081 第二步）；預設用系統解析器（macOS、Windows 10 以上內建 mDNS）。 */
 	resolveHostname?: (hostname: string) => Promise<string | undefined>;
 	mdnsTimeoutMs?: number;
+	/** mDNS name (without `.local`) for a board; defaults to the CyberBrick agent's name. ESP32 passes its own (spec 086). */
+	mdnsHostname?: (deviceId: string) => string;
+	/** Headers for the authenticated health probe; defaults to the CyberBrick agent's. */
+	authHeaders?: (deviceId: string, token: string) => Record<string, string>;
+	/** Protocol version a matching board must report; defaults to the CyberBrick agent's. */
+	protocolVersion?: number;
 }
 
 export interface CyberBrickLanHealth {
@@ -60,8 +66,11 @@ export type CyberBrickLanDiscoveryResult =
 	| { status: 'found'; ipAddress: string; health: CyberBrickLanHealth; via: 'mdns' | 'scan' }
 	| { status: 'not-found'; reason: 'no-local-network' | 'no-candidates' | 'no-match' | 'timed-out' };
 
+/** What rediscovery needs from a paired board (CyberBrick or ESP32). */
+export type LanDiscoverableDevice = Pick<PairedCyberBrickDevice, 'deviceId' | 'lastKnownIp'> & { otaPort?: number };
+
 export interface CyberBrickOtaAddressFinder {
-	find(device: PairedCyberBrickDevice, token: string): Promise<CyberBrickLanDiscoveryResult>;
+	find(device: LanDiscoverableDevice, token: string): Promise<CyberBrickLanDiscoveryResult>;
 	isOnLocalSubnet(ipAddress: string): boolean;
 }
 
@@ -174,6 +183,9 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 	private readonly overallTimeoutMs: number;
 	private readonly resolveHostname: (hostname: string) => Promise<string | undefined>;
 	private readonly mdnsTimeoutMs: number;
+	private readonly mdnsHostname: (deviceId: string) => string;
+	private readonly authHeaders: (deviceId: string, token: string) => Record<string, string>;
+	private readonly protocolVersion: number;
 
 	constructor(options: CyberBrickOtaLanDiscoveryOptions = {}) {
 		this.fetchImpl = options.fetch ?? (globalThis.fetch.bind(globalThis) as unknown as CyberBrickLanFetch);
@@ -184,13 +196,20 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 		this.overallTimeoutMs = options.overallTimeoutMs ?? DEFAULT_OVERALL_TIMEOUT_MS;
 		this.resolveHostname = options.resolveHostname ?? resolveWithSystemResolver;
 		this.mdnsTimeoutMs = options.mdnsTimeoutMs ?? DEFAULT_MDNS_TIMEOUT_MS;
+		this.mdnsHostname = options.mdnsHostname ?? cyberBrickMdnsHostname;
+		this.authHeaders = options.authHeaders ?? ((deviceId, token) => ({
+			Authorization: `Bearer ${token}`,
+			'X-CyberBrick-Device-Id': deviceId,
+			'X-CyberBrick-Protocol-Version': String(CYBERBRICK_OTA_PROTOCOL_VERSION),
+		}));
+		this.protocolVersion = options.protocolVersion ?? CYBERBRICK_OTA_PROTOCOL_VERSION;
 	}
 
 	isOnLocalSubnet(ipAddress: string): boolean {
 		return isIpv4OnLocalSubnet(this.networkInterfaces, ipAddress);
 	}
 
-	async find(device: PairedCyberBrickDevice, token: string): Promise<CyberBrickLanDiscoveryResult> {
+	async find(device: LanDiscoverableDevice, token: string): Promise<CyberBrickLanDiscoveryResult> {
 		const startedAt = Date.now();
 		const port = device.otaPort || 8266;
 		// 先問板子的 mDNS 名稱：不受 /24 限制，也不用掃描；名稱對到的位址一樣要通過兩階段確認
@@ -213,7 +232,7 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 			}
 			checked++;
 			const health = await this.probeAuthenticated(ipAddress, port, device.deviceId, token, deadline);
-			if (health && health.deviceId === device.deviceId && health.protocolVersion === CYBERBRICK_OTA_PROTOCOL_VERSION) {
+			if (health && health.deviceId === device.deviceId && health.protocolVersion === this.protocolVersion) {
 				log('CyberBrick LAN rediscovery found the device', 'info', {
 					deviceId: device.deviceId,
 					targetCount: targets.length,
@@ -236,8 +255,8 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 		return { status: 'not-found', reason };
 	}
 
-	private async findByMdns(device: PairedCyberBrickDevice, token: string, port: number): Promise<CyberBrickLanDiscoveryResult | undefined> {
-		const hostname = `${cyberBrickMdnsHostname(device.deviceId)}.local`;
+	private async findByMdns(device: LanDiscoverableDevice, token: string, port: number): Promise<CyberBrickLanDiscoveryResult | undefined> {
+		const hostname = `${this.mdnsHostname(device.deviceId)}.local`;
 		let timer: NodeJS.Timeout | undefined;
 		const ipAddress = await Promise.race([
 			this.resolveHostname(hostname).catch(() => undefined),
@@ -258,7 +277,7 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 			return undefined;
 		}
 		const health = await this.probeAuthenticated(ipAddress, port, device.deviceId, token, deadline);
-		if (health && health.deviceId === device.deviceId && health.protocolVersion === CYBERBRICK_OTA_PROTOCOL_VERSION) {
+		if (health && health.deviceId === device.deviceId && health.protocolVersion === this.protocolVersion) {
 			log('CyberBrick found by mDNS name', 'info', { deviceId: device.deviceId });
 			return { status: 'found', ipAddress, health, via: 'mdns' };
 		}
@@ -288,11 +307,7 @@ export class CyberBrickOtaLanDiscovery implements CyberBrickOtaAddressFinder {
 	}
 
 	private async probeAuthenticated(ipAddress: string, port: number, deviceId: string, token: string, deadline: number): Promise<CyberBrickLanHealth | undefined> {
-		const result = await this.probe(`http://${ipAddress}:${port}/api/v1/health`, {
-			Authorization: `Bearer ${token}`,
-			'X-CyberBrick-Device-Id': deviceId,
-			'X-CyberBrick-Protocol-Version': String(CYBERBRICK_OTA_PROTOCOL_VERSION),
-		}, deadline, 200);
+		const result = await this.probe(`http://${ipAddress}:${port}/api/v1/health`, this.authHeaders(deviceId, token), deadline, 200);
 		const body = result?.body;
 		return body && typeof body === 'object' ? (body as CyberBrickLanHealth) : undefined;
 	}

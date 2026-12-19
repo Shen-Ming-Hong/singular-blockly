@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { Esp32OtaErrorCode } from './esp32Ota';
+
 import type { PackageProgress } from '../services/packageInstallProgress';
 
 /**
@@ -77,6 +79,8 @@ export interface ArduinoUploadResult {
 		details?: string;
 		/** Machine-readable cause; `path-too-long` triggers the shorter-folder notice (spec 074). */
 		errorCode?: 'path-too-long';
+		/** ESP32 Wi-Fi upload failure (spec 086), for the next-step hint in the WebView. */
+		wifiErrorCode?: Esp32OtaErrorCode;
 		/**
 		 * Which Core ran when the failure happened. Extension Host only (not sent to the
 		 * WebView): a PlatformIO IDE failure must not point at the Singular Core folder setting.
