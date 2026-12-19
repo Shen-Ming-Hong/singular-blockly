@@ -218,6 +218,37 @@ export class Esp32OtaUploader {
 		}
 	}
 
+	/**
+	 * Quick "is the paired board on Wi-Fi right now" check for the toolbar status (like CyberBrick's
+	 * status check): one health call at the remembered IP. With `rediscover`, also look for the board
+	 * on the LAN when it does not answer there (the WebView asks for that once per lost episode, so
+	 * the network is not swept every few seconds).
+	 */
+	async checkOnline(options: { timeoutMs?: number; rediscover?: boolean } = {}): Promise<{ deviceId: string; reachable: boolean } | undefined> {
+		const device = await this.settings.primaryDevice();
+		const token = device ? await this.settings.getToken(device.deviceId) : undefined;
+		if (!device || !token) {return undefined;}
+		if (device.lastKnownIp) {
+			const result = await this.tryHealth(`http://${device.lastKnownIp}:${device.otaPort}/api/v1`, device.deviceId, token, options.timeoutMs ?? 1500);
+			if (result.kind === 'ok' && result.health.deviceId?.toLowerCase() === device.deviceId) {
+				if (result.health.ssid && result.health.ssid !== device.ssid) {
+					await this.settings.updateAddress(device.deviceId, { ipAddress: result.health.ipAddress ?? device.lastKnownIp, ssid: result.health.ssid, runtimeVersion: result.health.runtimeVersion });
+				}
+				return { deviceId: device.deviceId, reachable: true };
+			}
+		}
+		if (!options.rediscover) {
+			return { deviceId: device.deviceId, reachable: false };
+		}
+		const found = await this.finder.find(device, token);
+		if (found.status !== 'found' || (found.health as Esp32OtaHealth | undefined)?.deviceId?.toLowerCase() !== device.deviceId) {
+			return { deviceId: device.deviceId, reachable: false };
+		}
+		log('[esp32-ota] board found again on the local network', 'info', { deviceId: device.deviceId });
+		await this.settings.updateAddress(device.deviceId, { ipAddress: found.ipAddress });
+		return { deviceId: device.deviceId, reachable: true };
+	}
+
 	/** Board's health at the remembered IP, or rediscovered on the LAN like spec 081. */
 	private async locate(device: PairedEsp32Device, token: string): Promise<string> {
 		if (device.lastKnownIp) {
@@ -246,9 +277,9 @@ export class Esp32OtaUploader {
 		if (health.protocolVersion !== ESP32_OTA_PROTOCOL_VERSION) {throw new Esp32OtaError('protocol');}
 	}
 
-	private async tryHealth(base: string, deviceId: string, token: string): Promise<{ kind: 'ok'; health: Esp32OtaHealth } | { kind: 'auth' | 'device' | 'offline' }> {
+	private async tryHealth(base: string, deviceId: string, token: string, timeoutMs = HEALTH_TIMEOUT_MS): Promise<{ kind: 'ok'; health: Esp32OtaHealth } | { kind: 'auth' | 'device' | 'offline' }> {
 		try {
-			const response = await this.transport(`${base}/health`, { method: 'GET', headers: esp32OtaHeaders(deviceId, token), timeoutMs: HEALTH_TIMEOUT_MS });
+			const response = await this.transport(`${base}/health`, { method: 'GET', headers: esp32OtaHeaders(deviceId, token), timeoutMs });
 			if (response.status === 200 && response.body && typeof response.body === 'object') {
 				return { kind: 'ok', health: response.body as Esp32OtaHealth };
 			}

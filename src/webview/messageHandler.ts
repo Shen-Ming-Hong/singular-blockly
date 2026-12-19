@@ -637,6 +637,7 @@ export class WebViewMessageHandler {
 				case 'esp32OtaClearRequest':
 				case 'esp32OtaScanRequest':
 				case 'esp32OtaReleaseRequest':
+				case 'esp32OtaWifiCheckRequest':
 				case 'esp32OtaRenameRequest':
 				case 'esp32OtaForgetRequest': {
 					const root = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;

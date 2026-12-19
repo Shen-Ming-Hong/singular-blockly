@@ -124,6 +124,9 @@ export class Esp32OtaMessageController {
 			case 'esp32OtaReleaseRequest':
 				await this.runRelease(message.requestId, payload);
 				return true;
+			case 'esp32OtaWifiCheckRequest':
+				await this.runWifiCheck(message.requestId, board, payload.rediscover === true);
+				return true;
 			case 'esp32OtaRenameRequest':
 				await this.settings.rename(asString(payload.deviceId, 12), asString(payload.friendlyName, 80));
 				await this.postState(message.requestId, board);
@@ -135,6 +138,20 @@ export class Esp32OtaMessageController {
 				return true;
 			default:
 				return false;
+		}
+	}
+
+	/** Toolbar status: is the paired board answering over Wi-Fi right now? Skipped while USB work runs. */
+	private async runWifiCheck(requestId: unknown, board: string, rediscover: boolean): Promise<void> {
+		if (!isEsp32OtaBoard(board) || this.busy) {
+			this.deps.post({ command: 'esp32OtaWifiCheckResult', requestId, success: false, payload: { skipped: true } });
+			return;
+		}
+		try {
+			const result = await this.uploader.checkOnline({ timeoutMs: 1500, rediscover });
+			this.deps.post({ command: 'esp32OtaWifiCheckResult', requestId, success: true, payload: { board, deviceId: result?.deviceId, reachable: result?.reachable === true } });
+		} catch {
+			this.deps.post({ command: 'esp32OtaWifiCheckResult', requestId, success: true, payload: { board, reachable: false } });
 		}
 	}
 

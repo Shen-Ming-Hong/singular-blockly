@@ -1244,7 +1244,7 @@ body .controls-container .toolbar-action-group :is(#cyberbrickUploadSettingsButt
 	background-color: var(--ui-hover);
 }
 
-body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip.is-lost:not(#ui-none) {
+body .controls-container .toolbar-action-group :is(#cyberbrickUploadSettingsButton, #boardUsbStatusButton).cyberbrick-status-chip.is-lost:not(#ui-none) {
 	border-color: var(--ui-warn-border);
 	background-color: var(--ui-warn-bg);
 	color: var(--ui-warn-fg);

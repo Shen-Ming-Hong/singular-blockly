@@ -194,6 +194,37 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			await assert.rejects(() => lost.upload('/x'), (error: Esp32OtaError) => error.code === 'offline');
 		});
 
+		test('online check asks health once at the remembered IP and searches the LAN only when asked', async () => {
+			const { settings } = await pairedSettings('192.168.0.20');
+			const timeouts: number[] = [];
+			const board = fakeBoard();
+			const transport: Esp32OtaTransport = async (url, request) => {
+				timeouts.push(request.timeoutMs ?? 0);
+				return board.transport(url, request);
+			};
+			const online = new Esp32OtaUploader(settings, { transport, finder: notFound, readFile: async () => firmware });
+			assert.deepStrictEqual(await online.checkOnline(), { deviceId: DEVICE, reachable: true });
+			assert.deepStrictEqual(timeouts, [1500]);
+
+			let searched = 0;
+			const finder: CyberBrickOtaAddressFinder = {
+				find: async () => {
+					searched += 1;
+					return { status: 'found', ipAddress: '192.168.0.77', via: 'scan', health: { deviceId: DEVICE, protocolVersion: 1 } as never };
+				},
+				isOnLocalSubnet: () => true,
+			};
+			const powerOff: Esp32OtaTransport = async () => {
+				throw Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' });
+			};
+			const off = new Esp32OtaUploader(settings, { transport: powerOff, finder, readFile: async () => firmware });
+			assert.deepStrictEqual(await off.checkOnline(), { deviceId: DEVICE, reachable: false });
+			assert.strictEqual(searched, 0, 'the regular check must not sweep the network');
+			assert.deepStrictEqual(await off.checkOnline({ rediscover: true }), { deviceId: DEVICE, reachable: true });
+			assert.strictEqual(searched, 1);
+			assert.strictEqual((await settings.primaryDevice())?.lastKnownIp, '192.168.0.77');
+		});
+
 		test('refuses another board and reports not-paired without a pairing', async () => {
 			const { settings } = await pairedSettings();
 			const other: Esp32OtaTransport = async () => ({ status: 200, body: { deviceId: '000000000001', protocolVersion: 1 } });
