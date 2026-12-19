@@ -43,7 +43,7 @@ ESP32（`esp32`、`supermini`）比照 CyberBrick 加上 USB 先設定、之後�
 6. **Super Mini（ESP32-C3）**：`lolin_c3_mini` 開 `ARDUINO_USB_CDC_ON_BOOT`，序列是 USB CDC；開埠可能讓板子重新列舉，交接腳本開埠後最多重試 10 秒等 `hello` 回應。單核心上背景工作優先權 1、每 5 ms 讓出，學生忙碌迴圈仍有 `yieldIfNecessary()`。
 7. **RC（ESP-NOW）共存**：`_sbRcBegin()` 現在一律 `WiFi.disconnect()` 並改 channel。比照 spec 062：產生碼呼叫 weak 函式 `_sbOtaKeepWifiForRc(channel)`；沒有 OTA 執行碼時預設回傳 false，產生的行為與今天相同。OTA 執行碼的實作：STA 已連上且 AP channel 等於積木 channel 時回傳 true（保留連線、不改 channel）；channel 不同時回傳 false，RC 優先，序列印出 `[Singular Blockly] Wi-Fi upload paused: RC channel N, Wi-Fi channel M`。上傳器連不到時的錯誤下一步加上「程式用了遙控積木」的說明。
 8. **學生的 Wi-Fi 積木**：OTA 執行碼不呼叫 `disconnect()`、不改 mode；學生連到別的網路時 OTA 自然失效。設定畫面在工作區含 Wi-Fi 連線積木時顯示提示。
-9. **快速重燒（spec 077）**：Wi-Fi 模式沿用同一個建置指紋；程式沒變時跳過編譯，直接推上次的 `firmware.bin`。
+9. **快速重燒（spec 077）**：Wi-Fi 上傳沿用同一個建置指紋；程式沒變時跳過編譯，直接推上次的 `firmware.bin`。
 
 ## Phase 1：設計
 
@@ -51,7 +51,7 @@ ESP32（`esp32`、`supermini`）比照 CyberBrick 加上 USB 先設定、之後�
 
 - `PairedEsp32Device`：`deviceId`（晶片 MAC 12 碼小寫）、`board`（`esp32`／`supermini`）、`friendlyName`、`lastKnownIp`、`otaPort`（8266）、`runtimeVersion`、`pairedAt`、`lastSeenAt`。
 - 機密（SecretStorage，key 含 deviceId）：`otaToken`（32 bytes 隨機 hex）、`wifiNetworks`（最多 5 組 SSID／密碼，最新在前）。
-- 專案設定：`uploadMode`（`usb`／`ota`）、`primaryDeviceId`、`devices[]`。存在 workspace state，與 CyberBrick 的設定分開（不同 key）。
+- 專案設定：`schemaVersion`、`primaryDeviceId`、`devices[]`（不保存上傳模式；有 USB 走 USB，沒 USB 且已配對走 Wi-Fi，見 spec FR-001）。存在 workspace state，與 CyberBrick 的設定分開（不同 key）。
 
 ### 協定
 
@@ -66,11 +66,11 @@ resources/esp32-ota/
 └── serial_session.py                  # 序列交接（PlatformIO 內附 Python 執行）
 src/services/
 ├── esp32OtaRuntimeInjector.ts         # 決定寫入或移除 src/singular_blockly_ota.cpp（純函式＋FileService）
-├── esp32OtaSettingsService.ts         # 配對、模式、機密
+├── esp32OtaSettingsService.ts         # 配對、機密
 ├── esp32OtaServiceFirmware.ts         # 編譯／燒錄設定韌體、序列交接
 ├── esp32OtaProvisioningService.ts     # 設定與清除的步驟編排與進度
 └── esp32OtaUploader.ts                # health、推送、重新尋找、結果驗證
-src/services/arduinoUploader.ts        # 編譯前注入；ota 模式改走 esp32OtaUploader
+src/services/arduinoUploader.ts        # 編譯前注入；沒 USB 且已配對時改走 esp32OtaUploader
 src/webview/messageHandler.ts          # esp32Ota* 訊息
 media/blockly/generators/arduino/esp32-rc.js  # _sbOtaKeepWifiForRc
 media/js/blocklyEdit.js、media/html/blocklyEdit.html、media/css  # 沿用 CyberBrick 的狀態晶片與設定對話框，依板型切換文字與後端
