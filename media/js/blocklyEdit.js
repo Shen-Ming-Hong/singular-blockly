@@ -6321,6 +6321,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 			case 'esp32OtaProgramProgress':
 			case 'esp32OtaProvisionResult':
 			case 'esp32OtaClearResult':
+			case 'esp32OtaScanProgress':
+			case 'esp32OtaScanResult':
+			case 'esp32OtaReleaseResult':
 				handleEsp32OtaMessage(message);
 				break;
 

@@ -391,6 +391,21 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 		});
 	});
 
+	suite('WebView message contract', () => {
+		test('every esp32Ota message the extension posts reaches the WebView handler', () => {
+			const controller = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'esp32OtaMessageController.ts'), 'utf8');
+			const webview = fs.readFileSync(path.join(ROOT, 'media', 'js', 'blocklyEdit.js'), 'utf8');
+			const posted = new Set(controller.match(/'esp32Ota[A-Za-z]*(?:Result|Progress|State)'/g)?.map(name => name.slice(1, -1)));
+			assert.ok(posted.size >= 9, `expected the controller's posted messages, found ${[...posted].join(', ')}`);
+			// The case labels right before the main switch's handleEsp32OtaMessage(message) call
+			const routed = webview.match(/((?:\s*case '[A-Za-z0-9]+':)+)\s*handleEsp32OtaMessage\(message\);/);
+			assert.ok(routed, 'the WebView message switch must route esp32Ota messages to handleEsp32OtaMessage');
+			for (const name of posted) {
+				assert.ok(routed[1].includes(`case '${name}':`), `${name} is posted by the extension but the WebView message switch drops it`);
+			}
+		});
+	});
+
 	suite('runtime and generator contracts', () => {
 		test('runtime starts before setup(), defers rollback, checks the token, and never drops Wi-Fi', () => {
 			assert.ok(RUNTIME.startsWith(ESP32_OTA_RUNTIME_MARKER));
