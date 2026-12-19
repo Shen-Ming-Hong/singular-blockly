@@ -1393,6 +1393,100 @@ body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.c
 	font-size: 12px;
 }
 
+/* ESP32 Wi-Fi 上傳（spec 086）：同一個 USB 狀態彈出框裡的第二段，用分隔線與上方的連接埠清單分開 */
+.board-usb-wifi {
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid var(--ui-border);
+}
+
+.board-usb-wifi .board-usb-popover-title {
+	margin-bottom: 4px;
+}
+
+/* 比工具列圖示按鈕的規則多一個類別（多 .board-usb-popover），才蓋得過：彈出框裡的是一般文字按鈕（VS Code 次要按鈕樣式） */
+body .controls-container .toolbar-action-group .board-usb-popover button.board-usb-wifi-button:not(#ui-none) {
+	display: block;
+	flex: none;
+	width: 100%;
+	height: auto;
+	min-height: 28px;
+	margin: 8px 0 0;
+	padding: 4px 12px;
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
+	background-color: var(--ui-surface-subtle);
+	color: var(--ui-text);
+	font: inherit;
+	text-align: center;
+}
+
+body .controls-container .toolbar-action-group .board-usb-popover button.board-usb-wifi-button:not(#ui-none):hover {
+	background-color: var(--ui-hover);
+}
+
+.esp32-ota-modal-content {
+	max-width: 520px;
+}
+
+.esp32-ota-device-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 12px;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background: var(--ui-surface-subtle);
+}
+
+.esp32-ota-device-info {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+
+.esp32-ota-device-info .cyberbrick-upload-help {
+	overflow-wrap: anywhere;
+}
+
+.esp32-ota-danger {
+	flex: none;
+	min-height: 28px;
+	padding: 4px 12px;
+	border: 1px solid var(--ui-danger);
+	border-radius: 6px;
+	background: transparent;
+	color: var(--ui-danger);
+	font: inherit;
+	cursor: pointer;
+}
+
+.esp32-ota-danger:hover:not(:disabled) {
+	background: var(--ui-hover);
+}
+
+.esp32-ota-danger:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+#esp32OtaIntro {
+	margin: 0 0 16px;
+}
+
+.esp32-ota-error {
+	margin: 8px 0 0;
+	color: var(--ui-danger);
+	font-size: 12px;
+}
+
+.esp32-ota-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 12px;
+}
+
 @media (forced-colors: active) {
 	.cyberbrick-status-chip-dot {
 		background: CanvasText;

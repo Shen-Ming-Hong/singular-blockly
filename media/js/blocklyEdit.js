@@ -6315,6 +6315,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 			case 'boardUsbPortsResult':
 				handleBoardUsbPortsResult(message);
 				break;
+			case 'esp32OtaState':
+			case 'esp32OtaSetupProgress':
+			case 'esp32OtaClearProgress':
+			case 'esp32OtaProgramProgress':
+			case 'esp32OtaProvisionResult':
+			case 'esp32OtaClearResult':
+				handleEsp32OtaMessage(message);
+				break;
 
 			case 'cyberbrickUsbPortsResult':
 				handleCyberBrickUsbPortsResult(message);
@@ -7113,6 +7121,7 @@ function updateUIForBoard(boardId, isCyberBrick, isTxt = false) {
 	}
 	updateCyberBrickUploadSettingsVisibility(boardId);
 	updateBoardUsbStatusVisibility(boardId);
+	requestEsp32OtaState(boardId);
 	blockPackManager.updateVisibility(boardId);
 	if (isCyberBrick) {
 		requestCyberBrickUploadSettingsLoad();
@@ -7322,6 +7331,7 @@ function initCyberBrickUploadSettingsPanel() {
 	}
 	startCyberBrickToolbarStatusWatch();
 	startBoardUsbStatusWatch();
+	initEsp32OtaPanel();
 	if (closeBtn) {
 		closeBtn.addEventListener('click', closeCyberBrickUploadSettingsModal);
 	}
@@ -8200,7 +8210,11 @@ function getBoardUsbStatusKey() {
 	if (!boardUsbState.available) {
 		return 'unavailable';
 	}
-	return boardUsbState.ports.length > 0 ? 'usb' : 'none';
+	if (boardUsbState.ports.length > 0) {
+		return 'usb';
+	}
+	// 沒插 USB、這個專案的 ESP32 已設定 Wi-Fi 上傳：上傳會走 Wi-Fi（spec 086）
+	return getEsp32OtaPrimaryDevice() ? 'wifi' : 'none';
 }
 
 function getBoardUsbStatusText(key) {
@@ -8215,6 +8229,8 @@ function getBoardUsbStatusText(key) {
 			return ports.length === 1
 				? getCyberBrickMessage('BOARD_USB_STATUS_CONNECTED', 'USB · {0}').replace('{0}', getBoardUsbShortPortName(ports[0].path))
 				: getCyberBrickMessage('BOARD_USB_STATUS_MULTIPLE', '{0} USB devices').replace('{0}', String(ports.length));
+		case 'wifi':
+			return getCyberBrickMessage('ESP32_OTA_STATUS_WIFI', 'Wi-Fi · {0}').replace('{0}', getEsp32OtaPrimaryDevice()?.friendlyName || 'ESP32');
 		case 'none':
 			return getCyberBrickMessage('BOARD_USB_STATUS_NONE', 'No board connected');
 		case 'unavailable':
@@ -8242,6 +8258,8 @@ function renderBoardUsbStatus() {
 	for (const k of ['uploading', 'usb', 'none', 'unavailable', 'checking']) {
 		button.classList.toggle(`is-${k}`, k === key);
 	}
+	// Wi-Fi 上傳沿用「已連線」的綠色燈號，圖示改成 Wi-Fi
+	button.classList.toggle('is-usb', key === 'usb' || key === 'wifi');
 	// unavailable 沿用 none 的空心燈號樣式
 	button.classList.toggle('is-none', key === 'none' || key === 'unavailable');
 	if (icon.dataset.key !== key) {
@@ -8249,6 +8267,7 @@ function renderBoardUsbStatus() {
 		icon.innerHTML = {
 			uploading: CYBERBRICK_UPLOAD_ICON,
 			usb: CYBERBRICK_USB_ICON,
+			wifi: CYBERBRICK_WIFI_ICON,
 			none: CYBERBRICK_USB_ICON,
 			unavailable: CYBERBRICK_USB_ICON,
 			checking: CYBERBRICK_CHECKING_ICON,
@@ -8302,16 +8321,22 @@ function renderBoardUsbPopover() {
 	);
 	const unavailable = Array.isArray(boardUsbState.ports) && !boardUsbState.available;
 	list.hidden = ports.length === 0;
-	empty.hidden = ports.length > 0 || !Array.isArray(boardUsbState.ports) || unavailable;
+	// 沒插 USB 但上傳會走 Wi-Fi 時，不列「找不到 USB」的排除步驟（spec 086）
+	const viaWifi = ports.length === 0 && Boolean(getEsp32OtaPrimaryDevice());
+	empty.hidden = ports.length > 0 || !Array.isArray(boardUsbState.ports) || unavailable || viaWifi;
+	note.hidden = false;
 	document.getElementById('boardUsbEmptyLead').textContent = getCyberBrickMessage('BOARD_USB_EMPTY_LEAD', 'No USB board found. Try these:');
 	document.getElementById('boardUsbTipCable').textContent = getCyberBrickMessage('BOARD_USB_TIP_CABLE', 'Use a USB cable that carries data, not a charge-only cable.');
 	document.getElementById('boardUsbTipDriver').textContent = getCyberBrickMessage('BOARD_USB_TIP_DRIVER', 'Boards with a CH340 or CP210x chip may need a driver on Windows.');
 	document.getElementById('boardUsbTipReplug').textContent = getCyberBrickMessage('BOARD_USB_TIP_REPLUG', 'Unplug the board and plug it into another USB port.');
-	note.textContent = unavailable
+	note.textContent = viaWifi
+		? getCyberBrickMessage('ESP32_OTA_POPOVER_NO_USB', 'No USB board connected.')
+		: unavailable
 		? getCyberBrickMessage('BOARD_USB_UNAVAILABLE_NOTE', "USB status shows up once the build tools are ready. Upload still works as usual.")
 		: ports.length > 1
 			? getCyberBrickMessage('BOARD_USB_MULTIPLE_NOTE', 'More than one USB device is connected. Upload uses the first board PlatformIO finds, so unplug the others if it picks the wrong one.')
 			: getCyberBrickMessage('BOARD_USB_POPOVER_NOTE', 'Upload finds the board automatically. Only the port list is read; the board is not touched.');
+	renderEsp32OtaPopoverSection();
 }
 
 function handleBoardUsbPortsResult(message) {
@@ -8363,6 +8388,437 @@ function startBoardUsbStatusWatch() {
 		}
 	});
 	renderBoardUsbStatus();
+}
+
+// ---- ESP32 Wi-Fi 上傳（spec 086） ----
+// 參考 Arduino IDE 2 的網路連接埠、ESPHome 的裝置頁（名稱、IP、Wi-Fi 一起寫出）與 VS Code 的設定對話框：
+// 第一次用 USB 設定，之後沒插 USB 時上傳自動走 Wi-Fi；密碼與 token 只留在 Extension Host 與板子上。
+const ESP32_OTA_BOARDS = new Set(['esp32', 'supermini']);
+const ESP32_OTA_SETUP_STEPS = ['usb-selected', 'setup-flashed', 'identity-read', 'wifi-configured', 'program-restored', 'wifi-verified'];
+const ESP32_OTA_CLEAR_STEPS = ['setup-flashed', 'identity-read', 'board-cleared', 'program-restored'];
+const esp32OtaState = {
+	panel: null,
+	busy: null, // 'setup' | 'clear'
+	steps: [],
+	startedAt: 0,
+	elapsedTimer: null,
+	requestSeq: 0,
+	lastResult: null, // { kind: 'success' | 'error', text }
+	opener: null,
+};
+
+function isEsp32OtaBoard(boardId) {
+	return ESP32_OTA_BOARDS.has(boardId);
+}
+
+function getEsp32OtaPrimaryDevice() {
+	const panel = esp32OtaState.panel;
+	if (!panel || !isEsp32OtaBoard(getCurrentBoardId()) || panel.board !== getCurrentBoardId()) {
+		return null;
+	}
+	return (panel.devices || []).find(device => device.deviceId === panel.primaryDeviceId && device.hasToken) || null;
+}
+
+function requestEsp32OtaState(boardId = getCurrentBoardId()) {
+	if (!isEsp32OtaBoard(boardId)) {
+		esp32OtaState.panel = null;
+		return;
+	}
+	vscode.postMessage({ command: 'esp32OtaStateRequest', requestId: `esp32-ota-${++esp32OtaState.requestSeq}`, payload: { board: boardId } });
+}
+
+function getEsp32OtaErrorText(code) {
+	const map = {
+		offline: ['ESP32_OTA_ERROR_OFFLINE', 'The board was not found on Wi-Fi. Check it is on and on the same Wi-Fi as this computer, or plug in USB and upload once. A program that uses RC on another channel pauses Wi-Fi upload.'],
+		auth: ['ESP32_OTA_ERROR_AUTH', 'The board did not accept this computer. Set up Wi-Fi upload again over USB.'],
+		'device-mismatch': ['ESP32_OTA_ERROR_DEVICE', 'Another board answered at that address, so nothing was sent.'],
+		protocol: ['ESP32_OTA_ERROR_PROTOCOL', 'The board runs an older Wi-Fi upload. Upload once over USB to update it.'],
+		sha256: ['ESP32_OTA_ERROR_SHA', 'The program arrived damaged. The board kept its old program; try again.'],
+		'firmware-too-large': ['ESP32_OTA_ERROR_TOO_LARGE', 'The program is too large for Wi-Fi upload. Use USB or make the program smaller.'],
+		timeout: ['ESP32_OTA_ERROR_TIMEOUT', 'The new program did not start, so the board went back to the old one. Check the program, or upload over USB to see its messages.'],
+		'usb-device-mismatch': ['ESP32_OTA_ERROR_USB_DEVICE', 'The board on USB is not the one set up here, so nothing was changed.'],
+		wifi: ['ESP32_OTA_ERROR_WIFI', 'Check the Wi-Fi name and password. The password needs 8 to 63 characters, or leave it empty for an open network.'],
+		serial: ['ESP32_OTA_ERROR_SERIAL', 'Could not talk to the board over USB. Check the cable and port, close the serial monitor, and try again.'],
+	};
+	const entry = map[code] || ['ESP32_OTA_ERROR_GENERIC', 'Wi-Fi upload did not finish. Try again, or use USB.'];
+	return getCyberBrickMessage(entry[0], entry[1]);
+}
+
+function renderEsp32OtaPopoverSection() {
+	const section = document.getElementById('boardUsbWifiSection');
+	if (!section) {
+		return;
+	}
+	const visible = isEsp32OtaBoard(getCurrentBoardId());
+	section.hidden = !visible;
+	if (!visible) {
+		return;
+	}
+	const device = getEsp32OtaPrimaryDevice();
+	document.getElementById('boardUsbWifiTitle').textContent = getCyberBrickMessage('ESP32_OTA_POPOVER_TITLE', 'Wi-Fi upload');
+	document.getElementById('boardUsbWifiSummary').textContent = device
+		? getCyberBrickMessage('ESP32_OTA_POPOVER_READY', '{0} is set up. Without USB, Upload sends the program over Wi-Fi.').replace('{0}', device.friendlyName)
+		: getCyberBrickMessage('ESP32_OTA_POPOVER_NOT_SET', 'Set it up once over USB, then upload without a cable.');
+	document.getElementById('boardUsbWifiButton').textContent = device
+		? getCyberBrickMessage('ESP32_OTA_POPOVER_MANAGE', 'Wi-Fi upload settings…')
+		: getCyberBrickMessage('ESP32_OTA_POPOVER_SETUP', 'Set up Wi-Fi upload…');
+}
+
+function openEsp32OtaModal(opener) {
+	const modal = document.getElementById('esp32OtaModal');
+	if (!modal) {
+		return;
+	}
+	esp32OtaState.opener = opener || document.activeElement;
+	document.getElementById('boardUsbStatusPopover')?.hidePopover?.();
+	esp32OtaState.lastResult = null;
+	renderEsp32OtaModal();
+	modal.showModal();
+	requestEsp32OtaState();
+	tickBoardUsbStatus(true);
+	const focusTarget = getEsp32OtaPrimaryDevice() ? document.getElementById('esp32OtaClose') : document.getElementById('esp32OtaSsidInput');
+	focusTarget?.focus();
+}
+
+function closeEsp32OtaModal() {
+	const modal = document.getElementById('esp32OtaModal');
+	if (!modal?.open) {
+		return;
+	}
+	modal.close();
+}
+
+function renderEsp32OtaPortOptions() {
+	const select = document.getElementById('esp32OtaPortSelect');
+	if (!select) {
+		return;
+	}
+	const ports = boardUsbState.ports || [];
+	const previous = select.value;
+	if (ports.length === 0) {
+		const option = document.createElement('option');
+		option.value = '';
+		option.textContent = getCyberBrickMessage('ESP32_OTA_NO_PORT', 'Plug the board in with a USB cable');
+		select.replaceChildren(option);
+		return;
+	}
+	select.replaceChildren(
+		...ports.map(port => {
+			const option = document.createElement('option');
+			option.value = port.path;
+			option.textContent = port.chip ? `${port.path} · ${port.chip}` : port.path;
+			return option;
+		})
+	);
+	if (ports.some(port => port.path === previous)) {
+		select.value = previous;
+	}
+}
+
+function renderEsp32OtaModal() {
+	const modal = document.getElementById('esp32OtaModal');
+	if (!modal) {
+		return;
+	}
+	const boardId = getCurrentBoardId();
+	const boardName = boardId === 'supermini' ? 'Super Mini' : 'ESP32';
+	const device = getEsp32OtaPrimaryDevice();
+	const busy = Boolean(esp32OtaState.busy);
+	document.getElementById('esp32OtaTitle').textContent = getCyberBrickMessage('ESP32_OTA_TITLE', '{0} Wi-Fi upload').replace('{0}', boardName);
+	const close = document.getElementById('esp32OtaClose');
+	close.setAttribute('aria-label', getCyberBrickMessage('ESP32_OTA_CLOSE', 'Close'));
+	close.title = close.getAttribute('aria-label');
+	document.getElementById('esp32OtaIntro').textContent = getCyberBrickMessage(
+		'ESP32_OTA_INTRO',
+		'Set it up once over USB. After that, when no USB cable is plugged in, Upload sends the program over Wi-Fi to this board.'
+	);
+
+	// 已設定的板子
+	const pairedSection = document.getElementById('esp32OtaPairedSection');
+	pairedSection.classList.toggle('hidden', !device);
+	document.getElementById('esp32OtaPairedTitle').textContent = getCyberBrickMessage('ESP32_OTA_PAIRED_TITLE', 'Board on Wi-Fi');
+	const card = document.getElementById('esp32OtaPairedCard');
+	card.replaceChildren();
+	if (device) {
+		const row = document.createElement('div');
+		row.className = 'cyberbrick-paired-device-row esp32-ota-device-row';
+		const info = document.createElement('div');
+		info.className = 'esp32-ota-device-info';
+		const name = document.createElement('strong');
+		name.textContent = device.friendlyName;
+		const detail = document.createElement('span');
+		detail.className = 'cyberbrick-upload-help';
+		const parts = [];
+		if (device.lastKnownIp) {
+			parts.push(device.lastKnownIp);
+		}
+		if (device.ssid) {
+			parts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_WIFI', 'Wi-Fi: {0}').replace('{0}', device.ssid));
+		}
+		if (device.rememberedNetworks?.length > 1) {
+			parts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_NETWORKS', '{0} Wi-Fi networks remembered').replace('{0}', String(device.rememberedNetworks.length)));
+		}
+		detail.textContent = parts.join(' · ');
+		info.append(name, detail);
+		const clearButton = document.createElement('button');
+		clearButton.type = 'button';
+		clearButton.className = 'esp32-ota-danger';
+		clearButton.textContent = getCyberBrickMessage('ESP32_OTA_CLEAR', 'Remove Wi-Fi upload…');
+		clearButton.disabled = busy;
+		clearButton.addEventListener('click', () => void confirmEsp32OtaClear(device));
+		row.append(info, clearButton);
+		card.append(row);
+	}
+
+	// 表單
+	document.getElementById('esp32OtaFormTitle').textContent = device
+		? getCyberBrickMessage('ESP32_OTA_FORM_TITLE_AGAIN', 'Change Wi-Fi or set up again over USB')
+		: getCyberBrickMessage('ESP32_OTA_FORM_TITLE', 'Set up over USB');
+	document.getElementById('esp32OtaPortLabel').textContent = getCyberBrickMessage('ESP32_OTA_PORT', 'USB port');
+	document.getElementById('esp32OtaSsidLabel').textContent = getCyberBrickMessage('ESP32_OTA_SSID', 'Wi-Fi name');
+	document.getElementById('esp32OtaPasswordLabel').textContent = getCyberBrickMessage('ESP32_OTA_PASSWORD', 'Wi-Fi password');
+	const toggle = document.getElementById('esp32OtaPasswordToggle');
+	const passwordInput = document.getElementById('esp32OtaPasswordInput');
+	const showing = passwordInput.type === 'text';
+	const toggleLabel = showing
+		? getCyberBrickMessage('ESP32_OTA_PASSWORD_HIDE', 'Hide Wi-Fi password')
+		: getCyberBrickMessage('ESP32_OTA_PASSWORD_SHOW', 'Show Wi-Fi password');
+	toggle.setAttribute('aria-label', toggleLabel);
+	toggle.title = toggleLabel;
+	document.getElementById('esp32OtaPrivacy').textContent = getCyberBrickMessage(
+		'ESP32_OTA_PRIVACY',
+		'The board restarts a few times and your program is uploaded again at the end. The password is kept only on this computer and on the board.'
+	);
+	const datalist = document.getElementById('esp32OtaSsidList');
+	datalist.replaceChildren(
+		...(device?.rememberedNetworks || []).map(ssid => {
+			const option = document.createElement('option');
+			option.value = ssid;
+			return option;
+		})
+	);
+	renderEsp32OtaPortOptions();
+	const hasPort = (boardUsbState.ports || []).length > 0;
+	const setupButton = document.getElementById('esp32OtaSetupButton');
+	setupButton.textContent = getCyberBrickMessage('ESP32_OTA_SETUP', 'Set up over USB');
+	setupButton.disabled = busy || !hasPort;
+	setupButton.title = !hasPort ? getCyberBrickMessage('ESP32_OTA_NO_PORT', 'Plug the board in with a USB cable') : '';
+	for (const id of ['esp32OtaPortSelect', 'esp32OtaSsidInput', 'esp32OtaPasswordInput', 'esp32OtaPasswordToggle']) {
+		document.getElementById(id).disabled = busy;
+	}
+
+	const errorEl = document.getElementById('esp32OtaError');
+	errorEl.hidden = esp32OtaState.lastResult?.kind !== 'error';
+	errorEl.textContent = esp32OtaState.lastResult?.kind === 'error' ? esp32OtaState.lastResult.text : '';
+	renderEsp32OtaProgress();
+}
+
+function renderEsp32OtaProgress() {
+	const cardEl = document.getElementById('esp32OtaProgress');
+	if (!cardEl) {
+		return;
+	}
+	const kind = esp32OtaState.busy || esp32OtaState.lastResult?.flow;
+	const showCard = Boolean(esp32OtaState.busy) || esp32OtaState.lastResult?.kind === 'success';
+	cardEl.classList.toggle('hidden', !showCard);
+	if (!showCard) {
+		return;
+	}
+	const allSteps = kind === 'clear' ? ESP32_OTA_CLEAR_STEPS : ESP32_OTA_SETUP_STEPS;
+	const done = esp32OtaState.steps;
+	const succeeded = !esp32OtaState.busy && esp32OtaState.lastResult?.kind === 'success';
+	cardEl.classList.toggle('running', Boolean(esp32OtaState.busy));
+	cardEl.classList.toggle('success', succeeded);
+	cardEl.classList.toggle('idle', false);
+	const activeIndex = allSteps.findIndex(step => !done.includes(step));
+	const states = allSteps.map((step, index) => (done.includes(step) || succeeded ? 'done' : index === activeIndex ? 'active' : 'pending'));
+	renderCyberBrickProvisioningSegments(document.getElementById('esp32OtaProgressSegments'), states);
+	const bar = document.getElementById('esp32OtaProgressbar');
+	bar.setAttribute('aria-valuemax', String(allSteps.length));
+	bar.setAttribute('aria-valuenow', String(states.filter(state => state === 'done').length));
+	document.getElementById('esp32OtaProgressIcon').innerHTML = succeeded ? CYBERBRICK_WIFI_ICON : CYBERBRICK_CHECKING_ICON;
+	document.getElementById('esp32OtaProgressLabel').textContent = succeeded
+		? esp32OtaState.lastResult.text
+		: kind === 'clear'
+			? getCyberBrickMessage('ESP32_OTA_CLEARING', 'Removing Wi-Fi upload')
+			: getCyberBrickMessage('ESP32_OTA_SETTING_UP', 'Setting up Wi-Fi upload');
+	const stepIndex = activeIndex < 0 ? allSteps.length - 1 : activeIndex;
+	document.getElementById('esp32OtaProgressStepCount').textContent = succeeded
+		? ''
+		: getCyberBrickMessage('ESP32_OTA_STEP_COUNT', 'Step {0} of {1}').replace('{0}', String(stepIndex + 1)).replace('{1}', String(allSteps.length));
+	const stepText = {
+		'usb-selected': ['ESP32_OTA_STEP_USB', 'Checking the USB board…'],
+		'setup-flashed': ['ESP32_OTA_STEP_FLASH', 'Loading the Wi-Fi setup program (the first time takes a minute)…'],
+		'identity-read': ['ESP32_OTA_STEP_IDENTITY', 'Reading the board ID…'],
+		'wifi-configured': ['ESP32_OTA_STEP_WIFI', 'Saving Wi-Fi on the board…'],
+		'board-cleared': ['ESP32_OTA_STEP_CLEARED', 'Removing Wi-Fi settings from the board…'],
+		'program-restored': ['ESP32_OTA_STEP_PROGRAM', 'Uploading your program again over USB…'],
+		'wifi-verified': ['ESP32_OTA_STEP_VERIFY', 'Checking the board answers over Wi-Fi…'],
+	}[allSteps[stepIndex]];
+	document.getElementById('esp32OtaProgressStepText').textContent = succeeded ? '' : getCyberBrickMessage(stepText[0], stepText[1]);
+	document.getElementById('esp32OtaKeepConnected').textContent = esp32OtaState.busy
+		? getCyberBrickMessage('ESP32_OTA_KEEP_CONNECTED', 'Keep the USB cable plugged in until this finishes.')
+		: '';
+	document.getElementById('esp32OtaProgressElapsed').textContent =
+		esp32OtaState.busy && esp32OtaState.startedAt ? formatProgressElapsed(Date.now() - esp32OtaState.startedAt) : '';
+}
+
+function collectEsp32OtaProgramPayload() {
+	const code = typeof generateCode === 'function' ? generateCode(workspace) : '';
+	const generator = getCurrentGenerator();
+	return {
+		code,
+		lib_deps: generator?.lib_deps_ ? Object.values(generator.lib_deps_) : [],
+		build_flags: generator?.build_flags_ ? Object.values(generator.build_flags_) : [],
+		lib_ldf_mode: generator?.lib_ldf_mode_ || undefined,
+	};
+}
+
+function startEsp32OtaFlow(flow) {
+	esp32OtaState.busy = flow;
+	esp32OtaState.steps = [];
+	esp32OtaState.lastResult = null;
+	esp32OtaState.startedAt = Date.now();
+	clearInterval(esp32OtaState.elapsedTimer);
+	esp32OtaState.elapsedTimer = setInterval(renderEsp32OtaProgress, 1000);
+	renderEsp32OtaModal();
+}
+
+function finishEsp32OtaFlow(result) {
+	esp32OtaState.busy = null;
+	esp32OtaState.lastResult = result;
+	clearInterval(esp32OtaState.elapsedTimer);
+	esp32OtaState.elapsedTimer = null;
+	renderEsp32OtaModal();
+	renderBoardUsbStatus();
+}
+
+function submitEsp32OtaSetup() {
+	if (esp32OtaState.busy) {
+		return;
+	}
+	const port = document.getElementById('esp32OtaPortSelect').value;
+	const ssidInput = document.getElementById('esp32OtaSsidInput');
+	const ssid = ssidInput.value.trim();
+	const password = document.getElementById('esp32OtaPasswordInput').value;
+	if (!ssid || (password.length > 0 && password.length < 8)) {
+		esp32OtaState.lastResult = { kind: 'error', text: getEsp32OtaErrorText('wifi') };
+		renderEsp32OtaModal();
+		(ssid ? document.getElementById('esp32OtaPasswordInput') : ssidInput).focus();
+		return;
+	}
+	startEsp32OtaFlow('setup');
+	vscode.postMessage({
+		command: 'esp32OtaProvisionRequest',
+		requestId: `esp32-ota-${++esp32OtaState.requestSeq}`,
+		payload: { board: getCurrentBoardId(), port, ssid, password, ...collectEsp32OtaProgramPayload() },
+	});
+	document.getElementById('esp32OtaPasswordInput').value = '';
+}
+
+async function confirmEsp32OtaClear(device) {
+	const port = (boardUsbState.ports || [])[0]?.path || document.getElementById('esp32OtaPortSelect').value;
+	if (!port) {
+		esp32OtaState.lastResult = { kind: 'error', text: getCyberBrickMessage('ESP32_OTA_CLEAR_NEEDS_USB', 'Plug the board in with a USB cable to remove Wi-Fi upload.') };
+		renderEsp32OtaModal();
+		return;
+	}
+	const confirmed = await showConfirmDialog({
+		title: getCyberBrickMessage('ESP32_OTA_CLEAR_TITLE', 'Remove Wi-Fi upload?'),
+		message: getCyberBrickMessage('ESP32_OTA_CLEAR_MESSAGE', 'The Wi-Fi name and password are erased from {0} and from this computer. Your program is uploaded again over USB.').replace('{0}', device.friendlyName),
+		detail: getCyberBrickMessage('ESP32_OTA_CLEAR_DETAIL', 'To use Wi-Fi upload again, set it up over USB.'),
+		confirmLabel: getCyberBrickMessage('ESP32_OTA_CLEAR_CONFIRM', 'Remove'),
+		destructive: true,
+	});
+	if (!confirmed) {
+		return;
+	}
+	startEsp32OtaFlow('clear');
+	vscode.postMessage({
+		command: 'esp32OtaClearRequest',
+		requestId: `esp32-ota-${++esp32OtaState.requestSeq}`,
+		payload: { board: getCurrentBoardId(), port, deviceId: device.deviceId, ...collectEsp32OtaProgramPayload() },
+	});
+}
+
+function handleEsp32OtaMessage(message) {
+	switch (message.command) {
+		case 'esp32OtaState':
+			if (message.payload && message.payload.board === getCurrentBoardId()) {
+				esp32OtaState.panel = message.payload;
+			}
+			break;
+		case 'esp32OtaSetupProgress':
+		case 'esp32OtaClearProgress': {
+			const step = message.payload?.step;
+			if (typeof step === 'string' && !esp32OtaState.steps.includes(step)) {
+				esp32OtaState.steps.push(step);
+			}
+			break;
+		}
+		case 'esp32OtaProvisionResult':
+			if (message.success) {
+				const result = message.payload || {};
+				finishEsp32OtaFlow({
+					kind: 'success',
+					flow: 'setup',
+					text: result.wifiConnected
+						? getCyberBrickMessage('ESP32_OTA_SETUP_DONE', 'Done. Unplug USB and press Upload to send programs over Wi-Fi.')
+						: result.programRestored
+							? getCyberBrickMessage('ESP32_OTA_SETUP_SAVED_OFFLINE', 'Saved, but the board could not join the Wi-Fi now. Check the password, or bring it near the Wi-Fi and try Upload.')
+							: getCyberBrickMessage('ESP32_OTA_SETUP_SAVED_NO_PROGRAM', 'Wi-Fi is saved. Press Upload once over USB to put your program back.'),
+				});
+			} else {
+				finishEsp32OtaFlow({ kind: 'error', flow: 'setup', text: getEsp32OtaErrorText(message.error?.code) });
+			}
+			break;
+		case 'esp32OtaClearResult':
+			finishEsp32OtaFlow(
+				message.success
+					? { kind: 'success', flow: 'clear', text: getCyberBrickMessage('ESP32_OTA_CLEAR_DONE', 'Wi-Fi upload removed. Uploads use USB again.') }
+					: { kind: 'error', flow: 'clear', text: getEsp32OtaErrorText(message.error?.code) }
+			);
+			break;
+		default:
+			break;
+	}
+	renderBoardUsbStatus();
+	if (document.getElementById('esp32OtaModal')?.open) {
+		renderEsp32OtaModal();
+	}
+}
+
+function initEsp32OtaPanel() {
+	document.getElementById('boardUsbWifiButton')?.addEventListener('click', event => openEsp32OtaModal(document.getElementById('boardUsbStatusButton') || event.currentTarget));
+	document.getElementById('esp32OtaClose')?.addEventListener('click', closeEsp32OtaModal);
+	document.getElementById('esp32OtaSetupButton')?.addEventListener('click', submitEsp32OtaSetup);
+	document.getElementById('esp32OtaPasswordToggle')?.addEventListener('click', () => {
+		const input = document.getElementById('esp32OtaPasswordInput');
+		const toggle = document.getElementById('esp32OtaPasswordToggle');
+		input.type = input.type === 'password' ? 'text' : 'password';
+		toggle.setAttribute('aria-pressed', String(input.type === 'text'));
+		renderEsp32OtaModal();
+	});
+	const modal = document.getElementById('esp32OtaModal');
+	modal?.addEventListener('cancel', event => {
+		// 設定進行中不關閉：關掉也不會中斷 USB 作業，只會讓人看不到進度
+		if (esp32OtaState.busy) {
+			event.preventDefault();
+		}
+	});
+	modal?.addEventListener('close', () => {
+		document.getElementById('esp32OtaPasswordInput').value = '';
+		const opener = esp32OtaState.opener;
+		esp32OtaState.opener = null;
+		if (opener && opener.isConnected && opener.offsetParent !== null) {
+			opener.focus();
+		}
+	});
+	modal?.addEventListener('click', event => {
+		if (event.target === modal && !esp32OtaState.busy) {
+			closeEsp32OtaModal();
+		}
+	});
 }
 
 const CYBERBRICK_STATUS_MESSAGE_KEYS = {
@@ -10122,7 +10578,8 @@ function handleUploadResult(message) {
 		let failedMsg = failedTemplate.replace('{0}', errorMsg);
 		// 附加技術細節與耗時資訊（合併為同一組括號）
 		const infoParts = [];
-		const otaDetail = message.error?.errorCode ? getLocalizedOtaErrorDetail(message.error.errorCode) : null;
+		const esp32WifiDetail = message.error?.wifiErrorCode ? getEsp32OtaErrorText(message.error.wifiErrorCode) : null;
+		const otaDetail = esp32WifiDetail || (message.error?.errorCode ? getLocalizedOtaErrorDetail(message.error.errorCode) : null);
 		if (otaDetail) {
 			infoParts.push(otaDetail);
 		} else if (message.error?.details && message.error.details.trim()) {
@@ -10140,7 +10597,7 @@ function handleUploadResult(message) {
 		if (wifiHint) {
 			failedMsg += ` ${wifiHint}`;
 		}
-		toast.show(failedMsg, 'error', wifiHint ? 9000 : 5000);
+		toast.show(failedMsg, 'error', wifiHint || esp32WifiDetail ? 9000 : 5000);
 	}
 }
 
