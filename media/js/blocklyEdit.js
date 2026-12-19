@@ -7850,7 +7850,8 @@ function renderCyberBrickWifiNetworks() {
 		const option = document.createElement('option');
 		option.value = network.ssid.trim();
 		const hasRssi = typeof network.rssi === 'number';
-		option.textContent = hasRssi ? `${network.ssid.trim()} (${network.rssi} dBm)` : network.ssid.trim();
+		// 和 ESP32 的 Wi-Fi 選單一樣寫「訊號強／普通／弱」，不寫 dBm（一般人看不懂數字）
+		option.textContent = hasRssi ? `${network.ssid.trim()} — ${getCyberBrickWifiSignalText(network.rssi)}` : network.ssid.trim();
 		ssidSelect.appendChild(option);
 	}
 
@@ -8409,6 +8410,9 @@ const esp32OtaState = {
 	requestSeq: 0,
 	lastResult: null, // { kind: 'success' | 'error', text }
 	opener: null,
+	formOpen: false, // 設定過的板子：「更換 Wi-Fi」揭露區是否展開
+	advancedOpen: false,
+	done: null, // 設定完成畫面 { deviceId, ssid }
 	// 掃描 Wi-Fi（比照 CyberBrick）：ESP32 要先燒設定程式才能掃，掃完留在板上給設定沿用
 	scan: { networks: null, port: null, usedSetupFirmware: false, status: '', selected: null },
 };
@@ -8478,13 +8482,16 @@ function openEsp32OtaModal(opener) {
 	esp32OtaState.opener = opener || document.activeElement;
 	document.getElementById('boardUsbStatusPopover')?.hidePopover?.();
 	esp32OtaState.lastResult = null;
+	esp32OtaState.done = null;
+	esp32OtaState.formOpen = false;
+	esp32OtaState.advancedOpen = false;
 	esp32OtaState.scan = { networks: null, port: null, usedSetupFirmware: false, status: '', selected: null };
 	document.getElementById('esp32OtaSsidInput').value = '';
 	renderEsp32OtaModal();
 	modal.showModal();
 	requestEsp32OtaState();
 	tickBoardUsbStatus(true);
-	const focusTarget = getEsp32OtaPrimaryDevice() ? document.getElementById('esp32OtaClose') : document.getElementById('esp32OtaScanButton');
+	const focusTarget = getEsp32OtaPrimaryDevice() ? document.getElementById('esp32OtaFormToggle') : document.getElementById('esp32OtaScanButton');
 	focusTarget?.focus();
 }
 
@@ -8542,47 +8549,46 @@ function renderEsp32OtaModal() {
 		'Set it up once over USB. After that, when no USB cable is plugged in, Upload sends the program over Wi-Fi to this board.'
 	);
 
-	// 已設定的板子
+	// 已設定的板子：沿用 CyberBrick「我的 CyberBrick」裝置卡（名稱、id／IP、Wi-Fi、狀態徽章、USB 提示）
 	const pairedSection = document.getElementById('esp32OtaPairedSection');
 	pairedSection.classList.toggle('hidden', !device);
 	document.getElementById('esp32OtaPairedTitle').textContent = getCyberBrickMessage('ESP32_OTA_PAIRED_TITLE', 'Board on Wi-Fi');
-	const card = document.getElementById('esp32OtaPairedCard');
-	card.replaceChildren();
+	const list = document.getElementById('esp32OtaPairedCard');
+	list.replaceChildren();
 	if (device) {
-		const row = document.createElement('div');
-		row.className = 'cyberbrick-paired-device-row esp32-ota-device-row';
-		const info = document.createElement('div');
-		info.className = 'esp32-ota-device-info';
-		const name = document.createElement('strong');
-		name.textContent = device.friendlyName;
-		const detail = document.createElement('span');
-		detail.className = 'cyberbrick-upload-help';
-		const parts = [];
-		if (device.lastKnownIp) {
-			parts.push(device.lastKnownIp);
-		}
-		if (device.ssid) {
-			parts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_WIFI', 'Wi-Fi: {0}').replace('{0}', device.ssid));
-		}
-		if (device.rememberedNetworks?.length > 1) {
-			parts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_NETWORKS', '{0} Wi-Fi networks remembered').replace('{0}', String(device.rememberedNetworks.length)));
-		}
-		detail.textContent = parts.join(' · ');
-		info.append(name, detail);
-		const clearButton = document.createElement('button');
-		clearButton.type = 'button';
-		clearButton.className = 'esp32-ota-danger';
-		clearButton.textContent = getCyberBrickMessage('ESP32_OTA_CLEAR', 'Remove Wi-Fi upload…');
-		clearButton.disabled = busy;
-		clearButton.addEventListener('click', () => void confirmEsp32OtaClear(device));
-		row.append(info, clearButton);
-		card.append(row);
+		list.appendChild(createEsp32OtaDeviceCard(device));
 	}
 
-	// 表單
-	document.getElementById('esp32OtaFormTitle').textContent = device
-		? getCyberBrickMessage('ESP32_OTA_FORM_TITLE_AGAIN', 'Change Wi-Fi or set up again over USB')
-		: getCyberBrickMessage('ESP32_OTA_FORM_TITLE', 'Set up over USB');
+	// 表單：沒設定過就直接展開；設定過收成「更換 Wi-Fi」揭露區（比照 CyberBrick 的新增區）
+	const formSection = document.getElementById('esp32OtaFormSection');
+	const formToggle = document.getElementById('esp32OtaFormToggle');
+	const formOpen = !device || esp32OtaState.formOpen || busy === 'scan' || busy === 'setup';
+	formToggle.hidden = !device;
+	document.getElementById('esp32OtaFormToggleLabel').textContent = getCyberBrickMessage('ESP32_OTA_FORM_TITLE_AGAIN', 'Change Wi-Fi or set up again over USB');
+	const formTitle = document.getElementById('esp32OtaFormTitle');
+	formTitle.hidden = Boolean(device);
+	formTitle.textContent = getCyberBrickMessage('ESP32_OTA_FORM_TITLE', 'Set up over USB');
+	formSection.classList.toggle('is-open', formOpen);
+	formSection.classList.toggle('has-toggle', Boolean(device));
+	formToggle.setAttribute('aria-expanded', String(formOpen));
+	document.getElementById('esp32OtaFormBody').classList.toggle('hidden', !formOpen);
+
+	// 進階設定：移除 Wi-Fi 上傳（比照 CyberBrick 的「進階設定」）
+	document.getElementById('esp32OtaAdvancedSection').classList.toggle('hidden', !device);
+	const advancedOpen = Boolean(device && esp32OtaState.advancedOpen);
+	document.getElementById('esp32OtaAdvancedSection').classList.toggle('is-open', advancedOpen);
+	document.getElementById('esp32OtaAdvancedToggle').setAttribute('aria-expanded', String(advancedOpen));
+	document.getElementById('esp32OtaAdvancedBody').classList.toggle('hidden', !advancedOpen);
+	document.getElementById('esp32OtaAdvancedTitle').textContent = getCyberBrickMessage('CYBERBRICK_OTA_CLEANUP_TITLE', 'Advanced Settings');
+	document.getElementById('esp32OtaClearDescription').textContent = getCyberBrickMessage(
+		'ESP32_OTA_CLEAR_DESCRIPTION',
+		'Erase the Wi-Fi name and password from the board and from this computer, and go back to USB-only upload.'
+	);
+	const clearButton = document.getElementById('esp32OtaClearButton');
+	clearButton.textContent = getCyberBrickMessage('ESP32_OTA_CLEAR', 'Remove Wi-Fi upload…');
+	clearButton.disabled = busy;
+
+	renderEsp32OtaDone();
 	document.getElementById('esp32OtaPortLabel').textContent = getCyberBrickMessage('ESP32_OTA_PORT', 'USB port');
 	document.getElementById('esp32OtaSsidLabel').textContent = getCyberBrickMessage('ESP32_OTA_SSID', 'Wi-Fi name');
 	document.getElementById('esp32OtaPasswordLabel').textContent = getCyberBrickMessage('ESP32_OTA_PASSWORD', 'Wi-Fi password');
@@ -8600,10 +8606,21 @@ function renderEsp32OtaModal() {
 	);
 	renderEsp32OtaSsidOptions(device);
 	const scanButton = document.getElementById('esp32OtaScanButton');
-	scanButton.textContent = esp32OtaState.scan.networks
+	const scanLabel = esp32OtaState.scan.networks
 		? getCyberBrickMessage('ESP32_OTA_SCAN_AGAIN', 'Scan again')
 		: getCyberBrickMessage('ESP32_OTA_SCAN', 'Scan Wi-Fi');
-	document.getElementById('esp32OtaScanStatus').textContent = esp32OtaState.busy === 'scan' ? '' : esp32OtaState.scan.status;
+	scanButton.setAttribute('aria-label', scanLabel);
+	scanButton.setAttribute('aria-busy', String(busy === 'scan'));
+	const refreshButton = document.getElementById('esp32OtaRefreshPorts');
+	const refreshLabel = getCyberBrickMessage('CYBERBRICK_USB_PORT_REFRESH', 'Refresh');
+	refreshButton.setAttribute('aria-label', refreshLabel);
+	refreshButton.title = refreshLabel;
+	refreshButton.disabled = busy;
+	// 還沒掃描時，在選單下方說明重新整理鈕會做什麼（只有圖示的按鈕要有文字說明，WCAG 2.2 SC 3.3.2）
+	document.getElementById('esp32OtaScanStatus').textContent =
+		esp32OtaState.busy === 'scan'
+			? ''
+			: esp32OtaState.scan.status || getCyberBrickMessage('ESP32_OTA_SCAN_HINT', 'Loads the Wi-Fi setup program on the board to list nearby Wi-Fi. Your program goes back on the board when you finish or close.');
 	renderEsp32OtaPortOptions();
 	const hasPort = (boardUsbState.ports || []).length > 0;
 	const setupButton = document.getElementById('esp32OtaSetupButton');
@@ -8611,9 +8628,7 @@ function renderEsp32OtaModal() {
 	setupButton.disabled = busy || !hasPort;
 	setupButton.title = !hasPort ? getCyberBrickMessage('ESP32_OTA_NO_PORT', 'Plug the board in with a USB cable') : '';
 	scanButton.disabled = busy || !hasPort;
-	scanButton.title = !hasPort
-		? getCyberBrickMessage('ESP32_OTA_NO_PORT', 'Plug the board in with a USB cable')
-		: getCyberBrickMessage('ESP32_OTA_SCAN_HINT', 'Loads the Wi-Fi setup program on the board to list nearby Wi-Fi. Your program goes back on the board when you finish or close.');
+	scanButton.title = !hasPort ? getCyberBrickMessage('ESP32_OTA_NO_PORT', 'Plug the board in with a USB cable') : scanLabel;
 	for (const id of ['esp32OtaPortSelect', 'esp32OtaSsidSelect', 'esp32OtaSsidInput', 'esp32OtaPasswordInput', 'esp32OtaPasswordToggle']) {
 		document.getElementById(id).disabled = busy;
 	}
@@ -8622,6 +8637,79 @@ function renderEsp32OtaModal() {
 	errorEl.hidden = esp32OtaState.lastResult?.kind !== 'error';
 	errorEl.textContent = esp32OtaState.lastResult?.kind === 'error' ? esp32OtaState.lastResult.text : '';
 	renderEsp32OtaProgress();
+}
+
+function createEsp32OtaDeviceCard(device) {
+	const card = document.createElement('div');
+	card.className = 'cyberbrick-paired-device-card primary';
+	const body = document.createElement('div');
+	const titleRow = document.createElement('div');
+	titleRow.className = 'cyberbrick-paired-device-title-row';
+	const title = document.createElement('div');
+	title.className = 'cyberbrick-paired-device-title';
+	title.textContent = device.friendlyName;
+	titleRow.appendChild(title);
+	const meta = document.createElement('div');
+	meta.className = 'cyberbrick-paired-device-meta';
+	meta.textContent = `${getCyberBrickShortDeviceLabel(device.deviceId)} · ${device.lastKnownIp || getCyberBrickMessage('CYBERBRICK_DEVICE_IP_UNKNOWN', 'IP not known')}`;
+	const wifi = document.createElement('div');
+	wifi.className = 'cyberbrick-paired-device-wifi';
+	const icon = document.createElement('span');
+	icon.innerHTML = CYBERBRICK_WIFI_ICON;
+	const wifiText = document.createElement('span');
+	const wifiParts = [];
+	if (device.ssid) {
+		wifiParts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_WIFI', 'Wi-Fi: {0}').replace('{0}', device.ssid));
+	}
+	if (device.rememberedNetworks?.length > 1) {
+		wifiParts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_NETWORKS', '{0} Wi-Fi networks remembered').replace('{0}', String(device.rememberedNetworks.length)));
+	}
+	wifiText.textContent = wifiParts.join(' · ');
+	wifi.append(icon, wifiText);
+	const status = document.createElement('span');
+	status.className = 'cyberbrick-status-badge';
+	status.textContent = getCyberBrickMessage('CYBERBRICK_STATUS_READY', 'Ready for Wi-Fi');
+	body.append(titleRow, meta, wifi, status);
+	// 插著 USB 時這次上傳走 USB（和 CyberBrick 卡片的 USB 提示同一句意思）
+	if ((boardUsbState.ports || []).length > 0) {
+		const hint = document.createElement('div');
+		hint.className = 'cyberbrick-paired-device-hint';
+		hint.textContent = getCyberBrickMessage('ESP32_OTA_USB_HINT', 'While the board is plugged in by USB, uploads go over USB. Unplug it to upload over Wi-Fi.');
+		body.appendChild(hint);
+	}
+	card.appendChild(body);
+	return card;
+}
+
+/** 設定完成畫面：沿用 CyberBrick 的完成畫面（標題、摘要、三個接下來的步驟、回到設定／完成去上傳）。 */
+function renderEsp32OtaDone() {
+	const bodyEl = document.querySelector('#esp32OtaModal .modal-body');
+	const done = esp32OtaState.done;
+	bodyEl?.classList.toggle('is-provisioning-done', Boolean(done));
+	if (!done) {
+		return;
+	}
+	const setText = (id, text) => {
+		document.getElementById(id).textContent = text;
+	};
+	// 板子名稱等設定狀態回來後再更新（結果訊息可能比狀態先到）
+	const paired = esp32OtaState.panel?.devices?.find(item => item.deviceId === done.deviceId);
+	const name = paired?.friendlyName || (getCurrentBoardId() === 'supermini' ? 'Super Mini' : 'ESP32');
+	setText('esp32OtaDoneTitle', getCyberBrickMessage('CYBERBRICK_DONE_TITLE', '{0} can upload over Wi-Fi now').replace('{0}', name));
+	setText('esp32OtaDoneSummary', getCyberBrickMessage('ESP32_OTA_DONE_SUMMARY', 'It remembers the Wi-Fi "{0}". Without USB, Upload sends the program to it over Wi-Fi.').replace('{0}', done.ssid));
+	setText('esp32OtaDoneStepUnplug', getCyberBrickMessage('CYBERBRICK_DONE_STEP_UNPLUG', 'Unplug the USB cable. While USB is plugged in, upload uses USB.'));
+	setText('esp32OtaDoneStepUpload', getCyberBrickMessage('CYBERBRICK_DONE_STEP_UPLOAD', 'Click Upload in the toolbar to send your program over Wi-Fi.'));
+	setText('esp32OtaDoneStepMove', getCyberBrickMessage('CYBERBRICK_DONE_STEP_MOVE', 'In a new place, set up that Wi-Fi once with USB.'));
+	setText('esp32OtaDoneBack', getCyberBrickMessage('ESP32_OTA_DONE_BACK', 'Back to Wi-Fi upload settings'));
+	setText('esp32OtaDoneUpload', getCyberBrickMessage('CYBERBRICK_DONE_UPLOAD', 'Done, go upload'));
+}
+
+function leaveEsp32OtaDone() {
+	esp32OtaState.done = null;
+	esp32OtaState.lastResult = null;
+	esp32OtaState.formOpen = false;
+	renderEsp32OtaModal();
+	document.getElementById('esp32OtaClose')?.focus();
 }
 
 function renderEsp32OtaProgress() {
@@ -8709,12 +8797,8 @@ function finishEsp32OtaFlow(result) {
 }
 
 function getEsp32OtaSignalText(net) {
-	const signal =
-		net.rssi >= -60
-			? getCyberBrickMessage('CYBERBRICK_WIFI_SIGNAL_STRONG', 'strong signal')
-			: net.rssi >= -75
-				? getCyberBrickMessage('CYBERBRICK_WIFI_SIGNAL_FAIR', 'fair signal')
-				: getCyberBrickMessage('CYBERBRICK_WIFI_SIGNAL_WEAK', 'weak signal');
+	// 和 CyberBrick 的 Wi-Fi 選單共用同一套訊號分級
+	const signal = getCyberBrickWifiSignalText(net.rssi);
 	return net.secure ? signal : `${signal} · ${getCyberBrickMessage('ESP32_OTA_OPEN_NETWORK', 'no password')}`;
 }
 
@@ -8889,6 +8973,11 @@ function handleEsp32OtaMessage(message) {
 			}
 			if (message.success) {
 				const result = message.payload || {};
+				esp32OtaState.formOpen = false;
+				if (result.wifiConnected) {
+					// 連上 Wi-Fi 才顯示完成畫面；沒連上或沒燒回程式時留在進度卡說明要做什麼
+					esp32OtaState.done = { deviceId: result.deviceId, ssid: result.ssid || getEsp32OtaSelectedSsid() };
+				}
 				finishEsp32OtaFlow({
 					kind: 'success',
 					flow: 'setup',
@@ -8924,6 +9013,26 @@ function initEsp32OtaPanel() {
 	document.getElementById('esp32OtaClose')?.addEventListener('click', closeEsp32OtaModal);
 	document.getElementById('esp32OtaSetupButton')?.addEventListener('click', submitEsp32OtaSetup);
 	document.getElementById('esp32OtaScanButton')?.addEventListener('click', submitEsp32OtaScan);
+	document.getElementById('esp32OtaRefreshPorts')?.addEventListener('click', () => tickBoardUsbStatus(true));
+	document.getElementById('esp32OtaFormToggle')?.addEventListener('click', () => {
+		esp32OtaState.formOpen = !esp32OtaState.formOpen;
+		renderEsp32OtaModal();
+	});
+	document.getElementById('esp32OtaAdvancedToggle')?.addEventListener('click', () => {
+		esp32OtaState.advancedOpen = !esp32OtaState.advancedOpen;
+		renderEsp32OtaModal();
+	});
+	document.getElementById('esp32OtaClearButton')?.addEventListener('click', () => {
+		const device = getEsp32OtaPrimaryDevice();
+		if (device) {
+			void confirmEsp32OtaClear(device);
+		}
+	});
+	document.getElementById('esp32OtaDoneBack')?.addEventListener('click', leaveEsp32OtaDone);
+	document.getElementById('esp32OtaDoneUpload')?.addEventListener('click', () => {
+		esp32OtaState.done = null;
+		closeEsp32OtaModal();
+	});
 	document.getElementById('esp32OtaSsidSelect')?.addEventListener('change', event => {
 		esp32OtaState.scan.selected = event.currentTarget.value;
 		renderEsp32OtaModal();

@@ -823,7 +823,7 @@
             <div class="modal-body">
                 <p id="esp32OtaIntro" class="cyberbrick-upload-help"></p>
                 <section class="cyberbrick-upload-section hidden" id="esp32OtaPairedSection">
-                    <h3 id="esp32OtaPairedTitle">This board</h3>
+                    <h3 id="esp32OtaPairedTitle">Board on Wi-Fi</h3>
                     <div class="cyberbrick-paired-device-list" id="esp32OtaPairedCard"></div>
                 </section>
                 <div id="esp32OtaProgress" class="cyberbrick-provisioning-progress-card idle hidden">
@@ -844,23 +844,48 @@
                     </div>
                     <p id="esp32OtaKeepConnected" class="cyberbrick-provisioning-keep-connected"></p>
                 </div>
-                <section class="cyberbrick-upload-section" id="esp32OtaFormSection">
+                <!-- 設定完成畫面：沿用 CyberBrick 的完成畫面（拔 USB、按上傳、換地方再設定一次） -->
+                <section class="cyberbrick-upload-section cyberbrick-provisioning-done" id="esp32OtaDone" aria-labelledby="esp32OtaDoneTitle">
+                    <div class="cyberbrick-provisioning-done-hero">
+                        <svg class="cyberbrick-provisioning-done-icon" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>
+                        <h3 id="esp32OtaDoneTitle" tabindex="-1"></h3>
+                        <p id="esp32OtaDoneSummary"></p>
+                    </div>
+                    <ol class="cyberbrick-provisioning-done-steps">
+                        <li id="esp32OtaDoneStepUnplug"></li>
+                        <li id="esp32OtaDoneStepUpload"></li>
+                        <li id="esp32OtaDoneStepMove"></li>
+                    </ol>
+                    <div class="cyberbrick-provisioning-done-actions">
+                        <button type="button" class="secondary-btn" id="esp32OtaDoneBack"></button>
+                        <button type="button" class="primary-btn" id="esp32OtaDoneUpload"></button>
+                    </div>
+                </section>
+                <!-- 沒設定過：直接顯示表單；設定過：收成「更換 Wi-Fi」（WAI-ARIA APG Disclosure，比照 CyberBrick 的新增區） -->
+                <section class="cyberbrick-upload-section cyberbrick-accordion-section esp32-ota-form-section" id="esp32OtaFormSection">
+                    <button type="button" class="cyberbrick-accordion-toggle" id="esp32OtaFormToggle" aria-expanded="false" aria-controls="esp32OtaFormBody" hidden>
+                        <svg class="cyberbrick-accordion-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+                        <span id="esp32OtaFormToggleLabel">Change Wi-Fi or set up again over USB</span>
+                    </button>
                     <h3 id="esp32OtaFormTitle">Set up over USB</h3>
-                    <div class="cyberbrick-upload-grid">
-                        <label for="esp32OtaPortSelect" id="esp32OtaPortLabel">USB port</label>
-                        <select id="esp32OtaPortSelect" class="cyberbrick-upload-input"></select>
-                        <label for="esp32OtaSsidSelect" id="esp32OtaSsidLabel">Wi-Fi name</label>
-                        <div class="esp32-ota-ssid-field">
+                    <div class="cyberbrick-accordion-body" id="esp32OtaFormBody">
+                        <div class="cyberbrick-upload-grid">
+                            <label for="esp32OtaPortSelect" id="esp32OtaPortLabel">USB port</label>
                             <div class="cyberbrick-upload-inline-field">
-                                <select id="esp32OtaSsidSelect" class="cyberbrick-upload-input" aria-describedby="esp32OtaScanStatus"></select>
-                                <button id="esp32OtaScanButton" class="secondary-btn esp32-ota-scan-button" type="button">Scan Wi-Fi</button>
+                                <select id="esp32OtaPortSelect" class="cyberbrick-upload-input"></select>
+                                <button id="esp32OtaRefreshPorts" class="secondary-btn cyberbrick-icon-btn" type="button" title="Refresh" aria-label="Refresh"><svg class="cyberbrick-icon-btn-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg></button>
                             </div>
-                            <input id="esp32OtaSsidInput" class="cyberbrick-upload-input" type="text" maxlength="32"
-                                autocomplete="off" hidden />
-                        </div>
-                        <p id="esp32OtaScanStatus" class="cyberbrick-upload-help esp32-ota-scan-status" aria-live="polite"></p>
-                        <label for="esp32OtaPasswordInput" id="esp32OtaPasswordLabel">Wi-Fi password</label>
-                        <div class="cyberbrick-password-field">
+                            <label for="esp32OtaSsidSelect" id="esp32OtaSsidLabel">Wi-Fi name</label>
+                            <div class="cyberbrick-wifi-ssid-field">
+                                <div class="cyberbrick-upload-inline-field">
+                                    <select id="esp32OtaSsidSelect" class="cyberbrick-upload-input" aria-describedby="esp32OtaScanStatus"></select>
+                                    <button id="esp32OtaScanButton" class="secondary-btn cyberbrick-icon-btn" type="button" title="Scan Wi-Fi" aria-label="Scan Wi-Fi"><svg class="cyberbrick-icon-btn-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg></button>
+                                </div>
+                                <input id="esp32OtaSsidInput" class="cyberbrick-upload-input" type="text" maxlength="32" autocomplete="off" hidden />
+                                <p id="esp32OtaScanStatus" class="cyberbrick-upload-help esp32-ota-scan-status" aria-live="polite"></p>
+                            </div>
+                            <label for="esp32OtaPasswordInput" id="esp32OtaPasswordLabel">Wi-Fi password</label>
+                            <div class="cyberbrick-password-field">
                             <input id="esp32OtaPasswordInput" class="cyberbrick-upload-input" type="password" maxlength="63"
                                 autocomplete="new-password" />
                             <button id="esp32OtaPasswordToggle" class="secondary-btn cyberbrick-password-toggle" type="button"
@@ -871,11 +896,20 @@
                                 </svg>
                             </button>
                         </div>
+                        </div>
+                        <p id="esp32OtaPrivacy" class="cyberbrick-upload-help"></p>
+                        <p id="esp32OtaError" class="esp32-ota-error" role="alert" hidden></p>
+                        <button type="button" class="primary-btn esp32-ota-setup-button" id="esp32OtaSetupButton">Set up over USB</button>
                     </div>
-                    <p id="esp32OtaPrivacy" class="cyberbrick-upload-help"></p>
-                    <p id="esp32OtaError" class="esp32-ota-error" role="alert" hidden></p>
-                    <div class="esp32-ota-actions">
-                        <button type="button" class="primary-btn" id="esp32OtaSetupButton">Set up over USB</button>
+                </section>
+                <section class="cyberbrick-upload-section cyberbrick-ota-cleanup-section cyberbrick-accordion-section hidden" id="esp32OtaAdvancedSection">
+                    <button type="button" class="cyberbrick-accordion-toggle cyberbrick-advanced-toggle" id="esp32OtaAdvancedToggle" aria-expanded="false" aria-controls="esp32OtaAdvancedBody">
+                        <svg class="cyberbrick-accordion-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
+                        <span id="esp32OtaAdvancedTitle">Advanced settings</span>
+                    </button>
+                    <div class="cyberbrick-accordion-body hidden" id="esp32OtaAdvancedBody">
+                        <p id="esp32OtaClearDescription" class="cyberbrick-upload-help"></p>
+                        <button id="esp32OtaClearButton" class="secondary-btn cyberbrick-danger-btn" type="button">Remove Wi-Fi upload…</button>
                     </div>
                 </section>
             </div>
