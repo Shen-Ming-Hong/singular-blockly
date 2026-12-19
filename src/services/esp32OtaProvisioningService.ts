@@ -43,8 +43,29 @@ export interface Esp32OtaProvisioningDeps {
 	verifyOverWifi(deviceId: string): Promise<{ ipAddress?: string; ssid?: string } | undefined>;
 }
 
+/** One network the board saw while scanning (strongest first, one entry per name). */
+export interface Esp32ScannedNetwork {
+	ssid: string;
+	rssi: number;
+	secure: boolean;
+}
+
+/** Keep the strongest entry per Wi-Fi name and sort strongest first. */
+export function summarizeEsp32Scan(networks: Esp32ScannedNetwork[] | undefined): Esp32ScannedNetwork[] {
+	const best = new Map<string, Esp32ScannedNetwork>();
+	for (const net of networks ?? []) {
+		if (typeof net?.ssid !== 'string' || !net.ssid) {continue;}
+		const rssi = Number.isFinite(net.rssi) ? net.rssi : -127;
+		const current = best.get(net.ssid);
+		if (!current || rssi > current.rssi) {best.set(net.ssid, { ssid: net.ssid, rssi, secure: net.secure !== false });}
+	}
+	return [...best.values()].sort((a, b) => b.rssi - a.rssi);
+}
+
 export class Esp32OtaProvisioningService {
 	private running = false;
+	/** The setup firmware is on this board after a scan, until setup, clear or release puts a program back. */
+	private loaded: { board: Esp32OtaBoard; port: string; deviceId: string } | undefined;
 
 	constructor(private readonly deps: Esp32OtaProvisioningDeps) {}
 
@@ -57,13 +78,8 @@ export class Esp32OtaProvisioningService {
 		return this.exclusive(async () => {
 			onStep?.('usb-selected');
 			const { deviceId, ip, ssid, connected } = await this.deps.withPlatformio(async pio => {
-				const flashedMac = await this.deps.firmware.flash(pio, request.board, request.port);
+				const id = await this.loadSetupFirmware(pio, request.board, request.port);
 				onStep?.('setup-flashed');
-				const [hello] = await this.deps.firmware.session(pio, request.port, [{ cmd: 'hello' }]);
-				const id = normalizeEsp32DeviceId(hello.deviceId);
-				if (!id || (flashedMac && id !== flashedMac)) {
-					throw new Esp32OtaError('usb-device-mismatch');
-				}
 				onStep?.('identity-read');
 				const token = await this.deps.settings.ensureToken(id);
 				const networks = mergeEsp32WifiNetworks(request.network, await this.deps.settings.getNetworks(id));
@@ -77,6 +93,7 @@ export class Esp32OtaProvisioningService {
 				await this.deps.settings.storeNetworks(id, networks);
 				return { deviceId: id, ip: reply.ip, ssid: reply.ssid, connected: reply.ok === true };
 			});
+			this.loaded = undefined;
 			await this.deps.settings.upsertDevice({ deviceId, board: request.board, ...(request.friendlyName ? { friendlyName: request.friendlyName } : {}) });
 			if (ip) {await this.deps.settings.updateAddress(deviceId, { ipAddress: ip, ssid });}
 			onStep?.('wifi-configured');
@@ -117,6 +134,7 @@ export class Esp32OtaProvisioningService {
 				if (!replies[1]?.ok) {throw new Esp32OtaError('serial');}
 				return id;
 			});
+			this.loaded = undefined;
 			await this.deps.settings.removeDevice(deviceId);
 			onStep?.('board-cleared');
 			const programRestored = await this.deps.restoreProgram(port);
@@ -124,6 +142,65 @@ export class Esp32OtaProvisioningService {
 			log('[esp32-ota] Wi-Fi upload cleared', 'info', { deviceId, programRestored });
 			return { deviceId, programRestored };
 		});
+	}
+
+	/**
+	 * Scan nearby Wi-Fi from the board (like CyberBrick). An Arduino board runs the student's program,
+	 * so the setup firmware goes on first; setup then reuses it instead of flashing again.
+	 */
+	async scan(board: Esp32OtaBoard, port: string, onStep?: (step: 'setup-flashed') => void): Promise<{ deviceId: string; networks: Esp32ScannedNetwork[] }> {
+		return this.exclusive(() =>
+			this.deps.withPlatformio(async pio => {
+				const deviceId = await this.loadSetupFirmware(pio, board, port);
+				onStep?.('setup-flashed');
+				const replies = await this.deps.firmware.session(pio, port, [{ cmd: 'hello' }, { cmd: 'scan' }]);
+				const reply = replies[1];
+				if (!reply?.ok) {throw new Esp32OtaError('serial', 'The board could not scan Wi-Fi');}
+				return { deviceId, networks: summarizeEsp32Scan(reply.networks) };
+			})
+		);
+	}
+
+	/** True when a scan left the setup firmware on the board at this port. */
+	hasSetupFirmware(port?: string): boolean {
+		return Boolean(this.loaded && (port === undefined || this.loaded.port === port));
+	}
+
+	/** The dialog closed after a scan without setup: put the student's program back over USB. */
+	async release(): Promise<boolean> {
+		const loaded = this.loaded;
+		if (!loaded) {return true;}
+		return this.exclusive(async () => {
+			const restored = await this.deps.restoreProgram(loaded.port);
+			this.loaded = undefined;
+			log('[esp32-ota] setup firmware released', 'info', { deviceId: loaded.deviceId, programRestored: restored });
+			return restored;
+		});
+	}
+
+	/** Make sure the setup firmware runs on the board at `port` and return its ID. */
+	private async loadSetupFirmware(pio: Esp32PlatformioRunner, board: Esp32OtaBoard, port: string): Promise<string> {
+		const reuse = this.loaded && this.loaded.board === board && this.loaded.port === port ? this.loaded : undefined;
+		if (reuse) {
+			try {
+				const [hello] = await this.deps.firmware.session(pio, port, [{ cmd: 'hello' }]);
+				const id = normalizeEsp32DeviceId(hello.deviceId);
+				if (id) {
+					this.loaded = { board, port, deviceId: id };
+					return id;
+				}
+			} catch {
+				// The board was swapped or reset into another program: flash the setup firmware again.
+			}
+		}
+		const flashedMac = await this.deps.firmware.flash(pio, board, port);
+		const [hello] = await this.deps.firmware.session(pio, port, [{ cmd: 'hello' }]);
+		const id = normalizeEsp32DeviceId(hello.deviceId);
+		if (!id || (flashedMac && id !== flashedMac)) {
+			throw new Esp32OtaError('usb-device-mismatch');
+		}
+		this.loaded = { board, port, deviceId: id };
+		return id;
 	}
 
 	private async exclusive<T>(operation: () => Promise<T>): Promise<T> {

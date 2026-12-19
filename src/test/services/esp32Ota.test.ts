@@ -22,7 +22,7 @@ import {
 	parseServiceSessionOutput,
 	renderServicePlatformioIni,
 } from '../../services/esp32OtaServiceFirmware';
-import { Esp32OtaProvisioningService } from '../../services/esp32OtaProvisioningService';
+import { Esp32OtaProvisioningService, summarizeEsp32Scan } from '../../services/esp32OtaProvisioningService';
 import { ESP32_OTA_RUNTIME_MARKER, Esp32OtaError } from '../../types/esp32Ota';
 import type { CyberBrickOtaAddressFinder } from '../../services/cyberbrickOtaLanDiscovery';
 
@@ -268,11 +268,20 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			const stores = memoryStores();
 			const settings = new Esp32OtaSettingsService(stores.state, stores.secrets, 'file:///w');
 			const sessions: string[][] = [];
+			let flashes = 0;
 			const firmware = {
-				flash: async () => DEVICE,
+				flash: async () => (++flashes, DEVICE),
 				session: async (_pio: unknown, _port: string, commands: Array<{ cmd: string }>) => {
 					sessions.push(commands.map(command => command.cmd));
-					return commands.map(command => (command.cmd === 'hello' ? { ok: true, deviceId: helloId } : command.cmd === 'provision' ? provisionReply : { ok: true }));
+					return commands.map(command =>
+						command.cmd === 'hello'
+							? { ok: true, deviceId: helloId }
+							: command.cmd === 'provision'
+								? provisionReply
+								: command.cmd === 'scan'
+									? { ok: true, networks: [{ ssid: 'School', rssi: -70, secure: true }, { ssid: 'Cafe', rssi: -50, secure: false }, { ssid: 'School', rssi: -55, secure: true }, { ssid: '', rssi: -40, secure: true }] }
+									: { ok: true }
+					);
 				},
 			};
 			let restored = 0;
@@ -283,7 +292,7 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 				restoreProgram: async () => (++restored, true),
 				verifyOverWifi: async () => ({ ipAddress: '192.168.0.34', ssid: 'School' }),
 			});
-			return { service, settings, sessions, restoredCount: () => restored, stores };
+			return { service, settings, sessions, restoredCount: () => restored, flashCount: () => flashes, stores };
 		}
 
 		test('setup stores the pairing, restores the program, and reports all six steps', async () => {
@@ -314,6 +323,71 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			const result = await service.clear('esp32', 'p', DEVICE);
 			assert.strictEqual(result.deviceId, DEVICE);
 			assert.strictEqual(await settings.isPaired('esp32'), false);
+		});
+	});
+
+	suite('Wi-Fi scan', () => {
+		function scanDeps() {
+			const sessions: string[][] = [];
+			let flashes = 0;
+			let restored = 0;
+			const stores = memoryStores();
+			const settings = new Esp32OtaSettingsService(stores.state, stores.secrets, 'file:///w');
+			const service = new Esp32OtaProvisioningService({
+				settings,
+				firmware: {
+					flash: async () => (++flashes, DEVICE),
+					session: async (_pio: unknown, _port: string, commands: Array<{ cmd: string }>) => {
+						sessions.push(commands.map(command => command.cmd));
+						return commands.map(command =>
+							command.cmd === 'hello'
+								? { ok: true, deviceId: DEVICE }
+								: command.cmd === 'scan'
+									? { ok: true, networks: [{ ssid: 'School', rssi: -70, secure: true }, { ssid: 'Cafe', rssi: -50, secure: false }, { ssid: 'School', rssi: -55, secure: true }] }
+									: { ok: true, ip: '192.168.0.33', ssid: 'School' }
+						);
+					},
+				} as never,
+				withPlatformio: operation => operation({} as never),
+				restoreProgram: async () => (++restored, true),
+				verifyOverWifi: async () => ({ ipAddress: '192.168.0.34', ssid: 'School' }),
+			});
+			return { service, settings, sessions, flashCount: () => flashes, restoredCount: () => restored };
+		}
+
+		test('keeps the strongest entry per name, strongest first, and drops hidden names', () => {
+			assert.deepStrictEqual(
+				summarizeEsp32Scan([{ ssid: 'A', rssi: -80, secure: true }, { ssid: 'B', rssi: -40, secure: false }, { ssid: 'A', rssi: -60, secure: true }, { ssid: '', rssi: -30, secure: true }]),
+				[{ ssid: 'B', rssi: -40, secure: false }, { ssid: 'A', rssi: -60, secure: true }]
+			);
+		});
+
+		test('scanning flashes the setup firmware once and setup reuses it', async () => {
+			const { service, flashCount, restoredCount, settings } = scanDeps();
+			const steps: string[] = [];
+			const scan = await service.scan('esp32', 'p', step => steps.push(step));
+			assert.deepStrictEqual(scan.networks.map(net => net.ssid), ['Cafe', 'School']);
+			assert.deepStrictEqual(steps, ['setup-flashed']);
+			assert.strictEqual(service.hasSetupFirmware('p'), true);
+			await service.scan('esp32', 'p');
+			assert.strictEqual(flashCount(), 1, 'a second scan reuses the setup firmware');
+			await service.provision({ board: 'esp32', port: 'p', network: { ssid: 'School', password: 'supersecret1' } });
+			assert.strictEqual(flashCount(), 1, 'setup after a scan does not flash again');
+			assert.strictEqual(restoredCount(), 1);
+			assert.strictEqual(service.hasSetupFirmware(), false);
+			assert.strictEqual(await settings.isPaired('esp32'), true);
+			assert.strictEqual(await service.release(), true);
+			assert.strictEqual(restoredCount(), 1, 'nothing to put back after setup restored the program');
+		});
+
+		test('closing after a scan puts the program back; another port flashes again', async () => {
+			const { service, flashCount, restoredCount } = scanDeps();
+			await service.scan('esp32', 'p');
+			await service.scan('esp32', 'q');
+			assert.strictEqual(flashCount(), 2);
+			assert.strictEqual(await service.release(), true);
+			assert.strictEqual(restoredCount(), 1);
+			assert.strictEqual(service.hasSetupFirmware(), false);
 		});
 	});
 

@@ -8396,6 +8396,7 @@ function startBoardUsbStatusWatch() {
 const ESP32_OTA_BOARDS = new Set(['esp32', 'supermini']);
 const ESP32_OTA_SETUP_STEPS = ['usb-selected', 'setup-flashed', 'identity-read', 'wifi-configured', 'program-restored', 'wifi-verified'];
 const ESP32_OTA_CLEAR_STEPS = ['setup-flashed', 'identity-read', 'board-cleared', 'program-restored'];
+const ESP32_OTA_SCAN_STEPS = ['setup-flashed', 'wifi-scanned'];
 const esp32OtaState = {
 	panel: null,
 	busy: null, // 'setup' | 'clear'
@@ -8405,6 +8406,8 @@ const esp32OtaState = {
 	requestSeq: 0,
 	lastResult: null, // { kind: 'success' | 'error', text }
 	opener: null,
+	// 掃描 Wi-Fi（比照 CyberBrick）：ESP32 要先燒設定程式才能掃，掃完留在板上給設定沿用
+	scan: { networks: null, port: null, usedSetupFirmware: false, status: '' },
 };
 
 function isEsp32OtaBoard(boardId) {
@@ -8472,6 +8475,7 @@ function openEsp32OtaModal(opener) {
 	esp32OtaState.opener = opener || document.activeElement;
 	document.getElementById('boardUsbStatusPopover')?.hidePopover?.();
 	esp32OtaState.lastResult = null;
+	esp32OtaState.scan = { networks: null, port: null, usedSetupFirmware: false, status: '' };
 	renderEsp32OtaModal();
 	modal.showModal();
 	requestEsp32OtaState();
@@ -8482,7 +8486,8 @@ function openEsp32OtaModal(opener) {
 
 function closeEsp32OtaModal() {
 	const modal = document.getElementById('esp32OtaModal');
-	if (!modal?.open) {
+	// USB 作業進行中不關閉（關掉也不會中斷，只會看不到進度，掃描後也來不及把程式燒回去）
+	if (!modal?.open || esp32OtaState.busy) {
 		return;
 	}
 	modal.close();
@@ -8590,19 +8595,36 @@ function renderEsp32OtaModal() {
 		'The board restarts a few times and your program is uploaded again at the end. The password is kept only on this computer and on the board.'
 	);
 	const datalist = document.getElementById('esp32OtaSsidList');
+	const remembered = device?.rememberedNetworks || [];
+	const scanned = (esp32OtaState.scan.networks || []).filter(net => !remembered.includes(net.ssid));
 	datalist.replaceChildren(
-		...(device?.rememberedNetworks || []).map(ssid => {
+		...remembered.map(ssid => {
 			const option = document.createElement('option');
 			option.value = ssid;
 			return option;
+		}),
+		...scanned.map(net => {
+			const option = document.createElement('option');
+			option.value = net.ssid;
+			option.label = getEsp32OtaSignalText(net);
+			return option;
 		})
 	);
+	const scanButton = document.getElementById('esp32OtaScanButton');
+	scanButton.textContent = esp32OtaState.scan.networks
+		? getCyberBrickMessage('ESP32_OTA_SCAN_AGAIN', 'Scan again')
+		: getCyberBrickMessage('ESP32_OTA_SCAN', 'Scan Wi-Fi');
+	document.getElementById('esp32OtaScanStatus').textContent = esp32OtaState.busy === 'scan' ? '' : esp32OtaState.scan.status;
 	renderEsp32OtaPortOptions();
 	const hasPort = (boardUsbState.ports || []).length > 0;
 	const setupButton = document.getElementById('esp32OtaSetupButton');
 	setupButton.textContent = getCyberBrickMessage('ESP32_OTA_SETUP', 'Set up over USB');
 	setupButton.disabled = busy || !hasPort;
 	setupButton.title = !hasPort ? getCyberBrickMessage('ESP32_OTA_NO_PORT', 'Plug the board in with a USB cable') : '';
+	scanButton.disabled = busy || !hasPort;
+	scanButton.title = !hasPort
+		? getCyberBrickMessage('ESP32_OTA_NO_PORT', 'Plug the board in with a USB cable')
+		: getCyberBrickMessage('ESP32_OTA_SCAN_HINT', 'Loads the Wi-Fi setup program on the board to list nearby Wi-Fi. Your program goes back on the board when you finish or close.');
 	for (const id of ['esp32OtaPortSelect', 'esp32OtaSsidInput', 'esp32OtaPasswordInput', 'esp32OtaPasswordToggle']) {
 		document.getElementById(id).disabled = busy;
 	}
@@ -8624,7 +8646,7 @@ function renderEsp32OtaProgress() {
 	if (!showCard) {
 		return;
 	}
-	const allSteps = kind === 'clear' ? ESP32_OTA_CLEAR_STEPS : ESP32_OTA_SETUP_STEPS;
+	const allSteps = kind === 'clear' ? ESP32_OTA_CLEAR_STEPS : kind === 'scan' ? ESP32_OTA_SCAN_STEPS : ESP32_OTA_SETUP_STEPS;
 	const done = esp32OtaState.steps;
 	const succeeded = !esp32OtaState.busy && esp32OtaState.lastResult?.kind === 'success';
 	cardEl.classList.toggle('running', Boolean(esp32OtaState.busy));
@@ -8641,7 +8663,9 @@ function renderEsp32OtaProgress() {
 		? esp32OtaState.lastResult.text
 		: kind === 'clear'
 			? getCyberBrickMessage('ESP32_OTA_CLEARING', 'Removing Wi-Fi upload')
-			: getCyberBrickMessage('ESP32_OTA_SETTING_UP', 'Setting up Wi-Fi upload');
+			: kind === 'scan'
+				? getCyberBrickMessage('ESP32_OTA_SCANNING', 'Scanning Wi-Fi from the board')
+				: getCyberBrickMessage('ESP32_OTA_SETTING_UP', 'Setting up Wi-Fi upload');
 	const stepIndex = activeIndex < 0 ? allSteps.length - 1 : activeIndex;
 	document.getElementById('esp32OtaProgressStepCount').textContent = succeeded
 		? ''
@@ -8654,6 +8678,7 @@ function renderEsp32OtaProgress() {
 		'board-cleared': ['ESP32_OTA_STEP_CLEARED', 'Removing Wi-Fi settings from the board…'],
 		'program-restored': ['ESP32_OTA_STEP_PROGRAM', 'Uploading your program again over USB…'],
 		'wifi-verified': ['ESP32_OTA_STEP_VERIFY', 'Checking the board answers over Wi-Fi…'],
+		'wifi-scanned': ['ESP32_OTA_STEP_SCAN', 'Looking for nearby Wi-Fi…'],
 	}[allSteps[stepIndex]];
 	document.getElementById('esp32OtaProgressStepText').textContent = succeeded ? '' : getCyberBrickMessage(stepText[0], stepText[1]);
 	document.getElementById('esp32OtaKeepConnected').textContent = esp32OtaState.busy
@@ -8664,7 +8689,8 @@ function renderEsp32OtaProgress() {
 }
 
 function collectEsp32OtaProgramPayload() {
-	const code = typeof generateCode === 'function' ? generateCode(workspace) : '';
+	const blocklyWorkspace = window.getBlocklyWorkspace?.();
+	const code = blocklyWorkspace ? generateCode(blocklyWorkspace) : '';
 	const generator = getCurrentGenerator();
 	return {
 		code,
@@ -8691,6 +8717,68 @@ function finishEsp32OtaFlow(result) {
 	esp32OtaState.elapsedTimer = null;
 	renderEsp32OtaModal();
 	renderBoardUsbStatus();
+}
+
+function getEsp32OtaSignalText(net) {
+	const signal =
+		net.rssi >= -60
+			? getCyberBrickMessage('CYBERBRICK_WIFI_SIGNAL_STRONG', 'strong signal')
+			: net.rssi >= -75
+				? getCyberBrickMessage('CYBERBRICK_WIFI_SIGNAL_FAIR', 'fair signal')
+				: getCyberBrickMessage('CYBERBRICK_WIFI_SIGNAL_WEAK', 'weak signal');
+	return net.secure ? signal : `${signal} · ${getCyberBrickMessage('ESP32_OTA_OPEN_NETWORK', 'no password')}`;
+}
+
+function submitEsp32OtaScan() {
+	const port = document.getElementById('esp32OtaPortSelect').value;
+	if (esp32OtaState.busy || !port) {
+		return;
+	}
+	esp32OtaState.scan.usedSetupFirmware = true;
+	esp32OtaState.scan.port = port;
+	startEsp32OtaFlow('scan');
+	vscode.postMessage({
+		command: 'esp32OtaScanRequest',
+		requestId: `esp32-ota-${++esp32OtaState.requestSeq}`,
+		payload: { board: getCurrentBoardId(), port },
+	});
+}
+
+function finishEsp32OtaScan(message) {
+	esp32OtaState.busy = null;
+	clearInterval(esp32OtaState.elapsedTimer);
+	esp32OtaState.elapsedTimer = null;
+	if (!message.success) {
+		esp32OtaState.lastResult = { kind: 'error', flow: 'scan', text: getEsp32OtaErrorText(message.error?.code) };
+		return;
+	}
+	const networks = Array.isArray(message.payload?.networks) ? message.payload.networks : [];
+	esp32OtaState.scan.networks = networks;
+	esp32OtaState.scan.status = networks.length
+		? getCyberBrickMessage('ESP32_OTA_SCAN_FOUND', 'Found {0} Wi-Fi networks. Pick one from the list or type the name. The board only sees 2.4 GHz Wi-Fi.').replace('{0}', String(networks.length))
+		: getCyberBrickMessage('ESP32_OTA_SCAN_NONE', 'No Wi-Fi found. Bring the board closer, or type the name. The board only sees 2.4 GHz Wi-Fi.');
+	esp32OtaState.lastResult = null;
+	const input = document.getElementById('esp32OtaSsidInput');
+	if (input && !input.value && networks[0]) {
+		input.value = networks[0].ssid;
+	}
+	requestAnimationFrame(() => {
+		input?.focus();
+		input?.select();
+	});
+}
+
+/** 掃描後沒有完成設定就關掉對話框：用 USB 把原本的程式燒回去，板子不會停在設定程式。 */
+function releaseEsp32OtaSetupFirmware() {
+	if (!esp32OtaState.scan.usedSetupFirmware) {
+		return;
+	}
+	esp32OtaState.scan.usedSetupFirmware = false;
+	vscode.postMessage({
+		command: 'esp32OtaReleaseRequest',
+		requestId: `esp32-ota-${++esp32OtaState.requestSeq}`,
+		payload: { board: getCurrentBoardId(), port: esp32OtaState.scan.port, ...collectEsp32OtaProgramPayload() },
+	});
 }
 
 function submitEsp32OtaSetup() {
@@ -8748,6 +8836,15 @@ function handleEsp32OtaMessage(message) {
 				esp32OtaState.panel = message.payload;
 			}
 			break;
+		case 'esp32OtaScanResult':
+			finishEsp32OtaScan(message);
+			break;
+		case 'esp32OtaReleaseResult':
+			if (!message.success) {
+				toast.show(getCyberBrickMessage('ESP32_OTA_RELEASE_FAILED', 'Your program was not put back on the board. Press Upload once over USB.'), 'error', 9000);
+			}
+			break;
+		case 'esp32OtaScanProgress':
 		case 'esp32OtaSetupProgress':
 		case 'esp32OtaClearProgress': {
 			const step = message.payload?.step;
@@ -8757,6 +8854,9 @@ function handleEsp32OtaMessage(message) {
 			break;
 		}
 		case 'esp32OtaProvisionResult':
+			if (message.success || esp32OtaState.steps.includes('wifi-configured')) {
+				esp32OtaState.scan.usedSetupFirmware = false;
+			}
 			if (message.success) {
 				const result = message.payload || {};
 				finishEsp32OtaFlow({
@@ -8773,6 +8873,7 @@ function handleEsp32OtaMessage(message) {
 			}
 			break;
 		case 'esp32OtaClearResult':
+			esp32OtaState.scan.usedSetupFirmware = false;
 			finishEsp32OtaFlow(
 				message.success
 					? { kind: 'success', flow: 'clear', text: getCyberBrickMessage('ESP32_OTA_CLEAR_DONE', 'Wi-Fi upload removed. Uploads use USB again.') }
@@ -8792,6 +8893,7 @@ function initEsp32OtaPanel() {
 	document.getElementById('boardUsbWifiButton')?.addEventListener('click', event => openEsp32OtaModal(document.getElementById('boardUsbStatusButton') || event.currentTarget));
 	document.getElementById('esp32OtaClose')?.addEventListener('click', closeEsp32OtaModal);
 	document.getElementById('esp32OtaSetupButton')?.addEventListener('click', submitEsp32OtaSetup);
+	document.getElementById('esp32OtaScanButton')?.addEventListener('click', submitEsp32OtaScan);
 	document.getElementById('esp32OtaPasswordToggle')?.addEventListener('click', () => {
 		const input = document.getElementById('esp32OtaPasswordInput');
 		const toggle = document.getElementById('esp32OtaPasswordToggle');
@@ -8808,6 +8910,7 @@ function initEsp32OtaPanel() {
 	});
 	modal?.addEventListener('close', () => {
 		document.getElementById('esp32OtaPasswordInput').value = '';
+		releaseEsp32OtaSetupFirmware();
 		const opener = esp32OtaState.opener;
 		esp32OtaState.opener = null;
 		if (opener && opener.isConnected && opener.offsetParent !== null) {

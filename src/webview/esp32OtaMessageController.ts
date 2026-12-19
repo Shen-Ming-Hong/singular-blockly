@@ -118,6 +118,12 @@ export class Esp32OtaMessageController {
 			case 'esp32OtaClearRequest':
 				await this.runClear(message.requestId, payload);
 				return true;
+			case 'esp32OtaScanRequest':
+				await this.runScan(message.requestId, payload);
+				return true;
+			case 'esp32OtaReleaseRequest':
+				await this.runRelease(message.requestId, payload);
+				return true;
 			case 'esp32OtaRenameRequest':
 				await this.settings.rename(asString(payload.deviceId, 12), asString(payload.friendlyName, 80));
 				await this.postState(message.requestId, board);
@@ -190,6 +196,47 @@ export class Esp32OtaMessageController {
 			this.busy = false;
 		}
 		await this.postState(requestId, board);
+	}
+
+	private async runScan(requestId: unknown, payload: Record<string, unknown>): Promise<void> {
+		const board = asString(payload.board, 16);
+		const port = asString(payload.port, 256);
+		if (!isEsp32OtaBoard(board) || !port) {
+			this.postFailure('esp32OtaScanResult', requestId, new Esp32OtaError('serial', 'Choose the USB port first'));
+			return;
+		}
+		if (this.busy) {
+			this.postFailure('esp32OtaScanResult', requestId, new Esp32OtaError('serial', 'Another Wi-Fi setup is already running'));
+			return;
+		}
+		this.busy = true;
+		try {
+			const result = await this.provisioning.scan(board, port, step => this.deps.post({ command: 'esp32OtaScanProgress', requestId, payload: { step } }));
+			this.deps.post({ command: 'esp32OtaScanResult', requestId, success: true, payload: { port, networks: result.networks } });
+		} catch (error) {
+			this.postFailure('esp32OtaScanResult', requestId, error);
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** The dialog closed after a scan without finishing setup: put the program back over USB. */
+	private async runRelease(requestId: unknown, payload: Record<string, unknown>): Promise<void> {
+		const board = asString(payload.board, 16);
+		const port = asString(payload.port, 256);
+		if (!isEsp32OtaBoard(board) || this.busy || !this.provisioning.hasSetupFirmware(port || undefined)) {
+			return;
+		}
+		this.busy = true;
+		this.pending = { program: this.programRequest(board, port, payload), requestId, verify: false };
+		try {
+			const restored = await this.provisioning.release();
+			this.deps.post({ command: 'esp32OtaReleaseResult', requestId, success: restored });
+		} catch (error) {
+			this.postFailure('esp32OtaReleaseResult', requestId, error);
+		} finally {
+			this.busy = false;
+		}
 	}
 
 	private async runClear(requestId: unknown, payload: Record<string, unknown>): Promise<void> {

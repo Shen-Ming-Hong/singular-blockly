@@ -1425,6 +1425,21 @@ body .controls-container .toolbar-action-group .board-usb-popover button.board-u
 	background-color: var(--ui-hover);
 }
 
+.esp32-ota-scan-button {
+	flex: none;
+	white-space: nowrap;
+}
+
+/* 掃描結果說明放在輸入欄那一欄，對齊上方的 Wi-Fi 名稱 */
+.esp32-ota-scan-status {
+	grid-column: 2;
+	margin: -4px 0 0;
+}
+
+.esp32-ota-scan-status:empty {
+	display: none;
+}
+
 .esp32-ota-modal-content {
 	max-width: 520px;
 }
