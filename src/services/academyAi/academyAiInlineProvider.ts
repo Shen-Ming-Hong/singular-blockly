@@ -201,7 +201,9 @@ export class AcademyAiInlineProvider implements vscode.InlineCompletionItemProvi
 
 		if (this.recent.has(key)) {
 			const remembered = await this.fromRecent(key, started, 'recent');
-			return remembered ? show(remembered) : undefined;
+			// A newer keystroke may have come in while the token was checked; its call owns the cache and prefetch now.
+			if (!remembered || token.isCancellationRequested || sequence !== this.sequence) {return undefined;}
+			return show(remembered);
 		}
 
 		if (!(await this.debounce(context, token, sequence))) {return undefined;}
@@ -254,7 +256,9 @@ export class AcademyAiInlineProvider implements vscode.InlineCompletionItemProvi
 
 		if (this.recent.has(key)) {
 			const remembered = await this.fromRecent(key, started, 'recent');
-			return remembered ? show(remembered) : undefined;
+			// A newer keystroke may have come in while the token was checked; its call owns the cache and prefetch now.
+			if (!remembered || token.isCancellationRequested || sequence !== this.sequence) {return undefined;}
+			return show(remembered);
 		}
 		if (!(await this.debounce(context, token, sequence))) {return undefined;}
 		const lateSame = await this.fromRecent(key, started, 'late');
