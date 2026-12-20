@@ -8,6 +8,18 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.104.1] - 2026-12-20
+
+### 🐛 修復 Bug Fixes
+
+- 奇點學院 AI 灰字提示：打字時 VS Code 跳出建議清單，灰字不再消失，不用先按空白再刪除才看得到；灰字會接在清單選中的項目後面（選中的項目文字會當成游標前的程式一起送出）。刪回之前的文字或重新選到同一項時，會直接顯示同一個提示，不再重新等待
+  Singular Academy AI grey-text suggestions: grey text no longer disappears when VS Code's suggestion list opens while you type, so you no longer have to type a space and delete it to see a suggestion. The grey text continues the item selected in the list (the selected item's text is sent as part of the code before the cursor). Deleting back to earlier text or selecting the same item again shows the same suggestion right away instead of loading again
+
+### 🔧 維護 Maintenance
+
+- 更新內建的 `@blockly/theme-modern`（與 Blockly）至 13.5.1、`@vscode/proxy-agent` 至 0.47.0、`tar` 至 8.1.8
+  Updated the bundled `@blockly/theme-modern` (and Blockly) to 13.5.1, `@vscode/proxy-agent` to 0.47.0, and `tar` to 8.1.8
+
 ## [0.104.0] - 2026-12-17
 
 ### ✨ 新功能 Features
