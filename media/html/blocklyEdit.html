@@ -736,6 +736,8 @@
                             aria-selected="false" aria-controls="blockDesignerCodePanel" tabindex="-1"></button>
                         <button id="blockDesignerAdvancedTitle" class="block-designer-tab" type="button" role="tab"
                             aria-selected="false" aria-controls="blockDesignerAdvanced" tabindex="-1"></button>
+                        <button id="blockDesignerSharedTitle" class="block-designer-tab" type="button" role="tab"
+                            aria-selected="false" aria-controls="blockDesignerSharedPanel" tabindex="-1"></button>
                     </div>
                     <div id="blockDesignerShapePanel" class="block-designer-panel" role="tabpanel"
                         aria-labelledby="blockDesignerShapeTitle">
@@ -759,28 +761,35 @@
                         aria-labelledby="blockDesignerAdvancedTitle" hidden>
                         <p id="blockDesignerLibHelp" class="block-designer-help"></p>
                         <div class="block-designer-lib-search">
-                            <input id="blockDesignerLibQuery" type="search" spellcheck="false" maxlength="80"
-                                aria-labelledby="blockDesignerLibSearch">
+                            <input id="blockDesignerLibQuery" type="search" spellcheck="false" maxlength="120"
+                                aria-labelledby="blockDesignerLibSearch" aria-describedby="blockDesignerLibStatus">
                             <button id="blockDesignerLibSearch" class="block-pack-secondary" type="button"></button>
                         </div>
                         <p id="blockDesignerLibStatus" class="block-designer-help" role="status"></p>
                         <ul id="blockDesignerLibResults" class="block-designer-lib-results"></ul>
+                        <h4 id="blockDesignerLibAddedTitle" class="block-designer-subtitle"></h4>
+                        <ul id="blockDesignerLibList" class="block-designer-lib-results"
+                            aria-labelledby="blockDesignerLibAddedTitle"></ul>
+                        <p id="blockDesignerLibEmpty" class="block-designer-help"></p>
+                        <!-- 函式庫清單的實際資料；由上方清單編輯 -->
+                        <textarea id="blockDesignerLibDeps" hidden></textarea>
                         <label for="blockDesignerIncludes" id="blockDesignerIncludesLabel"></label>
                         <input id="blockDesignerIncludes" type="text" spellcheck="false" placeholder="DHT.h">
-                        <label for="blockDesignerLibDeps" id="blockDesignerLibDepsLabel"></label>
-                        <textarea id="blockDesignerLibDeps" rows="2" spellcheck="false"
-                            placeholder="adafruit/DHT sensor library@^1.4.6"></textarea>
-                        <label for="blockDesignerGlobals" id="blockDesignerGlobalsLabel"></label>
-                        <textarea id="blockDesignerGlobals" rows="8" spellcheck="false" wrap="off"></textarea>
-                        <label for="blockDesignerSetup" id="blockDesignerSetupLabel"></label>
-                        <textarea id="blockDesignerSetup" rows="3" spellcheck="false" wrap="off"></textarea>
                     </div>
+                    <div id="blockDesignerSharedPanel" class="block-designer-panel block-designer-advanced block-designer-shared"
+                        role="tabpanel" aria-labelledby="blockDesignerSharedTitle" hidden>
+                        <p id="blockDesignerSharedHelp" class="block-designer-help"></p>
+                        <label for="blockDesignerGlobals" id="blockDesignerGlobalsLabel"></label>
+                        <textarea id="blockDesignerGlobals" spellcheck="false" wrap="off"></textarea>
+                        <label for="blockDesignerSetup" id="blockDesignerSetupLabel"></label>
+                        <textarea id="blockDesignerSetup" rows="4" spellcheck="false" wrap="off"></textarea>
+                    </div>
+                    <div id="blockDesignerProblems" class="block-pack-errors" role="status" hidden></div>
                 </section>
                 <section class="block-designer-side">
                     <h3 id="blockDesignerPreviewTitle" class="block-designer-pane-title"></h3>
                     <div id="blockDesignerPreview"></div>
                     <p id="blockDesignerCall" class="block-designer-call"></p>
-                    <div id="blockDesignerProblems" class="block-pack-errors" role="status" hidden></div>
                 </section>
             </div>
             <div class="block-designer-footer">

@@ -4550,6 +4550,34 @@ body.theme-dark .toast.info {
 	outline-offset: -2px;
 }
 
+.block-designer-body-wide {
+	grid-template-columns: 200px minmax(0, 1fr);
+}
+
+.block-designer-side[hidden] {
+	display: none;
+}
+
+.block-designer-subtitle {
+	margin: 8px 0 0;
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: var(--editor-surface-fg);
+}
+
+/* 共用程式：共用變數的程式碼框填滿分頁 */
+.block-designer-shared #blockDesignerGlobals {
+	flex: 1;
+	min-height: 160px;
+	resize: none;
+}
+
+.block-designer-shared textarea {
+	white-space: pre;
+	line-height: 1.5;
+	tab-size: 2;
+}
+
 .block-designer-panel {
 	flex: 1;
 	min-height: 0;

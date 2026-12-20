@@ -17,6 +17,8 @@
 	const DESIGN_FORMAT_VERSION = 1;
 	const ROOT_TYPE = 'bd_block';
 	const PIECE_CHECK = 'bd_piece';
+	// 與 src/services/blockPackValidator.ts 的 LIB_DEP 相同：只接受 PlatformIO 函式庫庫存的 owner/name@版本
+	const LIB_DEP = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.][A-Za-z0-9_. -]*@[~^]?\d+\.\d+\.\d+$/;
 	const CPP_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
 	const CPP_KEYWORDS = new Set(
 		(
@@ -776,6 +778,13 @@
 					this.searchLibraries();
 				}
 			});
+			// 邊打邊搜尋：停下來 400 毫秒後才查，避免每個字都連一次網路
+			on('blockDesignerLibQuery', 'input', () => {
+				clearTimeout(this.libraryTimer);
+				const query = document.getElementById('blockDesignerLibQuery').value.trim();
+				if (query.length < 2 || LIB_DEP.test(query)) return;
+				this.libraryTimer = setTimeout(() => this.searchLibraries(), 400);
+			});
 			this.tabs().forEach((tab, index) => {
 				tab.addEventListener('click', () => this.selectTab(index, true));
 				tab.addEventListener('keydown', event => this.handleTabKey(event, index));
@@ -820,18 +829,25 @@
 			});
 			setText('blockDesignerPreviewTitle', 'BLOCK_DESIGNER_PREVIEW_TITLE', 'What students see');
 			setText('blockDesignerCodeTitle', 'BLOCK_DESIGNER_CODE_TITLE', '2. Fill in the function');
-			setText('blockDesignerAdvancedTitle', 'BLOCK_DESIGNER_ADVANCED', 'Libraries and setup (optional)');
+			setText('blockDesignerAdvancedTitle', 'BLOCK_DESIGNER_TAB_LIBRARIES', '3. Libraries (optional)');
+			setText('blockDesignerSharedTitle', 'BLOCK_DESIGNER_TAB_SHARED', '4. Shared code and setup (optional)');
 			setText('blockDesignerIncludesLabel', 'BLOCK_DESIGNER_INCLUDES', 'Header files (comma separated)');
-			setText('blockDesignerLibDepsLabel', 'BLOCK_DESIGNER_LIBDEPS', 'PlatformIO libraries (one per line, owner/name@version)');
 			setText('blockDesignerGlobalsLabel', 'BLOCK_DESIGNER_GLOBALS', 'Shared variables and objects');
 			setText('blockDesignerSetupLabel', 'BLOCK_DESIGNER_SETUP', 'Run once in setup()');
 			setText(
 				'blockDesignerLibHelp',
-				'BLOCK_DESIGNER_LIB_HELP',
-				'To use an Arduino library (for example DHT, Servo, or NeoPixel), search for it below and choose Add. PlatformIO downloads the library when you build, and its header file is added for you. Put shared objects such as DHT dht(4, DHT11); in Shared variables and objects, and start-up code such as dht.begin(); in Run once in setup(). Then use them in the function.'
+				'BLOCK_DESIGNER_LIB_HELP_SEARCH',
+				'Type a library name to search, then choose Add. You can also paste owner/name@version. PlatformIO downloads the library when you build, and its header file is added for you.'
 			);
+			setText(
+				'blockDesignerSharedHelp',
+				'BLOCK_DESIGNER_SHARED_HELP',
+				'Code here is shared by every block in this category. Put objects such as DHT dht(4, DHT11); in Shared variables and objects, and start-up code such as dht.begin(); in Run once in setup().'
+			);
+			setText('blockDesignerLibAddedTitle', 'BLOCK_DESIGNER_LIB_LIST', 'Libraries this category uses');
+			setText('blockDesignerLibEmpty', 'BLOCK_DESIGNER_LIB_EMPTY', 'No libraries yet.');
 			setText('blockDesignerLibSearch', 'BLOCK_DESIGNER_LIB_SEARCH', 'Search libraries');
-			document.getElementById('blockDesignerLibQuery').placeholder = t('BLOCK_DESIGNER_LIB_PLACEHOLDER', 'e.g. DHT, Servo, NeoPixel');
+			document.getElementById('blockDesignerLibQuery').placeholder = t('BLOCK_DESIGNER_LIB_PLACEHOLDER_ANY', 'e.g. DHT, Servo, or owner/name@1.2.3');
 			setText('blockDesignerExport', 'BLOCK_DESIGNER_EXPORT', 'Export block pack…');
 			setText('blockDesignerCancel', 'BLOCK_PACK_CANCEL', 'Cancel');
 			setText('blockDesignerSave', 'BLOCK_DESIGNER_SAVE', 'Save to project');
@@ -885,6 +901,10 @@
 			document.getElementById('blockDesignerLibDeps').value = (this.draft.target.libDeps || []).join('\n');
 			document.getElementById('blockDesignerGlobals').value = this.draft.designerGlobals;
 			document.getElementById('blockDesignerSetup').value = this.draft.target.setup || '';
+			document.getElementById('blockDesignerLibQuery').value = '';
+			document.getElementById('blockDesignerLibStatus').textContent = '';
+			document.getElementById('blockDesignerLibResults').textContent = '';
+			this.renderLibraryList();
 			// 每次開啟都從「積木外形」開始，Blockly 工作區要在看得見時建立才量得到大小
 			this.selectTab(0);
 			const notice = document.getElementById('blockDesignerNotice');
@@ -929,6 +949,9 @@
 				document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
 				if (selected && focus) tab.focus();
 			});
+			// 學生看到的積木只在拼積木的分頁顯示，其他分頁讓程式與設定用滿寬度
+			document.querySelector('.block-designer-side').hidden = index !== 0;
+			document.querySelector('.block-designer-body').classList.toggle('block-designer-body-wide', index !== 0);
 			// 拼零件的工作區被藏起來時量不到大小；藏著時換過積木，回到這一頁要重新載入才排得正確
 			if (index === 0 && this.workspace) {
 				Blockly.svgResize(this.workspace);
@@ -1062,6 +1085,7 @@
 		pendingLibrarySearch: null,
 		pendingExport: null,
 		pendingHeaders: new Map(),
+		libraryHeaders: new Map(),
 
 		nextLibraryRequestId() {
 			this.libraryRequest += 1;
@@ -1069,8 +1093,17 @@
 		},
 
 		searchLibraries() {
+			clearTimeout(this.libraryTimer);
 			const query = document.getElementById('blockDesignerLibQuery').value.trim();
 			if (!query) return;
+			// 直接貼上 owner/name@版本 時不用搜尋，直接加入
+			if (LIB_DEP.test(query)) {
+				const [owner, rest] = query.split('/');
+				this.addLibrary({ owner, name: rest.split('@')[0], libDep: query });
+				document.getElementById('blockDesignerLibQuery').value = '';
+				document.getElementById('blockDesignerLibStatus').textContent = t('BLOCK_DESIGNER_LIB_ADDED_ONE', 'Added {0}.', query);
+				return;
+			}
 			this.pendingLibrarySearch = this.nextLibraryRequestId();
 			document.getElementById('blockDesignerLibStatus').textContent = t('BLOCK_DESIGNER_LIB_SEARCHING', 'Searching…');
 			document.getElementById('blockDesignerLibResults').textContent = '';
@@ -1098,7 +1131,10 @@
 				this.pendingLibrarySearch = null;
 				this.renderLibraryResults(message);
 			} else if (message.command === 'blockPackLibraryHeaders' && this.pendingHeaders.has(message.requestId)) {
+				const item = this.pendingHeaders.get(message.requestId);
 				this.pendingHeaders.delete(message.requestId);
+				// 記住這個函式庫帶進來的標頭檔，移除函式庫時一起拿掉
+				if (item && item.libDep) this.libraryHeaders.set(item.libDep, message.headers || []);
 				const field = document.getElementById('blockDesignerIncludes');
 				const includes = splitOptions(field.value);
 				for (const header of message.headers || []) {
@@ -1142,16 +1178,61 @@
 				add.textContent = t('BLOCK_DESIGNER_LIB_ADD', 'Add');
 				if (this.hasLibrary(item)) setAdded();
 				add.addEventListener('click', () => {
-					if (this.hasLibrary(item)) return;
-					const field = document.getElementById('blockDesignerLibDeps');
-					field.value = [...this.libDepLines(), item.libDep].join('\n');
-					const requestId = this.nextLibraryRequestId();
-					this.pendingHeaders.set(requestId, item);
-					vscode.postMessage({ command: 'getBlockPackLibraryHeaders', requestId, owner: item.owner, name: item.name });
-					this.markDirty();
+					this.addLibrary(item);
 					setAdded();
 				});
 				row.append(info, add);
+				list.append(row);
+			}
+		},
+
+		/** 加入一個函式庫，並向擴充功能要它的標頭檔 */
+		addLibrary(item) {
+			if (this.hasLibrary(item)) return;
+			document.getElementById('blockDesignerLibDeps').value = [...this.libDepLines(), item.libDep].join('\n');
+			const requestId = this.nextLibraryRequestId();
+			this.pendingHeaders.set(requestId, item);
+			vscode.postMessage({ command: 'getBlockPackLibraryHeaders', requestId, owner: item.owner, name: item.name });
+			this.markDirty();
+			this.renderLibraryList();
+		},
+
+		/** 已加入的函式庫清單，每一筆可以移除 */
+		renderLibraryList() {
+			const list = document.getElementById('blockDesignerLibList');
+			list.textContent = '';
+			const lines = this.libDepLines();
+			document.getElementById('blockDesignerLibEmpty').hidden = lines.length > 0;
+			for (const line of lines) {
+				const row = document.createElement('li');
+				const info = document.createElement('div');
+				info.className = 'block-designer-lib-info';
+				const name = document.createElement('div');
+				name.className = 'block-designer-lib-name';
+				name.textContent = line;
+				info.append(name);
+				const remove = document.createElement('button');
+				remove.type = 'button';
+				remove.className = 'block-pack-secondary';
+				remove.textContent = t('BLOCK_PACK_REMOVE', 'Remove');
+				remove.setAttribute('aria-label', `${t('BLOCK_PACK_REMOVE', 'Remove')} ${line}`);
+				remove.addEventListener('click', () => {
+					document.getElementById('blockDesignerLibDeps').value = this.libDepLines()
+						.filter(item => item !== line)
+						.join('\n');
+					const headers = this.libraryHeaders.get(line) || [];
+					if (headers.length) {
+						const field = document.getElementById('blockDesignerIncludes');
+						field.value = splitOptions(field.value)
+							.filter(header => !headers.includes(header))
+							.join(', ');
+						this.libraryHeaders.delete(line);
+					}
+					this.markDirty();
+					this.renderLibraryList();
+					document.getElementById('blockDesignerLibQuery').focus();
+				});
+				row.append(info, remove);
 				list.append(row);
 			}
 		},
