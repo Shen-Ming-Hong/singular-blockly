@@ -11,6 +11,7 @@ import {
 	SUGGEST_TIMEOUT_MS,
 	SUGGESTION_TEXT_LIMIT,
 	TOKEN_TIMEOUT_MS,
+	WARM_TIMEOUT_MS,
 	parseServerTimingTotal,
 	type AcademyErrorInfo,
 	type AcademySuggestOptions,
@@ -76,11 +77,20 @@ function toErrorInfo(response: Response, body: unknown): AcademyErrorInfo {
 }
 
 export class AcademyAiClient {
+	private inFlight = 0;
+	private lastSettledAt = Number.NEGATIVE_INFINITY;
+
 	constructor(
 		private readonly origin: string,
 		private readonly clientVersion: string,
-		private readonly fetchImpl: typeof fetch = globalThis.fetch
+		private readonly fetchImpl: typeof fetch = globalThis.fetch,
+		private readonly now: () => number = Date.now
 	) {}
+
+	/** How long no request has been running; 0 while one is. Infinity before the first request. */
+	idleMs(): number {
+		return this.inFlight > 0 ? 0 : this.now() - this.lastSettledAt;
+	}
 
 	private headers(token?: string, options: AcademySuggestOptions = {}): Record<string, string> {
 		const headers: Record<string, string> = {
@@ -99,6 +109,7 @@ export class AcademyAiClient {
 
 	private async request(path: string, init: RequestInit, timeoutMs: number, outer?: AbortSignal): Promise<Response> {
 		const linked = linkSignals(timeoutMs, outer);
+		this.inFlight += 1;
 		try {
 			return await this.fetchImpl(new URL(path, this.origin).toString(), {
 				...init,
@@ -110,6 +121,27 @@ export class AcademyAiClient {
 			throw new AcademyAiError({ status: 0, code: isAbortError(error) ? 'TIMEOUT' : 'NETWORK' });
 		} finally {
 			linked.dispose();
+			this.inFlight -= 1;
+			this.lastSettledAt = this.now();
+		}
+	}
+
+	/**
+	 * Opens or keeps open the connection to the platform: `GET` on the suggest path, which the
+	 * platform answers at once with a short 405. Not `HEAD`: undici closes the connection after a
+	 * HEAD request, which would defeat the purpose. No token and no code; failures are ignored.
+	 */
+	async warm(): Promise<void> {
+		try {
+			const response = await this.request(
+				ACADEMY_SUGGEST_PATH,
+				{ method: 'GET', headers: { 'X-Singular-Client': `singular-blockly/${this.clientVersion || '0.0.0'}` } },
+				WARM_TIMEOUT_MS
+			);
+			// Reading the short body hands the connection back for the next suggestion.
+			await response.arrayBuffer().catch(() => undefined);
+		} catch {
+			// Only a head start; the next suggestion opens its own connection if this one failed.
 		}
 	}
 
