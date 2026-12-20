@@ -17,7 +17,11 @@ import {
 	AcademyAiController,
 	resolveAcademyOrigin,
 } from '../../services/academyAi/academyAiController';
-import { AcademyAiInlineProvider, type AcademySuggestionSource } from '../../services/academyAi/academyAiInlineProvider';
+import {
+	AcademyAiInlineProvider,
+	RECENT_SUGGESTION_LIMIT,
+	type AcademySuggestionSource,
+} from '../../services/academyAi/academyAiInlineProvider';
 import {
 	ACADEMY_ORIGIN,
 	type AcademySuggestOptions,
@@ -462,14 +466,58 @@ suite('Academy AI inline provider', () => {
 		assert.strictEqual(s.calls[0].suffix, '\n');
 	});
 
-	test('does not request when code follows the cursor or the suggest widget is open', async () => {
+	test('does not request when code follows the cursor, even with the suggest widget open', async () => {
 		const doc = await pythonDoc('print(x, y)\n');
 		const s = source();
 		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
 		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 7), automatic, noCancel), undefined);
-		const withWidget = { ...automatic, selectedCompletionInfo: { range: new vscode.Range(0, 0, 0, 1), text: 'p' } } as vscode.InlineCompletionContext;
-		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 10), withWidget, noCancel), undefined);
+		const withWidget = { ...automatic, selectedCompletionInfo: { range: new vscode.Range(0, 6, 0, 7), text: 'xs' } } as vscode.InlineCompletionContext;
+		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 7), withWidget, noCancel), undefined);
 		assert.strictEqual(s.calls.length, 0);
+	});
+
+	const widget = (range: vscode.Range, text: string) =>
+		({ ...automatic, selectedCompletionInfo: { range, text } }) as vscode.InlineCompletionContext;
+
+	test('typing a word shows grey text right away by continuing the suggest widget item', async () => {
+		// Student feedback: typing `R` opened the suggest widget and no grey text came until space and backspace closed it.
+		const doc = await pythonDoc('import random\nR\n');
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				return Promise.resolve(' = 10');
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const range = new vscode.Range(1, 0, 1, 1);
+		const items = await provider.provideInlineCompletionItems(doc, new vscode.Position(1, 1), widget(range, 'RADIUS'), noCancel);
+		assert.strictEqual(s.calls[0].prefix, 'import random\nRADIUS', 'asked as if the selected item were accepted');
+		assert.strictEqual(s.calls[0].suffix, '\n');
+		assert.strictEqual(items?.[0].insertText, 'RADIUS = 10', 'starts with the selected item, as VS Code requires');
+		assert.ok((items?.[0].range as vscode.Range).isEqual(range), 'replaces the same range as the selected item');
+		assert.strictEqual(prefetchCalls(s.calls).length, 0, 'no prefetch for text that is not in the document yet');
+
+		// Selecting the same item again, or accepting it, reuses the answer instead of asking again.
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(1, 1), widget(range, 'RADIUS'), noCancel);
+		assert.strictEqual(provider.lastTiming?.src, 'recent');
+		const pos = await typeAt(doc, new vscode.Position(1, 1), 'ADIUS');
+		const accepted = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(accepted?.[0].insertText, ' = 10');
+		assert.strictEqual(netCalls(s.calls).length, 1);
+	});
+
+	test('the suggest widget opening while typing through grey text keeps the rest of it', async () => {
+		const doc = await pythonDoc('def add(a, b):\n    \n');
+		const s = source();
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(1, 4), automatic, noCancel);
+		const pos = await typeAt(doc, new vscode.Position(1, 4), 're');
+		const range = new vscode.Range(1, 4, 1, 6);
+		const items = await provider.provideInlineCompletionItems(doc, pos, widget(range, 'return'), noCancel);
+		assert.strictEqual(items?.[0].insertText, 'return a + b');
+		assert.ok((items?.[0].range as vscode.Range).isEqual(range));
+		assert.strictEqual(netCalls(s.calls).length, 1, 'no new request');
+		assert.strictEqual(provider.lastTiming?.src, 'cache');
 	});
 
 	test('rapid typing sends one request and a newer request cancels the older one', async () => {
@@ -549,7 +597,7 @@ suite('Academy AI inline provider', () => {
 
 	test('a different character, a deletion or another file sends a new request', async () => {
 		const doc = await pythonDoc('def add(a, b):\n    \n');
-		const other = await pythonDoc('def add(a, b):\n    \n');
+		const other = await pythonDoc('def sub(a, b):\n    \n');
 		const s = source();
 		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
 		const start = new vscode.Position(1, 4);
@@ -562,12 +610,57 @@ suite('Academy AI inline provider', () => {
 		pos = await typeAt(doc, pos, 'r');
 		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'eturn a + b');
 		assert.strictEqual(netCalls(s.calls).length, 2);
-		pos = await deleteBefore(doc, pos);
+		pos = await typeAt(doc, pos, 'z');
 		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
-		assert.strictEqual(netCalls(s.calls).length, 3, 'deleting asks again');
+		assert.strictEqual(netCalls(s.calls).length, 3, 'new text asks again');
 
-		await provider.provideInlineCompletionItems(other, start, automatic, noCancel);
-		assert.strictEqual(netCalls(s.calls).length, 4, 'another document asks again');
+		await provider.provideInlineCompletionItems(other, new vscode.Position(1, 4), automatic, noCancel);
+		assert.strictEqual(netCalls(s.calls).length, 4, 'another document with different text asks again');
+	});
+
+	test('deleting back to earlier text shows the same suggestion again without asking', async () => {
+		// Student feedback: the grey text kept changing for the same code.
+		const doc = await pythonDoc('x = \n');
+		let n = 0;
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				return Promise.resolve(options?.prefetch ? '' : `answer${++n}`);
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const start = new vscode.Position(0, 4);
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, start, automatic, noCancel))?.[0].insertText, 'answer1');
+		let pos = await typeAt(doc, start, '9');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'answer2');
+		pos = await deleteBefore(doc, pos);
+		const again = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(again?.[0].insertText, 'answer1', 'the same text gets the same grey text');
+		assert.strictEqual(provider.lastTiming?.src, 'recent');
+		assert.strictEqual(netCalls(s.calls).length, 2);
+		// The reused answer works like any other: typing through it needs no request.
+		pos = await typeAt(doc, pos, 'ans');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'wer1');
+		assert.strictEqual(netCalls(s.calls).length, 2);
+	});
+
+	test('remembers at most RECENT_SUGGESTION_LIMIT answers', async () => {
+		const doc = await pythonDoc('\n');
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				return Promise.resolve(options?.prefetch ? '' : 'ok');
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const ask = (prefixText: string) =>
+			provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), widget(new vscode.Range(0, 0, 0, 0), prefixText), noCancel);
+		for (let i = 0; i <= RECENT_SUGGESTION_LIMIT; i++) {await ask(`v${i}`);}
+		assert.strictEqual(netCalls(s.calls).length, RECENT_SUGGESTION_LIMIT + 1);
+		await ask(`v${RECENT_SUGGESTION_LIMIT}`);
+		assert.strictEqual(netCalls(s.calls).length, RECENT_SUGGESTION_LIMIT + 1, 'the newest is still remembered');
+		await ask('v0');
+		assert.strictEqual(netCalls(s.calls).length, RECENT_SUGGESTION_LIMIT + 2, 'the oldest was dropped');
 	});
 
 	test('a suggestion that has been typed out completely is not offered as empty grey text', async () => {
@@ -766,7 +859,7 @@ suite('Academy AI inline provider', () => {
 		await provider.provideInlineCompletionItems(await pythonDoc('\n'), new vscode.Position(0, 0), automatic, noCancel);
 		assert.ok(third.signal.aborted, 'another file cancels it');
 
-		// A finished prefetch is dropped after a deletion, so typing the suggestion out later asks again.
+		// A finished prefetch is dropped after a deletion; only the answer remembered for that exact text is reused.
 		const doc2 = await pythonDoc('\n');
 		const s = chainSource();
 		const provider2 = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
@@ -776,7 +869,8 @@ suite('Academy AI inline provider', () => {
 		await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
 		pos2 = await deleteBefore(doc2, pos2);
 		await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
-		assert.strictEqual(netCalls(s.calls).length, 2, 'deleting asks again');
+		assert.strictEqual(netCalls(s.calls).length, 1, 'deleting back to the start reuses its answer');
+		assert.strictEqual(provider2.lastTiming?.src, 'recent');
 		// The new request prefetched again; switching files drops that one too.
 		await settle();
 		await provider2.provideInlineCompletionItems(await pythonDoc('\n'), new vscode.Position(0, 0), automatic, noCancel);
@@ -786,9 +880,9 @@ suite('Academy AI inline provider', () => {
 		pos2 = await typeAt(doc2, new vscode.Position(0, 0), 'x = 1');
 		const netBefore = netCalls(s.calls).length;
 		const after = await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
-		assert.strictEqual(netCalls(s.calls).length, netBefore + 1, 'a cleared prefetch is not used');
+		assert.strictEqual(netCalls(s.calls).length, netBefore, 'the same text needs no request');
 		assert.strictEqual(after?.[0].insertText, '\ny = 2');
-		assert.strictEqual(provider2.lastTiming?.src, 'net');
+		assert.strictEqual(provider2.lastTiming?.src, 'recent', 'a cleared prefetch is not used as a prefetch hit');
 	});
 
 	test('a rate-limited prefetch stays quiet and pauses prefetching for 60 seconds', async () => {
