@@ -12,7 +12,7 @@
 
 ## 需求完整性
 
-- [ ] 沒有 [NEEDS CLARIFICATION]（剩 1 項：同一零件的多個實例，等 Ray 決定）
+- [x] 沒有 [NEEDS CLARIFICATION]（多實例由 Ray 2026-12-21 決定）
 - [x] 需求可測試且明確
 - [x] 成功標準可量測
 - [x] 驗收情境已定義
