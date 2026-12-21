@@ -72,7 +72,7 @@ function codes(value: unknown): string[] {
 suite('Block pack validator', () => {
 	test('accepts the shipped examples and a minimal pack', () => {
 		assert.deepStrictEqual(codes(minimalPack()), []);
-		for (const name of ['hc-sr04.sbpack.json', 'dht11.sbpack.json']) {
+		for (const name of ['hc-sr04.sbpack.json', 'dht11.sbpack.json', 'neopixel-lights.sbpack.json']) {
 			assert.deepStrictEqual(codes(readExample(name)), [], name);
 		}
 	});
@@ -150,9 +150,16 @@ suite('Block pack validator', () => {
 	test('the authoring schema agrees with the validator on every example', () => {
 		const Ajv2020 = require('ajv/dist/2020').default;
 		const validate = new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(fs.readFileSync(SCHEMA, 'utf8')));
-		for (const name of ['hc-sr04.sbpack.json', 'dht11.sbpack.json']) {
+		for (const name of ['hc-sr04.sbpack.json', 'dht11.sbpack.json', 'neopixel-lights.sbpack.json']) {
 			assert.strictEqual(validate(readExample(name)), true, `${name}: ${JSON.stringify(validate.errors)}`);
 		}
+		const v2WithTemplates = readExample('neopixel-lights.sbpack.json');
+		v2WithTemplates.targets.esp32.blocks = { clear: 'x();' };
+		assert.strictEqual(validate(v2WithTemplates), false);
+		const v2BadLib = readExample('neopixel-lights.sbpack.json');
+		v2BadLib.components[0].targets.esp32.libDeps = ['https://example.com/a.zip'];
+		assert.strictEqual(validate(v2BadLib), false);
+		assert.strictEqual(validate({ ...minimalPack(), components: [] }), false);
 		assert.strictEqual(validate(minimalPack()), true);
 		// Schema 無法表達跨欄位規則（標籤與模板引用），其餘結構錯誤必須同樣被拒絕
 		for (const name of ['unsupported-board.sbpack.json', 'url-lib-dep.sbpack.json']) {

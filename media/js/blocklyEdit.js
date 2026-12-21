@@ -10597,7 +10597,31 @@ const BLOCK_PACK_ERROR_FALLBACKS = {
 	UNKNOWN_TEMPLATE_INPUT: 'A code template uses an input that the block does not have.',
 	INVALID_LIB_DEP: 'Libraries must be written as owner/name@version. Web addresses are not allowed.',
 	UNTRUSTED_WORKSPACE: 'This block pack needs libraries. Trust this workspace in VS Code before importing it.',
+	UNKNOWN_COMPONENT: 'A block uses a component that this block pack does not define.',
+	INVALID_FUNCTION: 'A block function has an invalid name or parameter, or a menu whose values are not 0, 1, 2, and so on.',
 };
+
+/** 積木包清單上零件內容不同、函式庫主版本衝突的提示（088） */
+function blockPackNoticeText(notice, packs) {
+	const names = notice.packs
+		.map(id => packs.find(pack => pack.id === id))
+		.filter(Boolean)
+		.map(pack => window.blockPacks.localize(pack.category?.name, pack) || pack.id)
+		.join(', ');
+	return notice.code === 'COMPONENT_DIVERGED'
+		? formatBlockPackMessage(
+				'BLOCK_PACK_NOTICE_COMPONENT_DIVERGED',
+				'The component {0} is different in {1}, so each block pack gets its own copy.',
+				notice.component,
+				names
+			)
+		: formatBlockPackMessage(
+				'BLOCK_PACK_NOTICE_LIB_DEP_CONFLICT',
+				'{1} need different major versions of {0}. Use the same version in each block pack.',
+				notice.library,
+				names
+			);
+}
 
 function formatBlockPackMessage(key, fallback, ...args) {
 	const text = window.languageManager ? window.languageManager.getMessage(key, fallback) : fallback;
@@ -10709,6 +10733,7 @@ const blockPackManager = {
 		const packs = window.blockPacks.getPacks(this.workspace());
 		list.textContent = '';
 		document.getElementById('blockPackEmpty').hidden = packs.length > 0;
+		const notices = window.blockPacks.packNotices(packs);
 		for (const pack of packs) {
 			const item = document.createElement('li');
 			item.className = 'block-pack-item';
@@ -10730,6 +10755,12 @@ const blockPackManager = {
 				window.blockPacks.countPackBlocks(this.workspace(), pack.id)
 			);
 			info.append(name, meta);
+			for (const notice of notices.filter(entry => entry.packs.includes(pack.id))) {
+				const line = document.createElement('div');
+				line.className = 'block-pack-item-meta';
+				line.textContent = blockPackNoticeText(notice, packs);
+				info.append(line);
+			}
 			const remove = document.createElement('button');
 			remove.type = 'button';
 			remove.className = 'block-pack-remove';

@@ -727,7 +727,7 @@
 		args.push({ type: 'input_dummy' });
 		for (const setting of component.settings || []) {
 			args.push(settingArg(setting, pack));
-			message0 += ` ${setting.name} %${args.length}`;
+			message0 += ` ${(localize(setting.label, pack) || setting.name).replace(/%/g, '%%')} %${args.length}`;
 		}
 		return {
 			type: componentBlockType(pack.id, component.id),

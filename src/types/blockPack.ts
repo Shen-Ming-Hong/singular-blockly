@@ -77,7 +77,7 @@ export interface PackTarget {
 }
 
 /** 零件的設定項目：腳位、數字或下拉選單，在「設定〈零件〉」積木上設定（088） */
-export type ComponentSetting = PackInput & { kind: 'pin' | 'number' | 'dropdown'; default?: string | number };
+export type ComponentSetting = PackInput & { kind: 'pin' | 'number' | 'dropdown'; default?: string | number; label?: LocalizedText };
 
 export interface ComponentTarget {
 	includes?: string[];

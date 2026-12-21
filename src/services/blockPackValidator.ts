@@ -75,9 +75,9 @@ const INPUT_KEYS: Record<string, string[]> = {
 };
 /** 零件設定項目可用的欄位；腳位多一個預設腳位 */
 const SETTING_KEYS: Record<string, string[]> = {
-	number: INPUT_KEYS.number,
-	dropdown: [...INPUT_KEYS.dropdown, 'default'],
-	pin: [...INPUT_KEYS.pin, 'default'],
+	number: [...INPUT_KEYS.number, 'label'],
+	dropdown: [...INPUT_KEYS.dropdown, 'default', 'label'],
+	pin: [...INPUT_KEYS.pin, 'default', 'label'],
 };
 
 /** 驗證時用到的格式版本相關設定 */
@@ -513,6 +513,9 @@ function validateComponents(c: Collector, value: unknown, path: string, defaultL
 						c.add('DUPLICATE_NAME', `${settingPath}.name`);
 					}
 					settings.add(name);
+					if (isObject(setting) && setting.label !== undefined) {
+						localizedTexts(c, setting.label, `${settingPath}.label`, defaultLocale);
+					}
 					const fallback = isObject(setting) ? setting.default : undefined;
 					if (fallback !== undefined && isObject(setting) && setting.kind !== 'number') {
 						const allowed = setting.kind === 'dropdown' && Array.isArray(setting.options) ? setting.options.map(option => (Array.isArray(option) ? option[1] : undefined)) : undefined;

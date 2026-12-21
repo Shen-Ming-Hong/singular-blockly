@@ -15,8 +15,8 @@
 			"name": { "en": "NeoPixel strip", "zh-hant": "NeoPixel 燈條" },
 			"instanceName": "strip1",
 			"settings": [
-				{ "name": "PIN", "kind": "pin", "mode": "digital", "direction": "output", "default": "5" },
-				{ "name": "COUNT", "kind": "number", "default": 8, "min": 1, "max": 300, "precision": 1 }
+				{ "name": "PIN", "label": { "en": "pin", "zh-hant": "腳位" }, "kind": "pin", "mode": "digital", "direction": "output", "default": "5" },
+				{ "name": "COUNT", "label": { "en": "LEDs", "zh-hant": "燈數" }, "kind": "number", "default": 8, "min": 1, "max": 300, "precision": 1 }
 			],
 			"targets": {
 				"esp32": {
