@@ -118,6 +118,11 @@ export interface Esp32OtaBuildHooks {
 	 * so a board that is off fails in seconds instead of after the build (like CyberBrick's connect step).
 	 */
 	findBoard?(): Promise<boolean>;
+	/**
+	 * After a USB upload to a paired board: read its current Wi-Fi address in the background, so it
+	 * is found right away once the cable is unplugged (CyberBrick reads it over USB the same way).
+	 */
+	afterUsbUpload?(board: string): void;
 	/** Send the built firmware over Wi-Fi; throws Esp32OtaError. */
 	push(firmwarePath: string, onProgress: (percent: number, message: string, stage?: 'connecting' | 'uploading' | 'verifying' | 'restarting' | 'completed') => void): Promise<void>;
 }
@@ -1675,6 +1680,9 @@ export class ArduinoUploader {
 				return failure;
 			}
 
+			if (!viaWifi) {
+				this.esp32OtaHooks?.afterUsbUpload?.(request.board);
+			}
 			// 完成
 			sendProgress('completed', 100, 'Upload successful!');
 			return {

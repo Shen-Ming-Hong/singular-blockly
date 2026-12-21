@@ -1148,6 +1148,8 @@ window.languageManager.loadMessages('hu', {
 	ESP32_OTA_DONE_BACK: "Vissza a Wi-Fi-s feltöltés beállításaihoz",
 	ESP32_OTA_BOOT_ROLLED_BACK: "Az új program nem indult el rendesen, ezért a tábla visszaállt az előzőre. Tölts fel egyszer USB-n, hogy lásd a hibát.",
 	ESP32_OTA_BOOT_NO_ANSWER: "A program elküldve, de a tábla még nem tért vissza a Wi-Fi-re. Ha nem fut, tölts fel egyszer USB-n, hogy lásd a hibát.",
+	ESP32_OTA_FORGET_TITLE: "Eltávolítod ezt a táblát a projektből?",
+	ESP32_OTA_FORGET_MESSAGE: "Ez a számítógép elfelejti ezt: {0}, és a Wi-Fi jelszavát. A tábla megtartja a Wi-Fi beállításait, amíg USB-n el nem távolítod a Wi-Fi-s feltöltést.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Feltöltés",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Kattintson a CyberBrick feltöltési beállítások megnyitásához",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (USB-n)",

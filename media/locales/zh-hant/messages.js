@@ -1137,6 +1137,8 @@ window.languageManager.loadMessages('zh-hant', {
 	ESP32_OTA_DONE_BACK: "回到 Wi-Fi 上傳設定",
 	ESP32_OTA_BOOT_ROLLED_BACK: "新程式沒有正常啟動，板子已回到上一版程式。請用 USB 上傳一次看看錯誤。",
 	ESP32_OTA_BOOT_NO_ANSWER: "程式已送出，但板子還沒回到 Wi-Fi。如果沒有執行，請用 USB 上傳一次看看錯誤。",
+	ESP32_OTA_FORGET_TITLE: "要從這個專案移除這塊板子嗎？",
+	ESP32_OTA_FORGET_MESSAGE: "這台電腦會忘記 {0} 和它的 Wi-Fi 密碼。板子上的 Wi-Fi 設定會保留，要用 USB 在「進階設定」移除。",
 	CYBERBRICK_TOOLBAR_UPLOADING: "上傳中",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "點一下開啟 CyberBrick 上傳設定",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0}（透過 USB）",

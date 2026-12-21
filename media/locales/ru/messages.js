@@ -1142,6 +1142,8 @@ window.languageManager.loadMessages('ru', {
 	ESP32_OTA_DONE_BACK: "Назад к настройкам загрузки по Wi-Fi",
 	ESP32_OTA_BOOT_ROLLED_BACK: "Новая программа не запустилась как следует, поэтому плата вернулась к предыдущей. Загрузи один раз по USB, чтобы увидеть ошибку.",
 	ESP32_OTA_BOOT_NO_ANSWER: "Программа отправлена, но плата ещё не вернулась в Wi-Fi. Если она не работает, загрузи один раз по USB, чтобы увидеть ошибку.",
+	ESP32_OTA_FORGET_TITLE: "Убрать эту плату из проекта?",
+	ESP32_OTA_FORGET_MESSAGE: "Этот компьютер забудет {0} и пароль Wi-Fi. Плата сохранит настройки Wi-Fi, пока ты не удалишь загрузку по Wi-Fi через USB.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Загрузка",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Нажмите, чтобы открыть настройки загрузки CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (через USB)",

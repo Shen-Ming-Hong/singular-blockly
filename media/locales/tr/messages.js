@@ -1145,6 +1145,8 @@ window.languageManager.loadMessages('tr', {
 	ESP32_OTA_DONE_BACK: "Wi-Fi ile yükleme ayarlarına dön",
 	ESP32_OTA_BOOT_ROLLED_BACK: "Yeni program düzgün başlamadı, bu yüzden kart önceki programa döndü. Hatayı görmek için bir kez USB ile yükle.",
 	ESP32_OTA_BOOT_NO_ANSWER: "Program gönderildi ama kart henüz Wi-Fi'ye dönmedi. Çalışmazsa hatayı görmek için bir kez USB ile yükle.",
+	ESP32_OTA_FORGET_TITLE: "Bu kart bu projeden kaldırılsın mı?",
+	ESP32_OTA_FORGET_MESSAGE: "Bu bilgisayar {0} kartını ve Wi-Fi parolasını unutur. Wi-Fi ile yüklemeyi USB ile kaldırana kadar kart Wi-Fi ayarlarını korur.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Yükleniyor",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "CyberBrick yükleme ayarlarını açmak için tıklayın",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (USB ile)",

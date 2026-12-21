@@ -105,6 +105,15 @@ export class Esp32OtaMessageController {
 					return false;
 				}
 			},
+			afterUsbUpload: board => {
+				void (async () => {
+					if (!isEsp32OtaBoard(board) || this.busy || !(await this.settings.isPaired(board))) {return;}
+					// 板子用 USB 燒完會重新開機連 Wi-Fi：先在記得的 IP 等一下，沒回應再在區網找，記下它現在的位址
+					const health = await this.uploader.waitForBoard(12_000);
+					log('[esp32-ota] address after USB upload', 'info', { found: Boolean(health) });
+					await this.postState(undefined, board);
+				})().catch(() => undefined);
+			},
 			push: async (firmwarePath, onProgress) => {
 				const result = await this.uploader.upload(firmwarePath, onProgress);
 				// 上傳已算完成；新程式有沒有正常開機在背景確認，有問題才另外提醒（比照 CyberBrick）
@@ -138,6 +147,10 @@ export class Esp32OtaMessageController {
 			case 'esp32OtaWifiCheckRequest':
 				await this.runWifiCheck(message.requestId, board, payload.rediscover === true);
 				return true;
+			case 'esp32OtaSelectRequest':
+				await this.settings.setPrimary(asString(payload.deviceId, 12));
+				await this.postState(message.requestId, board);
+				return true;
 			case 'esp32OtaRenameRequest':
 				await this.settings.rename(asString(payload.deviceId, 12), asString(payload.friendlyName, 80));
 				await this.postState(message.requestId, board);
@@ -160,7 +173,12 @@ export class Esp32OtaMessageController {
 		}
 		try {
 			const result = await this.uploader.checkOnline({ timeoutMs: 1500, rediscover });
-			this.deps.post({ command: 'esp32OtaWifiCheckResult', requestId, success: true, payload: { board, deviceId: result?.deviceId, reachable: result?.reachable === true } });
+			this.deps.post({
+				command: 'esp32OtaWifiCheckResult',
+				requestId,
+				success: true,
+				payload: { board, deviceId: result?.deviceId, reachable: result?.reachable === true, busy: result?.busy === true, ssid: result?.ssid, rssi: result?.rssi },
+			});
 		} catch {
 			this.deps.post({ command: 'esp32OtaWifiCheckResult', requestId, success: true, payload: { board, reachable: false } });
 		}

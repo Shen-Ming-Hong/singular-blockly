@@ -1138,6 +1138,8 @@ window.languageManager.loadMessages('ja', {
 	ESP32_OTA_DONE_BACK: "Wi-Fi アップロードの設定に戻る",
 	ESP32_OTA_BOOT_ROLLED_BACK: "新しいプログラムが正しく起動しなかったため、ボードは前のプログラムに戻りました。USB で一度アップロードしてエラーを確認してください。",
 	ESP32_OTA_BOOT_NO_ANSWER: "プログラムは送信しましたが、ボードがまだ Wi-Fi に戻っていません。動かない場合は USB で一度アップロードしてエラーを確認してください。",
+	ESP32_OTA_FORGET_TITLE: "このプロジェクトからこのボードを削除しますか？",
+	ESP32_OTA_FORGET_MESSAGE: "このコンピューターは {0} とその Wi-Fi パスワードを忘れます。ボードの Wi-Fi 設定は、USB で Wi-Fi アップロードを削除するまで残ります。",
 	CYBERBRICK_TOOLBAR_UPLOADING: "書き込み中",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "クリックで CyberBrick 書き込み設定を開く",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0}（USB 経由）",

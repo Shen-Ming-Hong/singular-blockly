@@ -32,6 +32,7 @@ WebServer *sbServer = nullptr;
 String sbToken;
 String sbDeviceId;
 String sbHostName;
+String sbLastSsid;
 String sbAppSha;
 String sbNetSsid[SB_OTA_MAX_NETS];
 String sbNetPassword[SB_OTA_MAX_NETS];
@@ -236,6 +237,7 @@ void sbLoadConfig() {
   Preferences prefs;
   if (!prefs.begin("sb_ota", true)) return;
   sbToken = prefs.getString("tok", "");
+  sbLastSsid = prefs.getString("last", "");
   sbNetCount = 0;
   for (int i = 0; i < SB_OTA_MAX_NETS; ++i) {
     const String ssid = prefs.getString((String("s") + i).c_str(), "");
@@ -254,19 +256,38 @@ void sbLoadConfig() {
 }
 
 // Try remembered networks in order, only those in range; fall back to all when the scan fails.
+// Written only when the joined network changes, so a board that stays put never rewrites flash.
+void sbRememberLastSsid(const String &ssid) {
+  if (ssid == sbLastSsid) return;
+  Preferences prefs;
+  if (prefs.begin("sb_ota", false)) {
+    prefs.putString("last", ssid);
+    prefs.end();
+    sbLastSsid = ssid;
+  }
+}
+
 bool sbConnectWifi() {
   if (WiFi.status() == WL_CONNECTED) return true;
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(sbHostName.c_str());
   // Fast path after an upload restart: join the newest remembered network directly; scanning first
   // costs a few seconds before the board answers again. Fall back to scanning all remembered networks.
+  // Prefer the network the board last joined (a board moved to its second network does not wait on the first).
+  int first = 0;
+  for (int i = 0; i < sbNetCount; ++i) {
+    if (sbNetSsid[i] == sbLastSsid) first = i;
+  }
   if (sbNetCount > 0) {
-    WiFi.begin(sbNetSsid[0].c_str(), sbNetPassword[0].c_str());
+    WiFi.begin(sbNetSsid[first].c_str(), sbNetPassword[first].c_str());
     const unsigned long started = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - started < SB_OTA_FAST_CONNECT_WAIT_MS) {
       vTaskDelay(pdMS_TO_TICKS(100));
     }
-    if (WiFi.status() == WL_CONNECTED) return true;
+    if (WiFi.status() == WL_CONNECTED) {
+      sbRememberLastSsid(sbNetSsid[first]);
+      return true;
+    }
   }
   const int found = WiFi.scanNetworks(false, false);
   for (int i = 0; i < sbNetCount; ++i) {
@@ -278,7 +299,10 @@ bool sbConnectWifi() {
     while (WiFi.status() != WL_CONNECTED && millis() - started < SB_OTA_CONNECT_WAIT_MS) {
       vTaskDelay(pdMS_TO_TICKS(100));
     }
-    if (WiFi.status() == WL_CONNECTED) break;
+    if (WiFi.status() == WL_CONNECTED) {
+      sbRememberLastSsid(sbNetSsid[i]);
+      break;
+    }
   }
   WiFi.scanDelete();
   return WiFi.status() == WL_CONNECTED;

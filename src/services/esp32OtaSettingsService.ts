@@ -133,6 +133,13 @@ export class Esp32OtaSettingsService {
 		await this.save(current);
 	}
 
+	/** Make another paired board the Wi-Fi upload target (like CyberBrick's "Use for Wi-Fi upload"). */
+	async setPrimary(deviceId: string): Promise<void> {
+		const current = await this.load();
+		if (!current.devices.some(device => device.deviceId === deviceId)) {return;}
+		await this.save({ ...current, primaryDeviceId: deviceId });
+	}
+
 	/** Forget the board and its secrets. */
 	async removeDevice(deviceId: string): Promise<Esp32OtaSettings> {
 		const current = await this.load();

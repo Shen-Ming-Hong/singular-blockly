@@ -131,6 +131,17 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			assert.strictEqual(await settings.isPaired('esp32'), false);
 			assert.strictEqual([...stores.secretMap.values()].filter(Boolean).length, 0);
 		});
+
+		test('a second board becomes the target; the first stays listed and can be chosen again', async () => {
+			const { settings } = await pairedSettings();
+			await settings.upsertDevice({ deviceId: 'a1b2c3d4e5f6', board: 'esp32' });
+			assert.strictEqual((await settings.primaryDevice())?.deviceId, 'a1b2c3d4e5f6');
+			await settings.setPrimary(DEVICE);
+			assert.strictEqual((await settings.primaryDevice())?.deviceId, DEVICE);
+			await settings.setPrimary('000000000000');
+			assert.strictEqual((await settings.primaryDevice())?.deviceId, DEVICE, 'an unknown board is ignored');
+			assert.strictEqual((await settings.load()).devices.length, 2);
+		});
 	});
 
 	suite('Wi-Fi uploader', () => {
@@ -215,7 +226,7 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 				return board.transport(url, request);
 			};
 			const online = new Esp32OtaUploader(settings, { transport, finder: notFound, readFile: async () => firmware });
-			assert.deepStrictEqual(await online.checkOnline(), { deviceId: DEVICE, reachable: true });
+			assert.strictEqual((await online.checkOnline())?.reachable, true);
 			assert.deepStrictEqual(timeouts, [1500]);
 
 			let searched = 0;
@@ -229,12 +240,33 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			const powerOff: Esp32OtaTransport = async () => {
 				throw Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' });
 			};
-			const off = new Esp32OtaUploader(settings, { transport: powerOff, finder, readFile: async () => firmware });
+			const off = new Esp32OtaUploader(settings, { transport: powerOff, finder, readFile: async () => firmware, portProbe: async () => false });
 			assert.deepStrictEqual(await off.checkOnline(), { deviceId: DEVICE, reachable: false });
 			assert.strictEqual(searched, 0, 'the regular check must not sweep the network');
-			assert.deepStrictEqual(await off.checkOnline({ rediscover: true }), { deviceId: DEVICE, reachable: true });
+			assert.strictEqual((await off.checkOnline({ rediscover: true }))?.reachable, true);
 			assert.strictEqual(searched, 1);
 			assert.strictEqual((await settings.primaryDevice())?.lastKnownIp, '192.168.0.77');
+		});
+
+		test('online check treats a slow but open board as online and skips an address from another network', async () => {
+			const { settings } = await pairedSettings('192.168.0.20');
+			const slow: Esp32OtaTransport = async () => {
+				throw Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' });
+			};
+			const busy = new Esp32OtaUploader(settings, { transport: slow, finder: notFound, readFile: async () => firmware, portProbe: async () => true });
+			assert.deepStrictEqual(await busy.checkOnline(), { deviceId: DEVICE, reachable: true, busy: true });
+			const closed = new Esp32OtaUploader(settings, { transport: slow, finder: notFound, readFile: async () => firmware, portProbe: async () => false });
+			assert.strictEqual((await closed.checkOnline())?.reachable, false);
+
+			let asked = 0;
+			const counting: Esp32OtaTransport = async () => {
+				asked += 1;
+				throw Object.assign(new Error('down'), { code: 'EHOSTDOWN' });
+			};
+			const otherNetwork: CyberBrickOtaAddressFinder = { find: async () => ({ status: 'not-found', reason: 'no-match' }), isOnLocalSubnet: () => false };
+			const moved = new Esp32OtaUploader(settings, { transport: counting, finder: otherNetwork, readFile: async () => firmware });
+			assert.strictEqual((await moved.checkOnline())?.reachable, false);
+			assert.strictEqual(asked, 0, 'an address outside every local network is not asked');
 		});
 
 		test('refuses another board and reports not-paired without a pairing', async () => {

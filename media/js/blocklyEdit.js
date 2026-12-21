@@ -8429,11 +8429,12 @@ const esp32OtaLive = {
 	refusedInstantly: false,
 	rediscovered: false,
 	holdUntil: 0,
+	wifi: null, // 最近一次健康檢查回報的 { ssid, rssi }
 };
 
 function resetEsp32OtaLive(deviceId = '') {
 	clearTimeout(esp32OtaLive.recheckTimer);
-	Object.assign(esp32OtaLive, { state: '', deviceId, lostSince: 0, lastCheckAt: 0, pending: null, recheckTimer: null, refusedInstantly: false, rediscovered: false, holdUntil: 0 });
+	Object.assign(esp32OtaLive, { state: '', deviceId, lostSince: 0, lastCheckAt: 0, pending: null, recheckTimer: null, refusedInstantly: false, rediscovered: false, holdUntil: 0, wifi: null });
 }
 
 function setEsp32OtaLiveState(state) {
@@ -8441,7 +8442,12 @@ function setEsp32OtaLiveState(state) {
 		esp32OtaLive.lostSince = Date.now();
 		esp32OtaLive.rediscovered = false;
 	}
+	// 找回板子時重新讀設定：在區網重新找到時 IP 可能變了，卡片要顯示新的 IP
+	const refound = state === 'wifi' && esp32OtaLive.state === 'not-found';
 	esp32OtaLive.state = state;
+	if (refound) {
+		requestEsp32OtaState();
+	}
 	renderBoardUsbStatus();
 	if (document.getElementById('esp32OtaModal')?.open) {
 		renderEsp32OtaModal();
@@ -8504,6 +8510,10 @@ function handleEsp32OtaWifiCheckResult(message) {
 	const reachable = message.success && message.payload?.reachable === true;
 	esp32OtaLive.refusedInstantly = isCyberBrickWifiInstantRefusal(reachable, pending.requestedAt, Date.now());
 	if (reachable) {
+		// 健康檢查帶回目前連的 Wi-Fi 與訊號，裝置卡和 CyberBrick 一樣顯示
+		if (typeof message.payload?.ssid === 'string') {
+			esp32OtaLive.wifi = { ssid: message.payload.ssid, rssi: message.payload.rssi };
+		}
 		setEsp32OtaLiveState('wifi');
 		return;
 	}
@@ -8705,10 +8715,13 @@ function renderEsp32OtaModal() {
 	const pairedSection = document.getElementById('esp32OtaPairedSection');
 	pairedSection.classList.toggle('hidden', !device);
 	document.getElementById('esp32OtaPairedTitle').textContent = getCyberBrickMessage('ESP32_OTA_PAIRED_TITLE', 'Board on Wi-Fi');
+	// 這個專案設定過的同型板子都列出來（比照「我的 CyberBrick」）：目前目標在最上面，其他可切換或移除
 	const list = document.getElementById('esp32OtaPairedCard');
 	list.replaceChildren();
 	if (device) {
-		list.appendChild(createEsp32OtaDeviceCard(device));
+		for (const item of getEsp32OtaPairedDevices()) {
+			list.appendChild(createEsp32OtaDeviceCard(item, item.deviceId === device.deviceId));
+		}
 	}
 
 	// 表單：沒設定過就直接展開；設定過收成「更換 Wi-Fi」揭露區（比照 CyberBrick 的新增區）
@@ -8791,9 +8804,22 @@ function renderEsp32OtaModal() {
 	renderEsp32OtaProgress();
 }
 
-function createEsp32OtaDeviceCard(device) {
+/** 這個專案設定過、可以用 Wi-Fi 上傳的同型板子，目前目標排第一。 */
+function getEsp32OtaPairedDevices() {
+	const primary = getEsp32OtaPrimaryDevice();
+	if (!primary) {
+		return [];
+	}
+	const others = (esp32OtaState.panel?.devices || []).filter(item => item.deviceId !== primary.deviceId && item.board === primary.board && item.hasToken);
+	return [primary, ...others];
+}
+
+function createEsp32OtaDeviceCard(device, isPrimary = true) {
 	const card = document.createElement('div');
-	card.className = 'cyberbrick-paired-device-card primary';
+	card.className = isPrimary ? 'cyberbrick-paired-device-card primary' : 'cyberbrick-paired-device-card';
+	if (isPrimary) {
+		card.setAttribute('aria-current', 'true');
+	}
 	const body = document.createElement('div');
 	const titleRow = document.createElement('div');
 	titleRow.className = 'cyberbrick-paired-device-title-row';
@@ -8810,14 +8836,27 @@ function createEsp32OtaDeviceCard(device) {
 	icon.innerHTML = CYBERBRICK_WIFI_ICON;
 	const wifiText = document.createElement('span');
 	const wifiParts = [];
-	if (device.ssid) {
-		wifiParts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_WIFI', 'Wi-Fi: {0}').replace('{0}', device.ssid));
+	const liveWifi = esp32OtaLive.state === 'wifi' && esp32OtaLive.deviceId === device.deviceId ? esp32OtaLive.wifi : null;
+	const ssid = liveWifi?.ssid || device.ssid;
+	if (ssid) {
+		const signal = liveWifi ? getCyberBrickWifiSignalText(liveWifi.rssi) : '';
+		wifiParts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_WIFI', 'Wi-Fi: {0}').replace('{0}', ssid) + (signal ? ` · ${signal}` : ''));
 	}
+	// 現在找不到時，Wi-Fi 那行只是「上次看到」，變灰（比照 CyberBrick 卡片）
+	wifi.classList.toggle('is-unknown', isPrimary && esp32OtaLive.state === 'not-found');
 	if (device.rememberedNetworks?.length > 1) {
 		wifiParts.push(getCyberBrickMessage('ESP32_OTA_DEVICE_NETWORKS', '{0} Wi-Fi networks remembered').replace('{0}', String(device.rememberedNetworks.length)));
 	}
 	wifiText.textContent = wifiParts.join(' · ');
 	wifi.append(icon, wifiText);
+	if (!isPrimary) {
+		body.append(titleRow, meta, wifi);
+		card.append(body, createEsp32OtaDeviceActions(device, false));
+		return card;
+	}
+	const tags = document.createElement('div');
+	tags.className = 'cyberbrick-paired-device-tags';
+	tags.appendChild(createCyberBrickTargetTag(getCyberBrickMessage('CYBERBRICK_SELECTED_TARGET', 'Wi-Fi upload target'), (boardUsbState.ports || []).length > 0));
 	const status = document.createElement('span');
 	status.className = 'cyberbrick-status-badge';
 	// 和 CyberBrick 卡片一樣顯示即時連線：USB 接著／Wi-Fi 在線／確認中／找不到
@@ -8827,7 +8866,7 @@ function createEsp32OtaDeviceCard(device) {
 	status.classList.add('is-live', `is-live-${live}`);
 	status.classList.toggle('warning', live === 'not-found');
 	status.textContent = getCyberBrickMessage(liveEntry[0], liveEntry[1]);
-	body.append(titleRow, meta, wifi, status);
+	body.append(titleRow, tags, meta, wifi, status);
 	// 插著 USB 時這次上傳走 USB（和 CyberBrick 卡片的 USB 提示同一句意思）
 	if ((boardUsbState.ports || []).length > 0) {
 		const hint = document.createElement('div');
@@ -8835,8 +8874,47 @@ function createEsp32OtaDeviceCard(device) {
 		hint.textContent = getCyberBrickMessage('ESP32_OTA_USB_HINT', 'While the board is plugged in by USB, uploads go over USB. Unplug it to upload over Wi-Fi.');
 		body.appendChild(hint);
 	}
-	card.appendChild(body);
+	card.append(body, createEsp32OtaDeviceActions(device, true));
 	return card;
+}
+
+function createEsp32OtaDeviceActions(device, isPrimary) {
+	const actions = document.createElement('div');
+	actions.className = 'cyberbrick-paired-device-actions';
+	const busy = Boolean(esp32OtaState.busy);
+	if (!isPrimary) {
+		const select = document.createElement('button');
+		select.type = 'button';
+		select.className = 'secondary-btn';
+		select.textContent = getCyberBrickMessage('CYBERBRICK_USE_THIS_BUTTON', 'Use for Wi-Fi upload');
+		select.disabled = busy;
+		select.addEventListener('click', () => {
+			vscode.postMessage({ command: 'esp32OtaSelectRequest', requestId: `esp32-ota-${++esp32OtaState.requestSeq}`, payload: { board: getCurrentBoardId(), deviceId: device.deviceId } });
+		});
+		actions.appendChild(select);
+	}
+	const forget = document.createElement('button');
+	forget.type = 'button';
+	forget.className = 'secondary-btn';
+	forget.textContent = getCyberBrickMessage('CYBERBRICK_DELETE_DEVICE_BUTTON', 'Delete');
+	forget.disabled = busy;
+	forget.addEventListener('click', () => void confirmEsp32OtaForget(device));
+	actions.appendChild(forget);
+	return actions;
+}
+
+/** 只在這台電腦忘記這塊板子與它的密碼；板子上的設定要插 USB 在進階設定移除（比照 CyberBrick 的移除）。 */
+async function confirmEsp32OtaForget(device) {
+	const confirmed = await showConfirmDialog({
+		title: getCyberBrickMessage('ESP32_OTA_FORGET_TITLE', 'Remove this board from this project?'),
+		message: getCyberBrickMessage('ESP32_OTA_FORGET_MESSAGE', 'This computer forgets {0} and its Wi-Fi password. The board keeps its Wi-Fi settings until you remove Wi-Fi upload over USB.').replace('{0}', device.friendlyName),
+		confirmLabel: getCyberBrickMessage('CYBERBRICK_DELETE_DEVICE_BUTTON', 'Delete'),
+		destructive: true,
+	});
+	if (!confirmed) {
+		return;
+	}
+	vscode.postMessage({ command: 'esp32OtaForgetRequest', requestId: `esp32-ota-${++esp32OtaState.requestSeq}`, payload: { board: getCurrentBoardId(), deviceId: device.deviceId } });
 }
 
 /** 設定完成畫面：沿用 CyberBrick 的完成畫面（標題、摘要、三個接下來的步驟、回到設定／完成去上傳）。 */

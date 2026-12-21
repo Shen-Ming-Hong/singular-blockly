@@ -1139,6 +1139,8 @@ window.languageManager.loadMessages('pt-br', {
 	ESP32_OTA_DONE_BACK: "Voltar para as configurações do envio por Wi-Fi",
 	ESP32_OTA_BOOT_ROLLED_BACK: "O programa novo não iniciou direito, então a placa voltou ao anterior. Envie uma vez por USB para ver o erro.",
 	ESP32_OTA_BOOT_NO_ANSWER: "O programa foi enviado, mas a placa ainda não voltou ao Wi-Fi. Se ele não rodar, envie uma vez por USB para ver o erro.",
+	ESP32_OTA_FORGET_TITLE: "Remover esta placa deste projeto?",
+	ESP32_OTA_FORGET_MESSAGE: "Este computador esquece {0} e a senha do Wi-Fi. A placa mantém as configurações de Wi-Fi até você remover o envio por Wi-Fi pelo USB.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Enviando",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Clique para abrir as configurações de envio do CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (via USB)",

@@ -6,6 +6,7 @@
 
 import * as crypto from 'crypto';
 import * as http from 'http';
+import * as net from 'net';
 import { log } from './logging';
 import { CyberBrickOtaAddressFinder, CyberBrickOtaLanDiscovery } from './cyberbrickOtaLanDiscovery';
 import { Esp32OtaSettingsService } from './esp32OtaSettingsService';
@@ -105,6 +106,35 @@ export interface Esp32OtaUploaderOptions {
 	sleep?: (ms: number) => Promise<void>;
 	now?: () => number;
 	rebootWaitMs?: number;
+	/** TCP connect test for a board whose health answer is slow (injected in tests). */
+	portProbe?: (host: string, port: number, timeoutMs: number) => Promise<boolean>;
+}
+
+/** Result of the quick toolbar check: online, and when known the Wi-Fi it is on and its signal. */
+export interface Esp32OtaOnlineStatus {
+	deviceId: string;
+	reachable: boolean;
+	/** Health was slow but the upload port accepted a connection (the student's program is busy). */
+	busy?: boolean;
+	ssid?: string;
+	rssi?: number;
+}
+
+function probeTcpPort(host: string, port: number, timeoutMs: number): Promise<boolean> {
+	return new Promise(resolve => {
+		const socket = net.connect({ host, port });
+		let settled = false;
+		const finish = (open: boolean) => {
+			if (settled) {return;}
+			settled = true;
+			clearTimeout(timer);
+			socket.destroy();
+			resolve(open);
+		};
+		const timer = setTimeout(() => finish(false), timeoutMs);
+		socket.once('connect', () => finish(true));
+		socket.once('error', () => finish(false));
+	});
 }
 
 export function esp32OtaHeaders(deviceId: string, token: string): Record<string, string> {
@@ -135,6 +165,7 @@ export class Esp32OtaUploader {
 	private readonly sleep: (ms: number) => Promise<void>;
 	private readonly now: () => number;
 	private readonly rebootWaitMs: number;
+	private readonly portProbe: (host: string, port: number, timeoutMs: number) => Promise<boolean>;
 	/** appSha256 the board last reported while waiting for the new image (tells a rollback from no answer). */
 	private lastSeenSha: string | undefined;
 
@@ -148,6 +179,7 @@ export class Esp32OtaUploader {
 		this.sleep = options.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
 		this.now = options.now ?? Date.now;
 		this.rebootWaitMs = options.rebootWaitMs ?? REBOOT_WAIT_MS;
+		this.portProbe = options.portProbe ?? probeTcpPort;
 	}
 
 	/** Push firmware.bin to the paired board, then confirm it booted the same image (FR-007, FR-009). */
@@ -256,27 +288,36 @@ export class Esp32OtaUploader {
 	 * on the LAN when it does not answer there (the WebView asks for that once per lost episode, so
 	 * the network is not swept every few seconds).
 	 */
-	async checkOnline(options: { timeoutMs?: number; rediscover?: boolean } = {}): Promise<{ deviceId: string; reachable: boolean } | undefined> {
+	async checkOnline(options: { timeoutMs?: number; rediscover?: boolean } = {}): Promise<Esp32OtaOnlineStatus | undefined> {
 		const device = await this.settings.primaryDevice();
 		const token = device ? await this.settings.getToken(device.deviceId) : undefined;
 		if (!device || !token) {return undefined;}
-		if (device.lastKnownIp) {
-			const result = await this.tryHealth(`http://${device.lastKnownIp}:${device.otaPort}/api/v1`, device.deviceId, token, options.timeoutMs ?? 1500);
+		const offline: Esp32OtaOnlineStatus = { deviceId: device.deviceId, reachable: false };
+		// 電腦已經不在板子上次那個網段（換了網路）：問舊 IP 不會有回應，直接看要不要重新尋找（比照 CyberBrick）
+		const leftLocalNetwork = Boolean(device.lastKnownIp && !this.finder.isOnLocalSubnet(device.lastKnownIp));
+		if (device.lastKnownIp && !leftLocalNetwork) {
+			const timeoutMs = options.timeoutMs ?? 1500;
+			const result = await this.tryHealth(`http://${device.lastKnownIp}:${device.otaPort}/api/v1`, device.deviceId, token, timeoutMs);
 			if (result.kind === 'ok' && result.health.deviceId?.toLowerCase() === device.deviceId) {
 				if (result.health.ssid && result.health.ssid !== device.ssid) {
 					await this.settings.updateAddress(device.deviceId, { ipAddress: result.health.ipAddress ?? device.lastKnownIp, ssid: result.health.ssid, runtimeVersion: result.health.runtimeVersion });
 				}
-				return { deviceId: device.deviceId, reachable: true };
+				return { deviceId: device.deviceId, reachable: true, ssid: result.health.ssid, rssi: typeof result.health.rssi === 'number' ? result.health.rssi : undefined };
+			}
+			// 學生的程式很忙時 health 會慢：只在逾時時看上傳連接埠，連得上就是在線、只是在忙（比照 CyberBrick）
+			if (result.kind === 'timeout' && (await this.portProbe(device.lastKnownIp, device.otaPort, timeoutMs))) {
+				log('[esp32-ota] board answered slowly but its upload port is open; treating it as online', 'info', { deviceId: device.deviceId });
+				return { deviceId: device.deviceId, reachable: true, busy: true };
 			}
 		}
 		if (!options.rediscover) {
-			return { deviceId: device.deviceId, reachable: false };
+			return offline;
 		}
 		const found = await this.finder.find(device, token);
 		if (found.status !== 'found' || (found.health as Esp32OtaHealth | undefined)?.deviceId?.toLowerCase() !== device.deviceId) {
-			return { deviceId: device.deviceId, reachable: false };
+			return offline;
 		}
-		log('[esp32-ota] board found again on the local network', 'info', { deviceId: device.deviceId });
+		log('[esp32-ota] board found again on the local network', 'info', { deviceId: device.deviceId, via: found.via });
 		await this.settings.updateAddress(device.deviceId, { ipAddress: found.ipAddress });
 		return { deviceId: device.deviceId, reachable: true };
 	}
@@ -309,7 +350,7 @@ export class Esp32OtaUploader {
 		if (health.protocolVersion !== ESP32_OTA_PROTOCOL_VERSION) {throw new Esp32OtaError('protocol');}
 	}
 
-	private async tryHealth(base: string, deviceId: string, token: string, timeoutMs = HEALTH_TIMEOUT_MS): Promise<{ kind: 'ok'; health: Esp32OtaHealth } | { kind: 'auth' | 'device' | 'offline' }> {
+	private async tryHealth(base: string, deviceId: string, token: string, timeoutMs = HEALTH_TIMEOUT_MS): Promise<{ kind: 'ok'; health: Esp32OtaHealth } | { kind: 'auth' | 'device' | 'offline' | 'timeout' }> {
 		try {
 			const response = await this.transport(`${base}/health`, { method: 'GET', headers: esp32OtaHeaders(deviceId, token), timeoutMs });
 			if (response.status === 200 && response.body && typeof response.body === 'object') {
@@ -318,8 +359,8 @@ export class Esp32OtaUploader {
 			if (response.status === 401) {return { kind: 'auth' };}
 			if (response.status === 409) {return { kind: 'device' };}
 			return { kind: 'offline' };
-		} catch {
-			return { kind: 'offline' };
+		} catch (error) {
+			return { kind: (error as NodeJS.ErrnoException)?.code === 'ETIMEDOUT' ? 'timeout' : 'offline' };
 		}
 	}
 

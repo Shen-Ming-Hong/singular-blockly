@@ -1146,6 +1146,8 @@ window.languageManager.loadMessages('pl', {
 	ESP32_OTA_DONE_BACK: "Wróć do ustawień przesyłania przez Wi-Fi",
 	ESP32_OTA_BOOT_ROLLED_BACK: "Nowy program nie uruchomił się poprawnie, więc płytka wróciła do poprzedniego. Prześlij raz przez USB, aby zobaczyć błąd.",
 	ESP32_OTA_BOOT_NO_ANSWER: "Program został wysłany, ale płytka jeszcze nie wróciła do Wi-Fi. Jeśli nie działa, prześlij raz przez USB, aby zobaczyć błąd.",
+	ESP32_OTA_FORGET_TITLE: "Usunąć tę płytkę z projektu?",
+	ESP32_OTA_FORGET_MESSAGE: "Ten komputer zapomni {0} i hasło Wi-Fi. Płytka zachowa ustawienia Wi-Fi, dopóki nie usuniesz przesyłania przez Wi-Fi przez USB.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Wgrywanie",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Kliknij, aby otworzyć ustawienia wgrywania CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (przez USB)",

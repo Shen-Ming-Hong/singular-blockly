@@ -1145,6 +1145,8 @@ window.languageManager.loadMessages('de', {
 	ESP32_OTA_DONE_BACK: "Zurück zu den WLAN-Upload-Einstellungen",
 	ESP32_OTA_BOOT_ROLLED_BACK: "Das neue Programm ist nicht richtig gestartet, deshalb ist das Board zum vorherigen zurückgekehrt. Lade einmal per USB hoch, um den Fehler zu sehen.",
 	ESP32_OTA_BOOT_NO_ANSWER: "Das Programm wurde gesendet, aber das Board ist noch nicht wieder im WLAN. Wenn es nicht läuft, lade einmal per USB hoch, um den Fehler zu sehen.",
+	ESP32_OTA_FORGET_TITLE: "Dieses Board aus dem Projekt entfernen?",
+	ESP32_OTA_FORGET_MESSAGE: "Dieser Computer vergisst {0} und sein WLAN-Passwort. Das Board behält seine WLAN-Einstellungen, bis du den WLAN-Upload per USB entfernst.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Wird hochgeladen",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Klicken, um die CyberBrick-Upload-Einstellungen zu öffnen",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (per USB)",

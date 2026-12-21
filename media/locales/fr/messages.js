@@ -1144,6 +1144,8 @@ window.languageManager.loadMessages('fr', {
 	ESP32_OTA_DONE_BACK: "Retour aux paramètres du téléversement Wi-Fi",
 	ESP32_OTA_BOOT_ROLLED_BACK: "Le nouveau programme n’a pas démarré correctement, la carte est donc revenue au précédent. Téléverse une fois par USB pour voir l’erreur.",
 	ESP32_OTA_BOOT_NO_ANSWER: "Le programme a été envoyé, mais la carte n’est pas encore revenue sur le Wi-Fi. S’il ne s’exécute pas, téléverse une fois par USB pour voir l’erreur.",
+	ESP32_OTA_FORGET_TITLE: "Retirer cette carte de ce projet ?",
+	ESP32_OTA_FORGET_MESSAGE: "Cet ordinateur oublie {0} et son mot de passe Wi-Fi. La carte garde ses réglages Wi-Fi jusqu’à ce que tu retires le téléversement Wi-Fi par USB.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Téléversement",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Cliquez pour ouvrir les paramètres de téléversement CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (par USB)",

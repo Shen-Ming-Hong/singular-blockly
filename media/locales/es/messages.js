@@ -1143,6 +1143,8 @@ window.languageManager.loadMessages('es', {
 	ESP32_OTA_DONE_BACK: "Volver a los ajustes de carga por Wi-Fi",
 	ESP32_OTA_BOOT_ROLLED_BACK: "El programa nuevo no arrancó bien, así que la placa volvió al anterior. Súbelo una vez por USB para ver el error.",
 	ESP32_OTA_BOOT_NO_ANSWER: "El programa se envió, pero la placa aún no ha vuelto al Wi-Fi. Si no se ejecuta, súbelo una vez por USB para ver el error.",
+	ESP32_OTA_FORGET_TITLE: "¿Quitar esta placa de este proyecto?",
+	ESP32_OTA_FORGET_MESSAGE: "Esta computadora olvida {0} y su contraseña de Wi-Fi. La placa conserva su configuración de Wi-Fi hasta que quites la carga por Wi-Fi por USB.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Subiendo",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Haz clic para abrir la configuración de carga de CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (por USB)",

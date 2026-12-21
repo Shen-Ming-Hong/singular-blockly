@@ -1146,6 +1146,8 @@ window.languageManager.loadMessages('bg', {
 	ESP32_OTA_DONE_BACK: "Назад към настройките на качването по Wi-Fi",
 	ESP32_OTA_BOOT_ROLLED_BACK: "Новата програма не стартира правилно, затова платката се върна към предишната. Качи веднъж през USB, за да видиш грешката.",
 	ESP32_OTA_BOOT_NO_ANSWER: "Програмата е изпратена, но платката още не се е върнала в Wi-Fi. Ако не работи, качи веднъж през USB, за да видиш грешката.",
+	ESP32_OTA_FORGET_TITLE: "Да се премахне ли тази платка от проекта?",
+	ESP32_OTA_FORGET_MESSAGE: "Този компютър забравя {0} и паролата на Wi-Fi. Платката пази настройките си за Wi-Fi, докато не премахнеш качването по Wi-Fi през USB.",
 	CYBERBRICK_TOOLBAR_UPLOADING: "Качване",
 	CYBERBRICK_TOOLBAR_OPEN_HINT: "Щракнете, за да отворите настройките за качване на CyberBrick",
 	UPLOAD_BUTTON_TITLE_CYBERBRICK_USB: "{0} (през USB)",
