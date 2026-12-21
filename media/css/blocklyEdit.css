@@ -4618,6 +4618,18 @@ body.theme-dark .toast.info {
 	color: var(--editor-surface-fg);
 }
 
+#blockDesignerBlocksTitle {
+	margin-top: 8px;
+}
+
+.block-designer-list-item.block-designer-pack-item {
+	flex: 0 0 auto;
+}
+
+.block-designer-pack-item .block-designer-list-fn {
+	font-family: inherit;
+}
+
 #blockDesignerBlockList {
 	list-style: none;
 	margin: 0;

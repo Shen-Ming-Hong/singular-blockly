@@ -723,21 +723,28 @@
             <p id="blockDesignerNotice" class="block-pack-notice block-designer-notice" role="status" hidden></p>
             <div class="block-designer-body">
                 <aside class="block-designer-list">
+                    <!-- 整包共用：函式庫、共用程式與 setup 存在積木包層級，所有積木共用一份 -->
+                    <h3 id="blockDesignerPackTitle" class="block-designer-pane-title"></h3>
+                    <button id="blockDesignerPackSettings" class="block-designer-list-item block-designer-pack-item"
+                        type="button" aria-current="false">
+                        <span id="blockDesignerPackItemName" class="block-designer-list-name"></span>
+                        <span id="blockDesignerPackItemHint" class="block-designer-list-fn"></span>
+                    </button>
                     <h3 id="blockDesignerBlocksTitle" class="block-designer-pane-title"></h3>
                     <ul id="blockDesignerBlockList"></ul>
                     <button id="blockDesignerAddBlock" class="block-pack-secondary" type="button"></button>
                 </aside>
                 <section class="block-designer-canvas">
-                    <!-- 主要工作分成三個分頁：積木外形、函式程式碼、函式庫與初始化（WAI-ARIA Tabs） -->
+                    <!-- 選積木時顯示「外形、函式」兩頁；選整包共用時顯示「函式庫、共用程式與 setup」兩頁（WAI-ARIA Tabs） -->
                     <div class="block-designer-tabs" role="tablist">
                         <button id="blockDesignerShapeTitle" class="block-designer-tab" type="button" role="tab"
                             aria-selected="true" aria-controls="blockDesignerShapePanel"></button>
                         <button id="blockDesignerCodeTitle" class="block-designer-tab" type="button" role="tab"
                             aria-selected="false" aria-controls="blockDesignerCodePanel" tabindex="-1"></button>
                         <button id="blockDesignerAdvancedTitle" class="block-designer-tab" type="button" role="tab"
-                            aria-selected="false" aria-controls="blockDesignerAdvanced" tabindex="-1"></button>
+                            aria-selected="false" aria-controls="blockDesignerAdvanced" tabindex="-1" hidden></button>
                         <button id="blockDesignerSharedTitle" class="block-designer-tab" type="button" role="tab"
-                            aria-selected="false" aria-controls="blockDesignerSharedPanel" tabindex="-1"></button>
+                            aria-selected="false" aria-controls="blockDesignerSharedPanel" tabindex="-1" hidden></button>
                     </div>
                     <div id="blockDesignerShapePanel" class="block-designer-panel" role="tabpanel"
                         aria-labelledby="blockDesignerShapeTitle">

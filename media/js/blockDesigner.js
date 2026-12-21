@@ -785,6 +785,7 @@
 				if (query.length < 2 || LIB_DEP.test(query)) return;
 				this.libraryTimer = setTimeout(() => this.searchLibraries(), 400);
 			});
+			on('blockDesignerPackSettings', 'click', () => this.showPackSettings());
 			this.tabs().forEach((tab, index) => {
 				tab.addEventListener('click', () => this.selectTab(index, true));
 				tab.addEventListener('keydown', event => this.handleTabKey(event, index));
@@ -821,6 +822,9 @@
 			setText('blockDesignerCategoryLabel', 'BLOCK_DESIGNER_CATEGORY', 'Category');
 			setText('blockDesignerColourLabel', 'BLOCK_DESIGNER_COLOUR', 'Colour');
 			setText('blockDesignerBlocksTitle', 'BLOCK_DESIGNER_BLOCKS', 'Blocks');
+			setText('blockDesignerPackTitle', 'BLOCK_DESIGNER_PACK_TITLE', 'Shared by the whole pack');
+			setText('blockDesignerPackItemName', 'BLOCK_DESIGNER_PACK_ITEM', 'Libraries and setup');
+			setText('blockDesignerPackItemHint', 'BLOCK_DESIGNER_PACK_ITEM_HINT', 'Every block uses these');
 			setText('blockDesignerAddBlock', 'BLOCK_DESIGNER_ADD_BLOCK', '+ New block');
 			setText('blockDesignerShapeTitle', 'BLOCK_DESIGNER_SHAPE_TITLE', '1. Build the block from pieces');
 			setText('blockDesignerShapePickerTitle', 'BLOCK_DESIGNER_ROOT_SHAPE', 'Block shape');
@@ -829,8 +833,8 @@
 			});
 			setText('blockDesignerPreviewTitle', 'BLOCK_DESIGNER_PREVIEW_TITLE', 'What students see');
 			setText('blockDesignerCodeTitle', 'BLOCK_DESIGNER_CODE_TITLE', '2. Fill in the function');
-			setText('blockDesignerAdvancedTitle', 'BLOCK_DESIGNER_TAB_LIBRARIES', '3. Libraries (optional)');
-			setText('blockDesignerSharedTitle', 'BLOCK_DESIGNER_TAB_SHARED', '4. Shared code and setup (optional)');
+			setText('blockDesignerAdvancedTitle', 'BLOCK_DESIGNER_TAB_LIBRARIES', 'Libraries');
+			setText('blockDesignerSharedTitle', 'BLOCK_DESIGNER_TAB_SHARED', 'Shared code and setup');
 			setText('blockDesignerIncludesLabel', 'BLOCK_DESIGNER_INCLUDES', 'Header files (comma separated)');
 			setText('blockDesignerGlobalsLabel', 'BLOCK_DESIGNER_GLOBALS', 'Shared variables and objects');
 			setText('blockDesignerSetupLabel', 'BLOCK_DESIGNER_SETUP', 'Run once in setup()');
@@ -905,7 +909,8 @@
 			document.getElementById('blockDesignerLibStatus').textContent = '';
 			document.getElementById('blockDesignerLibResults').textContent = '';
 			this.renderLibraryList();
-			// 每次開啟都從「積木外形」開始，Blockly 工作區要在看得見時建立才量得到大小
+			// 每次開啟都從第一個積木的「積木外形」開始，Blockly 工作區要在看得見時建立才量得到大小
+			this.setMode('block');
 			this.selectTab(0);
 			const notice = document.getElementById('blockDesignerNotice');
 			notice.hidden = !this.draft.converted;
@@ -940,6 +945,29 @@
 			return [...document.querySelectorAll('#blockDesignerModal [role="tab"]')];
 		},
 
+		/** 目前這一組看得到的分頁：選積木時是外形與函式，選整包共用時是函式庫與共用程式 */
+		visibleTabs() {
+			return this.tabs().filter(tab => !tab.hidden);
+		},
+
+		/** 切換左側選的是「整包共用」還是某個積木，分頁跟著換成那一組 */
+		setMode(mode) {
+			this.mode = mode;
+			const pack = mode === 'pack';
+			this.tabs().forEach((tab, index) => {
+				tab.hidden = pack ? index < 2 : index >= 2;
+			});
+			document.getElementById('blockDesignerPackSettings').setAttribute('aria-current', String(pack));
+		},
+
+		showPackSettings() {
+			if (this.mode === 'pack') return;
+			this.storeEntry();
+			this.setMode('pack');
+			this.selectTab(2);
+			this.renderList();
+		},
+
 		/** 切換中間主區的分頁；focus 為 true 時焦點移到分頁按鈕（鍵盤切換） */
 		selectTab(index, focus = false) {
 			this.tabs().forEach((tab, position) => {
@@ -961,11 +989,14 @@
 
 		/** WAI-ARIA Tabs：左右鍵切換、Home／End 到第一個與最後一個 */
 		handleTabKey(event, index) {
-			const count = this.tabs().length;
-			const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: count - 1 }[event.key];
+			const tabs = this.tabs();
+			const visible = this.visibleTabs();
+			const position = visible.indexOf(tabs[index]);
+			const count = visible.length;
+			const next = { ArrowRight: position + 1, ArrowLeft: position - 1, Home: 0, End: count - 1 }[event.key];
 			if (next === undefined) return;
 			event.preventDefault();
-			this.selectTab((next + count) % count, true);
+			this.selectTab(tabs.indexOf(visible[(next + count) % count]), true);
 		},
 
 		ensureWorkspaces() {
@@ -1307,7 +1338,7 @@
 				const button = document.createElement('button');
 				button.type = 'button';
 				button.className = 'block-designer-list-item';
-				button.setAttribute('aria-current', index === this.selected ? 'true' : 'false');
+				button.setAttribute('aria-current', this.mode !== 'pack' && index === this.selected ? 'true' : 'false');
 				const name = document.createElement('span');
 				name.className = 'block-designer-list-name';
 				if (entry) fillLabel(name, entry);
@@ -1317,6 +1348,13 @@
 				fn.textContent = entry ? `${entry.signature.split('(')[0].split(' ').pop()}()` : '';
 				button.append(name, fn);
 				button.addEventListener('click', () => {
+					if (this.mode === 'pack') {
+						// 從整包共用回到積木：先回外形頁再載入，工作區才量得到大小
+						this.setMode('block');
+						this.selectTab(0);
+						this.loadEntry(index);
+						return;
+					}
 					if (index === this.selected) return;
 					this.storeEntry();
 					this.loadEntry(index);
@@ -1344,6 +1382,7 @@
 			this.draft.entries.push({ state: starterState(`block${index}`, t('BLOCK_DESIGNER_DEFAULT_TEXT', 'read sensor')), body: null });
 			this.markDirty();
 			// 新積木先從外形開始做
+			this.setMode('block');
 			this.selectTab(0);
 			this.loadEntry(this.draft.entries.length - 1);
 		},
