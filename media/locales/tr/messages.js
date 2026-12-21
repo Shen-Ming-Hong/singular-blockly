@@ -1690,6 +1690,7 @@ window.languageManager.loadMessages('tr', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "Öğrencilerin gördüğü ilk ad",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Bu parçanın kütüphaneleri",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Ad",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "Varsayılan ayarlarla kodu gör",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Kullanan bloklar: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Nesneler ve değişkenler (bağlanan her parça için bir kopya)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Bu parçayı sil",

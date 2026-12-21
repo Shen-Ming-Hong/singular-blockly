@@ -1686,6 +1686,7 @@ window.languageManager.loadMessages('ru', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "Первое имя, которое видят ученики",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Библиотеки этой детали",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Название",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "Показать код с параметрами по умолчанию",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Используют блоки: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Объекты и переменные (своя копия для каждой подключённой детали)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Удалить эту деталь",

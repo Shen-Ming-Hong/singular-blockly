@@ -407,7 +407,9 @@ suite('Block pack WebView runtime contract', () => {
 			try {
 				win.blockPacks.setPacks(workspace, [lights()]);
 				const { addLoop } = program(workspace);
-				addLoop('packcomp_lights__neopixel', { NAME: 'loopy' });
+				const loopy = addLoop('packcomp_lights__neopixel', { NAME: 'loopy' });
+				// 新放的設定積木：腳位是作者指定的預設值，不是選單的第一個
+				assert.strictEqual(loopy.getFieldValue('PIN'), '5');
 				addLoop('pack_lights_clear');
 				const code = generator.workspaceToCode(workspace);
 				assert.match(code, /\/\/ \[Skipped\] packcomp_lights__neopixel must be inside setup\(\)/);

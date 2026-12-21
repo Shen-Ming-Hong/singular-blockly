@@ -1692,6 +1692,7 @@ window.languageManager.loadMessages('bg', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "Първо име, което виждат учениците",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Библиотеки на тази част",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Име",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "Виж кода с настройките по подразбиране",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Използват я блокове: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Обекти и променливи (по едно копие за всяка свързана част)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Изтрий тази част",

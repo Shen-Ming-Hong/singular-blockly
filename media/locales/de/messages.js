@@ -1689,6 +1689,7 @@ window.languageManager.loadMessages('de', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "Erster Name für die Lernenden",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Bibliotheken dieses Bauteils",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Name",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "Code mit den Standardeinstellungen ansehen",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Verwendet von Blöcken: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Objekte und Variablen (eine Kopie pro angeschlossenem Bauteil)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Dieses Bauteil löschen",

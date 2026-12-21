@@ -1687,6 +1687,7 @@ window.languageManager.loadMessages('cs', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "První jméno, které žáci uvidí",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Knihovny této součástky",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Název",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "Zobrazit kód s výchozím nastavením",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Používají ji bloky: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Objekty a proměnné (jedna kopie pro každou připojenou součástku)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Smazat tuto součástku",

@@ -1680,6 +1680,7 @@ window.languageManager.loadMessages('ko', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "학생에게 보이는 첫 이름",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "이 부품이 쓰는 라이브러리",
 	BLOCK_DESIGNER_COMPONENT_NAME: "이름",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "기본 설정을 넣은 코드 보기",
 	BLOCK_DESIGNER_COMPONENT_USERS: "사용하는 블록: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "객체와 변수 (연결한 부품마다 하나씩)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "이 부품 삭제",

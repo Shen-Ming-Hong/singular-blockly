@@ -1149,6 +1149,7 @@
 			setText('blockDesignerRemoveComponent', 'BLOCK_DESIGNER_DELETE_COMPONENT', 'Delete this part');
 			setText('blockDesignerUsesTitle', 'BLOCK_DESIGNER_USES', 'Parts this block uses');
 			setText('blockDesignerHelpersLabel', 'BLOCK_DESIGNER_HELPERS', 'Shared helper functions');
+			setText('blockDesignerComponentPreviewTitle', 'BLOCK_DESIGNER_COMPONENT_PREVIEW', 'See the code with the default settings');
 			document.querySelectorAll('#blockDesignerTemplateMenu [data-template]').forEach(button => {
 				const template = COMPONENT_TEMPLATES.find(item => item.key === button.dataset.template);
 				button.textContent = t(template.labelKey, template.labelFallback);
@@ -1305,6 +1306,7 @@
 			const component = mode === 'component';
 			// 零件的共用程式分頁：宣告每個零件一份，另外有共用小函式
 			document.getElementById('blockDesignerHelpers').hidden = !component;
+			document.getElementById('blockDesignerComponentPreview').hidden = !component;
 			document.getElementById('blockDesignerHelpersLabel').hidden = !component;
 			const setText = (id, key, fallback) => (document.getElementById(id).textContent = t(key, fallback));
 			if (component) {
@@ -1385,6 +1387,7 @@
 			this.setMode('component');
 			this.selectTab(2);
 			this.renderComponentPanel();
+			this.renderComponentPreview();
 			this.renderList();
 			this.renderComponentList();
 		},
@@ -2148,7 +2151,27 @@
 			return problems;
 		},
 
+		/** 零件的程式代入預設設定值後的樣子，讓作者看到 {{PIN}} 最後變成什麼 */
+		renderComponentPreview() {
+			const component = this.currentComponent();
+			if (this.mode !== 'component' || !component) return;
+			this.storeContext();
+			const values = Object.fromEntries(component.settings.map(setting => [setting.name, String(setting.default ?? '')]));
+			const fill = code => String(code || '').replace(/\{\{([A-Z][A-Z0-9_]*)\}\}/g, (match, name) => (name in values ? values[name] : match)).replace(/\s+$/, '');
+			const { includes, declarations, helpers, setup } = component.target;
+			const lines = [
+				...includes.map(header => `#include <${header}>`),
+				...(includes.length ? [''] : []),
+				...[fill(declarations), fill(helpers)].filter(Boolean).flatMap(code => [code, '']),
+				'void setup() {',
+				...fill(setup).split('\n').filter(Boolean).map(line => `  ${line}`),
+				'}',
+			];
+			document.getElementById('blockDesignerComponentPreviewCode').textContent = lines.join('\n');
+		},
+
 		render() {
+			this.renderComponentPreview();
 			const root = this.rootBlock();
 			if (!root) return;
 			this.syncShapePicker();

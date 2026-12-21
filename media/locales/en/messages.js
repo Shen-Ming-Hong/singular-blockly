@@ -1694,6 +1694,7 @@ window.languageManager.loadMessages('en', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "First name students see",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Libraries this part uses",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Name",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "See the code with the default settings",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Blocks using it: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Objects and variables (one copy for each connected part)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Delete this part",

@@ -1680,6 +1680,7 @@ window.languageManager.loadMessages('ja', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "生徒に表示される最初の名前",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "この部品が使うライブラリ",
 	BLOCK_DESIGNER_COMPONENT_NAME: "名前",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "既定の設定を入れたコードを見る",
 	BLOCK_DESIGNER_COMPONENT_USERS: "使っているブロック：{0}",
 	BLOCK_DESIGNER_DECLARATIONS: "オブジェクトと変数（つないだ部品ごとに 1 つ）",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "この部品を削除",

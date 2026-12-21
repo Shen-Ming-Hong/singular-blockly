@@ -1692,6 +1692,7 @@ window.languageManager.loadMessages('hu', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "A diákok által látott első név",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Az alkatrész könyvtárai",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Név",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "Kód megtekintése az alapértelmezett beállításokkal",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Használó blokkok: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Objektumok és változók (minden csatlakoztatott alkatrészhez egy másolat)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Alkatrész törlése",

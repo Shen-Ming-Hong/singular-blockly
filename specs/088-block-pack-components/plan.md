@@ -57,9 +57,9 @@ specs/088-block-pack-components/
 src/types/blockPack.ts                     # v2 型別：Component、ComponentSetting、BlockFunction
 src/services/blockPackValidator.ts         # v1/v2 驗證、新錯誤代碼
 src/services/blockPackService.ts           # 匯入確認列出零件的 libDeps
-media/blockly/blockPackComponents.js       # 新：零件身分、實例名稱、libDeps 合併、命名空間（純函式）
+media/blockly/blockPacks.js                # 「共用零件（088）」一節：零件身分、實例名稱、libDeps 合併、命名空間（實作時併入既有檔案，避免新增 WebView 腳本載入順序）
 media/blockly/blockPacks.js                # 設定積木、實例下拉選單、v2 產生器
-media/blockly/generators/arduino/index.js  # 標頭檔整行去重複、setup 單行去重複
+media/blockly/generators/arduino/index.js  # 未修改：標頭檔沿用 definitions 去重複；setup 不做單行去重複（research D8 修訂）
 media/js/blockDesigner.js                  # 零件編輯、積木勾選零件、起手範本、v1→v2 轉換（等 PR 395）
 media/js/blockPackTemplates.js             # 新：四個起手範本
 media/html/blocklyEdit.html、media/css/blocklyEdit.css
@@ -74,7 +74,7 @@ src/test/suite/blockPackValidator.test.ts、blockPacks.contract.test.ts、blockD
 
 **Phase 1 — 格式與產生器（不碰設計器）**
 1. 型別與驗證器 v2（含 v1 回歸快照）。
-2. `blockPackComponents.js` 純函式：正規化與零件身分、實例 C++ 名稱、libDeps 合併、命名空間程式碼組裝。
+2. `blockPacks.js` 共用零件一節的純函式：正規化與零件身分、實例 C++ 名稱、libDeps 合併、命名空間程式碼組裝。
 3. 產生器：設定積木註冊、`INSTANCE_*` 下拉選單（沿用 `servo_move` 列出設定積木的做法）、v2 函式輸出、setup 順序與去重複、標頭檔去重複、三層孤立防護。
 4. 積木包清單提示（`COMPONENT_DIVERGED`、`LIB_DEP_CONFLICT`）。
 5. 雲端以 PlatformIO 實際編譯 quickstart 的 `lights` 與 PN532 範例。

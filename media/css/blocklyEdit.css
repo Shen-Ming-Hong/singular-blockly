@@ -6736,3 +6736,36 @@ body.theme-dark #blockImportButton:hover {
 		display: none;
 	}
 }
+
+.block-designer-preview-code[hidden] {
+	display: none;
+}
+
+.block-designer-preview-code summary {
+	cursor: pointer;
+	font-size: 0.9rem;
+	color: var(--editor-description-fg);
+}
+
+.block-designer-preview-code pre {
+	margin: 6px 0 0;
+	padding: 8px 10px;
+	border-radius: 6px;
+	border: 1px solid var(--txt-virtual-controls-code-border);
+	background-color: var(--txt-virtual-controls-code-bg);
+	color: var(--txt-virtual-controls-code-fg);
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 0.85rem;
+	white-space: pre-wrap;
+}
+
+/* 預覽展開時，setup 與小函式的程式框不被擠扁 */
+.block-designer-shared #blockDesignerSetup,
+.block-designer-shared #blockDesignerHelpers,
+.block-designer-preview-code {
+	flex: none;
+}
+
+.block-designer-shared #blockDesignerSetup {
+	min-height: 72px;
+}

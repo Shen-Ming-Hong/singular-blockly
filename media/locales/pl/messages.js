@@ -1690,6 +1690,7 @@ window.languageManager.loadMessages('pl', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "Pierwsza nazwa widoczna dla uczniów",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Biblioteki tej części",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Nazwa",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "Zobacz kod z ustawieniami domyślnymi",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Używające bloki: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Obiekty i zmienne (jedna kopia na każdą podłączoną część)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Usuń tę część",

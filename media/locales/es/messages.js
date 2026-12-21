@@ -1687,6 +1687,7 @@ window.languageManager.loadMessages('es', {
 	BLOCK_DESIGNER_COMPONENT_INSTANCE: "Primer nombre que ven los estudiantes",
 	BLOCK_DESIGNER_COMPONENT_LIB_LIST: "Bibliotecas que usa esta pieza",
 	BLOCK_DESIGNER_COMPONENT_NAME: "Nombre",
+	BLOCK_DESIGNER_COMPONENT_PREVIEW: "Ver el código con los ajustes predeterminados",
 	BLOCK_DESIGNER_COMPONENT_USERS: "Bloques que la usan: {0}",
 	BLOCK_DESIGNER_DECLARATIONS: "Objetos y variables (una copia por cada pieza conectada)",
 	BLOCK_DESIGNER_DELETE_COMPONENT: "Eliminar esta pieza",

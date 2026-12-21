@@ -773,6 +773,12 @@
 			init() {
 				this.jsonInit(componentBlockJson(pack, component));
 				this.inputList[0].appendField(textField(defaultInstanceName(component), normalizeInstanceName), 'NAME');
+				// 腳位選單預設是第一個選項；有作者指定的預設腳位時換成它，和沒放設定積木時的預設值一致
+				for (const setting of component.settings || []) {
+					if (setting.kind !== 'pin' || setting.default === undefined) continue;
+					const field = this.getField(setting.name);
+					if (field && pinOptions(setting).some(([, value]) => value === String(setting.default))) field.setValue(String(setting.default));
+				}
 			},
 			onchange: updateComponentWarning,
 		};

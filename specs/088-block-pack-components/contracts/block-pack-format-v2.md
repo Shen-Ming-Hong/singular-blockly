@@ -61,7 +61,7 @@
 | --- | --- |
 | `formatVersion` | `2`。積木包沒有 `components`、也沒有 `functions` 時，儲存仍用 `1` |
 | `components` | 選填，最多 10 個；`id` 在積木包內不可重複 |
-| `designer` | 選填；v2 只放外觀資訊（`formatVersion: 2`、`blocks[].name`、`blocks[].state`），不再放 `body` 與 `globals`，函式本體與共用程式以 `targets` 為準 |
+| `designer` | 選填；格式與 v1 相同（`formatVersion: 1`、`globals`、`blocks[].name/state/body`），供設計器還原；程式碼產生只看 `targets` 與 `components`。沒有它時設計器從積木定義與 `functions` 重建（函式名稱要能轉回積木名稱、`params` 與 camelCase 一致、選單值為 0、1、2…） |
 
 ## 零件 `components[]`
 
@@ -109,7 +109,7 @@
 ## 產生程式碼
 
 ```cpp
-#include <Adafruit_NeoPixel.h>          // 標頭檔整行去重複（含內建積木）
+#include <Adafruit_NeoPixel.h>          // 標頭檔沿用產生器的 definitions，同一標頭只輸出一次
 
 namespace sbc_neopixel {                 // 零件，每個用到的實例一層
 namespace i_left {
@@ -146,3 +146,9 @@ void setup() {
 | `INVALID_FUNCTION` | 函式名稱不是 C++ 識別字、是關鍵字、重複，或同一積木同時有函式與模板 |
 
 `LIB_DEP_CONFLICT` 與「零件內容不同」不是驗證錯誤，是積木包清單的提示。
+
+## 實作後的修訂（2026-12-21）
+
+- v2 禁用呼叫模板 `targets.esp32.blocks`（命名空間會讓手寫模板呼叫不到函式），每個積木都必須有 `targets.esp32.functions.<積木名>`；`functions` 可帶 `params` 指定參數名稱。
+- 零件設定的 `kind` 為 `pin`、`number`、`dropdown`；設計器第一版只提供 `pin` 與 `number`。
+- 每個零件實例的 setup 包在 `{ // 實例名稱  using namespace ...; ... }` 區塊，不做跨零件單行去重複（見 research D8 修訂）。
