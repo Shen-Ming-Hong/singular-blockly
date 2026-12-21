@@ -34,6 +34,25 @@ const LABEL_SLOT = /\{([A-Z][A-Z0-9_]*)\}/g;
 const TEMPLATE_SLOT = /\{\{([A-Z][A-Z0-9_]*)\}\}/g;
 
 const PACK_KEYS = ['$schema', 'formatVersion', 'id', 'version', 'author', 'defaultLocale', 'category', 'blocks', 'targets', 'designer'];
+const MAX_COMPONENTS = 10;
+const MAX_SETTINGS = 10;
+const COMPONENT_ID = /^[a-z](?!.*__)[a-z0-9_]{1,31}$/;
+const INSTANCE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+const CPP_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
+/** 保留給「使用零件的積木」的實例下拉選單 */
+const INSTANCE_FIELD_PREFIX = 'INSTANCE_';
+const COMPONENT_KEYS = ['id', 'name', 'instanceName', 'settings', 'targets'];
+const COMPONENT_TARGET_KEYS = ['includes', 'libDeps', 'declarations', 'helpers', 'setup'];
+const FUNCTION_KEYS = ['name', 'body', 'params'];
+const SETTING_KINDS = ['pin', 'number', 'dropdown'];
+export const CPP_KEYWORDS = new Set(
+	(
+		'alignas alignof and asm auto bool break case catch char class const constexpr continue decltype default delete do double ' +
+		'else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept not nullptr ' +
+		'operator or private protected public register return short signed sizeof static struct switch template this throw true try ' +
+		'typedef typeid typename union unsigned using virtual void volatile while xor setup loop main String byte word boolean'
+	).split(' ')
+);
 const DESIGNER_KEYS = ['formatVersion', 'globals', 'blocks'];
 const DESIGNER_BLOCK_KEYS = ['name', 'state', 'body'];
 /** 設計器保存的 Blockly 設計工作區狀態上限（JSON 字元數） */
@@ -41,7 +60,9 @@ const MAX_DESIGN_STATE = 100000;
 const DESIGN_BLOCK_TYPE = /^bd_[a-z_]+$/;
 const INSTALLED_KEYS = [...PACK_KEYS, 'importedAt', 'sourceName'];
 const BLOCK_KEYS = ['name', 'shape', 'output', 'label', 'tooltip', 'inputs'];
+const BLOCK_KEYS_V2 = [...BLOCK_KEYS, 'components'];
 const TARGET_KEYS = ['includes', 'libDeps', 'globals', 'setup', 'blocks'];
+const TARGET_KEYS_V2 = [...TARGET_KEYS, 'helpers', 'functions'];
 const CHECKS = ['Number', 'Boolean', 'String'];
 const INPUT_KEYS: Record<string, string[]> = {
 	value: ['name', 'kind', 'check', 'default'],
@@ -51,6 +72,18 @@ const INPUT_KEYS: Record<string, string[]> = {
 	pin: ['name', 'kind', 'mode', 'direction', 'exclusive'],
 	statement: ['name', 'kind'],
 };
+/** 零件設定項目可用的欄位；腳位多一個預設腳位 */
+const SETTING_KEYS: Record<string, string[]> = {
+	number: INPUT_KEYS.number,
+	dropdown: [...INPUT_KEYS.dropdown, 'default'],
+	pin: [...INPUT_KEYS.pin, 'default'],
+};
+
+/** 驗證時用到的格式版本相關設定 */
+interface FormatRules {
+	version: 1 | 2;
+	componentIds: Set<string>;
+}
 
 /** Blockly 型別名稱：pack_<積木包 id>_<積木名稱> */
 export function getBlockPackBlockType(packId: string, blockName: string): string {
@@ -132,7 +165,7 @@ function localizedTexts(c: Collector, value: unknown, path: string, defaultLocal
 	return texts;
 }
 
-function validateInput(c: Collector, input: unknown, path: string, defaultLocale: string): string | undefined {
+function validateInput(c: Collector, input: unknown, path: string, defaultLocale: string, keysByKind: Record<string, string[]> = INPUT_KEYS): string | undefined {
 	if (!isObject(input)) {
 		c.add('INVALID_VALUE', path);
 		return undefined;
@@ -141,7 +174,7 @@ function validateInput(c: Collector, input: unknown, path: string, defaultLocale
 	c.required(input, 'kind', path);
 	const name = c.string(input.name, `${path}.name`, INPUT_NAME) ? (input.name as string) : undefined;
 	const kind = input.kind as string;
-	const allowed = INPUT_KEYS[kind];
+	const allowed = keysByKind[kind];
 	if (!allowed) {
 		if (input.kind !== undefined) {
 			c.add('INVALID_VALUE', `${path}.kind`);
@@ -222,13 +255,37 @@ function validateInput(c: Collector, input: unknown, path: string, defaultLocale
 	return name;
 }
 
-function validateBlock(c: Collector, block: unknown, path: string, defaultLocale: string): { name?: string; inputs: Set<string> } {
+interface BlockInfo {
+	name?: string;
+	inputs: Set<string>;
+	inputList: Obj[];
+	shape?: unknown;
+	usesComponents: boolean;
+}
+
+function validateBlock(c: Collector, block: unknown, path: string, defaultLocale: string, rules: FormatRules): BlockInfo {
 	const inputs = new Set<string>();
+	const inputList: Obj[] = [];
 	if (!isObject(block)) {
 		c.add('INVALID_VALUE', path);
-		return { inputs };
+		return { inputs, inputList, usesComponents: false };
 	}
-	c.keys(block, BLOCK_KEYS, path);
+	c.keys(block, rules.version === 2 ? BLOCK_KEYS_V2 : BLOCK_KEYS, path);
+	let usesComponents = false;
+	if (block.components !== undefined) {
+		if (!Array.isArray(block.components) || block.components.length > MAX_COMPONENTS) {
+			c.add('INVALID_VALUE', `${path}.components`);
+		} else {
+			const seen = new Set<string>();
+			block.components.forEach((id, index) => {
+				if (typeof id !== 'string' || !rules.componentIds.has(id) || seen.has(id)) {
+					c.add('UNKNOWN_COMPONENT', `${path}.components[${index}]`);
+				}
+				seen.add(String(id));
+			});
+			usesComponents = block.components.length > 0;
+		}
+	}
 	for (const key of ['name', 'shape', 'label']) {
 		c.required(block, key, path);
 	}
@@ -250,6 +307,12 @@ function validateBlock(c: Collector, block: unknown, path: string, defaultLocale
 		} else {
 			block.inputs.forEach((input, index) => {
 				const inputName = validateInput(c, input, `${path}.inputs[${index}]`, defaultLocale);
+				if (isObject(input)) {
+					inputList.push(input);
+				}
+				if (inputName && rules.version === 2 && inputName.startsWith(INSTANCE_FIELD_PREFIX)) {
+					c.add('INVALID_VALUE', `${path}.inputs[${index}].name`);
+				}
 				if (inputName) {
 					if (inputs.has(inputName)) {
 						c.add('DUPLICATE_NAME', `${path}.inputs[${index}].name`);
@@ -270,15 +333,10 @@ function validateBlock(c: Collector, block: unknown, path: string, defaultLocale
 			}
 		}
 	}
-	return { name, inputs };
+	return { name, inputs, inputList, shape: block.shape, usesComponents };
 }
 
-function validateTarget(c: Collector, target: unknown, path: string, blocks: Map<string, Set<string>>): void {
-	if (!isObject(target)) {
-		c.add('INVALID_VALUE', path);
-		return;
-	}
-	c.keys(target, TARGET_KEYS, path);
+function validateCodeLists(c: Collector, target: Obj, path: string): void {
 	for (const [key, pattern, code] of [
 		['includes', INCLUDE, 'INVALID_VALUE'],
 		['libDeps', LIB_DEP, 'INVALID_LIB_DEP'],
@@ -297,19 +355,99 @@ function validateTarget(c: Collector, target: unknown, path: string, blocks: Map
 			}
 		});
 	}
-	c.code(target.globals, `${path}.globals`);
-	c.code(target.setup, `${path}.setup`);
-	if (!c.required(target, 'blocks', path)) {
+}
+
+function checkTemplateSlots(c: Collector, template: string, allowed: Set<string>, path: string): void {
+	for (const match of template.matchAll(TEMPLATE_SLOT)) {
+		if (!allowed.has(match[1])) {
+			c.add('UNKNOWN_TEMPLATE_INPUT', path);
+			break;
+		}
+	}
+}
+
+/**
+ * v2 函式積木：函式名稱是 C++ 識別字且不重複；參數對應到非語句輸入；
+ * 語句輸入最多一個且只能在「執行」形狀；下拉選單的值是 0、1、2… 以整數傳入函式。
+ */
+function validateFunction(c: Collector, fn: unknown, path: string, block: BlockInfo, usedNames: Set<string>): void {
+	if (!isObject(fn)) {
+		c.add('INVALID_FUNCTION', path);
 		return;
 	}
-	const templates = target.blocks;
+	c.keys(fn, FUNCTION_KEYS, path);
+	if (typeof fn.name !== 'string' || !CPP_IDENTIFIER.test(fn.name) || CPP_KEYWORDS.has(fn.name) || usedNames.has(fn.name)) {
+		c.add('INVALID_FUNCTION', `${path}.name`);
+	} else {
+		usedNames.add(fn.name);
+	}
+	if (typeof fn.body !== 'string' || fn.body.length > MAX_CODE) {
+		c.add('INVALID_VALUE', `${path}.body`);
+	}
+	const statements = block.inputList.filter(input => input.kind === 'statement');
+	if (statements.length > 1 || (statements.length === 1 && block.shape !== 'statement')) {
+		c.add('INVALID_FUNCTION', path);
+	}
+	for (const input of block.inputList) {
+		if (input.kind !== 'dropdown' || !Array.isArray(input.options)) {
+			continue;
+		}
+		if (!input.options.every(option => Array.isArray(option) && typeof option[1] === 'string' && /^\d{1,3}$/.test(option[1]))) {
+			c.add('INVALID_FUNCTION', path);
+		}
+	}
+	if (fn.params === undefined) {
+		return;
+	}
+	if (!isObject(fn.params)) {
+		c.add('INVALID_VALUE', `${path}.params`);
+		return;
+	}
+	const paramInputs = new Set(block.inputList.filter(input => input.kind !== 'statement').map(input => String(input.name)));
+	const names = new Set<string>();
+	for (const [inputName, param] of Object.entries(fn.params)) {
+		if (!paramInputs.has(inputName) || typeof param !== 'string' || !CPP_IDENTIFIER.test(param) || CPP_KEYWORDS.has(param) || names.has(param) || param === fn.name) {
+			c.add('INVALID_FUNCTION', `${path}.params.${inputName}`);
+		}
+		names.add(String(param));
+	}
+}
+
+function validateTarget(c: Collector, target: unknown, path: string, blocks: Map<string, BlockInfo>, rules: FormatRules): void {
+	if (!isObject(target)) {
+		c.add('INVALID_VALUE', path);
+		return;
+	}
+	c.keys(target, rules.version === 2 ? TARGET_KEYS_V2 : TARGET_KEYS, path);
+	validateCodeLists(c, target, path);
+	c.code(target.globals, `${path}.globals`);
+	c.code(target.setup, `${path}.setup`);
+	c.code(target.helpers, `${path}.helpers`);
+	if (rules.version === 1 && !c.required(target, 'blocks', path)) {
+		return;
+	}
+	const templates = target.blocks === undefined ? {} : target.blocks;
+	const functions = target.functions === undefined ? {} : target.functions;
 	if (!isObject(templates)) {
 		c.add('INVALID_VALUE', `${path}.blocks`);
 		return;
 	}
-	for (const [blockName, inputs] of blocks) {
+	if (!isObject(functions)) {
+		c.add('INVALID_VALUE', `${path}.functions`);
+		return;
+	}
+	const functionNames = new Set<string>();
+	for (const [blockName, block] of blocks) {
 		const template = templates[blockName];
+		const fn = functions[blockName];
 		const templatePath = `${path}.blocks.${blockName}`;
+		if (fn !== undefined) {
+			if (template !== undefined) {
+				c.add('INVALID_FUNCTION', templatePath);
+			}
+			validateFunction(c, fn, `${path}.functions.${blockName}`, block, functionNames);
+			continue;
+		}
 		if (template === undefined) {
 			c.add('MISSING_TEMPLATE', templatePath);
 			continue;
@@ -318,18 +456,108 @@ function validateTarget(c: Collector, target: unknown, path: string, blocks: Map
 			c.add('INVALID_VALUE', templatePath);
 			continue;
 		}
-		for (const match of template.matchAll(TEMPLATE_SLOT)) {
-			if (!inputs.has(match[1])) {
-				c.add('UNKNOWN_TEMPLATE_INPUT', templatePath);
-				break;
+		// 使用零件的積木一定要寫成函式，產生程式碼時才能放進零件實例的命名空間
+		if (block.usesComponents) {
+			c.add('INVALID_FUNCTION', templatePath);
+		}
+		checkTemplateSlots(c, template, block.inputs, templatePath);
+	}
+	for (const [key, value] of [['blocks', templates], ['functions', functions]] as const) {
+		for (const name of Object.keys(value)) {
+			if (!blocks.has(name)) {
+				c.add('UNKNOWN_FIELD', `${path}.${key}.${name}`);
 			}
 		}
 	}
-	for (const key of Object.keys(templates)) {
-		if (!blocks.has(key)) {
-			c.add('UNKNOWN_FIELD', `${path}.blocks.${key}`);
-		}
+}
+
+/** 零件：id、名稱、設定項目與各板子的程式（088） */
+function validateComponents(c: Collector, value: unknown, path: string, defaultLocale: string): Set<string> {
+	const ids = new Set<string>();
+	if (!Array.isArray(value) || value.length > MAX_COMPONENTS) {
+		c.add('INVALID_VALUE', path);
+		return ids;
 	}
+	value.forEach((component, index) => {
+		const at = `${path}[${index}]`;
+		if (!isObject(component)) {
+			c.add('INVALID_VALUE', at);
+			return;
+		}
+		c.keys(component, COMPONENT_KEYS, at);
+		for (const key of ['id', 'name', 'targets']) {
+			c.required(component, key, at);
+		}
+		if (component.id !== undefined && c.string(component.id, `${at}.id`, COMPONENT_ID)) {
+			if (ids.has(component.id as string)) {
+				c.add('DUPLICATE_NAME', `${at}.id`);
+			}
+			ids.add(component.id as string);
+		}
+		if (component.name !== undefined) {
+			localizedTexts(c, component.name, `${at}.name`, defaultLocale);
+		}
+		if (component.instanceName !== undefined) {
+			c.string(component.instanceName, `${at}.instanceName`, INSTANCE_NAME);
+		}
+		const settings = new Set<string>();
+		if (component.settings !== undefined) {
+			if (!Array.isArray(component.settings) || component.settings.length > MAX_SETTINGS) {
+				c.add('INVALID_VALUE', `${at}.settings`);
+			} else {
+				component.settings.forEach((setting, settingIndex) => {
+					const settingPath = `${at}.settings[${settingIndex}]`;
+					if (isObject(setting) && !SETTING_KINDS.includes(setting.kind as string)) {
+						c.add('INVALID_VALUE', `${settingPath}.kind`);
+						return;
+					}
+					const name = validateInput(c, setting, settingPath, defaultLocale, SETTING_KEYS);
+					if (!name) {
+						return;
+					}
+					if (name === 'NAME' || settings.has(name)) {
+						c.add('DUPLICATE_NAME', `${settingPath}.name`);
+					}
+					settings.add(name);
+					const fallback = isObject(setting) ? setting.default : undefined;
+					if (fallback !== undefined && isObject(setting) && setting.kind !== 'number') {
+						const allowed = setting.kind === 'dropdown' && Array.isArray(setting.options) ? setting.options.map(option => (Array.isArray(option) ? option[1] : undefined)) : undefined;
+						if (typeof fallback !== 'string' || (allowed ? !allowed.includes(fallback) : !/^\d{1,2}$/.test(fallback))) {
+							c.add('INVALID_VALUE', `${settingPath}.default`);
+						}
+					}
+				});
+			}
+		}
+		if (component.targets === undefined) {
+			return;
+		}
+		if (!isObject(component.targets) || Object.keys(component.targets).length === 0) {
+			c.add('INVALID_VALUE', `${at}.targets`);
+			return;
+		}
+		for (const board of Object.keys(component.targets)) {
+			if (!(BLOCK_PACK_BOARDS as readonly string[]).includes(board)) {
+				c.add('UNSUPPORTED_BOARD', `${at}.targets.${board}`);
+				continue;
+			}
+			const target = component.targets[board];
+			const targetPath = `${at}.targets.${board}`;
+			if (!isObject(target)) {
+				c.add('INVALID_VALUE', targetPath);
+				continue;
+			}
+			c.keys(target, COMPONENT_TARGET_KEYS, targetPath);
+			validateCodeLists(c, target, targetPath);
+			for (const key of ['declarations', 'helpers', 'setup']) {
+				c.code(target[key], `${targetPath}.${key}`);
+				if (typeof target[key] === 'string') {
+					checkTemplateSlots(c, target[key] as string, settings, `${targetPath}.${key}`);
+				}
+			}
+		}
+	});
+	return ids;
 }
 
 /** 設計狀態只能含設計器自己的積木（bd_ 開頭），且要有一個 bd_block 根積木 */
@@ -399,11 +627,12 @@ function collectPack(c: Collector, value: unknown, path: string, allowedKeys: st
 		c.add('INVALID_JSON', path);
 		return;
 	}
-	if (value.formatVersion !== 1) {
+	if (value.formatVersion !== 1 && value.formatVersion !== 2) {
 		c.add(value.formatVersion === undefined ? 'MISSING_FIELD' : 'UNSUPPORTED_FORMAT_VERSION', at('formatVersion'));
 		return;
 	}
-	c.keys(value, allowedKeys, path);
+	const rules: FormatRules = { version: value.formatVersion, componentIds: new Set() };
+	c.keys(value, rules.version === 2 ? [...allowedKeys, 'components'] : allowedKeys, path);
 	for (const key of ['id', 'version', 'defaultLocale', 'category', 'blocks', 'targets']) {
 		c.required(value, key, path);
 	}
@@ -442,18 +671,21 @@ function collectPack(c: Collector, value: unknown, path: string, allowedKeys: st
 			}
 		}
 	}
-	const blocks = new Map<string, Set<string>>();
+	if (rules.version === 2 && value.components !== undefined) {
+		rules.componentIds = validateComponents(c, value.components, at('components'), defaultLocale);
+	}
+	const blocks = new Map<string, BlockInfo>();
 	if (value.blocks !== undefined) {
 		if (!Array.isArray(value.blocks) || value.blocks.length === 0 || value.blocks.length > MAX_BLOCKS) {
 			c.add('INVALID_VALUE', at('blocks'));
 		} else {
 			value.blocks.forEach((block, index) => {
-				const result = validateBlock(c, block, at(`blocks[${index}]`), defaultLocale);
+				const result = validateBlock(c, block, at(`blocks[${index}]`), defaultLocale, rules);
 				if (result.name) {
 					if (blocks.has(result.name)) {
 						c.add('DUPLICATE_NAME', at(`blocks[${index}].name`));
 					}
-					blocks.set(result.name, result.inputs);
+					blocks.set(result.name, result);
 				}
 			});
 		}
@@ -469,7 +701,7 @@ function collectPack(c: Collector, value: unknown, path: string, allowedKeys: st
 			}
 			for (const board of BLOCK_PACK_BOARDS) {
 				if (value.targets[board] !== undefined) {
-					validateTarget(c, value.targets[board], at(`targets.${board}`), blocks);
+					validateTarget(c, value.targets[board], at(`targets.${board}`), blocks, rules);
 				}
 			}
 		}
@@ -522,7 +754,11 @@ export function validateBlockPackSnapshot(value: unknown): { ok: true; snapshot:
 		: { ok: false, errors: c.errors };
 }
 
-/** 積木包是否需要下載第三方函式庫 */
+/** 積木包需要下載的第三方函式庫（含零件的函式庫，不重複） */
 export function blockPackLibDeps(pack: BlockPack): string[] {
-	return BLOCK_PACK_BOARDS.flatMap(board => pack.targets[board]?.libDeps || []);
+	const deps = BLOCK_PACK_BOARDS.flatMap(board => [
+		...(pack.targets[board]?.libDeps || []),
+		...(pack.components || []).flatMap(component => component.targets[board]?.libDeps || []),
+	]);
+	return [...new Set(deps)];
 }

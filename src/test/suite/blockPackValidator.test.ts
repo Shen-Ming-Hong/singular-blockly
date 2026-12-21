@@ -100,7 +100,8 @@ suite('Block pack validator', () => {
 		assert.ok(result.includes('DUPLICATE_NAME@blocks[0].inputs[2].name'));
 		assert.ok(result.includes('MISSING_TEMPLATE@targets.esp32.blocks.beep'));
 
-		assert.deepStrictEqual(codes({ ...minimalPack(), formatVersion: 2 }), ['UNSUPPORTED_FORMAT_VERSION@formatVersion']);
+		assert.deepStrictEqual(codes({ ...minimalPack(), formatVersion: 99 }), ['UNSUPPORTED_FORMAT_VERSION@formatVersion']);
+		assert.deepStrictEqual(codes({ ...minimalPack(), formatVersion: 2 }), []);
 		assert.deepStrictEqual(codes({ ...minimalPack(), id: 'Bad-Id' }), ['INVALID_VALUE@id']);
 
 		const analogOutput = minimalPack();
@@ -196,5 +197,86 @@ suite('Block pack validator', () => {
 		const huge = designerSection();
 		huge.blocks[0].state = { padding: 'x'.repeat(100001) };
 		assert.deepStrictEqual(codes({ ...minimalPack(), designer: huge }), ['INVALID_VALUE@designer.blocks[0].state']);
+	});
+
+	suite('formatVersion 2 components (088)', () => {
+		function v2(): any {
+			return readExample('neopixel-lights.sbpack.json');
+		}
+
+		test('accepts the component example and lists component libraries for the import confirmation', () => {
+			assert.deepStrictEqual(codes(v2()), []);
+			assert.deepStrictEqual(blockPackLibDeps(v2()), ['adafruit/Adafruit NeoPixel@^1.12.3']);
+			const snapshot = validateBlockPackSnapshot({ formatVersion: 1, packs: [v2(), readExample('dht11.sbpack.json')] });
+			assert.strictEqual(snapshot.ok, true);
+		});
+
+		test('version 1 packs cannot use version 2 fields', () => {
+			const pack = { ...minimalPack(), components: [] };
+			assert.deepStrictEqual(codes(pack), ['UNKNOWN_FIELD@components']);
+			assert.deepStrictEqual(codes({ ...minimalPack(), formatVersion: 3 }), ['UNSUPPORTED_FORMAT_VERSION@formatVersion']);
+		});
+
+		test('rejects unknown or repeated components, reserved input names and template blocks that use components', () => {
+			const pack = v2();
+			pack.blocks[0].components = ['neopixel', 'neopixel', 'oled'];
+			pack.blocks[1].inputs = [];
+			pack.blocks[1].label = 'off';
+			pack.targets.esp32.blocks = { clear: 'clearAll();' };
+			delete pack.targets.esp32.functions.clear;
+			assert.deepStrictEqual(codes(pack), [
+				'UNKNOWN_COMPONENT@blocks[0].components[1]',
+				'UNKNOWN_COMPONENT@blocks[0].components[2]',
+				'INVALID_FUNCTION@targets.esp32.blocks.clear',
+			]);
+			const reserved = v2();
+			reserved.blocks[0].inputs[0].name = 'INSTANCE_X';
+			reserved.blocks[0].label = 'set pixel {INSTANCE_X} red {R} green {G} blue {B}';
+			assert.deepStrictEqual(codes(reserved), ['INVALID_VALUE@blocks[0].inputs[0].name']);
+		});
+
+		test('checks functions: names, params, dropdown values and template conflicts', () => {
+			const pack = v2();
+			pack.targets.esp32.functions.clear.name = 'setPixel';
+			pack.targets.esp32.functions.set_pixel.params = { N: 'index', R: 'int', MISSING: 'x' };
+			pack.targets.esp32.blocks = { set_pixel: 'x();' };
+			assert.deepStrictEqual(codes(pack), [
+				'INVALID_FUNCTION@targets.esp32.blocks.set_pixel',
+				'INVALID_FUNCTION@targets.esp32.functions.set_pixel.params.R',
+				'INVALID_FUNCTION@targets.esp32.functions.set_pixel.params.MISSING',
+				'INVALID_FUNCTION@targets.esp32.functions.clear.name',
+			]);
+			const menu = v2();
+			menu.blocks[1].inputs = [{ name: 'MODE', kind: 'dropdown', options: [['on', 'ON'], ['off', 'OFF']] }];
+			menu.blocks[1].label = 'turn {MODE}';
+			assert.deepStrictEqual(codes(menu), ['INVALID_FUNCTION@targets.esp32.functions.clear']);
+			const missing = v2();
+			delete missing.targets.esp32.functions.clear;
+			assert.deepStrictEqual(codes(missing), ['MISSING_TEMPLATE@targets.esp32.blocks.clear']);
+		});
+
+		test('checks component ids, settings and setting references', () => {
+			const pack = v2();
+			const component = pack.components[0];
+			pack.components.push({ ...JSON.parse(JSON.stringify(component)) });
+			component.settings.push({ name: 'NAME', kind: 'number', default: 1 }, { name: 'TEXT', kind: 'text', default: 'x' });
+			component.settings[0].default = '99x';
+			component.targets.esp32.setup = 'strip.begin({{SPEED}});';
+			component.targets.esp32.libDeps = ['https://example.com/lib.zip'];
+			component.instanceName = '1strip';
+			assert.deepStrictEqual(codes(pack), [
+				'INVALID_VALUE@components[0].instanceName',
+				'INVALID_VALUE@components[0].settings[0].default',
+				'DUPLICATE_NAME@components[0].settings[2].name',
+				'INVALID_VALUE@components[0].settings[3].kind',
+				'INVALID_LIB_DEP@components[0].targets.esp32.libDeps[0]',
+				'UNKNOWN_TEMPLATE_INPUT@components[0].targets.esp32.setup',
+				'DUPLICATE_NAME@components[1].id',
+			]);
+			const badId = v2();
+			badId.components[0].id = 'neo__pixel';
+			badId.blocks.forEach((block: any) => (block.components = []));
+			assert.deepStrictEqual(codes(badId), ['INVALID_VALUE@components[0].id']);
+		});
 	});
 });
