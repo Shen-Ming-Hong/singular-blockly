@@ -7,5 +7,5 @@
 - [x] T005 CyberBrick：佈署前讀清單與身分、`replace` 與滿額檢查
 - [x] T006 WebView：共用清單揭露區、ESP32 新增 Wi-Fi／新增板子、CyberBrick 新增 Wi-Fi、存滿單選、窄視窗
 - [x] T007 15 語系
-- [ ] T008 測試、ci:static、建置、PlatformIO 編譯、雲端截圖
+- [x] T008 測試、ci:static、建置、PlatformIO 編譯、雲端截圖
 - [ ] T009 Ray 實機測試（ESP32、CyberBrick）

@@ -12,7 +12,7 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
 下面的規則都寫在本技能或其他技能裡，但它們生效的時間點在開工之後，只在開工讀一次時最常被漏（SDD 判斷 #257、#295 兩次先實作才補；README GIF 2026-11-16 寫成規則，0.98.0 仍要 Ray 提醒才補）。開工時把四段裡適用的項目抄進進度 checklist，到該階段逐項打勾；細節看連過去的段落，不在這裡重寫。
 
 - **開工：** SDD 判斷與發布門檻類別（「動手前」第 1 步）；與開啟中 PR 的檔案重疊（[並行開發工作目錄](references/parallel-worktrees.md)）；「為什麼會這樣」先查原本的 PR 與討論串（[維護經驗](references/lessons.md)）；提案或 UI/UX 先查業界標準、新介面先給 Ray 看（「動手前」第 5 步）；改 WebView 先用 `modern-web-guidance`。
-- **開 PR 前：** 依 [驗證分層](references/verification-tiers.md) 驗證並逐項寫成通過／失敗／沒驗到；PR 描述照 `.github/pull_request_template.md` 寫齊 SDD 判斷、發布門檻類別、業界參考（UI/UX 時）、`Closes #N` 或 `Part of #N`（`git-workflow`）與技能回顧；需要 Ray 實測或看外觀的，照「Mac 測試與使用者工作並行」。
+- **開 PR 前：** 依 [驗證分層](references/verification-tiers.md) 驗證並逐項寫成通過／失敗／沒驗到；PR 描述照 `.github/pull_request_template.md` 寫齊 SDD 判斷、發布門檻類別、業界參考（UI/UX 時）、`Closes #N` 或 `Part of #N`（`git-workflow`）與技能回顧；需要 Ray 實測或看外觀的，照「Mac 測試與使用者工作並行」。Extension Host 送往 WebView 的訊息多了欄位或錯誤碼時，確認接收端的白名單也改了（[維護經驗](references/lessons.md)「訊息加欄位要一起改接收端的白名單」；spec 087 新增 `knownNetworks` 與兩個錯誤碼時又差點漏掉，CyberBrick 設定結果會整包被丟掉）。
 - **合併後：** 背景監看 `master` CI（「驗證與交付」）；改到畫面時檢查 README GIF 與第一次使用的說明卡片是否還符合；issue 已關閉；有發布正在準備時通知發布的討論串（`pr-review-release`）。
 - **收尾：** 做「任務收尾：技能回顧」，結果寫進 PR 描述或最後的回報。
 
