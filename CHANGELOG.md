@@ -8,6 +8,18 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.104.2] - 2026-12-20
+
+### ⚡ 效能 Performance
+
+- 奇點學院 AI 灰字提示更快出現：在 Python 檔案寫程式時（最後一次打字或切到檔案後 60 秒內），擴充會讓與奇點學院的連線保持開啟，打開或切到 Python 檔時也會先把連線準備好；停下來想一下再打字，下一個提示不用再重新建立連線
+  Singular Academy AI grey-text suggestions show up sooner: while you write in a Python file (within 60 seconds of your last keystroke or of switching to the file), the extension keeps the connection to Singular Academy open, and opening or switching to a Python file prepares the connection first; after you pause and start typing again, the next suggestion no longer has to set up a new connection
+
+### 📝 文件 Documentation
+
+- PRIVACY.md 說明為了保持連線，連線閒置約 3 秒時會送出一個不含程式碼與通行證的空請求
+  PRIVACY.md explains that, to keep the connection open, an empty request with no code and no access token is sent when the connection has been idle for about 3 seconds
+
 ## [0.104.1] - 2026-12-20
 
 ### 🐛 修復 Bug Fixes
