@@ -6,8 +6,8 @@
 
 import { log } from './logging';
 import { Esp32OtaServiceFirmware, Esp32PlatformioRunner } from './esp32OtaServiceFirmware';
-import { Esp32OtaSettingsService, mergeEsp32WifiNetworks, normalizeEsp32DeviceId, validateEsp32WifiNetwork } from './esp32OtaSettingsService';
-import { Esp32OtaBoard, Esp32OtaError, Esp32WifiNetwork, esp32OtaMdnsHostname } from '../types/esp32Ota';
+import { Esp32OtaSettingsService, normalizeEsp32DeviceId, normalizeEsp32NetworkNames, validateEsp32WifiNetwork } from './esp32OtaSettingsService';
+import { ESP32_OTA_MAX_NETWORKS, Esp32OtaBoard, Esp32OtaError, Esp32WifiNetwork, esp32OtaMdnsHostname } from '../types/esp32Ota';
 
 /** Setup milestones, in order (shown as the six-step progress card, like CyberBrick spec 064). */
 export const ESP32_OTA_SETUP_STEPS = ['usb-selected', 'setup-flashed', 'identity-read', 'wifi-configured', 'program-restored', 'wifi-verified'] as const;
@@ -21,6 +21,19 @@ export interface Esp32OtaProvisionRequest {
 	port: string;
 	network: Esp32WifiNetwork;
 	friendlyName?: string;
+	/** "Add Wi-Fi" for a board already set up (spec 087): the USB board must be this one. */
+	expectedDeviceId?: string;
+	/** When the board already remembers five networks: the one the new network replaces. */
+	replaceSsid?: string;
+}
+
+/**
+ * Would adding `ssid` (and dropping `replaceSsid`) go past the board's five networks? Mirrors the
+ * setup firmware's merge so the extension can stop before writing (spec 087 FR-008).
+ */
+export function esp32NetworksWouldOverflow(current: string[], ssid: string, replaceSsid?: string): boolean {
+	const kept = current.filter(name => name !== ssid && name !== replaceSsid);
+	return kept.length + 1 > ESP32_OTA_MAX_NETWORKS;
 }
 
 export interface Esp32OtaProvisionResult {
@@ -77,24 +90,44 @@ export class Esp32OtaProvisioningService {
 		}
 		return this.exclusive(async () => {
 			onStep?.('usb-selected');
-			const { deviceId, ip, ssid, connected } = await this.deps.withPlatformio(async pio => {
+			const { deviceId, ip, ssid, connected, nets } = await this.deps.withPlatformio(async pio => {
 				const id = await this.loadSetupFirmware(pio, request.board, request.port);
+				if (request.expectedDeviceId && id !== request.expectedDeviceId) {
+					throw new Esp32OtaError('usb-device-mismatch');
+				}
 				onStep?.('setup-flashed');
+				// The board is the source of truth for its networks (spec 087): read them first so a
+				// network another computer added is kept, and stop before writing when it is full.
+				const [hello] = await this.deps.firmware.session(pio, request.port, [{ cmd: 'hello' }]);
+				const onBoard = normalizeEsp32NetworkNames(hello?.nets);
+				if (onBoard) {
+					await this.deps.settings.recordKnownNetworks(id, onBoard, 'usb');
+					if (esp32NetworksWouldOverflow(onBoard, request.network.ssid, request.replaceSsid)) {
+						throw new Esp32OtaError('wifi-full', 'The board already remembers five Wi-Fi networks. Choose one to replace.', onBoard);
+					}
+				}
 				onStep?.('identity-read');
 				const token = await this.deps.settings.ensureToken(id);
-				const networks = mergeEsp32WifiNetworks(request.network, await this.deps.settings.getNetworks(id));
 				const [reply] = await this.deps.firmware.session(pio, request.port, [
 					{ cmd: 'hello' },
-					{ cmd: 'provision', nets: networks, token, host: esp32OtaMdnsHostname(id) },
+					{ cmd: 'provision', nets: [request.network], token, host: esp32OtaMdnsHostname(id), ...(request.replaceSsid ? { replace: request.replaceSsid } : {}) },
 				]).then(replies => replies.slice(1));
-				if (!reply.ok && reply.error !== 'wifi') {
-					throw new Esp32OtaError('serial', `Board could not save the Wi-Fi settings (${reply.error ?? 'unknown'})`);
+				if (reply?.error === 'full') {
+					await this.deps.settings.recordKnownNetworks(id, reply.nets, 'usb');
+					throw new Esp32OtaError('wifi-full', 'The board already remembers five Wi-Fi networks. Choose one to replace.', normalizeEsp32NetworkNames(reply.nets));
 				}
-				await this.deps.settings.storeNetworks(id, networks);
-				return { deviceId: id, ip: reply.ip, ssid: reply.ssid, connected: reply.ok === true };
+				if (!reply?.ok && reply?.error !== 'wifi') {
+					throw new Esp32OtaError('serial', `Board could not save the Wi-Fi settings (${reply?.error ?? 'unknown'})`);
+				}
+				return { deviceId: id, ip: reply.ip, ssid: reply.ssid, connected: reply.ok === true, nets: reply.nets };
 			});
 			this.loaded = undefined;
-			await this.deps.settings.upsertDevice({ deviceId, board: request.board, ...(request.friendlyName ? { friendlyName: request.friendlyName } : {}) });
+			// Adding a network to a board keeps the Wi-Fi upload target as it was (spec 087).
+			await this.deps.settings.upsertDevice(
+				{ deviceId, board: request.board, ...(request.friendlyName ? { friendlyName: request.friendlyName } : {}) },
+				{ makePrimary: !request.expectedDeviceId }
+			);
+			await this.deps.settings.recordKnownNetworks(deviceId, nets, 'usb');
 			if (ip) {await this.deps.settings.updateAddress(deviceId, { ipAddress: ip, ssid });}
 			onStep?.('wifi-configured');
 

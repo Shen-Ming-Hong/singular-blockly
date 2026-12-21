@@ -37,7 +37,7 @@ export function renderServicePlatformioIni(board: Esp32OtaBoard): string {
 export type Esp32ServiceCommand =
 	| { cmd: 'hello' }
 	| { cmd: 'scan' }
-	| { cmd: 'provision'; nets: Array<{ ssid: string; password: string }>; token: string; host: string }
+	| { cmd: 'provision'; nets: Array<{ ssid: string; password: string }>; token: string; host: string; replace?: string }
 	| { cmd: 'clear' };
 
 export interface Esp32ServiceReply {
@@ -51,6 +51,8 @@ export interface Esp32ServiceReply {
 	ssid?: string;
 	rssi?: number;
 	networks?: Array<{ ssid: string; rssi: number; secure: boolean }>;
+	/** Remembered network names on the board (setup firmware 1.1.0+, spec 087). */
+	nets?: string[];
 }
 
 /** Parse the session script's stdout: one `SBOTA-R <json>` per command, or one `SBOTA-E <json>`. */
@@ -78,7 +80,7 @@ export function parseServiceSessionOutput(stdout: string): { replies: Esp32Servi
 /** Log-safe view of a command: secrets replaced, network names kept. */
 export function describeServiceCommand(command: Esp32ServiceCommand): Record<string, unknown> {
 	if (command.cmd !== 'provision') {return { cmd: command.cmd };}
-	return { cmd: 'provision', networks: command.nets.map(net => net.ssid), host: command.host, token: '<redacted>' };
+	return { cmd: 'provision', networks: command.nets.map(net => net.ssid), host: command.host, token: '<redacted>', ...(command.replace ? { replace: command.replace } : {}) };
 }
 
 export interface Esp32PlatformioRunner {

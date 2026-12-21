@@ -7,8 +7,8 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import { log } from './logging';
-import { CyberBrickUploadSettingsService } from './cyberbrickUploadSettingsService';
-import { MicropythonUploader, ComPortInfo } from './micropythonUploader';
+import { CyberBrickUploadSettingsService, normalizeCyberBrickNetworkNames } from './cyberbrickUploadSettingsService';
+import { CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS, MicropythonUploader, ComPortInfo } from './micropythonUploader';
 import { buildCyberBrickOtaAgentSource } from './cyberbrickOtaAgentSource';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from './cyberbrickUploadErrors';
 import {
@@ -64,6 +64,11 @@ export function listPosixSerialDeviceNames(): string[] | undefined {
 	}
 }
 
+/** Board-side merge in TypeScript: newest first, same name once, `replaceSsid` dropped, at most five. */
+export function mergeKnownNetworkNames(ssid: string, onBoard: string[], replaceSsid?: string): string[] {
+	return [ssid, ...onBoard.filter(name => name !== ssid && name !== replaceSsid)].slice(0, CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS);
+}
+
 export class CyberBrickOtaProvisioningService {
 	private readonly now: () => Date;
 	private readonly randomBytes: (size: number) => Buffer;
@@ -79,6 +84,7 @@ export class CyberBrickOtaProvisioningService {
 			| 'listPorts'
 			| 'ensureMpremoteAvailable'
 			| 'readCyberBrickDeviceId'
+			| 'readCyberBrickBoardNetworks'
 			| 'writeCyberBrickDeviceId'
 			| 'scanCyberBrickWifi'
 			| 'deployCyberBrickOtaAgent'
@@ -197,7 +203,38 @@ export class CyberBrickOtaProvisioningService {
 		try {
 			emit({ step: 'detect-usb', success: true, message: 'CyberBrick USB port selected.' });
 
-			let deviceId = request.targetDeviceId?.trim() || (await this.uploader.readCyberBrickDeviceId(port));
+			// "Add Wi-Fi" for a CyberBrick already in the list (spec 087): read the USB board first, refuse
+			// another board, and stop before writing when it already remembers five networks.
+			const expectedDeviceId = request.expectedDeviceId?.trim() || '';
+			let boardNetworks: string[] | undefined;
+			let deviceId: string | undefined;
+			if (expectedDeviceId) {
+				const onBoard = await this.uploader.readCyberBrickBoardNetworks(port);
+				if (onBoard.deviceId !== expectedDeviceId) {
+					const error = createCyberBrickUploadError('usb-device-mismatch');
+					emit({ step: 'read-device-id', success: false, message: error.message, error });
+					throw error;
+				}
+				deviceId = expectedDeviceId;
+				boardNetworks = normalizeCyberBrickNetworkNames(onBoard.networks) ?? [];
+				const kept = boardNetworks.filter(name => name !== request.ssid && name !== request.replaceSsid);
+				if (kept.length + 1 > CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS) {
+					await this.settingsService
+						.rememberDeviceKnownNetworks(
+							deviceId,
+							boardNetworks,
+							this.nowIso(),
+							typeof onBoard.connected === 'boolean' ? { connected: onBoard.connected, ssid: onBoard.ssid } : undefined
+						)
+						.catch(() => undefined);
+					// The panel state sent with the result carries the list for the form to choose from.
+					const error = createCyberBrickUploadError('wifi-list-full');
+					emit({ step: 'read-device-id', success: false, message: error.message, deviceId, error });
+					throw error;
+				}
+			} else {
+				deviceId = request.targetDeviceId?.trim() || (await this.uploader.readCyberBrickDeviceId(port));
+			}
 			emit({ step: 'read-device-id', success: Boolean(deviceId), message: deviceId ? 'Device identity found.' : 'Creating device identity.' });
 			if (!deviceId) {
 				deviceId = `cyberbrick-${this.randomToken(8)}`;
@@ -219,6 +256,7 @@ export class CyberBrickOtaProvisioningService {
 				otaToken,
 				pairingSecret,
 				otaPort: CYBERBRICK_OTA_DEFAULT_PORT,
+				...(request.replaceSsid ? { replaceSsid: request.replaceSsid } : {}),
 			});
 			emit({
 				step: 'configure-wifi',
@@ -277,6 +315,8 @@ export class CyberBrickOtaProvisioningService {
 						connected: true,
 						ssid: request.ssid,
 						ipAddress: configureResult.ipAddress,
+						// Same merge the board ran: new network first, the replaced one dropped (spec 087)
+						...(boardNetworks ? { knownNetworks: mergeKnownNetworkNames(request.ssid, boardNetworks, request.replaceSsid) } : {}),
 						source: 'usb',
 						seenAt: now,
 					});

@@ -1,0 +1,11 @@
+# Tasks：087 已記住的 Wi-Fi 清單（第一階段）
+
+- [x] T001 ESP32 設定韌體：`hello`／`provision` 回 `nets`；`provision` 合併、`replace`、滿額回 `full`
+- [x] T002 ESP32 執行碼：health 回 `nets`；runtime 1.1.0；協定文件更新
+- [x] T003 ESP32 TS：型別 `knownNetworks`、設定保存、provision 帶 `deviceId`／`replaceSsid`、health 記錄清單、panel state
+- [x] T004 CyberBrick：設定檢查腳本與解析加 `nets`、health 與 agent 1.8.2、Wi-Fi 狀態保存清單
+- [x] T005 CyberBrick：佈署前讀清單與身分、`replace` 與滿額檢查
+- [x] T006 WebView：共用清單揭露區、ESP32 新增 Wi-Fi／新增板子、CyberBrick 新增 Wi-Fi、存滿單選、窄視窗
+- [x] T007 15 語系
+- [ ] T008 測試、ci:static、建置、PlatformIO 編譯、雲端截圖
+- [ ] T009 Ray 實機測試（ESP32、CyberBrick）

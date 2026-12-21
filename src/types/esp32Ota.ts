@@ -10,8 +10,8 @@ export const ESP32_OTA_BOARDS = ['esp32', 'supermini'] as const;
 export type Esp32OtaBoard = (typeof ESP32_OTA_BOARDS)[number];
 
 export const ESP32_OTA_PROTOCOL_VERSION = 1;
-export const ESP32_OTA_RUNTIME_VERSION = '1.0.0';
-export const ESP32_OTA_SERVICE_VERSION = '1.0.0';
+export const ESP32_OTA_RUNTIME_VERSION = '1.1.0';
+export const ESP32_OTA_SERVICE_VERSION = '1.1.0';
 export const ESP32_OTA_DEFAULT_PORT = 8266;
 export const ESP32_OTA_MAX_NETWORKS = 5;
 /** File the uploader writes into the project's src/ before each build of a paired project. */
@@ -39,6 +39,16 @@ export interface PairedEsp32Device {
 	pairedAt: string;
 	lastSeenAt?: string;
 	ssid?: string;
+	/** Network names the board last reported (spec 087). Never holds a password. */
+	knownNetworks?: Esp32KnownNetworks;
+}
+
+/** What the board said it remembers, and when (spec 087). */
+export interface Esp32KnownNetworks {
+	/** Board order: the board tries them in this order. At most five. */
+	ssids: string[];
+	checkedAt: string;
+	source: 'wifi' | 'usb';
 }
 
 export interface Esp32OtaSettings {
@@ -57,7 +67,7 @@ export interface Esp32WifiNetwork {
 export interface Esp32OtaPanelState {
 	board: Esp32OtaBoard;
 	primaryDeviceId?: string;
-	devices: Array<PairedEsp32Device & { hasToken: boolean; rememberedNetworks: string[] }>;
+	devices: Array<PairedEsp32Device & { hasToken: boolean }>;
 }
 
 export interface Esp32OtaHealth {
@@ -70,6 +80,8 @@ export interface Esp32OtaHealth {
 	ipAddress?: string;
 	ssid?: string;
 	rssi?: number;
+	/** Remembered network names (runtime 1.1.0+, spec 087). */
+	nets?: string[];
 }
 
 export type Esp32OtaErrorCode =
@@ -86,10 +98,17 @@ export type Esp32OtaErrorCode =
 	| 'firmware-missing'
 	| 'serial'
 	| 'wifi'
-	| 'usb-device-mismatch';
+	| 'usb-device-mismatch'
+	/** The board already remembers five networks and none was chosen to replace (spec 087). */
+	| 'wifi-full';
 
 export class Esp32OtaError extends Error {
-	constructor(public readonly code: Esp32OtaErrorCode, message?: string) {
+	constructor(
+		public readonly code: Esp32OtaErrorCode,
+		message?: string,
+		/** For `wifi-full`: the names the board remembers, so the person can pick one to replace (spec 087). */
+		public readonly nets?: string[]
+	) {
 		super(message ?? code);
 		this.name = 'Esp32OtaError';
 	}

@@ -246,6 +246,29 @@ describe('CyberBrick OTA provisioning state helper', () => {
 		]);
 		assert.strictEqual(parsedWithWifi.payload.panelState.wifiStatus['cyberbrick-acc0e089d08bb700'].ssid, 'Singular_AI');
 
+		// Remembered Wi-Fi names (spec 087) pass through; a list that is too long or not names is dropped
+		const withKnown = {
+			...success,
+			payload: {
+				...success.payload,
+				panelState: {
+					...success.payload.panelState,
+					wifiStatus: {
+						'cyberbrick-a': { connected: true, ssid: 'Home', source: 'usb', seenAt: '2026-12-21T09:00:00.000Z', knownNetworks: ['Home', 'School'], knownNetworksSeenAt: '2026-12-21T09:00:00.000Z' },
+						'cyberbrick-b': { connected: true, source: 'usb', seenAt: '2026-12-21T09:00:00.000Z', knownNetworks: ['1', '2', '3', '4', '5', '6'] },
+						'cyberbrick-c': { connected: true, source: 'usb', seenAt: '2026-12-21T09:00:00.000Z', knownNetworks: [{ ssid: 'x', password: 'y' }] },
+					},
+				},
+			},
+		};
+		const parsedKnown = api.parseResultMessage(withKnown, 'active');
+		assert.deepStrictEqual(Object.keys(parsedKnown.payload.panelState.wifiStatus), ['cyberbrick-a']);
+		assert.deepStrictEqual([...parsedKnown.payload.panelState.wifiStatus['cyberbrick-a'].knownNetworks], ['Home', 'School']);
+		for (const code of ['usb-device-mismatch', 'wifi-list-full']) {
+			const refused = api.parseResultMessage({ command: 'cyberbrickOtaProvisionResult', requestId: 'active', success: false, error: { code, message: 'x', nextActions: [] } }, 'active');
+			assert.strictEqual(refused?.error.code, code, `${code} reaches the form`);
+		}
+
 		const failure = {
 			command: 'cyberbrickOtaProvisionResult',
 			requestId: 'active',

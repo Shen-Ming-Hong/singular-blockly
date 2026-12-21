@@ -6474,3 +6474,314 @@ body.theme-dark #blockImportButton {
 body.theme-dark #blockImportButton:hover {
 	background-color: #555555;
 }
+
+/*
+ * 已記住的 Wi-Fi 清單與新增 Wi-Fi（spec 087，Ray 2026-12-21 確認畫面模型）。
+ * 參考 iOS／macOS「已知網路」、Android「已儲存的網路」（每台裝置一張清單、新增不洗掉舊的）、
+ * WAI-ARIA APG Disclosure（按鈕帶 aria-expanded 控制清單）、WCAG 2.2 SC 1.4.1（連線中用文字＋圖示＋顏色）。
+ */
+:is(#esp32OtaModal, #cyberbrickUploadSettingsModal) .known-wifi {
+	grid-column: 1 / -1;
+	margin: 0;
+	padding-top: 4px;
+	border-top: 1px solid var(--ui-border);
+	min-width: 0;
+}
+
+.known-wifi-toggle {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-height: 28px;
+	margin-left: -6px;
+	padding: 2px 6px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--ui-text);
+	font: inherit;
+	font-size: 0.8rem;
+	font-weight: 600;
+	text-align: left;
+	cursor: pointer;
+}
+
+.known-wifi-toggle:hover {
+	background: var(--ui-hover);
+}
+
+.known-wifi-toggle:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 1px;
+}
+
+.known-wifi-toggle > svg {
+	flex: none;
+	color: var(--ui-muted);
+	transition: transform 0.15s ease;
+}
+
+.known-wifi-toggle[aria-expanded='true'] > svg {
+	transform: rotate(90deg);
+}
+
+.known-wifi-title {
+	white-space: nowrap;
+}
+
+.known-wifi-count-note {
+	color: var(--ui-muted);
+	font-weight: 400;
+}
+
+.known-wifi-list {
+	list-style: none;
+	margin: 4px 0 0;
+	padding: 0;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.known-wifi-list[hidden],
+.known-wifi-footer[hidden],
+.known-wifi-keep[hidden],
+.known-wifi-replace[hidden],
+.known-wifi-usb-note[hidden],
+.known-wifi-count-note[hidden] {
+	display: none;
+}
+
+.known-wifi-list li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 30px;
+	margin: 0;
+	padding: 2px 10px;
+	font-size: 0.8rem;
+	line-height: 1.4;
+}
+
+.known-wifi-list li + li {
+	border-top: 1px solid var(--ui-border);
+}
+
+.known-wifi-icon {
+	display: inline-flex;
+	flex: none;
+	color: var(--ui-muted);
+}
+
+.known-wifi-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.known-wifi-current {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	color: var(--ui-success, #107c10);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.known-wifi-last {
+	color: var(--ui-muted);
+	white-space: nowrap;
+}
+
+.known-wifi-empty {
+	color: var(--ui-muted);
+}
+
+.known-wifi-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 6px;
+}
+
+.known-wifi-checked {
+	font-size: 0.75rem;
+	color: var(--ui-muted);
+}
+
+:is(#esp32OtaModal, #cyberbrickUploadSettingsModal) .known-wifi-add,
+:is(#esp32OtaModal, #cyberbrickUploadSettingsModal) .known-wifi-add-board {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+:is(#esp32OtaModal, #cyberbrickUploadSettingsModal) .known-wifi-add {
+	min-height: 28px;
+	margin-left: auto;
+	padding: 0 10px;
+	font-size: 0.8rem;
+}
+
+#esp32OtaModal .known-wifi-add-board {
+	margin-top: 10px;
+}
+
+/* 新增 Wi-Fi 畫面：會保留哪些網路 */
+.known-wifi-keep {
+	display: flex;
+	gap: 8px;
+	margin: 0 0 12px;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
+	font-size: 0.85rem;
+	line-height: 1.5;
+}
+
+.known-wifi-keep-icon {
+	display: inline-flex;
+	flex: none;
+	margin-top: 2px;
+	color: var(--ui-primary);
+}
+
+.known-wifi-keep ul {
+	margin: 4px 0 0;
+	padding-left: 18px;
+	color: var(--ui-muted);
+}
+
+.known-wifi-keep p {
+	margin: 4px 0 0;
+	color: var(--ui-muted);
+}
+
+/* 存滿 5 個：選要取代哪一個 */
+.known-wifi-replace {
+	margin: 0 0 12px;
+	padding: 8px 12px 10px;
+	border: 1px solid var(--ui-warn-border);
+	border-radius: 8px;
+	background: var(--ui-warn-bg);
+	color: var(--ui-text);
+	font-size: 0.85rem;
+	min-width: 0;
+}
+
+.known-wifi-replace legend {
+	padding: 0 4px;
+	font-weight: 600;
+}
+
+.known-wifi-replace-note {
+	margin: 0 0 4px;
+	color: var(--ui-muted);
+}
+
+.known-wifi-replace label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 30px;
+	cursor: pointer;
+}
+
+.known-wifi-replace input[type='radio'] {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	accent-color: var(--ui-primary);
+}
+
+.known-wifi-replace label .known-wifi-name {
+	flex: 0 1 auto;
+}
+
+.known-wifi-replace-warn {
+	display: flex;
+	gap: 6px;
+	margin: 6px 0 0;
+	color: var(--ui-warn-fg);
+	font-size: 0.8rem;
+}
+
+.known-wifi-replace-warn svg {
+	flex: none;
+	margin-top: 2px;
+}
+
+.known-wifi-usb-note {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	margin: 4px 0 0;
+	font-size: 0.8rem;
+	color: var(--ui-muted);
+}
+
+.known-wifi-usb-icon {
+	display: inline-flex;
+	flex: none;
+	margin-top: 2px;
+}
+
+/* ESP32 的專注畫面：返回連結（沿用 CyberBrick 新增表單的樣式） */
+#esp32OtaFormBack:not([hidden]) {
+	display: inline-flex;
+	align-self: flex-start;
+	align-items: center;
+	gap: 6px;
+	min-height: 28px;
+	margin: 0 0 6px -6px;
+	padding: 2px 6px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--editor-description-fg);
+	font: inherit;
+	font-size: 0.86rem;
+	cursor: pointer;
+}
+
+#esp32OtaFormBack:hover:not(:disabled) {
+	color: var(--editor-surface-fg);
+	background: var(--editor-card-border);
+}
+
+#esp32OtaFormBack:focus-visible {
+	outline: 2px solid var(--editor-focus-ring);
+	outline-offset: 1px;
+}
+
+#esp32OtaFormTitle:focus {
+	outline: none;
+}
+
+#esp32OtaFormTitle:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+/* 窄視窗（分割編輯器）：卡片按鈕移到資訊下方，不把板子資訊擠成好幾行 */
+@media (max-width: 520px) {
+	:is(#esp32OtaModal, #cyberbrickUploadSettingsModal) .cyberbrick-paired-device-card {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	:is(#esp32OtaModal, #cyberbrickUploadSettingsModal) .cyberbrick-paired-device-actions {
+		justify-content: flex-start;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.known-wifi-toggle > svg {
+		transition: none;
+	}
+}

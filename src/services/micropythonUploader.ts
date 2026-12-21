@@ -126,6 +126,7 @@ export const CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS = 5;
 
 /**
  * 設定 Wi-Fi 時保留之前設定過的網路（spec 081 第二步）：新的放第一個，依 SSID 去重，最多 5 組。
+ * `config['replaceSsid']` 指定要被取代的網路（spec 087：存滿時由使用者選，擴充端先擋下沒選的情況）。
  * 需要已存在的 `config` 字典（含 `ssid`、`wifiPassword`）；執行後 `_nets` 是要寫入 `NETS` 的清單。
  */
 export function buildCyberBrickRememberedNetworksScript(configPath: string): string[] {
@@ -137,14 +138,15 @@ export function buildCyberBrickRememberedNetworksScript(configPath: string): str
 		'except Exception:',
 		'    _old = {}',
 		"_nets = [(config['ssid'], config.get('wifiPassword') or '')]",
+		"_rp = config.get('replaceSsid') or ''",
 		"for _n in [(_old.get('SSID') or '', _old.get('WIFI_PASSWORD') or '')] + list(_old.get('NETS') or []):",
 		'    try:',
-		'        if _n[0] and all(_n[0] != _x[0] for _x in _nets):',
+		'        if _n[0] and _n[0] != _rp and all(_n[0] != _x[0] for _x in _nets):',
 		'            _nets.append((str(_n[0]), str(_n[1])))',
 		'    except Exception:',
 		'        pass',
 		`_nets = _nets[:${CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS}]`,
-		'del _old',
+		'del _old, _rp',
 	];
 }
 
@@ -165,7 +167,14 @@ export const CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT = [
 	"_ss = ''",
 	'_rs = 0',
 	'_cn = False',
+	'_nl = []',
 	'if _o:',
+	'    try:',
+	"        for _x in [getattr(_c, 'SSID', '')] + [_y[0] for _y in getattr(_c, 'NETS', [])]:",
+	'            if _x and _x not in _nl:',
+	'                _nl.append(_x)',
+	'    except Exception:',
+	'        pass',
 	'    try:',
 	'        import network',
 	'        _w = network.WLAN(network.STA_IF)',
@@ -179,7 +188,7 @@ export const CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT = [
 	'                pass',
 	'    except Exception:',
 	'        pass',
-	"print(json.dumps({'ota': _o, 'deviceId': _d, 'ip': _ip, 'connected': _cn, 'ssid': _ss, 'rssi': _rs}))",
+	"print(json.dumps({'ota': _o, 'deviceId': _d, 'ip': _ip, 'connected': _cn, 'ssid': _ss, 'rssi': _rs, 'nets': _nl}))",
 	"print('YES' if _o else 'NO')",
 	'',
 ].join('\n');
@@ -196,6 +205,8 @@ export interface CyberBrickObservedWifi {
 	ssid?: string;
 	rssi?: number;
 	ipAddress?: string;
+	/** Remembered network names on the board (spec 087); absent from older scripts. */
+	knownNetworks?: string[];
 }
 
 /**
@@ -209,7 +220,7 @@ export function parseCyberBrickOtaConfigCheck(stdout: string): { hasOtaConfig: b
 			continue;
 		}
 		try {
-			const parsed = JSON.parse(trimmed) as { ota?: unknown; deviceId?: unknown; ip?: unknown; connected?: unknown; ssid?: unknown; rssi?: unknown };
+			const parsed = JSON.parse(trimmed) as { ota?: unknown; deviceId?: unknown; ip?: unknown; connected?: unknown; ssid?: unknown; rssi?: unknown; nets?: unknown };
 			if (typeof parsed.ota !== 'boolean') {
 				continue;
 			}
@@ -225,6 +236,7 @@ export function parseCyberBrickOtaConfigCheck(stdout: string): { hasOtaConfig: b
 					...(parsed.connected && typeof parsed.ssid === 'string' && parsed.ssid ? { ssid: parsed.ssid } : {}),
 					...(parsed.connected && typeof parsed.rssi === 'number' && parsed.rssi < 0 ? { rssi: parsed.rssi } : {}),
 					...(parsed.connected && validIp ? { ipAddress } : {}),
+					...(Array.isArray(parsed.nets) ? { knownNetworks: parsed.nets.filter((name): name is string => typeof name === 'string') } : {}),
 				}
 				: undefined;
 			return { hasOtaConfig: parsed.ota, ...(network ? { network } : {}), ...(wifi ? { wifi } : {}) };
@@ -705,16 +717,44 @@ export class MicropythonUploader {
 	}
 
 	async readCyberBrickDeviceId(port: string): Promise<string | undefined> {
+		return (await this.readCyberBrickBoardNetworks(port)).deviceId;
+	}
+
+	/** Device ID and remembered network names (no passwords) over USB, before setup writes anything (spec 087). */
+	async readCyberBrickBoardNetworks(port: string): Promise<{ deviceId?: string; networks: string[]; connected?: boolean; ssid?: string }> {
 		const script = `import json
+nets = []
+cn = None
+ss = ''
 try:
     import cyberbrick_ota_config as cfg
     device_id = getattr(cfg, 'DEVICE_ID', '')
+    try:
+        for n in [getattr(cfg, 'SSID', '')] + [x[0] for x in getattr(cfg, 'NETS', [])]:
+            if n and n not in nets:
+                nets.append(n)
+    except Exception:
+        pass
 except Exception:
     device_id = ''
-print(json.dumps({'deviceId': device_id}))
+try:
+    import network
+    w = network.WLAN(network.STA_IF)
+    cn = w.isconnected()
+    if cn:
+        ss = w.config('essid')
+except Exception:
+    pass
+print(json.dumps({'deviceId': device_id, 'nets': nets, 'connected': cn, 'ssid': ss}))
 `;
 		const result = await this.runCyberBrickPython(port, script, 10000);
-		return this.parseJsonLine<{ deviceId?: string }>(result.stdout)?.deviceId?.trim() || undefined;
+		const parsed = this.parseJsonLine<{ deviceId?: string; nets?: unknown; connected?: unknown; ssid?: unknown }>(result.stdout);
+		return {
+			deviceId: parsed?.deviceId?.trim() || undefined,
+			networks: Array.isArray(parsed?.nets) ? parsed.nets.filter((name): name is string => typeof name === 'string') : [],
+			...(typeof parsed?.connected === 'boolean' ? { connected: parsed.connected } : {}),
+			...(typeof parsed?.ssid === 'string' && parsed.ssid ? { ssid: parsed.ssid } : {}),
+		};
 	}
 
 	async writeCyberBrickDeviceId(port: string, deviceId: string): Promise<void> {
@@ -814,7 +854,7 @@ print('OK')
 
 	async configureCyberBrickOtaAgent(
 		port: string,
-		config: { deviceId: string; ssid: string; wifiPassword?: string; otaToken: string; pairingSecret: string; otaPort: number }
+		config: { deviceId: string; ssid: string; wifiPassword?: string; otaToken: string; pairingSecret: string; otaPort: number; replaceSsid?: string }
 	): Promise<{ ipAddress?: string; agentVersion?: string; agentStarted?: boolean; agentMode?: string; agentError?: string; rcMainPatched?: boolean; rcMainError?: string }> {
 		const configJson = JSON.stringify(config);
 		const rcMainBootstrap = buildCyberBrickRcMainOtaBootstrap();

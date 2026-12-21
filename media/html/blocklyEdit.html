@@ -825,6 +825,11 @@
                 <section class="cyberbrick-upload-section hidden" id="esp32OtaPairedSection">
                     <h3 id="esp32OtaPairedTitle">Board on Wi-Fi</h3>
                     <div class="cyberbrick-paired-device-list" id="esp32OtaPairedCard"></div>
+                    <!-- 新板子另外一個入口，和「幫這塊板子新增 Wi-Fi」分開（spec 087 FR-009） -->
+                    <button type="button" class="secondary-btn known-wifi-add-board" id="esp32OtaAddBoardButton">
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                        <span id="esp32OtaAddBoardLabel">Set up another board</span>
+                    </button>
                 </section>
                 <div id="esp32OtaProgress" class="cyberbrick-provisioning-progress-card idle hidden">
                     <div class="cyberbrick-provisioning-progress-heading">
@@ -863,12 +868,15 @@
                 </section>
                 <!-- 沒設定過：直接顯示表單；設定過：收成「更換 Wi-Fi」（WAI-ARIA APG Disclosure，比照 CyberBrick 的新增區） -->
                 <section class="cyberbrick-upload-section cyberbrick-accordion-section esp32-ota-form-section" id="esp32OtaFormSection">
-                    <button type="button" class="cyberbrick-accordion-toggle" id="esp32OtaFormToggle" aria-expanded="false" aria-controls="esp32OtaFormBody" hidden>
-                        <svg class="cyberbrick-accordion-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
-                        <span id="esp32OtaFormToggleLabel">Change Wi-Fi or set up again over USB</span>
+                    <!-- 新增 Wi-Fi／新增板子是專注畫面：返回連結＋綁定板子的標題（spec 087，比照 CyberBrick 新增表單） -->
+                    <button type="button" class="cyberbrick-back-link esp32-ota-back-link" id="esp32OtaFormBack" hidden>
+                        <svg class="cyberbrick-back-link-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>
+                        <span id="esp32OtaFormBackLabel">Boards on Wi-Fi</span>
                     </button>
-                    <h3 id="esp32OtaFormTitle">Set up over USB</h3>
+                    <h3 id="esp32OtaFormTitle" tabindex="-1">Set up over USB</h3>
                     <div class="cyberbrick-accordion-body" id="esp32OtaFormBody">
+                        <div class="known-wifi-keep" id="esp32OtaKeepNote" hidden></div>
+                        <fieldset class="known-wifi-replace" id="esp32OtaReplace" hidden></fieldset>
                         <div class="cyberbrick-upload-grid">
                             <label for="esp32OtaPortSelect" id="esp32OtaPortLabel">USB port</label>
                             <div class="cyberbrick-upload-inline-field">
@@ -897,6 +905,7 @@
                             </button>
                         </div>
                         </div>
+                        <p id="esp32OtaUsbNote" class="known-wifi-usb-note" hidden></p>
                         <p id="esp32OtaPrivacy" class="cyberbrick-upload-help"></p>
                         <p id="esp32OtaError" class="esp32-ota-error" role="alert" hidden></p>
                         <button type="button" class="primary-btn esp32-ota-setup-button" id="esp32OtaSetupButton">Set up over USB</button>
@@ -972,6 +981,9 @@
                         <span id="cyberbrickProvisioningTitle">Add CyberBrick Wireless Upload</span>
                     </button>
                     <div class="cyberbrick-accordion-body hidden" id="cyberbrickProvisioningBody">
+                        <!-- 「幫這台新增 Wi-Fi」時：說明原本的網路會保留，存滿時選要取代哪一個（spec 087） -->
+                        <div class="known-wifi-keep" id="cyberbrickKeepNote" hidden></div>
+                        <fieldset class="known-wifi-replace" id="cyberbrickReplace" hidden></fieldset>
                         <div class="cyberbrick-upload-grid">
                             <label for="cyberbrickUsbPortSelect" id="cyberbrickUsbPortLabel">USB Port</label>
                             <div class="cyberbrick-upload-inline-field">

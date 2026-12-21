@@ -275,7 +275,7 @@ def S():
 		try:
 			r,d,l=H(c)
 			if not K(d):T(c,J(401,{'error':'auth'}))
-			elif r.startswith('GET /api/v1/health'):q=Q();T(c,J(200,{'deviceId':D,'agentVersion':A,'protocolVersion':V,'appPath':R,'appSha256':G(R),'ssid':q[0],'rssi':q[1]}))
+			elif r.startswith('GET /api/v1/health'):q=Q();T(c,J(200,{'deviceId':D,'agentVersion':A,'protocolVersion':V,'appPath':R,'appSha256':G(R),'ssid':q[0],'rssi':q[1],'nets':[x for x in [N]+[y[0] for y in _cfg('NETS',[]) if y[0]!=N] if x]}))
 			elif r.startswith('POST /api/v1/upload-agent'):T(c,M(c,d,l))
 			elif r.startswith('POST /api/v1/upload'):T(c,U(c,d,l))
 			else:T(c,J(404,{'error':'nf'}))

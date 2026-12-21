@@ -13,6 +13,7 @@ import {
 	Esp32OtaSettingsService,
 	mergeEsp32WifiNetworks,
 	normalizeEsp32DeviceId,
+	normalizeEsp32NetworkNames,
 	validateEsp32WifiNetwork,
 } from '../../services/esp32OtaSettingsService';
 import { Esp32OtaUploader, Esp32OtaTransport, classifyEsp32OtaResponse } from '../../services/esp32OtaUploader';
@@ -22,12 +23,13 @@ import {
 	parseServiceSessionOutput,
 	renderServicePlatformioIni,
 } from '../../services/esp32OtaServiceFirmware';
-import { Esp32OtaProvisioningService, summarizeEsp32Scan } from '../../services/esp32OtaProvisioningService';
+import { Esp32OtaProvisioningService, esp32NetworksWouldOverflow, summarizeEsp32Scan } from '../../services/esp32OtaProvisioningService';
 import { ESP32_OTA_RUNTIME_MARKER, Esp32OtaError } from '../../types/esp32Ota';
 import type { CyberBrickOtaAddressFinder } from '../../services/cyberbrickOtaLanDiscovery';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const RUNTIME = fs.readFileSync(path.join(ROOT, 'resources', 'esp32-ota', 'runtime', 'singular_blockly_ota.cpp'), 'utf8');
+const SERVICE = fs.readFileSync(path.join(ROOT, 'resources', 'esp32-ota', 'service', 'main.cpp'), 'utf8');
 const DEVICE = 'a0b1c2d3e4f5';
 const TOKEN = 'f'.repeat(64);
 
@@ -141,6 +143,38 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			await settings.setPrimary('000000000000');
 			assert.strictEqual((await settings.primaryDevice())?.deviceId, DEVICE, 'an unknown board is ignored');
 			assert.strictEqual((await settings.load()).devices.length, 2);
+		});
+
+		test('remembered Wi-Fi names (spec 087) are cleaned, capped at five, and reach the panel without passwords', async () => {
+			assert.deepStrictEqual(normalizeEsp32NetworkNames(['Home', ' Home', 'Home', 'Lab\u0007', '', 42, 'A', 'B', 'C', 'D']), ['Home', ' Home', 'Lab', 'A', 'B']);
+			assert.strictEqual(normalizeEsp32NetworkNames('Home'), undefined);
+			const { settings, token } = await pairedSettings();
+			await settings.recordKnownNetworks(DEVICE, ['School', 'Home'], 'wifi');
+			const device = (await settings.buildPanelState('esp32')).devices[0];
+			assert.deepStrictEqual(device.knownNetworks?.ssids, ['School', 'Home']);
+			assert.strictEqual(device.knownNetworks?.source, 'wifi');
+			assert.ok(Number.isFinite(Date.parse(device.knownNetworks!.checkedAt)));
+			assert.ok(!JSON.stringify(device).includes(token));
+		});
+
+		test('the same list seen again within a minute does not rewrite settings; a change does', async () => {
+			const { settings, stores } = await pairedSettings();
+			await settings.recordKnownNetworks(DEVICE, ['School'], 'wifi');
+			let writes = 0;
+			const update = stores.state.update;
+			stores.state.update = async (key: string, value: unknown) => (++writes, update(key, value));
+			await settings.recordKnownNetworks(DEVICE, ['School'], 'wifi');
+			assert.strictEqual(writes, 0);
+			await settings.recordKnownNetworks(DEVICE, ['School', 'Home'], 'usb');
+			assert.strictEqual(writes, 1);
+			await settings.recordKnownNetworks('000000000009', ['Other'], 'usb');
+			assert.strictEqual(writes, 1, 'an unknown board is not added by a health reply');
+		});
+
+		test('adding Wi-Fi to a listed board keeps the upload target where it was', async () => {
+			const { settings } = await pairedSettings();
+			await settings.upsertDevice({ deviceId: 'a1b2c3d4e5f6', board: 'esp32' }, { makePrimary: false });
+			assert.strictEqual((await settings.primaryDevice())?.deviceId, DEVICE);
 		});
 	});
 
@@ -339,18 +373,20 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 	});
 
 	suite('provisioning', () => {
-		function deps(helloId = DEVICE, provisionReply: Record<string, unknown> = { ok: true, ip: '192.168.0.33', ssid: 'School' }) {
+		function deps(helloId = DEVICE, provisionReply: Record<string, unknown> = { ok: true, ip: '192.168.0.33', ssid: 'School' }, helloNets?: string[]) {
 			const stores = memoryStores();
 			const settings = new Esp32OtaSettingsService(stores.state, stores.secrets, 'file:///w');
 			const sessions: string[][] = [];
+			const sent: Array<Record<string, unknown>> = [];
 			let flashes = 0;
 			const firmware = {
 				flash: async () => (++flashes, DEVICE),
 				session: async (_pio: unknown, _port: string, commands: Array<{ cmd: string }>) => {
 					sessions.push(commands.map(command => command.cmd));
+					sent.push(...commands);
 					return commands.map(command =>
 						command.cmd === 'hello'
-							? { ok: true, deviceId: helloId }
+							? { ok: true, deviceId: helloId, ...(helloNets ? { nets: helloNets } : {}) }
 							: command.cmd === 'provision'
 								? provisionReply
 								: command.cmd === 'scan'
@@ -367,7 +403,7 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 				restoreProgram: async () => (++restored, true),
 				verifyOverWifi: async () => ({ ipAddress: '192.168.0.34', ssid: 'School' }),
 			});
-			return { service, settings, sessions, restoredCount: () => restored, flashCount: () => flashes, stores };
+			return { service, settings, sessions, sent, restoredCount: () => restored, flashCount: () => flashes, stores };
 		}
 
 		test('setup stores the pairing, restores the program, and reports all six steps', async () => {
@@ -398,6 +434,66 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			const result = await service.clear('esp32', 'p', DEVICE);
 			assert.strictEqual(result.deviceId, DEVICE);
 			assert.strictEqual(await settings.isPaired('esp32'), false);
+		});
+
+		test('adding Wi-Fi (spec 087) sends only the new network, keeps the board list, and stores no password here', async () => {
+			const { service, settings, sent, stores } = deps(DEVICE, { ok: true, ip: '192.168.0.33', ssid: 'Home', nets: ['Home', 'School', 'Lab'] }, ['School', 'Lab']);
+			await service.provision({ board: 'esp32', port: 'p', network: { ssid: 'Home', password: 'supersecret1' } });
+			const provision = sent.find(command => command.cmd === 'provision')!;
+			assert.deepStrictEqual(provision.nets, [{ ssid: 'Home', password: 'supersecret1' }]);
+			assert.strictEqual(provision.replace, undefined);
+			const device = (await settings.buildPanelState('esp32')).devices[0];
+			assert.deepStrictEqual(device.knownNetworks?.ssids, ['Home', 'School', 'Lab']);
+			assert.strictEqual(device.knownNetworks?.source, 'usb');
+			assert.ok(![...stores.secretMap.values()].some(value => value.includes('supersecret1')), 'the password stays on the board only');
+			assert.ok(!JSON.stringify([...stores.stateMap.values()]).includes('supersecret1'));
+		});
+
+		test('a full board is not written until a network to replace is chosen', async () => {
+			const full = ['A', 'B', 'C', 'D', 'E'];
+			assert.strictEqual(esp32NetworksWouldOverflow(full, 'F'), true);
+			assert.strictEqual(esp32NetworksWouldOverflow(full, 'C'), false, 'a remembered name is updated in place');
+			assert.strictEqual(esp32NetworksWouldOverflow(full, 'F', 'B'), false);
+			assert.strictEqual(esp32NetworksWouldOverflow(full, 'F', 'Z'), true, 'replacing a name the board does not have frees nothing');
+
+			const refused = deps(DEVICE, undefined, full);
+			await assert.rejects(
+				() => refused.service.provision({ board: 'esp32', port: 'p', network: { ssid: 'F', password: '' } }),
+				(error: Esp32OtaError) => error.code === 'wifi-full' && JSON.stringify(error.nets) === JSON.stringify(full)
+			);
+			assert.ok(!refused.sent.some(command => command.cmd === 'provision'));
+			assert.deepStrictEqual((await refused.settings.load()).devices, [], 'nothing is paired by a refused add');
+
+			const replaced = deps(DEVICE, { ok: true, ip: '192.168.0.33', ssid: 'F', nets: ['F', 'A', 'C', 'D', 'E'] }, full);
+			await replaced.service.provision({ board: 'esp32', port: 'p', network: { ssid: 'F', password: '' }, replaceSsid: 'B' });
+			assert.strictEqual(replaced.sent.find(command => command.cmd === 'provision')!.replace, 'B');
+		});
+
+		test('the board answering full is reported as wifi-full with its list', async () => {
+			const { service, settings } = deps(DEVICE, { ok: false, error: 'full', nets: ['A', 'B', 'C', 'D', 'E'] });
+			await settings.upsertDevice({ deviceId: DEVICE, board: 'esp32' });
+			await assert.rejects(
+				() => service.provision({ board: 'esp32', port: 'p', network: { ssid: 'F', password: '' } }),
+				(error: Esp32OtaError) => error.code === 'wifi-full'
+			);
+			assert.deepStrictEqual((await settings.load()).devices[0].knownNetworks?.ssids, ['A', 'B', 'C', 'D', 'E']);
+		});
+
+		test('adding Wi-Fi to a chosen board refuses another board on USB and keeps the upload target', async () => {
+			const other = 'a1b2c3d4e5f6';
+			const wrong = deps(DEVICE);
+			await assert.rejects(
+				() => wrong.service.provision({ board: 'esp32', port: 'p', network: { ssid: 'Home', password: '' }, expectedDeviceId: other }),
+				(error: Esp32OtaError) => error.code === 'usb-device-mismatch'
+			);
+			assert.ok(!wrong.sent.some(command => command.cmd === 'provision'), 'nothing is written to the wrong board');
+
+			const { service, settings } = deps(DEVICE, { ok: true, ip: '192.168.0.33', ssid: 'Home', nets: ['Home'] });
+			await settings.upsertDevice({ deviceId: other, board: 'esp32' });
+			await settings.upsertDevice({ deviceId: DEVICE, board: 'esp32' }, { makePrimary: false });
+			await settings.setPrimary(other);
+			await service.provision({ board: 'esp32', port: 'p', network: { ssid: 'Home', password: '' }, expectedDeviceId: DEVICE });
+			assert.strictEqual((await settings.primaryDevice())?.deviceId, other);
 		});
 	});
 
@@ -478,6 +574,29 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			for (const name of posted) {
 				assert.ok(routed[1].includes(`case '${name}':`), `${name} is posted by the extension but the WebView message switch drops it`);
 			}
+		});
+	});
+
+	suite('remembered Wi-Fi contract (spec 087)', () => {
+		function body(source: string, signature: string): string {
+			const start = source.indexOf(signature);
+			assert.ok(start >= 0, `${signature} exists`);
+			return source.slice(start, source.indexOf('\n}\n', start));
+		}
+
+		test('setup firmware merges into the board list, refuses when full, and reports names only', () => {
+			const provision = body(SERVICE, 'static void sbProvision');
+			assert.match(provision, /sbLoadNets\(/, 'the board list is read before writing');
+			assert.match(provision, /\\"error\\":\\"full\\"/);
+			assert.ok(provision.indexOf('error\\":\\"full') < provision.indexOf('prefs.clear()'), 'full is answered before anything is cleared');
+			assert.ok(!/password/i.test(body(SERVICE, 'static String sbNetsJson')));
+			assert.match(body(SERVICE, 'static void sbHello'), /\\"nets\\":/);
+		});
+
+		test('runtime health reports the remembered names, never the passwords', () => {
+			const health = body(RUNTIME, 'void sbHandleHealth');
+			assert.match(health, /sbNetSsid/);
+			assert.ok(!/sbNetPassword/.test(health));
 		});
 	});
 

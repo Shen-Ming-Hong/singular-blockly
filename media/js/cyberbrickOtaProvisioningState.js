@@ -39,6 +39,8 @@
 		'agent-version-unsupported', 'wifi-connect-failed', 'wifi-auth-failed', 'wifi-timeout', 'agent-unreachable', 'secret-store-failed',
 		'provisioning-in-progress', 'provisioning-failed', 'ota-upload-failed', 'ota-cleanup-failed', 'rc-main-patch-failed',
 		'upload-timeout', 'write-failed', 'restart-failed', 'network-error', 'unknown', 'agent-upgrade-failed',
+		// Add Wi-Fi to a listed board (spec 087)
+		'usb-device-mismatch', 'wifi-list-full',
 	]);
 	const STEP_MESSAGE_KEYS = Object.freeze({
 		'detect-usb': 'CYBERBRICK_PROVISION_STEP_DETECT_USB',
@@ -125,17 +127,26 @@
 		for (const [deviceId, status] of Object.entries(value)) {
 			if (
 				!isPlainObject(status) ||
-				!hasOnlyKeys(status, ['connected', 'ssid', 'rssi', 'ipAddress', 'source', 'seenAt']) ||
+				!hasOnlyKeys(status, ['connected', 'ssid', 'rssi', 'ipAddress', 'source', 'seenAt', 'knownNetworks', 'knownNetworksSeenAt']) ||
 				typeof status.connected !== 'boolean' ||
 				(status.source !== 'wifi' && status.source !== 'usb') ||
 				typeof status.seenAt !== 'string' ||
 				(status.ssid !== undefined && typeof status.ssid !== 'string') ||
 				(status.ipAddress !== undefined && typeof status.ipAddress !== 'string') ||
-				(status.rssi !== undefined && (typeof status.rssi !== 'number' || !Number.isFinite(status.rssi)))
+				(status.rssi !== undefined && (typeof status.rssi !== 'number' || !Number.isFinite(status.rssi))) ||
+				// Remembered Wi-Fi names only (spec 087): at most five strings, never passwords
+				(status.knownNetworks !== undefined &&
+					(!Array.isArray(status.knownNetworks) ||
+						status.knownNetworks.length > 5 ||
+						!status.knownNetworks.every(name => typeof name === 'string'))) ||
+				(status.knownNetworksSeenAt !== undefined && typeof status.knownNetworksSeenAt !== 'string')
 			) {
 				continue;
 			}
-			result[deviceId] = Object.freeze({ ...status });
+			result[deviceId] = Object.freeze({
+				...status,
+				...(status.knownNetworks ? { knownNetworks: Object.freeze([...status.knownNetworks]) } : {}),
+			});
 		}
 		return Object.freeze(result);
 	}
