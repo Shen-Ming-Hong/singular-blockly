@@ -233,4 +233,188 @@ suite('Block designer WebView contract', () => {
 			target.dispose();
 		}
 	});
+
+	/** 依轉換出來的設計重建積木包，與設計器儲存時相同 */
+	function packFromDesign(original: any, design: any): any {
+		const workspace = new Blockly.Workspace();
+		try {
+			const compiledList = design.entries.map((entry: any) => {
+				workspace.clear();
+				Blockly.serialization.workspaces.load(entry.state, workspace);
+				return designer.compileDesign(workspace.getTopBlocks(false).find((block: any) => block.type === 'bd_block'));
+			});
+			const functions = compiledList.map((compiled: any, index: number) => designer.functionSource(compiled, design.entries[index].body));
+			const target = { ...original.targets.esp32 };
+			target.globals = [design.globals, ...functions].filter(Boolean).join('\n\n') + '\n';
+			target.blocks = Object.fromEntries(compiledList.map((compiled: any) => [compiled.block.name, compiled.template]));
+			return {
+				pack: {
+					...original,
+					blocks: compiledList.map((compiled: any) => compiled.block),
+					targets: { esp32: target },
+					designer: {
+						formatVersion: 1,
+						globals: design.globals,
+						blocks: design.entries.map((entry: any, index: number) => ({ name: compiledList[index].block.name, state: entry.state, body: entry.body })),
+					},
+				},
+				compiledList,
+			};
+		} finally {
+			workspace.dispose();
+		}
+	}
+
+	const localizeZh = (text: any) => (typeof text === 'string' ? text : text?.['zh-hant'] ?? text?.en ?? '');
+
+	test('a pack written without the designer (for example by AI) opens as an editable design and keeps its blocks', () => {
+		const original = {
+			formatVersion: 1,
+			id: 'card_reader',
+			version: '1.0.0',
+			author: 'AI',
+			defaultLocale: 'zh-hant',
+			category: { name: { 'zh-hant': '讀卡', en: 'Card reader' }, colour: 200 },
+			blocks: [
+				{ name: 'new_card', shape: 'value', output: 'Boolean', label: { 'zh-hant': '感應到新卡片', en: 'new card' }, tooltip: { en: 'tip' } },
+				{
+					name: 'blink_led',
+					shape: 'statement',
+					label: { 'zh-hant': '閃爍 {PIN} {TIMES} 次', en: 'blink {PIN} {TIMES} times' },
+					inputs: [
+						{ name: 'PIN', kind: 'pin', direction: 'output' },
+						{ name: 'TIMES', kind: 'number', default: 3, min: 1, max: 10 },
+					],
+				},
+				{ name: 'forget_all', shape: 'statement', label: '清除全部' },
+			],
+			targets: {
+				esp32: {
+					includes: ['Preferences.h'],
+					setup: 'readerBegin();',
+					globals: [
+						'Preferences store;',
+						'bool readerSeen = false;',
+						'',
+						'void readerBegin() {',
+						'  store.begin("reader", false);',
+						'}',
+						'',
+						'// 讀到新卡片才回傳 true',
+						'bool readerNewCard() {',
+						'  if (readerSeen) { return false; }',
+						'  readerSeen = true; // "}" 不算',
+						'  return true;',
+						'}',
+						'',
+						'void blinkLed(int pin, int times) {',
+						'  for (int i = 0; i < times; i++) { digitalWrite(pin, HIGH); delay(100); digitalWrite(pin, LOW); delay(100); }',
+						'}',
+						'',
+						'void readerForget() {',
+						'  store.clear();',
+						'}',
+						'',
+					].join('\n'),
+					blocks: {
+						new_card: 'readerNewCard()',
+						blink_led: 'blinkLed({{PIN}}, {{TIMES}});\n',
+						forget_all: 'readerForget();\n',
+					},
+				},
+			},
+		};
+		const design = designer.designFromPack(original, localizeZh);
+		assert.strictEqual(design.ok, true, design.reason);
+		// 只有這個積木用到的函式搬進設計器，可以直接改；被 setup 使用的函式留在共用區
+		assert.strictEqual(design.entries[0].body, '  // 讀到新卡片才回傳 true\n  if (readerSeen) { return false; }\n  readerSeen = true; // "}" 不算\n  return true;\n');
+		assert.match(design.entries[1].body, /for \(int i = 0; i < times; i\+\+\)/);
+		assert.match(design.globals, /void readerBegin\(\)/);
+		assert.doesNotMatch(design.globals, /readerNewCard|blinkLed|readerForget/);
+
+		const { pack, compiledList } = packFromDesign(original, design);
+		assert.deepStrictEqual(compiledList.flatMap((compiled: any) => compiled.problems), []);
+		// 積木名稱與輸入名稱不變，已放在工作區的積木照常可用
+		assert.deepStrictEqual(pack.blocks.map((block: any) => block.name), ['new_card', 'blink_led', 'forget_all']);
+		assert.deepStrictEqual(pack.blocks[1].inputs.map((input: any) => [input.name, input.kind]), [['PIN', 'pin'], ['TIMES', 'number']]);
+		assert.strictEqual(pack.blocks[0].output, 'Boolean');
+		assert.deepStrictEqual(pack.blocks.map((block: any) => block.label), ['感應到新卡片', '閃爍 {PIN} {TIMES} 次', '清除全部']);
+		assert.deepStrictEqual(validateBlockPack(pack).ok ? [] : (validateBlockPack(pack) as any).errors, []);
+
+		const workspace = new Blockly.Workspace();
+		try {
+			win.blockPacks.setPacks(workspace, [pack]);
+			const setupLoop = workspace.newBlock('arduino_setup_loop');
+			const blink = workspace.newBlock('pack_card_reader_blink_led');
+			setupLoop.getInput('LOOP').connection.connect(blink.previousConnection);
+			blink.setFieldValue('2', 'PIN');
+			blink.setFieldValue(5, 'TIMES');
+			const forget = workspace.newBlock('pack_card_reader_forget_all');
+			blink.nextConnection.connect(forget.previousConnection);
+			const code = generator.workspaceToCode(workspace);
+			assert.match(code, /blinkLed\(2, 5\);/);
+			assert.match(code, /forgetAll\(\);/);
+			assert.match(code, /void forgetAll\(\) \{\n {2}store\.clear\(\);\n\}/);
+			assert.match(code, /readerBegin\(\);/);
+		} finally {
+			workspace.dispose();
+		}
+	});
+
+	test('templates that are not a single function call become a function that runs the same code', () => {
+		const original = {
+			formatVersion: 1,
+			id: 'misc',
+			version: '1.0.0',
+			defaultLocale: 'en',
+			category: { name: 'Misc', colour: 120 },
+			blocks: [
+				{
+					name: 'set_level',
+					shape: 'statement',
+					label: 'set {PIN} {LEVEL} say {MSG}',
+					inputs: [
+						{ name: 'PIN', kind: 'pin', direction: 'output' },
+						{ name: 'LEVEL', kind: 'dropdown', options: [['on', 'HIGH'], ['off', 'LOW']] },
+						{ name: 'MSG', kind: 'text', default: 'hi' },
+					],
+				},
+				{ name: 'when_pressed', shape: 'statement', label: 'when pressed {DO}', inputs: [{ name: 'DO', kind: 'statement' }] },
+				{ name: 'half', shape: 'value', output: 'Number', label: 'half of {X}', inputs: [{ name: 'X', kind: 'value', check: 'Number' }] },
+			],
+			targets: {
+				esp32: {
+					globals: '',
+					blocks: {
+						set_level: 'digitalWrite({{PIN}}, {{LEVEL}});\nSerial.println({{MSG}});\n',
+						when_pressed: 'if (digitalRead(0) == LOW) {\n{{DO}}}\n',
+						half: '{{X}} / 2.0',
+					},
+				},
+			},
+		};
+		const design = designer.designFromPack(original, (text: any) => text);
+		assert.strictEqual(design.ok, true, design.reason);
+		assert.strictEqual(design.entries[0].body, '  digitalWrite(pin, (level == 1 ? LOW : HIGH));\n  Serial.println(msg.c_str());\n');
+		assert.strictEqual(design.entries[1].body, '  return digitalRead(0) == LOW;\n');
+		assert.strictEqual(design.entries[2].body, '  return x / 2.0;\n');
+		const { pack, compiledList } = packFromDesign(original, design);
+		assert.deepStrictEqual(compiledList.flatMap((compiled: any) => compiled.problems), []);
+		assert.deepStrictEqual(pack.blocks.map((block: any) => block.name), ['set_level', 'when_pressed', 'half']);
+		assert.strictEqual(pack.targets.esp32.blocks.when_pressed, 'if (whenPressed()) {\n{{DO}}}');
+		assert.deepStrictEqual(validateBlockPack(pack).ok ? [] : (validateBlockPack(pack) as any).errors, []);
+	});
+
+	test('a pack the designer cannot represent is reported instead of opened', () => {
+		const pack = {
+			formatVersion: 1,
+			id: 'odd',
+			version: '1.0.0',
+			defaultLocale: 'en',
+			category: { name: 'Odd', colour: 0 },
+			blocks: [{ name: 'any_value', shape: 'value', label: 'value', output: null }],
+			targets: { esp32: { blocks: { any_value: '1' } } },
+		};
+		assert.strictEqual(designer.designFromPack(pack, (text: any) => text).ok, false);
+	});
 });

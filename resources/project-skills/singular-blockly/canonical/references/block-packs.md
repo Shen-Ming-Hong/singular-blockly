@@ -30,6 +30,7 @@ Most packs are made in the editor's block designer instead of written by hand. A
 
 - Do not edit a designed pack's `blocks`, `targets`, or `designer` by hand. The next save in the designer would overwrite the hand edits. Ask the user to change the block in the designer instead.
 - Each designed block calls one C++ function: value blocks use `fn(args)`, statement blocks use `fn(args);`, and a block with an inner statement input uses `if (fn(args)) { ... }`.
+- A pack without a `designer` section (written by hand or by an agent) can still be opened in the designer: the editor converts it when the user chooses Edit, keeping block names, input names, translations, and tooltips. It moves a function into the designer's code box when the template is exactly one call to a function defined once in `globals`, used by no other code, whose return type and parameters match the designer's (`float`, `bool`, `String`, `void`; `int` for pins, menus, and whole numbers; parameter names are the camelCase input names); otherwise the block gets a small function that runs the original template. Inputs must all appear in the label, value inputs need a `Number`, `Boolean`, or `String` check, and menu labels cannot contain commas. When writing a new pack by hand, follow these shapes so the user can edit it in the designer later.
 - When the designer removes an input, blocks that were plugged into that input on existing pack blocks are moved to the top level of the workspace instead of being deleted.
 
 ## Placeholders
