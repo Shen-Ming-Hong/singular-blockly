@@ -1,7 +1,7 @@
 # 實作計畫：積木包共用零件
 
 **Branch**: `claude/project-thread-72zhc4` | **Date**: 2026-12-21 | **Spec**: [spec.md](spec.md)
-**Input**: `specs/086-block-pack-components/spec.md`
+**Input**: `specs/088-block-pack-components/spec.md`
 
 ## Summary
 
@@ -40,7 +40,7 @@
 ### Documentation
 
 ```text
-specs/086-block-pack-components/
+specs/088-block-pack-components/
 ├── spec.md
 ├── research.md
 ├── data-model.md

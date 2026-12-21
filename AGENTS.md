@@ -145,5 +145,5 @@ Setup blocks that must always be emitted should register with `arduinoGenerator.
 - PlatformIO extension is required for hardware upload workflows.
 
 <!-- SPECKIT START -->
-Active feature plan: `specs/086-block-pack-components/plan.md` (block pack shared components; implementation waits for PR 395). Reset this line to "No feature plan is active…" before the feature PR merges.
+Active feature plan: `specs/088-block-pack-components/plan.md` (block pack shared components; implementation waits for PR 395). Reset this line to "No feature plan is active…" before the feature PR merges.
 <!-- SPECKIT END -->
