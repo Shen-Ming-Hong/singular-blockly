@@ -9,6 +9,7 @@ import { log } from '../logging';
 import { AcademyAiAuth, type AcademySession } from './academyAiAuth';
 import { AcademyAiClient, AcademyAiError } from './academyAiClient';
 import { AcademyAiInlineProvider } from './academyAiInlineProvider';
+import { AcademyAiConnectionWarmer } from './academyAiWarmer';
 import {
 	ACADEMY_ORIGIN,
 	ACADEMY_REDIRECT_PATH,
@@ -97,6 +98,7 @@ export class AcademyAiController implements vscode.Disposable {
 	private statusBarItem?: vscode.StatusBarItem;
 	private provider?: AcademyAiInlineProvider;
 	private providerRegistration?: vscode.Disposable;
+	private warmer?: AcademyAiConnectionWarmer;
 	private session?: AcademySession;
 	private blocked?: 'not-allowed' | 'unsupported';
 	private pausedUntil = 0;
@@ -119,7 +121,7 @@ export class AcademyAiController implements vscode.Disposable {
 		this.now = options.now ?? Date.now;
 		this.registerUriRoute = options.registerUriRoute;
 		const origin = options.origin ?? ACADEMY_ORIGIN;
-		this.client = new AcademyAiClient(origin, options.clientVersion, options.fetchImpl);
+		this.client = new AcademyAiClient(origin, options.clientVersion, options.fetchImpl, this.now);
 		this.auth = new AcademyAiAuth(options.secrets, this.client, origin, this.now);
 	}
 
@@ -136,7 +138,18 @@ export class AcademyAiController implements vscode.Disposable {
 			api.workspace.onDidChangeConfiguration(event => {
 				if (event.affectsConfiguration(ACADEMY_AI_ENABLED_SETTING)) {void this.refresh();}
 			}),
-			api.window.onDidChangeActiveTextEditor(() => this.updateVisibility())
+			api.window.onDidChangeActiveTextEditor(() => {
+				this.updateVisibility();
+				this.warmIfPython();
+			}),
+			api.window.onDidChangeWindowState(state => {
+				if (state.focused) {this.warmIfPython();}
+			}),
+			api.workspace.onDidChangeTextDocument(event => {
+				if (event.contentChanges.length > 0 && event.document === api.window.activeTextEditor?.document && this.isPythonEditorActive()) {
+					this.warmer?.onEdit();
+				}
+			})
 		);
 		return this.refresh();
 	}
@@ -174,6 +187,11 @@ export class AcademyAiController implements vscode.Disposable {
 	private isPythonEditorActive(): boolean {
 		const document = this.vscodeApi.window.activeTextEditor?.document;
 		return document !== undefined && this.vscodeApi.languages.match(ACADEMY_AI_SELECTOR, document) > 0;
+	}
+
+	/** Opens the connection ahead of the first suggestion when a Python editor gets focus. */
+	private warmIfPython(): void {
+		if (this.isPythonEditorActive()) {this.warmer?.onEditorActivated();}
 	}
 
 	private updateVisibility(): void {
@@ -230,9 +248,21 @@ export class AcademyAiController implements vscode.Disposable {
 		});
 		this.provider = provider;
 		this.providerRegistration = this.vscodeApi.languages.registerInlineCompletionItemProvider(ACADEMY_AI_SELECTOR, provider);
+		this.warmer = new AcademyAiConnectionWarmer({
+			isActive: () =>
+				this.providerRegistration !== undefined &&
+				this.vscodeApi.window.state.focused &&
+				this.isPythonEditorActive() &&
+				this.getTokenIfAllowed() !== undefined,
+			idleMs: () => this.client.idleMs(),
+			warm: () => this.client.warm(),
+		});
+		this.warmIfPython();
 	}
 
 	private unregisterProvider(): void {
+		this.warmer?.dispose();
+		this.warmer = undefined;
 		this.providerRegistration?.dispose();
 		this.providerRegistration = undefined;
 		this.provider?.dispose();

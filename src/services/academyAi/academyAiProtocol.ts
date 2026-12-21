@@ -28,6 +28,7 @@ export const DEBOUNCE_MS = 100;
 export const SUGGEST_TIMEOUT_MS = 8000;
 export const TOKEN_TIMEOUT_MS = 15000;
 export const REVOKE_TIMEOUT_MS = 5000;
+export const WARM_TIMEOUT_MS = 5000;
 export const PENDING_SIGN_IN_TTL_MS = 10 * 60 * 1000;
 export const DEFAULT_RATE_LIMIT_PAUSE_MS = 60 * 1000;
 /** After a prefetch is rate limited (429), no prefetch for this long. */

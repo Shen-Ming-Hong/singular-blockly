@@ -12,12 +12,17 @@ import * as vscode from 'vscode';
 import * as logging from '../../services/logging';
 import { AcademyAiAuth, ACADEMY_SESSION_SECRET_KEY } from '../../services/academyAi/academyAiAuth';
 import { AcademyAiClient, AcademyAiError } from '../../services/academyAi/academyAiClient';
+import { AcademyAiConnectionWarmer, WARM_IDLE_MS, WARM_WINDOW_MS } from '../../services/academyAi/academyAiWarmer';
 import {
 	ACADEMY_AI_COMMANDS,
 	AcademyAiController,
 	resolveAcademyOrigin,
 } from '../../services/academyAi/academyAiController';
-import { AcademyAiInlineProvider, type AcademySuggestionSource } from '../../services/academyAi/academyAiInlineProvider';
+import {
+	AcademyAiInlineProvider,
+	RECENT_SUGGESTION_LIMIT,
+	type AcademySuggestionSource,
+} from '../../services/academyAi/academyAiInlineProvider';
 import {
 	ACADEMY_ORIGIN,
 	type AcademySuggestOptions,
@@ -228,6 +233,23 @@ suite('Academy AI client against a mock platform', () => {
 		await mock.start();
 	});
 	teardown(() => mock.stop());
+
+	test('warm sends a GET with no token or code, and ignores the 405', async () => {
+		mock.replies['GET /api/vscode/python-suggest'] = { status: 405, body: { error: { code: 'VSCODE_METHOD_NOT_ALLOWED' } } };
+		let clock = 1000;
+		const client = new AcademyAiClient(mock.origin, '1.0.0', globalThis.fetch, () => clock);
+		assert.strictEqual(client.idleMs(), Number.POSITIVE_INFINITY, 'idle until the first request');
+		await client.warm();
+		const request = mock.requests[0];
+		assert.strictEqual(request.method, 'GET', 'not HEAD: undici closes the connection after a HEAD');
+		assert.strictEqual(request.url, '/api/vscode/python-suggest');
+		assert.strictEqual(request.headers.authorization, undefined);
+		assert.strictEqual(request.headers['x-singular-client'], 'singular-blockly/1.0.0');
+		assert.strictEqual(request.body, '');
+		clock += 1234;
+		assert.strictEqual(client.idleMs(), 1234, 'idle time counts from the last answer');
+		await new AcademyAiClient('http://127.0.0.1:1', '1.0.0').warm();
+	});
 
 	test('token exchange sends code, code_verifier and redirect_uri with the client header', async () => {
 		mock.replies['POST /api/vscode/token'] = { status: 200, body: { token: 'tok-1', expires_at: FUTURE, display_name: '小明' } };
@@ -462,14 +484,58 @@ suite('Academy AI inline provider', () => {
 		assert.strictEqual(s.calls[0].suffix, '\n');
 	});
 
-	test('does not request when code follows the cursor or the suggest widget is open', async () => {
+	test('does not request when code follows the cursor, even with the suggest widget open', async () => {
 		const doc = await pythonDoc('print(x, y)\n');
 		const s = source();
 		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
 		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 7), automatic, noCancel), undefined);
-		const withWidget = { ...automatic, selectedCompletionInfo: { range: new vscode.Range(0, 0, 0, 1), text: 'p' } } as vscode.InlineCompletionContext;
-		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 10), withWidget, noCancel), undefined);
+		const withWidget = { ...automatic, selectedCompletionInfo: { range: new vscode.Range(0, 6, 0, 7), text: 'xs' } } as vscode.InlineCompletionContext;
+		assert.strictEqual(await provider.provideInlineCompletionItems(doc, new vscode.Position(0, 7), withWidget, noCancel), undefined);
 		assert.strictEqual(s.calls.length, 0);
+	});
+
+	const widget = (range: vscode.Range, text: string) =>
+		({ ...automatic, selectedCompletionInfo: { range, text } }) as vscode.InlineCompletionContext;
+
+	test('typing a word shows grey text right away by continuing the suggest widget item', async () => {
+		// Student feedback: typing `R` opened the suggest widget and no grey text came until space and backspace closed it.
+		const doc = await pythonDoc('import random\nR\n');
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				return Promise.resolve(' = 10');
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const range = new vscode.Range(1, 0, 1, 1);
+		const items = await provider.provideInlineCompletionItems(doc, new vscode.Position(1, 1), widget(range, 'RADIUS'), noCancel);
+		assert.strictEqual(s.calls[0].prefix, 'import random\nRADIUS', 'asked as if the selected item were accepted');
+		assert.strictEqual(s.calls[0].suffix, '\n');
+		assert.strictEqual(items?.[0].insertText, 'RADIUS = 10', 'starts with the selected item, as VS Code requires');
+		assert.ok((items?.[0].range as vscode.Range).isEqual(range), 'replaces the same range as the selected item');
+		assert.strictEqual(prefetchCalls(s.calls).length, 0, 'no prefetch for text that is not in the document yet');
+
+		// Selecting the same item again, or accepting it, reuses the answer instead of asking again.
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(1, 1), widget(range, 'RADIUS'), noCancel);
+		assert.strictEqual(provider.lastTiming?.src, 'recent');
+		const pos = await typeAt(doc, new vscode.Position(1, 1), 'ADIUS');
+		const accepted = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(accepted?.[0].insertText, ' = 10');
+		assert.strictEqual(netCalls(s.calls).length, 1);
+	});
+
+	test('the suggest widget opening while typing through grey text keeps the rest of it', async () => {
+		const doc = await pythonDoc('def add(a, b):\n    \n');
+		const s = source();
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		await provider.provideInlineCompletionItems(doc, new vscode.Position(1, 4), automatic, noCancel);
+		const pos = await typeAt(doc, new vscode.Position(1, 4), 're');
+		const range = new vscode.Range(1, 4, 1, 6);
+		const items = await provider.provideInlineCompletionItems(doc, pos, widget(range, 'return'), noCancel);
+		assert.strictEqual(items?.[0].insertText, 'return a + b');
+		assert.ok((items?.[0].range as vscode.Range).isEqual(range));
+		assert.strictEqual(netCalls(s.calls).length, 1, 'no new request');
+		assert.strictEqual(provider.lastTiming?.src, 'cache');
 	});
 
 	test('rapid typing sends one request and a newer request cancels the older one', async () => {
@@ -549,7 +615,7 @@ suite('Academy AI inline provider', () => {
 
 	test('a different character, a deletion or another file sends a new request', async () => {
 		const doc = await pythonDoc('def add(a, b):\n    \n');
-		const other = await pythonDoc('def add(a, b):\n    \n');
+		const other = await pythonDoc('def sub(a, b):\n    \n');
 		const s = source();
 		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
 		const start = new vscode.Position(1, 4);
@@ -562,12 +628,57 @@ suite('Academy AI inline provider', () => {
 		pos = await typeAt(doc, pos, 'r');
 		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'eturn a + b');
 		assert.strictEqual(netCalls(s.calls).length, 2);
-		pos = await deleteBefore(doc, pos);
+		pos = await typeAt(doc, pos, 'z');
 		await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
-		assert.strictEqual(netCalls(s.calls).length, 3, 'deleting asks again');
+		assert.strictEqual(netCalls(s.calls).length, 3, 'new text asks again');
 
-		await provider.provideInlineCompletionItems(other, start, automatic, noCancel);
-		assert.strictEqual(netCalls(s.calls).length, 4, 'another document asks again');
+		await provider.provideInlineCompletionItems(other, new vscode.Position(1, 4), automatic, noCancel);
+		assert.strictEqual(netCalls(s.calls).length, 4, 'another document with different text asks again');
+	});
+
+	test('deleting back to earlier text shows the same suggestion again without asking', async () => {
+		// Student feedback: the grey text kept changing for the same code.
+		const doc = await pythonDoc('x = \n');
+		let n = 0;
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				return Promise.resolve(options?.prefetch ? '' : `answer${++n}`);
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const start = new vscode.Position(0, 4);
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, start, automatic, noCancel))?.[0].insertText, 'answer1');
+		let pos = await typeAt(doc, start, '9');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'answer2');
+		pos = await deleteBefore(doc, pos);
+		const again = await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel);
+		assert.strictEqual(again?.[0].insertText, 'answer1', 'the same text gets the same grey text');
+		assert.strictEqual(provider.lastTiming?.src, 'recent');
+		assert.strictEqual(netCalls(s.calls).length, 2);
+		// The reused answer works like any other: typing through it needs no request.
+		pos = await typeAt(doc, pos, 'ans');
+		assert.strictEqual((await provider.provideInlineCompletionItems(doc, pos, automatic, noCancel))?.[0].insertText, 'wer1');
+		assert.strictEqual(netCalls(s.calls).length, 2);
+	});
+
+	test('remembers at most RECENT_SUGGESTION_LIMIT answers', async () => {
+		const doc = await pythonDoc('\n');
+		const s = source({
+			suggest: (_t, prefix, suffix, signal, options) => {
+				s.calls.push({ prefix, suffix, signal, options });
+				return Promise.resolve(options?.prefetch ? '' : 'ok');
+			},
+		});
+		const provider = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
+		const ask = (prefixText: string) =>
+			provider.provideInlineCompletionItems(doc, new vscode.Position(0, 0), widget(new vscode.Range(0, 0, 0, 0), prefixText), noCancel);
+		for (let i = 0; i <= RECENT_SUGGESTION_LIMIT; i++) {await ask(`v${i}`);}
+		assert.strictEqual(netCalls(s.calls).length, RECENT_SUGGESTION_LIMIT + 1);
+		await ask(`v${RECENT_SUGGESTION_LIMIT}`);
+		assert.strictEqual(netCalls(s.calls).length, RECENT_SUGGESTION_LIMIT + 1, 'the newest is still remembered');
+		await ask('v0');
+		assert.strictEqual(netCalls(s.calls).length, RECENT_SUGGESTION_LIMIT + 2, 'the oldest was dropped');
 	});
 
 	test('a suggestion that has been typed out completely is not offered as empty grey text', async () => {
@@ -766,7 +877,7 @@ suite('Academy AI inline provider', () => {
 		await provider.provideInlineCompletionItems(await pythonDoc('\n'), new vscode.Position(0, 0), automatic, noCancel);
 		assert.ok(third.signal.aborted, 'another file cancels it');
 
-		// A finished prefetch is dropped after a deletion, so typing the suggestion out later asks again.
+		// A finished prefetch is dropped after a deletion; only the answer remembered for that exact text is reused.
 		const doc2 = await pythonDoc('\n');
 		const s = chainSource();
 		const provider2 = new AcademyAiInlineProvider(s.value, () => Promise.resolve());
@@ -776,7 +887,8 @@ suite('Academy AI inline provider', () => {
 		await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
 		pos2 = await deleteBefore(doc2, pos2);
 		await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
-		assert.strictEqual(netCalls(s.calls).length, 2, 'deleting asks again');
+		assert.strictEqual(netCalls(s.calls).length, 1, 'deleting back to the start reuses its answer');
+		assert.strictEqual(provider2.lastTiming?.src, 'recent');
 		// The new request prefetched again; switching files drops that one too.
 		await settle();
 		await provider2.provideInlineCompletionItems(await pythonDoc('\n'), new vscode.Position(0, 0), automatic, noCancel);
@@ -786,9 +898,9 @@ suite('Academy AI inline provider', () => {
 		pos2 = await typeAt(doc2, new vscode.Position(0, 0), 'x = 1');
 		const netBefore = netCalls(s.calls).length;
 		const after = await provider2.provideInlineCompletionItems(doc2, pos2, automatic, noCancel);
-		assert.strictEqual(netCalls(s.calls).length, netBefore + 1, 'a cleared prefetch is not used');
+		assert.strictEqual(netCalls(s.calls).length, netBefore, 'the same text needs no request');
 		assert.strictEqual(after?.[0].insertText, '\ny = 2');
-		assert.strictEqual(provider2.lastTiming?.src, 'net');
+		assert.strictEqual(provider2.lastTiming?.src, 'recent', 'a cleared prefetch is not used as a prefetch hit');
 	});
 
 	test('a rate-limited prefetch stays quiet and pauses prefetching for 60 seconds', async () => {
@@ -918,6 +1030,10 @@ suite('Academy AI controller', () => {
 			}>,
 			languageId: 'python',
 			editorListeners: [] as Array<() => void>,
+			documentListeners: [] as Array<(e: vscode.TextDocumentChangeEvent) => void>,
+			windowListeners: [] as Array<(e: vscode.WindowState) => void>,
+			focused: true,
+			activeDocument: undefined as unknown,
 			commands: new Map<string, () => unknown>(),
 			uriHandler: undefined as vscode.UriHandler | undefined,
 			configListeners: [] as Array<(e: vscode.ConfigurationChangeEvent) => void>,
@@ -952,6 +1068,10 @@ suite('Academy AI controller', () => {
 					state.configListeners.push(listener);
 					return disposable();
 				},
+				onDidChangeTextDocument: (listener: (e: vscode.TextDocumentChangeEvent) => void) => {
+					state.documentListeners.push(listener);
+					return disposable();
+				},
 			},
 			languages: {
 				match: (_selector: vscode.DocumentSelector, document: vscode.TextDocument) => (document.languageId === 'python' ? 10 : 0),
@@ -970,7 +1090,16 @@ suite('Academy AI controller', () => {
 			},
 			window: {
 				get activeTextEditor() {
-					return { document: { languageId: state.languageId, uri: vscode.Uri.file('/tmp/main.py') } };
+					state.activeDocument ??= { languageId: state.languageId, uri: vscode.Uri.file('/tmp/main.py') };
+					(state.activeDocument as { languageId: string }).languageId = state.languageId;
+					return { document: state.activeDocument };
+				},
+				get state() {
+					return { focused: state.focused, active: state.focused };
+				},
+				onDidChangeWindowState: (listener: (e: vscode.WindowState) => void) => {
+					state.windowListeners.push(listener);
+					return disposable();
 				},
 				onDidChangeActiveTextEditor: (listener: () => void) => {
 					state.editorListeners.push(listener);
@@ -1062,6 +1191,50 @@ suite('Academy AI controller', () => {
 		assert.strictEqual(fake.state.statusItems.length, 0);
 		assert.strictEqual(fetchCalls(), 0);
 		assert.strictEqual(controller.getStatus(), 'off');
+		controller.dispose();
+	});
+
+	test('signing in with a Python file open warms the connection with a GET; other files and an unfocused window do not', async () => {
+		mock.replies['POST /api/vscode/token'] = { status: 200, body: { token: 'tok-w', expires_at: FUTURE, display_name: '' } };
+		let clock = Date.now();
+		const { controller, fake } = create(true, () => clock);
+		await controller.start();
+		const heads = () => mock.requests.filter(request => request.method === 'GET');
+		const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+		assert.strictEqual(heads().length, 0, 'nothing before sign-in');
+		await signIn(controller, fake);
+		await settle();
+		assert.strictEqual(heads().length, 0, 'the sign-in request just used the connection, so it is still open');
+		clock += 5000;
+		fake.state.editorListeners.forEach(listener => listener());
+		await settle();
+		assert.strictEqual(heads().length, 1, 'focusing a Python editor after a pause opens the connection');
+		assert.strictEqual(heads()[0].url, '/api/vscode/python-suggest');
+		assert.strictEqual(heads()[0].headers.authorization, undefined, 'the token is never sent with a warm-up');
+
+		clock += 5000;
+		fake.state.languageId = 'markdown';
+		fake.state.editorListeners.forEach(listener => listener());
+		fake.state.focused = false;
+		fake.state.languageId = 'python';
+		fake.state.windowListeners.forEach(listener => listener({ focused: false } as vscode.WindowState));
+		fake.state.editorListeners.forEach(listener => listener());
+		await settle();
+		assert.strictEqual(heads().length, 1, 'no warm-up for other files or while the window is in the background');
+
+		fake.state.focused = true;
+		clock += 5000;
+		const document = fake.api.window.activeTextEditor!.document;
+		fake.state.documentListeners.forEach(listener =>
+			listener({ document: { uri: document.uri } as vscode.TextDocument, contentChanges: [{}] } as unknown as vscode.TextDocumentChangeEvent)
+		);
+		await settle();
+		assert.strictEqual(heads().length, 1, 'an edit in a file that is not the active editor does nothing');
+		fake.state.documentListeners.forEach(listener =>
+			listener({ document, contentChanges: [{}] } as unknown as vscode.TextDocumentChangeEvent)
+		);
+		await settle();
+		assert.strictEqual(heads().length, 2, 'typing again after a pause opens the connection');
 		controller.dispose();
 	});
 
@@ -1244,5 +1417,111 @@ suite('Academy AI controller', () => {
 		assert.strictEqual(mock.requests.length, 0);
 		assert.ok(fake.state.messages.some(message => /expired/.test(message)));
 		controller.dispose();
+	});
+});
+
+suite('Academy AI connection warmer', () => {
+	function harness(options: { active?: boolean } = {}) {
+		let clock = 0;
+		let idleSince = Number.NEGATIVE_INFINITY;
+		let pending = 0;
+		let active = options.active ?? true;
+		const warms: number[] = [];
+		const timers: Array<{ at: number; fn: () => void; cancelled: boolean }> = [];
+		const warmer = new AcademyAiConnectionWarmer(
+			{
+				isActive: () => active,
+				idleMs: () => (pending > 0 ? 0 : clock - idleSince),
+				warm: () => {
+					warms.push(clock);
+					pending += 1;
+					return Promise.resolve().then(() => {
+						pending -= 1;
+						idleSince = clock;
+					});
+				},
+			},
+			() => clock,
+			(fn, ms) => {
+				const timer = { at: clock + ms, fn, cancelled: false };
+				timers.push(timer);
+				return timer as unknown as ReturnType<typeof setTimeout>;
+			},
+			timer => {
+				(timer as unknown as { cancelled: boolean }).cancelled = true;
+			}
+		);
+		/** Moves the clock forward, firing timers in order and letting warm() settle. */
+		async function advance(ms: number) {
+			const end = clock + ms;
+			for (;;) {
+				await new Promise(resolve => setImmediate(resolve));
+				const next = timers.filter(t => !t.cancelled && t.at <= end).sort((a, b) => a.at - b.at)[0];
+				if (!next) {break;}
+				next.cancelled = true;
+				clock = next.at;
+				next.fn();
+			}
+			clock = end;
+			await new Promise(resolve => setImmediate(resolve));
+		}
+		return {
+			warmer,
+			warms,
+			advance,
+			setActive: (value: boolean) => (active = value),
+			request: () => (idleSince = clock),
+			liveTimers: () => timers.filter(t => !t.cancelled).length,
+		};
+	}
+
+	test('focusing a Python editor opens the connection at once', async () => {
+		const h = harness();
+		h.warmer.onEditorActivated();
+		await h.advance(0);
+		assert.deepStrictEqual(h.warms, [0]);
+	});
+
+	test('keeps the connection open below the 4 s idle limit, then stops a minute after the last edit', async () => {
+		assert.ok(WARM_IDLE_MS < 4000, 'below undici\'s 4 s keep-alive timeout');
+		const h = harness();
+		h.warmer.onEdit();
+		await h.advance(10_000);
+		assert.deepStrictEqual(h.warms, [0, 3000, 6000, 9000]);
+		await h.advance(WARM_WINDOW_MS);
+		assert.strictEqual(h.warms.at(-1)! < WARM_WINDOW_MS, true);
+		const count = h.warms.length;
+		assert.strictEqual(count, Math.ceil(WARM_WINDOW_MS / WARM_IDLE_MS));
+		await h.advance(60_000);
+		assert.strictEqual(h.warms.length, count, 'no requests once the student stopped working');
+		assert.strictEqual(h.liveTimers(), 0);
+	});
+
+	test('a real request resets the idle clock, so no extra request is sent while typing', async () => {
+		const h = harness();
+		h.warmer.onEdit();
+		await h.advance(2000);
+		h.request();
+		h.warmer.onEdit();
+		await h.advance(2500);
+		assert.deepStrictEqual(h.warms, [0], 'the suggestion at 2 s kept the connection open');
+		await h.advance(600);
+		assert.deepStrictEqual(h.warms, [0, 5000]);
+	});
+
+	test('sends nothing while suggestions are not allowed, and nothing after dispose', async () => {
+		const h = harness({ active: false });
+		h.warmer.onEditorActivated();
+		h.warmer.onEdit();
+		await h.advance(10_000);
+		assert.deepStrictEqual(h.warms, []);
+		h.setActive(true);
+		h.warmer.onEdit();
+		await h.advance(1000);
+		h.warmer.dispose();
+		await h.advance(10_000);
+		h.warmer.onEdit();
+		await h.advance(10_000);
+		assert.deepStrictEqual(h.warms, [10_000]);
 	});
 });
