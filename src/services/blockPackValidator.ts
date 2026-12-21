@@ -62,7 +62,8 @@ const INSTALLED_KEYS = [...PACK_KEYS, 'importedAt', 'sourceName'];
 const BLOCK_KEYS = ['name', 'shape', 'output', 'label', 'tooltip', 'inputs'];
 const BLOCK_KEYS_V2 = [...BLOCK_KEYS, 'components'];
 const TARGET_KEYS = ['includes', 'libDeps', 'globals', 'setup', 'blocks'];
-const TARGET_KEYS_V2 = [...TARGET_KEYS, 'helpers', 'functions'];
+/** v2 的積木一律寫成函式，不再有呼叫模板 */
+const TARGET_KEYS_V2 = ['includes', 'libDeps', 'globals', 'setup', 'helpers', 'functions'];
 const CHECKS = ['Number', 'Boolean', 'String'];
 const INPUT_KEYS: Record<string, string[]> = {
 	value: ['name', 'kind', 'check', 'default'],
@@ -260,7 +261,6 @@ interface BlockInfo {
 	inputs: Set<string>;
 	inputList: Obj[];
 	shape?: unknown;
-	usesComponents: boolean;
 }
 
 function validateBlock(c: Collector, block: unknown, path: string, defaultLocale: string, rules: FormatRules): BlockInfo {
@@ -268,10 +268,9 @@ function validateBlock(c: Collector, block: unknown, path: string, defaultLocale
 	const inputList: Obj[] = [];
 	if (!isObject(block)) {
 		c.add('INVALID_VALUE', path);
-		return { inputs, inputList, usesComponents: false };
+		return { inputs, inputList };
 	}
 	c.keys(block, rules.version === 2 ? BLOCK_KEYS_V2 : BLOCK_KEYS, path);
-	let usesComponents = false;
 	if (block.components !== undefined) {
 		if (!Array.isArray(block.components) || block.components.length > MAX_COMPONENTS) {
 			c.add('INVALID_VALUE', `${path}.components`);
@@ -283,7 +282,6 @@ function validateBlock(c: Collector, block: unknown, path: string, defaultLocale
 				}
 				seen.add(String(id));
 			});
-			usesComponents = block.components.length > 0;
 		}
 	}
 	for (const key of ['name', 'shape', 'label']) {
@@ -333,7 +331,7 @@ function validateBlock(c: Collector, block: unknown, path: string, defaultLocale
 			}
 		}
 	}
-	return { name, inputs, inputList, shape: block.shape, usesComponents };
+	return { name, inputs, inputList, shape: block.shape };
 }
 
 function validateCodeLists(c: Collector, target: Obj, path: string): void {
@@ -438,16 +436,16 @@ function validateTarget(c: Collector, target: unknown, path: string, blocks: Map
 	}
 	const functionNames = new Set<string>();
 	for (const [blockName, block] of blocks) {
-		const template = templates[blockName];
-		const fn = functions[blockName];
-		const templatePath = `${path}.blocks.${blockName}`;
-		if (fn !== undefined) {
-			if (template !== undefined) {
-				c.add('INVALID_FUNCTION', templatePath);
+		if (rules.version === 2) {
+			if (functions[blockName] === undefined) {
+				c.add('MISSING_TEMPLATE', `${path}.functions.${blockName}`);
+			} else {
+				validateFunction(c, functions[blockName], `${path}.functions.${blockName}`, block, functionNames);
 			}
-			validateFunction(c, fn, `${path}.functions.${blockName}`, block, functionNames);
 			continue;
 		}
+		const template = templates[blockName];
+		const templatePath = `${path}.blocks.${blockName}`;
 		if (template === undefined) {
 			c.add('MISSING_TEMPLATE', templatePath);
 			continue;
@@ -455,10 +453,6 @@ function validateTarget(c: Collector, target: unknown, path: string, blocks: Map
 		if (typeof template !== 'string' || template.length > MAX_CODE) {
 			c.add('INVALID_VALUE', templatePath);
 			continue;
-		}
-		// 使用零件的積木一定要寫成函式，產生程式碼時才能放進零件實例的命名空間
-		if (block.usesComponents) {
-			c.add('INVALID_FUNCTION', templatePath);
 		}
 		checkTemplateSlots(c, template, block.inputs, templatePath);
 	}

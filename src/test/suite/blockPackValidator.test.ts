@@ -101,7 +101,7 @@ suite('Block pack validator', () => {
 		assert.ok(result.includes('MISSING_TEMPLATE@targets.esp32.blocks.beep'));
 
 		assert.deepStrictEqual(codes({ ...minimalPack(), formatVersion: 99 }), ['UNSUPPORTED_FORMAT_VERSION@formatVersion']);
-		assert.deepStrictEqual(codes({ ...minimalPack(), formatVersion: 2 }), []);
+		assert.deepStrictEqual(codes({ ...minimalPack(), formatVersion: 2 }), ['UNKNOWN_FIELD@targets.esp32.blocks', 'MISSING_TEMPLATE@targets.esp32.functions.beep']);
 		assert.deepStrictEqual(codes({ ...minimalPack(), id: 'Bad-Id' }), ['INVALID_VALUE@id']);
 
 		const analogOutput = minimalPack();
@@ -217,17 +217,16 @@ suite('Block pack validator', () => {
 			assert.deepStrictEqual(codes({ ...minimalPack(), formatVersion: 3 }), ['UNSUPPORTED_FORMAT_VERSION@formatVersion']);
 		});
 
-		test('rejects unknown or repeated components, reserved input names and template blocks that use components', () => {
+		test('rejects unknown or repeated components, reserved input names and call templates', () => {
 			const pack = v2();
 			pack.blocks[0].components = ['neopixel', 'neopixel', 'oled'];
-			pack.blocks[1].inputs = [];
-			pack.blocks[1].label = 'off';
 			pack.targets.esp32.blocks = { clear: 'clearAll();' };
 			delete pack.targets.esp32.functions.clear;
 			assert.deepStrictEqual(codes(pack), [
 				'UNKNOWN_COMPONENT@blocks[0].components[1]',
 				'UNKNOWN_COMPONENT@blocks[0].components[2]',
-				'INVALID_FUNCTION@targets.esp32.blocks.clear',
+				'UNKNOWN_FIELD@targets.esp32.blocks',
+				'MISSING_TEMPLATE@targets.esp32.functions.clear',
 			]);
 			const reserved = v2();
 			reserved.blocks[0].inputs[0].name = 'INSTANCE_X';
@@ -235,13 +234,11 @@ suite('Block pack validator', () => {
 			assert.deepStrictEqual(codes(reserved), ['INVALID_VALUE@blocks[0].inputs[0].name']);
 		});
 
-		test('checks functions: names, params, dropdown values and template conflicts', () => {
+		test('checks functions: names, params and dropdown values', () => {
 			const pack = v2();
 			pack.targets.esp32.functions.clear.name = 'setPixel';
 			pack.targets.esp32.functions.set_pixel.params = { N: 'index', R: 'int', MISSING: 'x' };
-			pack.targets.esp32.blocks = { set_pixel: 'x();' };
 			assert.deepStrictEqual(codes(pack), [
-				'INVALID_FUNCTION@targets.esp32.blocks.set_pixel',
 				'INVALID_FUNCTION@targets.esp32.functions.set_pixel.params.R',
 				'INVALID_FUNCTION@targets.esp32.functions.set_pixel.params.MISSING',
 				'INVALID_FUNCTION@targets.esp32.functions.clear.name',
@@ -250,9 +247,7 @@ suite('Block pack validator', () => {
 			menu.blocks[1].inputs = [{ name: 'MODE', kind: 'dropdown', options: [['on', 'ON'], ['off', 'OFF']] }];
 			menu.blocks[1].label = 'turn {MODE}';
 			assert.deepStrictEqual(codes(menu), ['INVALID_FUNCTION@targets.esp32.functions.clear']);
-			const missing = v2();
-			delete missing.targets.esp32.functions.clear;
-			assert.deepStrictEqual(codes(missing), ['MISSING_TEMPLATE@targets.esp32.blocks.clear']);
+
 		});
 
 		test('checks component ids, settings and setting references', () => {
