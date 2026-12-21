@@ -5605,7 +5605,7 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	overflow-wrap: anywhere;
 }
 
-:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-rename-btn {
+#cyberbrickUploadSettingsModal .cyberbrick-rename-btn {
 	display: grid;
 	place-items: center;
 	flex: 0 0 28px;
@@ -5621,12 +5621,12 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	cursor: pointer;
 }
 
-:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-rename-btn:hover {
+#cyberbrickUploadSettingsModal .cyberbrick-rename-btn:hover {
 	background-color: var(--ui-hover);
 	color: var(--ui-text);
 }
 
-:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-rename-btn:focus-visible {
+#cyberbrickUploadSettingsModal .cyberbrick-rename-btn:focus-visible {
 	outline: 2px solid var(--ui-primary);
 	outline-offset: 1px;
 	color: var(--ui-text);
@@ -5636,31 +5636,31 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	grid-template-columns: minmax(0, 1fr);
 }
 
-:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-rename-form {
+#cyberbrickUploadSettingsModal .cyberbrick-rename-form {
 	display: grid;
 	gap: 6px;
 	margin-bottom: 6px;
 }
 
-:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-rename-label {
+#cyberbrickUploadSettingsModal .cyberbrick-rename-label {
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--ui-text);
 }
 
-:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-rename-row {
+#cyberbrickUploadSettingsModal .cyberbrick-rename-row {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px;
 	align-items: center;
 }
 
-:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-rename-row .cyberbrick-rename-input {
+#cyberbrickUploadSettingsModal .cyberbrick-rename-row .cyberbrick-rename-input {
 	flex: 1 1 180px;
 	min-width: 0;
 }
 
-:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-rename-hint {
+#cyberbrickUploadSettingsModal .cyberbrick-rename-hint {
 	font-size: 12px;
 	line-height: 1.45;
 	color: var(--ui-muted);
