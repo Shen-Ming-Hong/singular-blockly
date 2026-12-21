@@ -60,7 +60,7 @@
 					"name": "setPixel",
 					"body": "  strip.setPixelColor((int)n, strip.Color(r, g, b));\n  strip.show();"
 				},
-				"clear": { "name": "clearPixels", "body": "  clearAll();" }
+				"clear": { "name": "clear", "body": "  clearAll();" }
 			}
 		}
 	}

@@ -417,4 +417,79 @@ suite('Block designer WebView contract', () => {
 		};
 		assert.strictEqual(designer.designFromPack(pack, (text: any) => text).ok, false);
 	});
+	/** 設計器草稿：一個積木、一個零件範本 */
+	function componentDraft(template: any, compiled: any, body: string): any {
+		const component = template.make();
+		return {
+			id: 'custom_1',
+			version: '1.0.0',
+			shared: { includes: [], libDeps: [], declarations: '', helpers: '', setup: '' },
+			components: [component],
+			entries: [{ state: designer.starterState('readSensor', 'read sensor'), body, components: [component.id] }],
+		};
+	}
+
+	const draftOptions = { name: 'My parts', colour: '#a5745b', locale: 'en', localize: (text: any) => text };
+
+	test('every starter part template saves as a valid format 2 pack whose blocks reach the part (088)', () => {
+		const compiled = compile(() => {});
+		for (const template of designer.COMPONENT_TEMPLATES) {
+			const draft = componentDraft(template, compiled, '  return 0;\n');
+			const pack = designer.packFromDraft(draft, [compiled], draftOptions);
+			const result = validateBlockPack(pack);
+			assert.deepStrictEqual(result.ok ? [] : (result as any).errors, [], template.key);
+			assert.strictEqual(pack.formatVersion, 2);
+			assert.strictEqual(pack.targets.esp32.blocks, undefined);
+			assert.deepStrictEqual(pack.targets.esp32.functions.read_sensor, { name: 'readSensor', body: '  return 0;', params: { PIN: 'pin' } });
+			assert.deepStrictEqual(pack.blocks[0].components, [draft.components[0].id]);
+
+			const workspace = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [pack]);
+				const setupLoop = workspace.newBlock('arduino_setup_loop');
+				const print = workspace.newBlock('text_print');
+				setupLoop.getInput('LOOP').connection.connect(print.previousConnection);
+				const read = workspace.newBlock('pack_custom_1_read_sensor');
+				print.getInput('TEXT').connection.connect(read.outputConnection);
+				const code = generator.workspaceToCode(workspace);
+				const id = draft.components[0].id;
+				// 沒放設定積木時用預設值的 i_default；函式放在積木包與零件實例的命名空間
+				assert.match(code, new RegExp(`namespace sbc_${id} \\{`), template.key);
+				assert.match(code, /sbp_custom_1::i_default::readSensor\(/, template.key);
+				assert.doesNotMatch(code, /\{\{[A-Z]/, template.key);
+			} finally {
+				workspace.dispose();
+			}
+		}
+	});
+
+	test('without parts the designer still saves format 1, and a format 2 pack reopens with its bodies and parts (088)', () => {
+		const compiled = compile(() => {});
+		const v1 = designer.packFromDraft(
+			{ id: 'custom_1', version: '1.0.0', shared: { includes: [], libDeps: [], declarations: '', helpers: '', setup: '' }, components: [], entries: [{ state: designer.starterState('readSensor', 'read sensor'), body: '  return 1;\n', components: [] }] },
+			[compiled],
+			draftOptions
+		);
+		assert.strictEqual(v1.formatVersion, 1);
+		assert.strictEqual(v1.components, undefined);
+		assert.strictEqual(v1.targets.esp32.blocks.read_sensor, 'readSensor({{PIN}})');
+
+		const neopixel = designer.COMPONENT_TEMPLATES.find((item: any) => item.key === 'neopixel');
+		const pack = designer.packFromDraft(componentDraft(neopixel, compiled, '  return strip.numPixels();\n'), [compiled], draftOptions);
+		const { designer: _design, ...withoutDesign } = pack;
+		const design = designer.designFromPack(withoutDesign, (text: any) => text);
+		assert.strictEqual(design.ok, true, design.reason);
+		assert.strictEqual(design.entries[0].body, '  return strip.numPixels();\n');
+		assert.deepStrictEqual(design.entries[0].components, ['neopixel']);
+		const reopened = designer.componentFromPack(pack.components[0], (text: any) => text);
+		assert.strictEqual(reopened.target.declarations, 'Adafruit_NeoPixel strip({{COUNT}}, {{PIN}}, NEO_GRB + NEO_KHZ800);');
+		assert.deepStrictEqual(reopened.target.libDeps, ['adafruit/Adafruit NeoPixel@^1.12.3']);
+	});
+
+	test('the shipped NeoPixel example opens in the designer (088)', () => {
+		const example = JSON.parse(fs.readFileSync(path.join(ROOT, 'resources', 'block-pack-examples', 'neopixel-lights.sbpack.json'), 'utf8'));
+		const design = designer.designFromPack(example, (text: any) => (typeof text === 'object' ? text.en : text));
+		assert.strictEqual(design.ok, true, design.reason);
+		assert.deepStrictEqual(design.entries.map((entry: any) => entry.components), [['neopixel'], ['neopixel']]);
+	});
 });

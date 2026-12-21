@@ -730,6 +730,14 @@
                         <span id="blockDesignerPackItemName" class="block-designer-list-name"></span>
                         <span id="blockDesignerPackItemHint" class="block-designer-list-fn"></span>
                     </button>
+                    <!-- 零件（088）：一個硬體元件的函式庫、宣告、setup 與設定，只寫一次，積木勾選要用哪些零件 -->
+                    <h3 id="blockDesignerComponentsTitle" class="block-designer-pane-title"></h3>
+                    <p id="blockDesignerComponentsEmpty" class="block-designer-help"></p>
+                    <ul id="blockDesignerComponentList"></ul>
+                    <button id="blockDesignerAddComponent" class="block-pack-secondary" type="button"
+                        popovertarget="blockDesignerTemplateMenu" aria-haspopup="menu"></button>
+                    <div id="blockDesignerTemplateMenu" class="block-designer-menu" popover role="menu"
+                        aria-labelledby="blockDesignerAddComponent"></div>
                     <h3 id="blockDesignerBlocksTitle" class="block-designer-pane-title"></h3>
                     <ul id="blockDesignerBlockList"></ul>
                     <button id="blockDesignerAddBlock" class="block-pack-secondary" type="button"></button>
@@ -741,6 +749,8 @@
                             aria-selected="true" aria-controls="blockDesignerShapePanel"></button>
                         <button id="blockDesignerCodeTitle" class="block-designer-tab" type="button" role="tab"
                             aria-selected="false" aria-controls="blockDesignerCodePanel" tabindex="-1"></button>
+                        <button id="blockDesignerComponentTitle" class="block-designer-tab" type="button" role="tab"
+                            aria-selected="false" aria-controls="blockDesignerComponentPanel" tabindex="-1" hidden></button>
                         <button id="blockDesignerAdvancedTitle" class="block-designer-tab" type="button" role="tab"
                             aria-selected="false" aria-controls="blockDesignerAdvanced" tabindex="-1" hidden></button>
                         <button id="blockDesignerSharedTitle" class="block-designer-tab" type="button" role="tab"
@@ -753,7 +763,45 @@
                             <div id="blockDesignerShapes" class="block-designer-shapes" role="radiogroup"
                                 aria-labelledby="blockDesignerShapePickerTitle"></div>
                         </div>
+                        <fieldset id="blockDesignerUses" class="block-designer-uses" hidden>
+                            <legend id="blockDesignerUsesTitle"></legend>
+                            <div id="blockDesignerUsesList" class="block-designer-uses-list"></div>
+                        </fieldset>
                         <div id="blockDesignerWorkspace"></div>
+                    </div>
+                    <div id="blockDesignerComponentPanel" class="block-designer-panel block-designer-advanced block-designer-component"
+                        role="tabpanel" aria-labelledby="blockDesignerComponentTitle" hidden>
+                        <p id="blockDesignerComponentHelp" class="block-designer-help"></p>
+                        <div class="block-designer-component-fields">
+                            <label for="blockDesignerComponentName" id="blockDesignerComponentNameLabel"></label>
+                            <input id="blockDesignerComponentName" type="text" maxlength="40">
+                            <label for="blockDesignerComponentId" id="blockDesignerComponentIdLabel"></label>
+                            <input id="blockDesignerComponentId" type="text" maxlength="32" spellcheck="false"
+                                aria-describedby="blockDesignerComponentIdHelp">
+                            <span></span>
+                            <p id="blockDesignerComponentIdHelp" class="block-designer-help"></p>
+                            <label for="blockDesignerComponentInstance" id="blockDesignerComponentInstanceLabel"></label>
+                            <input id="blockDesignerComponentInstance" type="text" maxlength="32" spellcheck="false">
+                        </div>
+                        <h4 id="blockDesignerSettingsTitle" class="block-designer-subtitle"></h4>
+                        <p id="blockDesignerSettingsHelp" class="block-designer-help"></p>
+                        <table class="block-designer-settings">
+                            <thead>
+                                <tr>
+                                    <th id="blockDesignerSettingLabelHead" scope="col"></th>
+                                    <th id="blockDesignerSettingNameHead" scope="col"></th>
+                                    <th id="blockDesignerSettingKindHead" scope="col"></th>
+                                    <th id="blockDesignerSettingDefaultHead" scope="col"></th>
+                                    <th scope="col"><span class="block-designer-visually-hidden" id="blockDesignerSettingActionHead"></span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="blockDesignerSettingRows"></tbody>
+                        </table>
+                        <div class="block-designer-component-actions">
+                            <button id="blockDesignerAddSetting" class="block-pack-secondary" type="button"></button>
+                            <span class="block-designer-spacer"></span>
+                            <button id="blockDesignerRemoveComponent" class="block-pack-secondary block-designer-danger" type="button"></button>
+                        </div>
                     </div>
                     <div id="blockDesignerCodePanel" class="block-designer-panel" role="tabpanel"
                         aria-labelledby="blockDesignerCodeTitle" hidden>
@@ -788,6 +836,8 @@
                         <p id="blockDesignerSharedHelp" class="block-designer-help"></p>
                         <label for="blockDesignerGlobals" id="blockDesignerGlobalsLabel"></label>
                         <textarea id="blockDesignerGlobals" spellcheck="false" wrap="off"></textarea>
+                        <label for="blockDesignerHelpers" id="blockDesignerHelpersLabel" hidden></label>
+                        <textarea id="blockDesignerHelpers" spellcheck="false" wrap="off" hidden></textarea>
                         <label for="blockDesignerSetup" id="blockDesignerSetupLabel"></label>
                         <textarea id="blockDesignerSetup" rows="4" spellcheck="false" wrap="off"></textarea>
                     </div>

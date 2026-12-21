@@ -319,7 +319,7 @@ suite('Block pack WebView runtime contract', () => {
 				assert.match(code, /namespace sbp_lights \{\nnamespace i_default \{\nusing namespace sbc_neopixel::i_default;\nvoid setPixel\(float n, int r, int g, int b\) \{/);
 				assert.match(code, /using namespace sbc_neopixel::i_default;\n {4}strip\.begin\(\);/);
 				assert.match(code, /sbp_lights::i_default::setPixel\(\(0\), 10, 0, 0\);/);
-				assert.match(code, /sbp_lights::i_default::clearPixels\(\);/);
+				assert.match(code, /sbp_lights::i_default::clear\(\);/);
 				assert.deepStrictEqual(generator.lib_deps_, ['adafruit/Adafruit NeoPixel@^1.12.3']);
 			} finally {
 				workspace.dispose();
@@ -411,7 +411,7 @@ suite('Block pack WebView runtime contract', () => {
 				addLoop('pack_lights_clear');
 				const code = generator.workspaceToCode(workspace);
 				assert.match(code, /\/\/ \[Skipped\] packcomp_lights__neopixel must be inside setup\(\)/);
-				assert.match(code, /sbp_lights::i_default::clearPixels\(\);/);
+				assert.match(code, /sbp_lights::i_default::clear\(\);/);
 				const saved = Blockly.serialization.workspaces.save(workspace);
 				delete saved.customBlocks;
 				win.blockPacks.activatePacks([]);

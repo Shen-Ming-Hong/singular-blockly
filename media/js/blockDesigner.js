@@ -222,6 +222,185 @@
 
 	const PALETTE = ['bd_text', 'bd_pin', 'bd_number', 'bd_dropdown', 'bd_textfield', 'bd_value', 'bd_statement'];
 
+	// ===== 零件（088）：一個硬體元件只寫一次函式庫、宣告與 setup，積木勾選要用哪些零件 =====
+
+	// 與 src/services/blockPackValidator.ts 相同
+	const COMPONENT_ID = /^[a-z](?!.*__)[a-z0-9_]{1,31}$/;
+	const SETTING_NAME = /^[A-Z][A-Z0-9_]{0,31}$/;
+	const INSTANCE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+	const MAX_COMPONENTS = 10;
+	const MAX_SETTINGS = 10;
+	const SETTING_KINDS = ['pin', 'number'];
+
+	const pinSetting = (name, key, fallback, value, direction = 'output') => ({
+		name,
+		label: t(key, fallback),
+		kind: 'pin',
+		mode: 'digital',
+		direction,
+		default: String(value),
+	});
+	const numberSetting = (name, key, fallback, value, min, max) => ({
+		name,
+		label: t(key, fallback),
+		kind: 'number',
+		default: value,
+		min,
+		max,
+		precision: 1,
+	});
+
+	/** 新增零件的起始範本；函式庫版本以 PlatformIO Registry 查得的穩定版為準，並用 ESP32 實際編譯過 */
+	const COMPONENT_TEMPLATES = [
+		{
+			key: 'blank',
+			labelKey: 'BLOCK_DESIGNER_TEMPLATE_BLANK',
+			labelFallback: 'Blank part',
+			make: () => ({
+				id: 'part',
+				name: t('BLOCK_DESIGNER_TEMPLATE_BLANK_NAME', 'My part'),
+				instanceName: 'part1',
+				settings: [pinSetting('PIN', 'BLOCK_DESIGNER_SETTING_PIN', 'pin', 4)],
+				target: { includes: [], libDeps: [], declarations: 'const int pin = {{PIN}};', helpers: '', setup: 'pinMode(pin, OUTPUT);' },
+			}),
+		},
+		{
+			key: 'i2c',
+			labelKey: 'BLOCK_DESIGNER_TEMPLATE_I2C',
+			labelFallback: 'I2C sensor',
+			make: () => ({
+				id: 'i2c_sensor',
+				name: t('BLOCK_DESIGNER_TEMPLATE_I2C', 'I2C sensor'),
+				instanceName: 'sensor1',
+				settings: [
+					pinSetting('SDA', 'BLOCK_DESIGNER_SETTING_SDA', 'SDA pin', 21),
+					pinSetting('SCL', 'BLOCK_DESIGNER_SETTING_SCL', 'SCL pin', 22),
+					numberSetting('ADDRESS', 'BLOCK_DESIGNER_SETTING_ADDRESS', 'I2C address', 118, 8, 119),
+				],
+				target: {
+					includes: ['Wire.h'],
+					libDeps: [],
+					declarations: 'const uint8_t address = {{ADDRESS}};',
+					helpers:
+						'uint8_t readRegister(uint8_t reg) {\n  Wire.beginTransmission(address);\n  Wire.write(reg);\n  Wire.endTransmission(false);\n  Wire.requestFrom(address, (uint8_t)1);\n  return Wire.available() ? Wire.read() : 0;\n}',
+					setup: 'Wire.begin({{SDA}}, {{SCL}});',
+				},
+			}),
+		},
+		{
+			key: 'uart',
+			labelKey: 'BLOCK_DESIGNER_TEMPLATE_UART',
+			labelFallback: 'UART device',
+			make: () => ({
+				id: 'uart_device',
+				name: t('BLOCK_DESIGNER_TEMPLATE_UART', 'UART device'),
+				instanceName: 'device1',
+				settings: [
+					pinSetting('RX', 'BLOCK_DESIGNER_SETTING_RX', 'RX pin', 16, 'input'),
+					pinSetting('TX', 'BLOCK_DESIGNER_SETTING_TX', 'TX pin', 17),
+					numberSetting('BAUD', 'BLOCK_DESIGNER_SETTING_BAUD', 'baud rate', 9600, 1200, 921600),
+				],
+				target: {
+					includes: [],
+					libDeps: [],
+					// ESP32 的 UART2；接兩個裝置時第二個改成 HardwareSerial port(1);
+					declarations: 'HardwareSerial port(2);',
+					helpers: '',
+					setup: 'port.begin({{BAUD}}, SERIAL_8N1, {{RX}}, {{TX}});',
+				},
+			}),
+		},
+		{
+			key: 'neopixel',
+			labelKey: 'BLOCK_DESIGNER_TEMPLATE_NEOPIXEL',
+			labelFallback: 'NeoPixel strip',
+			make: () => ({
+				id: 'neopixel',
+				name: t('BLOCK_DESIGNER_TEMPLATE_NEOPIXEL', 'NeoPixel strip'),
+				instanceName: 'strip1',
+				settings: [
+					pinSetting('PIN', 'BLOCK_DESIGNER_SETTING_PIN', 'pin', 5),
+					numberSetting('COUNT', 'BLOCK_DESIGNER_SETTING_COUNT', 'LEDs', 8, 1, 300),
+				],
+				target: {
+					includes: ['Adafruit_NeoPixel.h'],
+					libDeps: ['adafruit/Adafruit NeoPixel@^1.12.3'],
+					declarations: 'Adafruit_NeoPixel strip({{COUNT}}, {{PIN}}, NEO_GRB + NEO_KHZ800);',
+					helpers: '',
+					setup: 'strip.begin();\nstrip.setBrightness(50);\nstrip.show();',
+				},
+			}),
+		},
+		{
+			key: 'button',
+			labelKey: 'BLOCK_DESIGNER_TEMPLATE_BUTTON',
+			labelFallback: 'Button',
+			make: () => ({
+				id: 'button',
+				name: t('BLOCK_DESIGNER_TEMPLATE_BUTTON', 'Button'),
+				instanceName: 'button1',
+				settings: [pinSetting('PIN', 'BLOCK_DESIGNER_SETTING_PIN', 'pin', 0, 'input')],
+				target: {
+					includes: [],
+					libDeps: [],
+					declarations: 'const int pin = {{PIN}};',
+					helpers: 'bool isPressed() {\n  return digitalRead(pin) == LOW;\n}',
+					setup: 'pinMode(pin, INPUT_PULLUP);',
+				},
+			}),
+		},
+	];
+
+	/** 零件程式中用到的 {{設定}}；沒有這個設定時回報 */
+	function unknownSettings(component) {
+		const names = new Set(component.settings.map(setting => setting.name));
+		const missing = new Set();
+		for (const code of [component.target.declarations, component.target.helpers, component.target.setup]) {
+			for (const match of String(code || '').matchAll(/\{\{([A-Z][A-Z0-9_]*)\}\}/g)) {
+				if (!names.has(match[1])) missing.add(match[1]);
+			}
+		}
+		return [...missing];
+	}
+
+	/** 設計器的零件轉成積木包格式 v2 的零件 */
+	function componentToPack(component) {
+		const target = {};
+		if (component.target.includes.length) target.includes = component.target.includes;
+		if (component.target.libDeps.length) target.libDeps = component.target.libDeps;
+		for (const key of ['declarations', 'helpers', 'setup']) {
+			const code = String(component.target[key] || '').replace(/\s+$/, '');
+			if (code) target[key] = code;
+		}
+		return {
+			id: component.id,
+			name: component.originalName && sameText(component.originalNameText, component.name) ? component.originalName : component.name,
+			...(component.instanceName ? { instanceName: component.instanceName } : {}),
+			...(component.settings.length ? { settings: component.settings.map(setting => ({ ...setting })) } : {}),
+			targets: { esp32: target },
+		};
+	}
+
+	/** 積木包格式 v2 的零件轉成設計器的零件；名稱與設定標籤換成目前語言 */
+	function componentFromPack(component, localize) {
+		const target = (component.targets && component.targets.esp32) || {};
+		return {
+			id: component.id,
+			name: localize(component.name) || component.id,
+			originalName: component.name,
+			originalNameText: localize(component.name) || component.id,
+			instanceName: component.instanceName || '',
+			settings: (component.settings || []).map(setting => ({ ...setting, label: setting.label === undefined ? undefined : localize(setting.label) })),
+			target: {
+				includes: [...(target.includes || [])],
+				libDeps: [...(target.libDeps || [])],
+				declarations: target.declarations || '',
+				helpers: target.helpers || '',
+				setup: target.setup || '',
+			},
+		};
+	}
+
 	function starterState(functionName, text) {
 		return {
 			blocks: {
@@ -476,6 +655,66 @@
 		return lines.join('\n');
 	}
 
+	/**
+	 * 設計器的草稿轉成積木包：沒有零件時是格式 v1（函式放在 globals、呼叫模板），
+	 * 有零件時是格式 v2（每個積木只寫函式本體，零件的物件放在各自的命名空間）。
+	 */
+	function packFromDraft(draft, compiledList, { name, colour, locale, localize }) {
+		const { includes, libDeps, setup } = draft.shared;
+		const designerGlobals = draft.shared.declarations;
+		// 有零件時存成格式 v2：每個積木只寫函式本體，零件的物件放在各自的命名空間
+		const v2 = draft.components.length > 0;
+		let target;
+		if (v2) {
+			target = {
+				...(designerGlobals ? { globals: `${designerGlobals}\n` } : {}),
+				functions: Object.fromEntries(
+					compiledList.map((compiled, index) => {
+						const body = String(draft.entries[index].body || '').replace(/\s+$/, '');
+						const params = Object.fromEntries(
+							compiled.block.inputs.filter(input => input.kind !== 'statement').map(input => [input.name, compiled.paramNames[input.name]])
+						);
+						const fn = { name: compiled.signature.split('(')[0].split(' ').pop(), body };
+						if (Object.keys(params).length) fn.params = params;
+						return [compiled.block.name, fn];
+					})
+				),
+			};
+		} else {
+			const functions = compiledList.map((compiled, index) => functionSource(compiled, draft.entries[index].body));
+			target = {
+				globals: [designerGlobals, ...functions].filter(Boolean).join('\n\n') + '\n',
+				blocks: Object.fromEntries(compiledList.map(compiled => [compiled.block.name, compiled.template])),
+			};
+		}
+		if (includes.length) target.includes = includes;
+		if (libDeps.length) target.libDeps = libDeps;
+		if (setup) target.setup = setup;
+		const original = draft.original;
+		const keep = (text, current) => (original && sameText(localize(text, original), current) && typeof text === 'object' ? text : current);
+		const blocks = compiledList.map((compiled, index) => {
+			const block = original ? keepBlockText(compiled.block, original, keep) : compiled.block;
+			const components = v2 ? draft.entries[index].components || [] : [];
+			return components.length ? { ...block, components } : block;
+		});
+		return {
+			formatVersion: v2 ? 2 : 1,
+			id: draft.id,
+			version: draft.version,
+			...(original && original.author ? { author: original.author } : {}),
+			defaultLocale: original?.defaultLocale || locale,
+			category: { name: original ? keep(original.category?.name, name) : name, colour },
+			...(v2 ? { components: draft.components.map(componentToPack) } : {}),
+			blocks,
+			targets: { esp32: target },
+			designer: {
+				formatVersion: DESIGN_FORMAT_VERSION,
+				globals: designerGlobals,
+				blocks: draft.entries.map((entry, index) => ({ name: compiledList[index].block.name, state: entry.state, body: entry.body })),
+			},
+		};
+	}
+
 	// ===== 把不是用設計器做的積木包轉成設計（例如 AI 或手寫的積木包） =====
 
 	const PARAM_TYPES = { pin: () => 'int', text: () => 'String', dropdown: () => 'int' };
@@ -553,7 +792,9 @@
 	function designFromPack(pack, localize) {
 		const fail = reason => ({ ok: false, reason });
 		const target = (pack && pack.targets && pack.targets.esp32) || {};
+		const v2 = pack && pack.formatVersion === 2;
 		const templates = target.blocks || {};
+		const functions = target.functions || {};
 		let globals = String(target.globals || '');
 		const setup = String(target.setup || '');
 		const entries = [];
@@ -561,14 +802,17 @@
 		const usedNames = new Set();
 		for (const block of pack.blocks || []) {
 			const template = templates[block.name];
-			if (typeof template !== 'string') return fail(`no code for ${block.name}`);
+			const fn = functions[block.name];
+			if (v2 ? !fn || typeof fn.name !== 'string' : typeof template !== 'string') return fail(`no code for ${block.name}`);
 			const shape = block.shape === 'statement' ? 'statement' : block.output;
 			if (!SHAPES.some(item => item.value === shape)) return fail(`${block.name}: output type`);
 
 			// 函式名稱要轉回原本的積木名稱，工作區裡的積木才不會變成別的積木
-			const functionName = [toParamName(block.name.toUpperCase()), block.name].find(
+			const functionName = [...(v2 ? [fn.name] : []), toParamName(block.name.toUpperCase()), block.name].find(
 				name => name && toBlockName(name) === block.name && !CPP_KEYWORDS.has(name) && !usedNames.has(name)
 			);
+			// v2 的函式名稱由積木包決定，轉回設計時要一樣，產生的 C++ 才不會改名
+			if (v2 && functionName !== fn.name) return fail(`${block.name}: function name`);
 			if (!functionName) return fail(`${block.name}: function name`);
 			usedNames.add(functionName);
 
@@ -621,6 +865,20 @@
 			if (used.size !== inputs.size) return fail(`${block.name}: input not in label`);
 
 			const params = pieces.filter(piece => piece.type !== 'bd_text' && piece.type !== 'bd_statement');
+			if (v2) {
+				// v2：函式本體原樣搬進設計器；參數名稱與選單值要和設計器推導的一樣
+				const sameParams = params.every(piece => {
+					const input = inputs.get(toInputName(piece.fields.NAME));
+					const expected = fn.params && typeof fn.params[input.name] === 'string' ? fn.params[input.name] : piece.fields.NAME;
+					return expected === piece.fields.NAME;
+				});
+				const indexOptions = [...inputs.values()].every(
+					input => input.kind !== 'dropdown' || input.options.every(([, value], index) => String(value) === String(index))
+				);
+				if (!sameParams || !indexOptions) return fail(`${block.name}: params`);
+				entries.push({ pieces, shape, functionName, body: fn.body ? `${String(fn.body).replace(/\s+$/, '')}\n` : '', components: [...(block.components || [])] });
+				continue;
+			}
 			const paramInputs = params.map(piece => inputs.get(toInputName(piece.fields.NAME)));
 			const statement = pieces.find(piece => piece.type === 'bd_statement');
 			const statementToken = statement ? `{{${toInputName(statement.fields.NAME)}}}` : null;
@@ -699,6 +957,7 @@
 			entries: entries.map(entry => ({
 				body: entry.body,
 				state: designState(entry.functionName, entry.shape, entry.pieces),
+				components: entry.components || [],
 			})),
 		};
 	}
@@ -786,6 +1045,31 @@
 				this.libraryTimer = setTimeout(() => this.searchLibraries(), 400);
 			});
 			on('blockDesignerPackSettings', 'click', () => this.showPackSettings());
+			this.buildTemplateMenu();
+			on('blockDesignerAddSetting', 'click', () => this.addSetting());
+			on('blockDesignerRemoveComponent', 'click', () => this.removeComponent(this.componentIndex));
+			on('blockDesignerComponentName', 'input', event => {
+				this.currentComponent().name = event.target.value;
+				this.markDirty();
+				this.renderComponentList();
+				this.renderUses();
+				this.scheduleRender();
+			});
+			on('blockDesignerComponentId', 'input', event => {
+				const component = this.currentComponent();
+				const before = component.id;
+				component.id = event.target.value.trim();
+				// 積木勾選的是零件代號，跟著改
+				for (const entry of this.draft.entries) entry.components = (entry.components || []).map(id => (id === before ? component.id : id));
+				this.markDirty();
+				this.renderComponentList();
+				this.scheduleRender();
+			});
+			on('blockDesignerComponentInstance', 'input', event => {
+				this.currentComponent().instanceName = event.target.value.trim();
+				this.markDirty();
+				this.scheduleRender();
+			});
 			this.tabs().forEach((tab, index) => {
 				tab.addEventListener('click', () => this.selectTab(index, true));
 				tab.addEventListener('keydown', event => this.handleTabKey(event, index));
@@ -803,8 +1087,11 @@
 				this.scheduleRender();
 			});
 			on('blockDesignerBody', 'keydown', event => this.handleTab(event));
-			for (const id of ['blockDesignerIncludes', 'blockDesignerLibDeps', 'blockDesignerGlobals', 'blockDesignerSetup']) {
-				on(id, 'input', () => this.markDirty());
+			for (const id of ['blockDesignerIncludes', 'blockDesignerLibDeps', 'blockDesignerGlobals', 'blockDesignerHelpers', 'blockDesignerSetup']) {
+				on(id, 'input', () => {
+					this.markDirty();
+					if (this.mode === 'component') this.scheduleRender();
+				});
 			}
 			document.getElementById('blockDesignerModal').addEventListener('keydown', event => {
 				if (event.key !== 'Escape' || Blockly.WidgetDiv.isVisible() || Blockly.DropDownDiv.isVisible()) return;
@@ -826,6 +1113,46 @@
 			setText('blockDesignerPackItemName', 'BLOCK_DESIGNER_PACK_ITEM', 'Libraries and setup');
 			setText('blockDesignerPackItemHint', 'BLOCK_DESIGNER_PACK_ITEM_HINT', 'Every block uses these');
 			setText('blockDesignerAddBlock', 'BLOCK_DESIGNER_ADD_BLOCK', '+ New block');
+			setText('blockDesignerComponentsTitle', 'BLOCK_DESIGNER_COMPONENTS', 'Parts');
+			setText('blockDesignerAddComponent', 'BLOCK_DESIGNER_ADD_COMPONENT', '+ New part');
+			setText(
+				'blockDesignerComponentsEmpty',
+				'BLOCK_DESIGNER_COMPONENTS_EMPTY',
+				'Make hardware such as a light strip or a button into a part. Its libraries and setup are written once, and students can connect more than one.'
+			);
+			setText('blockDesignerComponentTitle', 'BLOCK_DESIGNER_TAB_COMPONENT', 'Part settings');
+			setText(
+				'blockDesignerComponentHelp',
+				'BLOCK_DESIGNER_COMPONENT_HELP',
+				'A part is one piece of hardware, such as a light strip or a button. Its libraries, objects, and setup code are written once here. Students add a set-up block for each one they connect and give it a name, and every block that uses the part picks which one.'
+			);
+			setText('blockDesignerComponentNameLabel', 'BLOCK_DESIGNER_COMPONENT_NAME', 'Name');
+			setText('blockDesignerComponentIdLabel', 'BLOCK_DESIGNER_COMPONENT_ID', 'Code name');
+			setText(
+				'blockDesignerComponentIdHelp',
+				'BLOCK_DESIGNER_COMPONENT_ID_HELP',
+				'Lowercase English letters, digits, or _. Packs that use the same code name and the same code share one copy.'
+			);
+			setText('blockDesignerComponentInstanceLabel', 'BLOCK_DESIGNER_COMPONENT_INSTANCE', 'First name students see');
+			setText('blockDesignerSettingsTitle', 'BLOCK_DESIGNER_SETTINGS', 'Settings students fill in');
+			setText(
+				'blockDesignerSettingsHelp',
+				'BLOCK_DESIGNER_SETTINGS_HELP',
+				'Write {{CODE}} in the code to use a setting, for example {{PIN}}. Each part that students connect gets its own value.'
+			);
+			setText('blockDesignerSettingLabelHead', 'BLOCK_DESIGNER_SETTING_LABEL', 'Label');
+			setText('blockDesignerSettingNameHead', 'BLOCK_DESIGNER_SETTING_NAME', 'Code');
+			setText('blockDesignerSettingKindHead', 'BLOCK_DESIGNER_SETTING_KIND', 'Type');
+			setText('blockDesignerSettingDefaultHead', 'BLOCK_DESIGNER_DEFAULT', 'default');
+			setText('blockDesignerSettingActionHead', 'BLOCK_DESIGNER_DELETE_SETTING', 'Delete this setting');
+			setText('blockDesignerAddSetting', 'BLOCK_DESIGNER_ADD_SETTING', '+ New setting');
+			setText('blockDesignerRemoveComponent', 'BLOCK_DESIGNER_DELETE_COMPONENT', 'Delete this part');
+			setText('blockDesignerUsesTitle', 'BLOCK_DESIGNER_USES', 'Parts this block uses');
+			setText('blockDesignerHelpersLabel', 'BLOCK_DESIGNER_HELPERS', 'Shared helper functions');
+			document.querySelectorAll('#blockDesignerTemplateMenu [data-template]').forEach(button => {
+				const template = COMPONENT_TEMPLATES.find(item => item.key === button.dataset.template);
+				button.textContent = t(template.labelKey, template.labelFallback);
+			});
 			setText('blockDesignerShapeTitle', 'BLOCK_DESIGNER_SHAPE_TITLE', '1. Build the block from pieces');
 			setText('blockDesignerShapePickerTitle', 'BLOCK_DESIGNER_ROOT_SHAPE', 'Block shape');
 			document.querySelectorAll('#blockDesignerShapes .block-designer-shape-label').forEach((label, index) => {
@@ -881,9 +1208,16 @@
 					original: pack,
 					name: window.blockPacks.localize(pack.category?.name, pack) || pack.id,
 					colour: this.hexColour(window.blockPacks.packColour(pack)),
-					entries: design.entries ? design.entries : design.blocks.map(entry => ({ state: entry.state, body: entry.body })),
+					entries: design.entries
+						? design.entries
+						: design.blocks.map(entry => ({
+								state: entry.state,
+								body: entry.body,
+								components: [...((pack.blocks || []).find(block => block.name === entry.name)?.components || [])],
+							})),
 					target: pack.targets.esp32,
 					designerGlobals: design.globals || '',
+					components: (pack.components || []).map(component => componentFromPack(component, text => window.blockPacks.localize(text, pack))),
 				};
 			} else {
 				let index = 1;
@@ -894,21 +1228,26 @@
 					isNew: true,
 					name: t('BLOCK_DESIGNER_NEW_CATEGORY', 'My blocks'),
 					colour: '#a5745b',
-					entries: [{ state: starterState('readSensor', t('BLOCK_DESIGNER_DEFAULT_TEXT', 'read sensor')), body: null }],
+					entries: [{ state: starterState('readSensor', t('BLOCK_DESIGNER_DEFAULT_TEXT', 'read sensor')), body: null, components: [] }],
 					target: {},
 					designerGlobals: '',
+					components: [],
 				};
 			}
+			// 整包共用的函式庫、共用程式與 setup；與零件共用同一組欄位，切換時存回各自的地方
+			this.draft.shared = {
+				includes: [...(this.draft.target.includes || [])],
+				libDeps: [...(this.draft.target.libDeps || [])],
+				declarations: this.draft.designerGlobals,
+				helpers: '',
+				setup: this.draft.target.setup || '',
+			};
+			this.componentIndex = -1;
 			document.getElementById('blockDesignerCategoryName').value = this.draft.name;
 			document.getElementById('blockDesignerColour').value = this.draft.colour;
-			document.getElementById('blockDesignerIncludes').value = (this.draft.target.includes || []).join(', ');
-			document.getElementById('blockDesignerLibDeps').value = (this.draft.target.libDeps || []).join('\n');
-			document.getElementById('blockDesignerGlobals').value = this.draft.designerGlobals;
-			document.getElementById('blockDesignerSetup').value = this.draft.target.setup || '';
-			document.getElementById('blockDesignerLibQuery').value = '';
-			document.getElementById('blockDesignerLibStatus').textContent = '';
-			document.getElementById('blockDesignerLibResults').textContent = '';
-			this.renderLibraryList();
+			this.mode = 'pack';
+			this.loadContext();
+			this.renderComponentList();
 			// 每次開啟都從第一個積木的「積木外形」開始，Blockly 工作區要在看得見時建立才量得到大小
 			this.setMode('block');
 			this.selectTab(0);
@@ -952,20 +1291,330 @@
 
 		/** 切換左側選的是「整包共用」還是某個積木，分頁跟著換成那一組 */
 		setMode(mode) {
+			// 函式庫與共用程式欄位由整包共用與零件輪流使用，換之前先存回去
+			if (this.mode === 'pack' || this.mode === 'component') this.storeContext();
 			this.mode = mode;
-			const pack = mode === 'pack';
+			// 分頁：0 外形、1 函式、2 零件設定、3 函式庫、4 共用程式與 setup
+			const visible = { block: [0, 1], pack: [3, 4], component: [2, 3, 4] }[mode];
 			this.tabs().forEach((tab, index) => {
-				tab.hidden = pack ? index < 2 : index >= 2;
+				tab.hidden = !visible.includes(index);
 			});
-			document.getElementById('blockDesignerPackSettings').setAttribute('aria-current', String(pack));
+			document.getElementById('blockDesignerPackSettings').setAttribute('aria-current', String(mode === 'pack'));
+			if (mode !== 'component') this.componentIndex = -1;
+			if (mode !== 'block') this.loadContext();
+			const component = mode === 'component';
+			// 零件的共用程式分頁：宣告每個零件一份，另外有共用小函式
+			document.getElementById('blockDesignerHelpers').hidden = !component;
+			document.getElementById('blockDesignerHelpersLabel').hidden = !component;
+			const setText = (id, key, fallback) => (document.getElementById(id).textContent = t(key, fallback));
+			if (component) {
+				setText('blockDesignerSharedTitle', 'BLOCK_DESIGNER_TAB_COMPONENT_CODE', 'Code and setup');
+				setText('blockDesignerGlobalsLabel', 'BLOCK_DESIGNER_DECLARATIONS', 'Objects and variables (one copy for each connected part)');
+				setText(
+					'blockDesignerSharedHelp',
+					'BLOCK_DESIGNER_COMPONENT_CODE_HELP',
+					'Each part that students connect gets its own copy of this code, so two light strips do not mix up their objects. Blocks that use this part can call these objects and helper functions directly.'
+				);
+				setText('blockDesignerLibAddedTitle', 'BLOCK_DESIGNER_COMPONENT_LIB_LIST', 'Libraries this part uses');
+			} else {
+				setText('blockDesignerSharedTitle', 'BLOCK_DESIGNER_TAB_SHARED', 'Shared code and setup');
+				setText('blockDesignerGlobalsLabel', 'BLOCK_DESIGNER_GLOBALS', 'Shared variables and objects');
+				setText(
+					'blockDesignerSharedHelp',
+					'BLOCK_DESIGNER_SHARED_HELP',
+					'Code here is shared by every block in this category. Put objects such as DHT dht(4, DHT11); in Shared variables and objects, and start-up code such as dht.begin(); in Run once in setup().'
+				);
+				setText('blockDesignerLibAddedTitle', 'BLOCK_DESIGNER_LIB_LIST', 'Libraries this category uses');
+			}
 		},
 
 		showPackSettings() {
 			if (this.mode === 'pack') return;
 			this.storeEntry();
 			this.setMode('pack');
-			this.selectTab(2);
+			this.selectTab(3);
 			this.renderList();
+			this.renderComponentList();
+		},
+
+		/** 目前左側選的零件 */
+		currentComponent() {
+			return this.draft.components[this.componentIndex];
+		},
+
+		/** 函式庫與共用程式欄位目前屬於誰：整包共用或某個零件 */
+		contextTarget() {
+			if (this.mode === 'component' && this.currentComponent()) return this.currentComponent().target;
+			return this.draft.shared;
+		},
+
+		storeContext() {
+			if (!this.draft || !this.draft.shared) return;
+			const target = this.contextTarget();
+			target.includes = splitOptions(document.getElementById('blockDesignerIncludes').value);
+			target.libDeps = document
+				.getElementById('blockDesignerLibDeps')
+				.value.split('\n')
+				.map(line => line.trim())
+				.filter(Boolean);
+			target.declarations = document.getElementById('blockDesignerGlobals').value.replace(/\s+$/, '');
+			if (this.mode === 'component') target.helpers = document.getElementById('blockDesignerHelpers').value.replace(/\s+$/, '');
+			target.setup = document.getElementById('blockDesignerSetup').value.replace(/\s+$/, '');
+		},
+
+		loadContext() {
+			const target = this.contextTarget();
+			document.getElementById('blockDesignerIncludes').value = (target.includes || []).join(', ');
+			document.getElementById('blockDesignerLibDeps').value = (target.libDeps || []).join('\n');
+			document.getElementById('blockDesignerGlobals').value = target.declarations || '';
+			document.getElementById('blockDesignerHelpers').value = target.helpers || '';
+			document.getElementById('blockDesignerSetup').value = target.setup || '';
+			document.getElementById('blockDesignerLibQuery').value = '';
+			document.getElementById('blockDesignerLibStatus').textContent = '';
+			document.getElementById('blockDesignerLibResults').textContent = '';
+			this.renderLibraryList();
+		},
+
+		showComponent(index) {
+			if (this.mode === 'component' && this.componentIndex === index) return;
+			if (this.mode === 'block') this.storeEntry();
+			// 先存回原本那組欄位，再換成這個零件
+			if (this.mode === 'pack' || this.mode === 'component') this.storeContext();
+			this.mode = 'pack-switch';
+			this.componentIndex = index;
+			this.setMode('component');
+			this.selectTab(2);
+			this.renderComponentPanel();
+			this.renderList();
+			this.renderComponentList();
+		},
+
+		buildTemplateMenu() {
+			const menu = document.getElementById('blockDesignerTemplateMenu');
+			const trigger = document.getElementById('blockDesignerAddComponent');
+			for (const template of COMPONENT_TEMPLATES) {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.setAttribute('role', 'menuitem');
+				button.tabIndex = -1;
+				button.className = 'block-designer-menu-item';
+				button.dataset.template = template.key;
+				button.addEventListener('click', () => {
+					menu.hidePopover();
+					this.addComponent(template);
+				});
+				menu.append(button);
+			}
+			const items = () => [...menu.querySelectorAll('[role="menuitem"]')];
+			menu.addEventListener('toggle', event => {
+				const open = event.newState === 'open';
+				trigger.setAttribute('aria-expanded', String(open));
+				if (open) items()[0].focus();
+				else if (menu.contains(document.activeElement) || document.activeElement === document.body) trigger.focus();
+			});
+			// WAI-ARIA Menu：上下鍵移動、Home／End、Esc 關閉（popover 自己處理 Esc）
+			menu.addEventListener('keydown', event => {
+				const list = items();
+				const position = list.indexOf(document.activeElement);
+				const next = { ArrowDown: position + 1, ArrowUp: position - 1, Home: 0, End: list.length - 1 }[event.key];
+				if (event.key === 'Escape') event.stopPropagation();
+				if (next === undefined) return;
+				event.preventDefault();
+				list[(next + list.length) % list.length].focus();
+			});
+			trigger.setAttribute('aria-expanded', 'false');
+			trigger.disabled = false;
+		},
+
+		addComponent(template) {
+			if (this.draft.components.length >= MAX_COMPONENTS) return;
+			const component = template.make();
+			const used = new Set(this.draft.components.map(item => item.id));
+			const base = component.id;
+			for (let index = 2; used.has(component.id); index++) component.id = `${base}${index}`;
+			this.draft.components.push(component);
+			// 第一個零件：目前選的積木先勾上，大多數情況就是要用它
+			if (this.draft.components.length === 1) {
+				const entry = this.currentEntry();
+				if (entry) entry.components = [component.id];
+			}
+			this.markDirty();
+			this.showComponent(this.draft.components.length - 1);
+			document.getElementById('blockDesignerComponentName').focus();
+			this.scheduleRender();
+		},
+
+		async removeComponent(index) {
+			const component = this.draft.components[index];
+			if (!component) return;
+			const users = this.draft.entries.filter(entry => (entry.components || []).includes(component.id)).length;
+			if (users) {
+				const ok = await showConfirmDialog({
+					message: t('BLOCK_DESIGNER_DELETE_COMPONENT_CONFIRM', '{0} blocks use "{1}". Delete the part and uncheck it from those blocks?', users, component.name),
+					confirmLabel: t('BLOCK_DESIGNER_DELETE_COMPONENT', 'Delete this part'),
+					destructive: true,
+				});
+				if (!ok) return;
+			}
+			for (const entry of this.draft.entries) entry.components = (entry.components || []).filter(id => id !== component.id);
+			this.mode = 'pack-switch';
+			this.draft.components.splice(index, 1);
+			this.markDirty();
+			this.componentIndex = -1;
+			this.setMode('block');
+			this.selectTab(0);
+			this.loadEntry(this.selected);
+			this.renderComponentList();
+		},
+
+		renderComponentList() {
+			const list = document.getElementById('blockDesignerComponentList');
+			list.textContent = '';
+			this.draft.components.forEach((component, index) => {
+				const item = document.createElement('li');
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'block-designer-list-item block-designer-component-item';
+				button.setAttribute('aria-current', String(this.mode === 'component' && index === this.componentIndex));
+				const name = document.createElement('span');
+				name.className = 'block-designer-list-name';
+				name.textContent = component.name || component.id;
+				const hint = document.createElement('span');
+				hint.className = 'block-designer-list-fn';
+				const users = this.draft.entries.filter(entry => (entry.components || []).includes(component.id)).length;
+				hint.textContent = t('BLOCK_DESIGNER_COMPONENT_USERS', '{0} blocks use it', users);
+				button.append(name, hint);
+				button.addEventListener('click', () => this.showComponent(index));
+				item.append(button);
+				list.append(item);
+			});
+			document.getElementById('blockDesignerAddComponent').disabled = this.draft.components.length >= MAX_COMPONENTS;
+			document.getElementById('blockDesignerComponentsEmpty').hidden = this.draft.components.length > 0;
+		},
+
+		renderComponentPanel() {
+			const component = this.currentComponent();
+			if (!component) return;
+			document.getElementById('blockDesignerComponentName').value = component.name;
+			document.getElementById('blockDesignerComponentId').value = component.id;
+			document.getElementById('blockDesignerComponentInstance').value = component.instanceName || '';
+			const rows = document.getElementById('blockDesignerSettingRows');
+			rows.textContent = '';
+			component.settings.forEach((setting, index) => {
+				const row = document.createElement('tr');
+				const cell = control => {
+					const td = document.createElement('td');
+					td.append(control);
+					row.append(td);
+					return control;
+				};
+				const label = cell(document.createElement('input'));
+				label.type = 'text';
+				label.maxLength = 40;
+				label.value = setting.label || '';
+				label.setAttribute('aria-label', t('BLOCK_DESIGNER_SETTING_LABEL', 'Label'));
+				label.addEventListener('input', () => {
+					setting.label = label.value;
+					this.settingChanged();
+				});
+				const name = cell(document.createElement('input'));
+				name.type = 'text';
+				name.maxLength = 32;
+				name.spellcheck = false;
+				name.className = 'block-designer-code-input';
+				name.value = setting.name;
+				name.setAttribute('aria-label', t('BLOCK_DESIGNER_SETTING_NAME', 'Code'));
+				name.addEventListener('input', () => {
+					setting.name = name.value.trim().toUpperCase();
+					this.settingChanged();
+				});
+				const kind = cell(document.createElement('select'));
+				kind.setAttribute('aria-label', t('BLOCK_DESIGNER_SETTING_KIND', 'Type'));
+				for (const value of SETTING_KINDS.includes(setting.kind) ? SETTING_KINDS : [...SETTING_KINDS, setting.kind]) {
+					const option = document.createElement('option');
+					option.value = value;
+					option.textContent = { pin: t('BLOCK_DESIGNER_PIECE_PIN', 'pin'), number: t('BLOCK_DESIGNER_PIECE_NUMBER', 'number') }[value] || value;
+					option.disabled = !SETTING_KINDS.includes(value);
+					kind.append(option);
+				}
+				kind.value = setting.kind;
+				const value = cell(document.createElement('input'));
+				value.type = 'number';
+				value.className = 'block-designer-code-input';
+				value.value = setting.default ?? '';
+				value.setAttribute('aria-label', t('BLOCK_DESIGNER_DEFAULT', 'default'));
+				value.disabled = !SETTING_KINDS.includes(setting.kind);
+				kind.disabled = value.disabled;
+				kind.addEventListener('change', () => {
+					const next = kind.value === 'pin' ? pinSetting(setting.name, 'BLOCK_DESIGNER_SETTING_PIN', 'pin', 4) : numberSetting(setting.name, 'BLOCK_DESIGNER_SETTING_PIN', 'pin', 0);
+					for (const key of Object.keys(setting)) delete setting[key];
+					Object.assign(setting, next, { label: label.value });
+					value.value = setting.default;
+					this.settingChanged();
+				});
+				value.addEventListener('input', () => {
+					setting.default = setting.kind === 'pin' ? String(Math.max(0, Math.trunc(Number(value.value) || 0))) : Number(value.value) || 0;
+					this.settingChanged();
+				});
+				const remove = cell(document.createElement('button'));
+				remove.type = 'button';
+				remove.className = 'block-designer-list-remove';
+				remove.textContent = '×';
+				remove.title = t('BLOCK_DESIGNER_DELETE_SETTING', 'Delete this setting');
+				remove.setAttribute('aria-label', remove.title);
+				remove.addEventListener('click', () => {
+					component.settings.splice(index, 1);
+					this.settingChanged();
+					this.renderComponentPanel();
+				});
+				rows.append(row);
+			});
+			document.getElementById('blockDesignerAddSetting').disabled = component.settings.length >= MAX_SETTINGS;
+		},
+
+		settingChanged() {
+			this.markDirty();
+			this.scheduleRender();
+		},
+
+		addSetting() {
+			const component = this.currentComponent();
+			const used = new Set(component.settings.map(setting => setting.name));
+			let index = 1;
+			while (used.has(`PIN${index === 1 ? '' : index}`)) index++;
+			component.settings.push(pinSetting(`PIN${index === 1 ? '' : index}`, 'BLOCK_DESIGNER_SETTING_PIN', 'pin', 4));
+			this.settingChanged();
+			this.renderComponentPanel();
+			document.querySelector('#blockDesignerSettingRows tr:last-child input').focus();
+		},
+
+		/** 外形頁的「這個積木用到的零件」勾選列；沒有零件時整列藏起來 */
+		renderUses() {
+			const box = document.getElementById('blockDesignerUses');
+			const list = document.getElementById('blockDesignerUsesList');
+			const entry = this.currentEntry();
+			list.textContent = '';
+			box.hidden = !this.draft.components.length || !entry;
+			if (box.hidden) return;
+			for (const component of this.draft.components) {
+				const label = document.createElement('label');
+				label.className = 'block-designer-use';
+				const checkbox = document.createElement('input');
+				checkbox.type = 'checkbox';
+				checkbox.checked = (entry.components || []).includes(component.id);
+				checkbox.addEventListener('change', () => {
+					const chosen = new Set(entry.components || []);
+					if (checkbox.checked) chosen.add(component.id);
+					else chosen.delete(component.id);
+					// 依零件清單的順序，積木上的下拉選單順序固定
+					entry.components = this.draft.components.map(item => item.id).filter(id => chosen.has(id));
+					this.markDirty();
+					this.renderComponentList();
+					this.scheduleRender();
+				});
+				label.append(checkbox, document.createTextNode(component.name || component.id));
+				list.append(label);
+			}
 		},
 
 		/** 切換中間主區的分頁；focus 為 true 時焦點移到分頁按鈕（鍵盤切換） */
@@ -1305,6 +1954,7 @@
 			if (this.currentEntry().body === null) this.currentEntry().body = defaultBody(compiled ? compiled.returnType : 'void');
 			document.getElementById('blockDesignerBody').value = this.currentEntry().body;
 			this.renderList();
+			this.renderUses();
 			this.render();
 		},
 
@@ -1348,11 +1998,12 @@
 				fn.textContent = entry ? `${entry.signature.split('(')[0].split(' ').pop()}()` : '';
 				button.append(name, fn);
 				button.addEventListener('click', () => {
-					if (this.mode === 'pack') {
-						// 從整包共用回到積木：先回外形頁再載入，工作區才量得到大小
+					if (this.mode !== 'block') {
+						// 從整包共用或零件回到積木：先回外形頁再載入，工作區才量得到大小
 						this.setMode('block');
 						this.selectTab(0);
 						this.loadEntry(index);
+						this.renderComponentList();
 						return;
 					}
 					if (index === this.selected) return;
@@ -1379,7 +2030,9 @@
 			const used = new Set(this.compiledEntries().map(entry => entry && entry.signature.split('(')[0].split(' ').pop()));
 			let index = this.draft.entries.length + 1;
 			while (used.has(`block${index}`)) index++;
-			this.draft.entries.push({ state: starterState(`block${index}`, t('BLOCK_DESIGNER_DEFAULT_TEXT', 'read sensor')), body: null });
+			// 新積木預設使用目前選的積木用到的零件
+			const components = [...(this.currentEntry()?.components || [])];
+			this.draft.entries.push({ state: starterState(`block${index}`, t('BLOCK_DESIGNER_DEFAULT_TEXT', 'read sensor')), body: null, components });
 			this.markDirty();
 			// 新積木先從外形開始做
 			this.setMode('block');
@@ -1413,40 +2066,13 @@
 		},
 
 		draftPack(compiledList) {
-			const name = document.getElementById('blockDesignerCategoryName').value.trim() || this.draft.id;
-			const includes = splitOptions(document.getElementById('blockDesignerIncludes').value);
-			const libDeps = document
-				.getElementById('blockDesignerLibDeps')
-				.value.split('\n')
-				.map(line => line.trim())
-				.filter(Boolean);
-			const designerGlobals = document.getElementById('blockDesignerGlobals').value.replace(/\s+$/, '');
-			const setup = document.getElementById('blockDesignerSetup').value.replace(/\s+$/, '');
-			const functions = compiledList.map((compiled, index) => functionSource(compiled, this.draft.entries[index].body));
-			const target = {
-				globals: [designerGlobals, ...functions].filter(Boolean).join('\n\n') + '\n',
-				blocks: Object.fromEntries(compiledList.map(compiled => [compiled.block.name, compiled.template])),
-			};
-			if (includes.length) target.includes = includes;
-			if (libDeps.length) target.libDeps = libDeps;
-			if (setup) target.setup = setup;
-			const original = this.draft.original;
-			const keep = (text, current) => (original && sameText(window.blockPacks.localize(text, original), current) && typeof text === 'object' ? text : current);
-			return {
-				formatVersion: 1,
-				id: this.draft.id,
-				version: this.draft.version,
-				...(original && original.author ? { author: original.author } : {}),
-				defaultLocale: original?.defaultLocale || window.languageManager?.currentLanguage || 'en',
-				category: { name: original ? keep(original.category?.name, name) : name, colour: document.getElementById('blockDesignerColour').value },
-				blocks: compiledList.map(compiled => (original ? keepBlockText(compiled.block, original, keep) : compiled.block)),
-				targets: { esp32: target },
-				designer: {
-					formatVersion: DESIGN_FORMAT_VERSION,
-					globals: designerGlobals,
-					blocks: this.draft.entries.map((entry, index) => ({ name: compiledList[index].block.name, state: entry.state, body: entry.body })),
-				},
-			};
+			if (this.mode !== 'block') this.storeContext();
+			return packFromDraft(this.draft, compiledList, {
+				name: document.getElementById('blockDesignerCategoryName').value.trim() || this.draft.id,
+				colour: document.getElementById('blockDesignerColour').value,
+				locale: window.languageManager?.currentLanguage || 'en',
+				localize: (text, pack) => window.blockPacks.localize(text, pack),
+			});
 		},
 
 		/** 檢查整個分類；回傳每個積木的推導結果與問題 */
@@ -1461,8 +2087,11 @@
 				if (names.has(fn)) problems.push(t('BLOCK_DESIGNER_PROBLEM_SAME_FUNCTION', 'Two blocks use the function name "{0}".', fn));
 				names.set(fn, index);
 			});
+			if (this.mode !== 'block') this.storeContext();
+			const v2 = this.draft.components.length > 0;
 			for (const pack of window.blockPacks.getPacks(this.mainWorkspace())) {
-				if (pack.id === this.draft.id || !pack.designer) continue;
+				// 格式 v2 的函式放在各自積木包的命名空間，不會撞名
+				if (v2 || pack.formatVersion === 2 || pack.id === this.draft.id || !pack.designer) continue;
 				for (const entry of pack.designer.blocks || []) {
 					const state = entry.state?.blocks?.blocks?.[0];
 					const fn = state?.fields?.FUNCTION;
@@ -1471,12 +2100,52 @@
 					}
 				}
 			}
-			for (const line of document.getElementById('blockDesignerLibDeps').value.split('\n').map(item => item.trim()).filter(Boolean)) {
-				if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.][A-Za-z0-9_. -]*@[~^]?\d+\.\d+\.\d+$/.test(line)) {
+			const libDeps = [this.draft.shared, ...this.draft.components.map(component => component.target)].flatMap(target => target.libDeps || []);
+			for (const line of libDeps) {
+				if (!LIB_DEP.test(line)) {
 					problems.push(t('BLOCK_DESIGNER_PROBLEM_LIBDEP', 'Write libraries as owner/name@version: {0}', line));
 				}
 			}
+			problems.push(...this.componentProblems(names));
 			return { compiledList, problems };
+		},
+
+		/** 零件的代號、設定與程式檢查；names 是積木函式名稱 */
+		componentProblems(names) {
+			const problems = [];
+			const ids = new Set();
+			for (const component of this.draft.components) {
+				const label = component.name || component.id;
+				if (!COMPONENT_ID.test(component.id)) {
+					problems.push(t('BLOCK_DESIGNER_PROBLEM_COMPONENT_ID', 'The code name of "{0}" must start with a lowercase letter and use only lowercase letters, digits, or single _.', label));
+				} else if (ids.has(component.id)) {
+					problems.push(t('BLOCK_DESIGNER_PROBLEM_COMPONENT_SAME_ID', 'Two parts use the code name "{0}".', component.id));
+				}
+				ids.add(component.id);
+				if (!String(component.name || '').trim()) problems.push(t('BLOCK_DESIGNER_PROBLEM_COMPONENT_NAME', 'Every part needs a name.'));
+				if (component.instanceName && !INSTANCE_NAME.test(component.instanceName)) {
+					problems.push(t('BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME', 'The first name of "{0}" must use English letters, digits, or _.', label));
+				}
+				const settingNames = new Set();
+				for (const setting of component.settings) {
+					if (!SETTING_NAME.test(setting.name) || setting.name === 'NAME' || settingNames.has(setting.name)) {
+						problems.push(t('BLOCK_DESIGNER_PROBLEM_SETTING_NAME', 'Setting codes in "{0}" must be different, use capital letters, digits, or _, and cannot be NAME: {1}', label, setting.name || '?'));
+					}
+					settingNames.add(setting.name);
+					if (!String(setting.label || '').trim()) {
+						problems.push(t('BLOCK_DESIGNER_PROBLEM_SETTING_LABEL', 'Every setting in "{0}" needs a label.', label));
+					}
+				}
+				for (const missing of unknownSettings(component)) {
+					problems.push(t('BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING', 'The code of "{0}" uses {{{1}}}, but there is no setting with that code.', label, missing));
+				}
+				// 積木函式與零件的小函式在同一處可見，同名會編譯失敗
+				const masked = maskCode(component.target.helpers || '');
+				for (const fn of names.keys()) {
+					if (countWord(masked, fn)) problems.push(t('BLOCK_DESIGNER_PROBLEM_HELPER_NAME', 'The function name "{0}" is already a helper function of "{1}".', fn, label));
+				}
+			}
+			return problems;
 		},
 
 		render() {
@@ -1498,20 +2167,24 @@
 			const entry = this.currentEntry();
 			entry.knownParams = new Set([...(entry.knownParams || []), ...params]);
 			const missing = [...entry.knownParams].filter(name => !params.includes(name) && new RegExp(`\\b${name}\\b`).test(body));
+			const collected = this.collect();
 			this.showProblems([
 				...compiled.problems,
 				...returnProblems(compiled.returnType, body),
 				...missing.map(name => t('BLOCK_DESIGNER_PROBLEM_REMOVED_PARAM', 'The function body still uses "{0}", which is no longer a piece.', name)),
+				// 零件的問題在編輯零件時就提示，不用等到儲存
+				...(this.draft.components.length ? collected.problems : []),
 			]);
 
-			const { compiledList } = this.collect();
+			const { compiledList } = collected;
 			if (compiledList.some(entry => !entry)) return;
 			const pack = this.draftPack(compiledList);
 			const others = window.blockPacks.getPacks(this.mainWorkspace()).filter(existing => existing.id !== pack.id);
 			window.blockPacks.activatePacks([...others, pack]);
 			this.previewWorkspace.clear();
 			const [category] = window.blockPacks.toolboxCategories([pack]);
-			const item = category.contents[this.selected];
+			// 工具箱前面是零件的設定積木，跳過它們才對得上第幾個積木
+			const item = category.contents.filter(content => !content.type.startsWith('packcomp_'))[this.selected];
 			if (item && Blockly.Blocks[item.type]) {
 				// 與工具箱相同：腳位預設值與插槽中的預設積木
 				const { kind, ...state } = item;
@@ -1615,7 +2288,7 @@
 	};
 
 	// 純邏輯部分給 Node 契約測試使用
-	designer.internals = { defineDesignBlocks, starterState, compileDesign, returnProblems, functionSource, designFromPack };
+	designer.internals = { defineDesignBlocks, starterState, compileDesign, returnProblems, functionSource, designFromPack, packFromDraft, componentFromPack, COMPONENT_TEMPLATES };
 	window.blockDesigner = designer;
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => designer.init());
 	else designer.init();
