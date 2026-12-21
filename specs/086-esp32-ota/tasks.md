@@ -31,6 +31,6 @@
 ## Phase 4：收尾
 
 - [x] T016 `docs/specifications/03-hardware-support/esp32-ota.md`；產品 Skill 若描述上傳方式則同步（FR-016）
-- [ ] T017 型別檢查、lint、單元測試、建置、受影響畫面驗證
+- [x] T017 型別檢查、lint、單元測試、建置、受影響畫面驗證
 - [ ] T018 Ray 在 Mac 實機測試 ESP32 DevKit 與 Super Mini（SC-006）
 - [ ] T019 AGENTS.md 計畫指標改回、PR、合併、技能回顧
