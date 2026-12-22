@@ -11,7 +11,7 @@
 | WebView | `media/js/feedback.js`、`src/webview/feedbackPanel.ts` | 表單與「我的回饋」；`connect-src 'none'`，不持有秘密 |
 | Extension Host | `src/services/feedback*.ts` | 收集診斷、遮蔽、保存秘密、呼叫 API |
 | Worker | `workers/feedback/` | API、備援入口網站、GitHub webhook、每分鐘的 outbox 排程；不進 VSIX |
-| D1／R2 | `workers/feedback/migrations/`、`src/storage/` | 結構化資料與 outbox；私有截圖 |
+| D1／R2 | `workers/feedback/migrations/`、`workers/feedback/src/storage/` | 結構化資料與 outbox；私有截圖 |
 | 私密 repo | `singular-blockly-feedback` | 維護者工作副本 |
 
 入口是 Blockly 工具列的回饋按鈕、命令 `singular-blockly.provideFeedback`／`showMyFeedback`，以及 VS Code 的 `issue/reporter` 選單。診斷等工具的回報流程也導向同一份表單。
