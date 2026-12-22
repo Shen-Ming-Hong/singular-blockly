@@ -16,8 +16,8 @@
 
 ### 前置需求
 
--   Node.js 22.16.0 或更高版本
--   npm 9 或更高版本
+-   Node.js 24.20.0（與建置和測試工具鏈相同，見 `.nvmrc`；最低支援 22.16.0）
+-   npm（隨 Node.js 附帶的版本）
 -   Visual Studio Code
 
 ### 安裝步驟
@@ -296,7 +296,7 @@ Fixes #123
 -   [README.md](README.md) - 專案概述
 -   [i18n 規格](docs/specifications/02-internationalization/i18n.md) - 結構、語意與完整審計契約
 -   [i18n-maintenance Skill](.github/skills/i18n-maintenance/SKILL.md) - 維護工作流程與版本化政策
--   [Architecture Guide](.github/copilot-instructions.md) - 專案架構說明
+-   [AGENTS.md](AGENTS.md) - 專案架構、規則與貢獻者技能索引
 
 ### 工具
 

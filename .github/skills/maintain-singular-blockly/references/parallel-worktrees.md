@@ -29,7 +29,7 @@
 
 開始修改前，以及開 PR 前各做一次：
 
-1. 列出所有開啟中的 PR（含 Dependabot 與草稿）與其改動檔案、CI 狀態：本機用 `gh pr list --state open --json number,title,headRefName,isDraft` 與 `gh pr diff <N> --name-only`；雲端工作階段沒有 `gh`，用 GitHub MCP 的 `list_pull_requests` 與 `pull_request_read`（`get_files`）。另看 `git branch -r` 是否有尚未開 PR 的進行中分支。
+1. 列出所有開啟中的 PR（含 Dependabot 與草稿）與其改動檔案、CI 狀態：本機用 `gh pr list --state open --json number,title,headRefName,isDraft` 與 `gh pr diff <N> --name-only`；雲端工作階段只能用 `gh api`（REST），改用 `gh api "repos/Shen-Ming-Hong/singular-blockly/pulls?state=open&per_page=100"` 與 `gh api "repos/Shen-Ming-Hong/singular-blockly/pulls/<N>/files?per_page=100" --jq ".[].filename"`。另看 `git branch -r` 是否有尚未開 PR 的進行中分支。
 2. 對照本任務預計改動的檔案。下列共用契約同時被兩個任務修改時，視為**重疊**：
    - `package.json`／`package-lock.json`、`.nvmrc`、工具鏈與依賴版本。
    - Extension Host ↔ WebView 的 `postMessage` 訊息格式、`src/webview/` 的訊息處理。

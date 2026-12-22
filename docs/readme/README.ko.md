@@ -55,7 +55,7 @@ Blockly 편집기 안의 "의견 보내기" 버튼, 명령 팔레트의 **Singul
 - **하나의 시각적 편집기, 세 가지 프로그래밍 흐름**: Arduino C++, CyberBrick MicroPython, TXT Controller Python.
 - **하드웨어로 바로 업로드**: Arduino는 PlatformIO, CyberBrick은 USB 또는 페어링된 LAN OTA, TXT Controller는 SSH.
 - **수업에 알맞은 도구**: 첫 실행 안내 카드, 현지화된 예제, TXT 가상 컨트롤, I/O 테스트, 백업, 명확한 하드웨어 진단.
-- **최신 Blockly 경험**: Blockly 13.4.0과 `@blockly/theme-modern`, 밝은/어두운 테마, 블록 검색, 터치 지원, 키보드 탐색, 의미 있는 컨트롤 레이블. 모두 오프라인에서 쓸 수 있도록 포함되어 있습니다.
+- **최신 Blockly 경험**: Blockly 13.5.1과 `@blockly/theme-modern`, 밝은/어두운 테마, 블록 검색, 터치 지원, 키보드 탐색, 의미 있는 컨트롤 레이블. 모두 오프라인에서 쓸 수 있도록 포함되어 있습니다.
 - **안전한 프로젝트 파일**: 자동 저장, 백업 복구, 고립 블록 보호, 외부 작업 공간 편집의 실행 중 검증.
 - **AI를 고려한 프로젝트**: 프로젝트 안의 Agent Skills가 코딩 에이전트에게 현재 보드, 작업 공간 형식, 블록 계약을 알려 줍니다.
 

@@ -55,7 +55,7 @@
 - **一個視覺化編輯器，三種程式工作流程**：Arduino C++、CyberBrick MicroPython 與 TXT Controller Python。
 - **直接上傳到硬體**：Arduino 使用 PlatformIO，CyberBrick 使用 USB 或已配對的區域網路 OTA，TXT Controller 使用 SSH。
 - **適合課堂的工具**：新手導覽卡片、在地化範例、TXT 虛擬控制項、I/O 測試、備份，以及清楚的硬體診斷。
-- **現代化的 Blockly 體驗**：Blockly 13.4.0 搭配 `@blockly/theme-modern`，支援淺色與深色主題、積木搜尋、觸控、鍵盤操作與語意化控制項標籤，全部打包在擴充功能內，可離線使用。
+- **現代化的 Blockly 體驗**：Blockly 13.5.1 搭配 `@blockly/theme-modern`，支援淺色與深色主題、積木搜尋、觸控、鍵盤操作與語意化控制項標籤，全部打包在擴充功能內，可離線使用。
 - **安全的專案檔案**：自動儲存、備份還原、孤立積木防護，以及外部修改工作區時的即時驗證。
 - **支援 AI 程式助理的專案**：專案內的 Agent Skills 讓程式助理取得目前的開發板、工作區格式與積木契約。
 

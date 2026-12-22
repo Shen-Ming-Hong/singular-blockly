@@ -4,8 +4,8 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.88.x  | :white_check_mark: |
-| < 0.88  | :x:                |
+| 0.105.x | :white_check_mark: |
+| < 0.105 | :x:                |
 
 ## Reporting a Vulnerability
 
@@ -15,7 +15,7 @@ Please report security vulnerabilities by opening a [GitHub Security Advisory](h
 
 | Package  | Severity | Advisory | Reason                                                    |
 | -------- | -------- | -------- | --------------------------------------------------------- |
-| _(none)_ | —        | —        | All known vulnerabilities have been resolved as of 0.88.3 |
+| _(none)_ | —        | —        | `npm audit` reports 0 on `master` (2026-12-22)           |
 
 > **0.88.3 更新 Update**: 升級 `undici`、`ip-address`、`js-yaml`、`brace-expansion` 與 `fast-uri` 至安全版本，修復 Dependabot Alerts #111–#113 及本地 npm 安全公告；`npm audit` 顯示 0 vulnerabilities，Code Scanning 在 `master` 為 0 個 open alert。
 > Upgraded `undici`, `ip-address`, `js-yaml`, `brace-expansion`, and `fast-uri` to safe versions, addressing Dependabot Alerts #111–#113 and local npm advisories; `npm audit` reports 0 vulnerabilities, and Code Scanning has 0 open alerts on `master`.
@@ -76,4 +76,4 @@ Please report security vulnerabilities by opening a [GitHub Security Advisory](h
 
 ---
 
-_Last updated: 2026-09-30_
+_Last updated: 2026-12-22_

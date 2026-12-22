@@ -30,16 +30,16 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
    - 判斷 UX 好不好，用「第一次用的學生或老師會不會卡住」，純視覺偏好不算問題。逐項看：找不到下一步、看不懂標示、主要按鈕要捲很遠才找得到、不能復原的動作沒有確認、浮動元件蓋住內容、停用的按鈕沒說原因、空白區沒有引導。
    - 浮動元件（工具列、回饋按鈕、通知）要讓出空間給內容和可操作區，例如積木清單會往下讓開工具列。位置由共用樣式或共用元件統一處理，不在個別畫面各自調偏移。
    - 回報模板的三段寫進 PR 描述，之後的視覺驗證截圖要拿來對照這個結論。純文字、翻譯或不改外觀與行為的修正不需要這一步。
-   - **新的使用者可見介面先給 Ray 看提案，Ray 確認才實作。** 用 `cloud-local-verification` 的腳本截目前畫面（改前），再做改後示意：示意要用本專案真實的 webview 與 CSS 呈現（例如在任務分支做出最小可看的版本後截圖），不用另畫的圖或外部設計稿；亮色與深色各一張，窄視窗受影響時也附上。把改前、改後與回報模板的三段一起給 Ray，Ray 確認後再寫完整實作；Ray 的回覆記進 PR 描述。有多種做法時，做成一頁可以互動的 HTML 預覽：以最新 `origin/master` 的外觀為底、套用本專案實際的樣式表（不是只套顏色，避免做成一般 SaaS 風），可以切換亮暗色與寬度，各做法並排並標出推薦的那個，頁面上也放回報模板的三段，每個做法旁有「同意這個方向」的勾選，Ray 勾選的結果就是確認。既有元件的小幅調整（配色、間距、捲軸）不需要先提案，照上面的參考流程做完再給 Ray 在 F5 確認。
+   - **新的使用者可見介面先給 Ray 看提案，Ray 確認才實作。** 用 `cloud-local-verification` 的腳本截目前畫面（改前），再做改後示意：示意要用本專案真實的 webview 與 CSS 呈現（例如在任務分支做出最小可看的版本後截圖），不用另畫的圖或外部設計稿；亮色與深色各一張，窄視窗受影響時也附上。把改前、改後與回報模板的三段一起給 Ray，Ray 確認後再寫完整實作；Ray 的回覆記進 PR 描述。有多種做法時，做成一頁可以互動的 HTML 預覽：以最新 `origin/master` 的外觀為底、套用本專案實際的樣式表（不是只套顏色，避免做成一般 SaaS 風），可以切換亮暗色與寬度，各做法並排並標出推薦的那個，頁面上也放回報模板的三段，每個做法旁有「同意這個方向」的勾選，Ray 勾選的結果就是確認。既有元件的小幅調整（配色、間距、捲軸）不需要先提案，照上面的參考流程做完再給 Ray 在開發模式視窗確認。
 
 ## Mac 測試與使用者工作並行
 
 - 本專案在 Mac 上測試時，預設使用背景日誌、CLI 與不搶焦點的受控驗證。即使測試需要有畫面，也保持在背景；不得呼叫 activate／focus／bring-to-front，或反覆開啟 Extension Development Host 打斷使用者操作其他程式。例外只有下方「真人測試的開法」：compile 好之後替 Ray 開**一個**開發模式視窗給 Ray 測。
 - 先確認目前工具有文件支援且已實測能保持背景；`open -g` 等啟動參數不能保證子視窗不搶焦點。無法保證背景時，不啟動該測試；說明尚待驗證的項目，若必須前景操作，先告知並等使用者同意適當時段後再進行。
-- **需要 Ray 親自確認的修改併進本機整合分支，替 Ray 開一個開發模式的 VS Code 視窗確認（開法見下方「真人測試的開法」）。** 範圍依 `pr-review-release`「發布門檻」：涉及硬體行為的改動，Ray 實測通過後才開 PR；新的使用者可見介面可以先開 PR 跑 CI，但 Ray 在 F5 中確認外觀後才合併。不碰上傳或硬體的介面改動，開發與視覺互動驗證都在雲端做完，最後只同步一次給 Ray 看外觀（Ray，2026-12-05）。Ray 的 Mac 主資料夾 `/Users/user/Documents/singular-blockly` 固定停在本機整合分支 `local/integration`，開發模式視窗永遠載入這個資料夾的程式，多個任務的改動都在這裡一起測：
+- **需要 Ray 親自確認的修改併進本機整合分支，替 Ray 開一個開發模式的 VS Code 視窗確認（開法見下方「真人測試的開法」）。** 範圍依 `pr-review-release`「發布門檻」：涉及硬體行為的改動，Ray 實測通過後才開 PR；新的使用者可見介面可以先開 PR 跑 CI，但 Ray 在開發模式視窗確認外觀後才合併。不碰上傳或硬體的介面改動，開發與視覺互動驗證都在雲端做完，最後只同步一次給 Ray 看外觀（Ray，2026-12-05）。Ray 的 Mac 主資料夾 `/Users/user/Documents/singular-blockly` 固定停在本機整合分支 `local/integration`，開發模式視窗永遠載入這個資料夾的程式，多個任務的改動都在這裡一起測：
   - 每個任務仍在自己的分支開發與開 PR。需要 Ray 實測時，先看主資料夾的 `git status`；有 Ray 未提交的改動就不動，先告訴 Ray 並等 Ray 決定。乾淨時推送任務分支，在主資料夾 `git fetch` 後切到 `local/integration`（不存在就從最新 `origin/master` 建立），以 `git merge --no-ff origin/<任務分支>` 併入；不要 rebase、不要 force，也不要改寫整合分支上其他任務的 merge。
   - 衝突由該任務自行解決，並確認沒有吃掉其他任務已併入的改動；解決不了就停止、還原這次 merge（`git merge --abort`），回報 Ray。
-  - 併入後依需要跑 `npm install`（依賴有變時）與 `npm run compile`，確認 F5 會載入新版本。雲端工作階段透過 Remote Control 在該資料夾執行這些命令；桌面工作階段可直接在該資料夾操作。
+  - 併入後依需要跑 `npm install`（依賴有變時）與 `npm run compile`，確認開發模式視窗會載入新版本。雲端工作階段透過 Remote Control 在該資料夾執行這些命令；桌面工作階段可直接在該資料夾操作。
   - **Remote Control 的起始目錄不一定是要求的資料夾**（2026-11-15、11-16 幾次都開在 Ray 另一個已核准的資料夾）。給它的指令第一步一律 `cd /Users/user/Documents/singular-blockly`，並確認 `package.json` 的 `name` 是 `singular-blockly` 才往下做；不要寫「在這個資料夾」。
   - **Mac 上會改 repo 的步驟，要 Ray 在討論串親手打字同意**（2026-12-05 #351）：Ray Mac 上 Claude Code 的自動權限只接受 Ray 在討論串打的文字，決策卡的選擇不算；同意只涵蓋文字裡點名的分支與動作，別的討論串的分支要另外取得。需要時直接給 Ray 一句可照打的同意文字，寫明分支與動作，例如「同意在 Mac 上把 origin/master 和 origin/claude/xxx merge 進 local/integration 並 npm run compile」，不要先發決策卡。唯讀的查日誌、`git status`、`pgrep` 不需要。
   - 每次併入前先看 `git log --oneline origin/master..local/integration`：上面有已合併進 `master` 的任務 merge 時，先依下方步驟重建再併入，不要疊在舊 merge 上（2026-11-16 導覽分支併入時就因此在兩個檔案衝突）。
@@ -100,7 +100,7 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
 - 改到貢獻者技能（`.github/skills`）、它們的連結、`AGENTS.md` 或 `CLAUDE.md`：執行 `npm run check:skills`（連結、frontmatter、description 有寫觸發時機、每個技能都列在 `AGENTS.md`「Skill Routing」、相對連結、SKILL.md 與 `lessons.md` 大小、`lessons.md` 每條有證據；也在 `ci:static` 中執行）。新增技能時同一個 PR 把它加進「Skill Routing」表。
 - 新增第三方素材（圖示、SVG、字型、圖片、音效）或複製外部程式片段時，確認授權允許再散布，並在 PR 描述逐項寫明來源與授權；不確定的不加入。打包進 `dist/` 的 npm 套件授權由 `generate:third-party-notices` 處理，`media/` 裡直接放的素材不在它的範圍內。
 - 完成有可重用根因與實際證據的工作時，精簡更新 [維護經驗](references/lessons.md) 的現有規則；只有新規則確實影響未來決策才新增條目。
-- Commit／push／PR 交給 `git-workflow`，本地審查與發布交給 `pr-review-release`。只有純介面與純軟體的改動能從開發一路自行做到合併；涉及硬體行為的改動先依「Mac 測試與使用者工作並行」讓 Ray 在本機按 F5 實測通過，才開 PR、進整合佇列；新的使用者可見介面同樣在本機讓 Ray 按 F5 確認外觀後才合併（Ray，2026-11-13）。非發布 PR 依 Ray 的常設授權，在 [整合佇列與自主合併](references/merge-queue.md) 的前置條件全部成立時自行 squash 合併，不再另外詢問；該文件「仍須先問 Ray」列出的事項仍先取得 Ray 明確同意。
+- Commit／push／PR 交給 `git-workflow`，本地審查與發布交給 `pr-review-release`。只有純介面與純軟體的改動能從開發一路自行做到合併；涉及硬體行為的改動先依「Mac 測試與使用者工作並行」讓 Ray 在開發模式視窗實測通過，才開 PR、進整合佇列；新的使用者可見介面同樣在本機讓 Ray 在開發模式視窗確認外觀後才合併（Ray，2026-11-13）。非發布 PR 依 Ray 的常設授權，在 [整合佇列與自主合併](references/merge-queue.md) 的前置條件全部成立時自行 squash 合併，不再另外詢問；該文件「仍須先問 Ray」列出的事項仍先取得 Ray 明確同意。
 - 合併後在乾淨的整合 worktree 確認 `master` 包含本次 commit，並等 `master` 的完整 CI 結束；失敗時依該文件處理，不把合併當成完成。
 - **等 CI、發布 run、部署或 Remote Control 結果時用背景監看，不用長間隔提醒（Ray，2026-11-27：「每次都等過頭」）。** 開一個背景程式每 30–60 秒查一次狀態，結束（成功、失敗、取消、逾時都算）就喚醒自己接著做，例如 Bash 背景執行的 `until` 迴圈，或會在狀態改變時輸出的 Monitor。公開 repo 的 Actions 狀態可用 `curl -s https://api.github.com/repos/Shen-Ming-Hong/singular-blockly/actions/runs?head_sha=<SHA>` 唯讀查詢，tag 用 `git ls-remote --tags origin`；PR 的 CI 另外用 `subscribe_pr_activity`。`send_later` 這類定時提醒只當 20 分鐘以上的保底，不當主要的等待方式。
 - 何時發布依 `pr-review-release` 的「何時發布」：以改動是否進到使用者安裝的 VSIX、使用者是否感受得到判斷 patch、累積 minor 或不用發；patch／minor 由協調者判斷並執行、發布後回報 Ray（見 `pr-review-release` 的「誰決定發布」），major 候選仍先問 Ray。新的使用者可見介面須 Ray 確認外觀、涉及硬體行為須 Ray 完成實體硬體測試，通過後直接以預設開啟的形式合併，未通過前不合併也不發布；不再用預設關閉的設定先合併（Ray，2026-12-04；積木包的既有設定是例外，見該技能的「發布門檻」）。
