@@ -92,6 +92,7 @@ export type Esp32StdinSpawner = (command: string, args: string[], stdin: string,
 export const nodeStdinSpawner: Esp32StdinSpawner = (command, args, stdin, timeoutMs) => new Promise((resolve, reject) => {
 	const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
 	let stdout = '';
+	child.stdout.setEncoding('utf8');
 	const timer = setTimeout(() => child.kill(), timeoutMs);
 	child.stdout.on('data', chunk => (stdout += String(chunk)));
 	child.on('error', error => {

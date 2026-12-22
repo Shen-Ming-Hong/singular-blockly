@@ -103,10 +103,6 @@ export function findUnpinnedPlatformPackages(source: string): string[] {
 	return [...packages];
 }
 
-/**
- * Arduino 上傳服務
- * 負責 Arduino C++ 程式碼的編譯與上傳
- */
 /** ESP32 Wi-Fi upload hooks (spec 086); wired by the composition root, absent in plain USB setups. */
 export interface Esp32OtaBuildHooks {
 	/** Write or remove src/singular_blockly_ota.cpp for this build. */
@@ -127,6 +123,10 @@ export interface Esp32OtaBuildHooks {
 	push(firmwarePath: string, onProgress: (percent: number, message: string, stage?: 'connecting' | 'uploading' | 'verifying' | 'restarting' | 'completed') => void): Promise<void>;
 }
 
+/**
+ * Arduino 上傳服務
+ * 負責 Arduino C++ 程式碼的編譯與上傳
+ */
 export class ArduinoUploader {
 	private pioInvocation: PlatformioInvocation | null = null;
 	private pioEnvironment: NodeJS.ProcessEnv | undefined;
@@ -1021,14 +1021,6 @@ export class ArduinoUploader {
 	}
 
 	/**
-	 * 執行編譯並上傳到裝置（含即時進度）
-	 * PlatformIO 的 --target upload 會自動檢查是否需要重新編譯
-	 * @param port 連接埠，使用 'auto' 讓 PlatformIO 自動偵測
-	 * @param onCompileProgress 編譯進度回調
-	 * @param onUploadProgress 上傳進度回調
-	 * @returns 上傳結果
-	 */
-	/**
 	 * ESP32 Wi-Fi upload (spec 086): build only (or reuse an unchanged build, spec 077), then push
 	 * firmware.bin to the paired board. Never falls back to USB (FR-011).
 	 */
@@ -1076,7 +1068,7 @@ export class ArduinoUploader {
 			return { success: false, stage: 'uploading', error: 'Wi-Fi upload failed', wifiErrorCode: 'firmware-missing' };
 		}
 		const firmwarePath = path.join(resolveBuildRoot(this.workspacePath, this.pioEnvironment ?? process.env), env, 'firmware.bin');
-				try {
+		try {
 			// 和 CyberBrick 一樣分段顯示：連接裝置 → 上傳程式 → 驗證（板子比對並寫入）→ 重啟裝置，進度一路往上
 			await hooks.push(firmwarePath, (percent, message, stage) => {
 				switch (stage) {
@@ -1104,6 +1096,14 @@ export class ArduinoUploader {
 		}
 	}
 
+	/**
+	 * 執行編譯並上傳到裝置（含即時進度）
+	 * PlatformIO 的 --target upload 會自動檢查是否需要重新編譯
+	 * @param port 連接埠，使用 'auto' 讓 PlatformIO 自動偵測
+	 * @param onCompileProgress 編譯進度回調
+	 * @param onUploadProgress 上傳進度回調
+	 * @returns 上傳結果
+	 */
 	private async compileAndUploadWithProgress(
 		port: string,
 		onCompileProgress?: (subProgress: number, message: string) => void,

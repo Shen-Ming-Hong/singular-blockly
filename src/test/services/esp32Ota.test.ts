@@ -328,6 +328,13 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			assert.ok(seen && !seen.args.join(' ').includes('supersecret1') && seen.stdin.includes('supersecret1'));
 		});
 
+		test('non-English Wi-Fi names travel as raw UTF-8, which is all the board firmware can read', () => {
+			const script = fs.readFileSync(path.join(ROOT, 'resources', 'esp32-ota', 'serial_session.py'), 'utf8');
+			assert.match(script, /json\.dumps\(command, ensure_ascii=False/);
+			assert.match(script, /sys\.stdin\.reconfigure\(encoding="utf-8"\)/);
+			assert.match(script, /sys\.stdout\.reconfigure\(encoding="utf-8"\)/);
+		});
+
 		test('setup firmware platform matches the board configs the student program uses', () => {
 			const boardConfigs = fs.readFileSync(path.join(ROOT, 'media', 'blockly', 'blocks', 'board_configs.js'), 'utf8');
 			for (const board of ['esp32', 'supermini'] as const) {

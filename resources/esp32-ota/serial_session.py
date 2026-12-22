@@ -62,11 +62,15 @@ def read_reply(handle, deadline, buffer):
 
 
 def send(handle, command):
-    handle.write(("SBOTA " + json.dumps(command, separators=(",", ":")) + "\n").encode("utf-8"))
+    # Raw UTF-8, not \uXXXX: the board only understands \" and \\ escapes, and Wi-Fi names can be Chinese.
+    handle.write(("SBOTA " + json.dumps(command, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
     handle.flush()
 
 
 def main():
+    # Windows pipes default to the system code page (for example cp950), which breaks non-English Wi-Fi names.
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
     try:
         request = json.loads(sys.stdin.read())
         port = str(request["port"])
