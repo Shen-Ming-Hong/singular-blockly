@@ -23,7 +23,7 @@ metadata:
 | 契約與腳本 | `scripts/feedback/`（contracts、portal locales、VSIX 隱私檢查、triage 技能測試） |
 | 正式值、secret 清單、部署順序與回復 | [docs/feedback-deployment.md](../../../docs/feedback-deployment.md) |
 | 發布前人工 gate | [docs/feedback-release-checklist.md](../../../docs/feedback-release-checklist.md) |
-| 規格 | `specs/070-user-feedback/`（整合歸檔後見 `docs/specifications/`） |
+| 規格 | [user-feedback.md](../../../docs/specifications/06-features/user-feedback.md)，API／訊息／命令契約在同層的 `user-feedback-contracts/` |
 
 正式 Worker、網域、D1、R2、私密 repo 與 Access 設定以部署手冊為準；不要從記憶或本文件推定，也不要把手冊的值抄進其他地方。
 
@@ -32,7 +32,7 @@ metadata:
 - **隱私**：測試、fixture、PR、issue、log 與回報只用虛構內容。不得把真實回饋、reporter 識別、附件、診斷值或私密 repo 的 issue 內容貼到公開 repo、PR 描述或對話。分流回饋用 `triage-user-feedback`，它是唯讀的。
 - **秘密**：pepper、GitHub App private key、webhook secret、actor／repository id 只放 Cloudflare secret store。不寫進 Git、`.dev.vars` 以外的檔案、命令參數或 shell history；`.dev.vars` 用完即刪。
 - **資料保護不變式**：R2 維持私有；公開核准只限 `OWNER_ACTOR_IDS`；GitHub 內容操作先以 numeric repository id 驗證 slug 與 visibility；webhook 驗 HMAC；刪除與 scrub 失敗時 fail closed，交給 durable outbox 重試。修改相關程式時保留並補強測試，不放寬。
-- **回饋要帶完整的技術細節**（Ray，2026-12-12：「不然回饋機制就如同虛設」）：從診斷或錯誤畫面開回饋表單時，預填內容要附上判斷原因需要的資料，例如失敗的階段與代碼、設定是否有效、用了哪一套 Core、最後一次失敗的錯誤原文。路徑只給長度或經 `createPrivacyRedactor` 去識別化，而且使用者送出前看得到全部內容。#11、#12 只帶整體狀態，看不出原因（#371）。
+- **回饋要帶完整的技術細節**（Ray，2026-12-12：「不然回饋機制就如同虛設」）：從診斷或錯誤畫面開回饋表單時，預填內容要附上判斷原因需要的資料，例如失敗的階段與代碼、設定是否有效、用了哪一套 Core、最後一次失敗的時間、階段與穩定錯誤代碼。不自動附上錯誤原文、log 或路徑，因為 `PRIVACY.md` 承諾不會這樣做；使用者可以自己貼上。路徑只給長度或經 `createPrivacyRedactor` 去識別化，而且使用者送出前看得到全部內容。#11、#12 只帶整體狀態，看不出原因（#371）。
 - **VSIX 邊界**：`workers/`、部署檔、測試、fixture 與 secret 不得進 VSIX；改到 `.vscodeignore` 或打包設定時跑 `npm run feedback:verify-vsix:test`。
 
 ## 修改流程

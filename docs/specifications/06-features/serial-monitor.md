@@ -1,6 +1,6 @@
 # Serial Monitor 規格
 
-> 來源：spec/037-cyberbrick-output-monitor（2026-01）、spec/038-arduino-serial-monitor（2026-01）、spec/067-managed-platformio-environment（2026-08）
+> 來源：spec/037-cyberbrick-output-monitor（2026-01）、spec/038-arduino-serial-monitor（2026-01）、spec/067-managed-platformio-environment（2026-08）、spec/069-cyberbrick-editing-stability（2026-08）
 
 ## 概述
 
@@ -39,16 +39,7 @@ Monitor 按鈕僅在對應板型下顯示：
 
 ### 自動裝置偵測
 
-```typescript
-// 依 VID/PID 識別 CyberBrick
-const CYBERBRICK_VID = '303A';
-const CYBERBRICK_PID = '1001';
-
-async function detectCyberBrick(): Promise<string | null> {
-	const ports = await serialport.list();
-	return ports.find(p => p.vendorId === CYBERBRICK_VID && p.productId === CYBERBRICK_PID)?.path ?? null;
-}
-```
+以 `mpremote connect list` 列出序列埠，再比對 VID／PID（`src/services/micropythonUploader.ts`）。
 
 ### 埠衝突管理
 
@@ -91,6 +82,15 @@ async function getBaudRate(): Promise<number> {
 
 ---
 
+## 中文輸出與停止原因（069）
+
+> 來源：specs/069-cyberbrick-editing-stability（2026-08）；交付紀錄：[PR #135](https://github.com/Shen-Ming-Hong/singular-blockly/pull/135)
+
+- **UTF-8**：CyberBrick 的 Monitor 子程序帶 `PYTHONUTF8=1` 與 `PYTHONIOENCODING=utf-8`。兩種 Monitor 的 stdout 與 stderr 各用一個 `StringDecoder`，跨片段的中文字不會變成亂碼。不自動偵測 Big5／CP950。
+- **停止原因只回報一次**：`manual_stop`、上傳前停止與 `user_closed` 是預期的停止，視為成功結束，不觸發 VS Code 的異常終止通知；只有 `device_disconnected` 保留錯誤狀態與斷線警告。停止訊息只由 Monitor service 發出，`messageHandler` 不另外補送。
+
+---
+
 ## 共用 UI 行為
 
 ### 按鈕 Toggle
@@ -103,11 +103,7 @@ Monitor 按鈕為切換式（Toggle）：
 
 ### i18n 訊息鍵
 
-```javascript
-Blockly.Msg['MONITOR_OPEN'] = '開啟 Monitor';
-Blockly.Msg['MONITOR_CLOSE'] = '關閉 Monitor';
-Blockly.Msg['MONITOR_NO_DEVICE'] = '找不到裝置，請確認開發板已連接';
-```
+按鈕使用 `MONITOR_BUTTON_TITLE`、`MONITOR_BUTTON_STOP_TITLE`；找不到裝置與斷線使用 `MONITOR_DEVICE_NOT_FOUND`、`MONITOR_DEVICE_DISCONNECTED`。
 
 ---
 

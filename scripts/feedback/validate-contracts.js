@@ -6,9 +6,9 @@ const yaml = require('js-yaml');
 
 const root = path.resolve(__dirname, '..', '..');
 const typeSource = fs.readFileSync(path.join(root, 'src/types/feedback.ts'), 'utf8');
-const openApi = yaml.load(fs.readFileSync(path.join(root, 'specs/070-user-feedback/contracts/openapi.yaml'), 'utf8'));
-const githubCommands = fs.readFileSync(path.join(root, 'specs/070-user-feedback/contracts/github-commands.md'), 'utf8');
-const webviewMessages = fs.readFileSync(path.join(root, 'specs/070-user-feedback/contracts/webview-messages.md'), 'utf8');
+const openApi = yaml.load(fs.readFileSync(path.join(root, 'docs/specifications/06-features/user-feedback-contracts/openapi.yaml'), 'utf8'));
+const githubCommands = fs.readFileSync(path.join(root, 'docs/specifications/06-features/user-feedback-contracts/github-commands.md'), 'utf8');
+const webviewMessages = fs.readFileSync(path.join(root, 'docs/specifications/06-features/user-feedback-contracts/webview-messages.md'), 'utf8');
 const panelSource = fs.readFileSync(path.join(root, 'src/webview/feedbackPanel.ts'), 'utf8');
 const workerIndex = fs.readFileSync(path.join(root, 'workers/feedback/src/index.ts'), 'utf8');
 const forbiddenFields = JSON.parse(fs.readFileSync(path.join(root, 'scripts/feedback/fixtures/forbidden-fields.json'), 'utf8'));

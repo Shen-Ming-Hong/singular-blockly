@@ -19,7 +19,7 @@ license: Apache-2.0
 
 1. `SECURITY.md`、`AGENTS.md` 的 Architecture Rules。
 2. `maintain-singular-blockly` 的 [project-map](../maintain-singular-blockly/references/project-map.md) 找到受影響表面的正式檔案，並讀 [lessons](../maintain-singular-blockly/references/lessons.md) 中相關條目。
-3. 回饋服務另讀 `docs/feedback-deployment.md` 與 `specs/070-user-feedback/` 或已整合的規格。
+3. 回饋服務另讀 `docs/feedback-deployment.md` 與 `docs/specifications/06-features/user-feedback.md`。
 
 ## 2. 建立 threat model
 
