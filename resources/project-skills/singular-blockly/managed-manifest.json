@@ -31,7 +31,7 @@
     {
       "source": "canonical/references/block-packs.md",
       "target": ".agents/skills/singular-blockly/references/block-packs.md",
-      "sha256": "1def63fef6a5c43ecc0f67d58a56e4845d2dbd9c5cc20f0ac8965aed65910132",
+      "sha256": "1f3959ac8c02003421c5771ba181d07a76e32cea3fb5507441c8ecd1da1366f3",
       "kind": "reference"
     },
     {

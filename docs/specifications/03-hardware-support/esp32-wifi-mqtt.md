@@ -224,5 +224,5 @@ float value = (text).toFloat();
 
 ## 相關文件
 
--   積木定義：`media/blockly/blocks/communication.js`
--   程式碼生成：`media/blockly/generators/arduino/wifi.js`, `mqtt.js`
+-   積木定義：`media/blockly/blocks/esp32-wifi-mqtt.js`
+-   程式碼生成：`media/blockly/generators/arduino/esp32-wifi-mqtt.js`

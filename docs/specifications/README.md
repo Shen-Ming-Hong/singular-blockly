@@ -1,6 +1,6 @@
 # Singular Blockly 整合規格書
 
-> 本文件庫收錄已歸檔規格與已同步的現行架構文件。已歸檔並移出 `specs/` 的範圍是 001–066；文件另引用保留中的 `specs/067`、`specs/071`，保留窗口（067–071）內的 SDD 仍以 `specs/` 原始文件為準。
+> 本文件庫收錄已歸檔規格與已同步的現行架構文件。已歸檔並移出 `specs/` 的範圍是 001–080；`specs/081` 之後的 SDD 以 `specs/` 原始文件為準。
 
 ## 文件結構
 
@@ -9,7 +9,6 @@ docs/specifications/
 ├── README.md                      # 本文件 - 索引與導覽
 ├── EVOLUTION.md                   # 開發歷程與功能演進時間軸
 ├── 00-technical-foundation/       # 技術基礎 (Spec Kit 方法論)
-│   ├── research.md                # 技術架構研究
 │   ├── data-model.md              # 資料模型規格
 │   └── quickstart.md              # 快速入門指南
 ├── 01-architecture/               # 架構與核心系統
@@ -24,26 +23,31 @@ docs/specifications/
 │   ├── esp32-wifi-mqtt.md         # 016 ESP32 WiFi/MQTT
 │   ├── esp32-ota.md               # 086 ESP32 Wi-Fi 上傳
 │   ├── cyberbrick-micropython.md  # 021/022/032-034/059/061/064 CyberBrick MicroPython、OTA 與命名防呆
-│   ├── cyberbrick-rc.md           # 029/045/062 ESP-NOW RC 遙控與 OTA channel 共存
+│   ├── cyberbrick-rc.md           # 029/045/062/071 ESP-NOW RC 遙控、OTA channel 共存與 ESP32 接收
 │   ├── cyberbrick-expansion-boards.md # 027/028 X11/X12 擴展板積木
 │   └── txt-controller.md          # 051/053-056 TXT Controller 與虛擬控制器
 ├── 04-quality-testing/            # 品質保證與測試
 │   ├── test-coverage.md           # 004 測試覆蓋率提升
-│   ├── managed-runtime-environment.md # 067 managed Core 跨平台驗證與發布閘門
+│   ├── managed-runtime-environment.md # 067/074 managed Core 跨平台驗證、Windows 短路徑與發布閘門
 │   ├── project-safety.md          # 010 專案安全防護
-│   └── workspace-safety.md        # 018/019/025 Workspace 安全防護
+│   └── workspace-safety.md        # 018/019/025/068/069 Workspace 安全防護
 ├── 05-dependencies/               # 依賴管理
 │   └── dependency-upgrades.md     # 005-009/065 依賴升級系列與 Blockly 13
 ├── 06-features/                   # 功能開發與整合
+│   ├── academy-ai-inline.md       # 080 奇點學院 AI 灰字提示
 │   ├── agent-skills.md            # 066 專案 Skills、runtime 契約與安全工作區驗證
-│   ├── bug-fixes.md               # 014/031/039 序列化修復、1 月批次修復、print 換行修復
+│   ├── block-packs.md             # 072/073 ESP32 積木包與設計器
+│   ├── bug-fixes.md               # 014/031/039/069 序列化修復、1 月批次修復、print 換行、中文輸入
 │   ├── editor-theme-surfaces.md   # 057 編輯器主題表面
 │   ├── function-block-locking.md  # 050 函式積木鎖定
 │   ├── language-selector.md       # 030 語言選擇器
-│   ├── platformio-diagnostics.md  # 052/058/063 PlatformIO 診斷、引導式修復與 provider 自動安裝
+│   ├── platformio-diagnostics.md  # 052/058/063/067/074 PlatformIO 診斷、引導式修復與 provider 自動安裝
 │   ├── quick-backup.md            # 017 Ctrl+S 快速備份
-│   ├── unified-upload-ui.md       # 026/042 統一上傳 UI、錯誤分類提示
-│   ├── serial-monitor.md          # 037/038 CyberBrick / Arduino Serial Monitor
+│   ├── unified-upload-ui.md       # 026/042/076 統一上傳 UI、錯誤分類、套件進度
+│   ├── upload-build-cache.md      # 077/078 快速重新上傳
+│   ├── user-feedback.md           # 070/075 使用者回饋服務
+│   ├── user-feedback-contracts/   # 070 回饋 API、訊息與命令契約（由腳本檢查）
+│   ├── serial-monitor.md          # 037/038/069 CyberBrick / Arduino Serial Monitor
 │   ├── orphan-blocks.md           # 044 防止孤立積木
 │   └── sample-browser.md          # 048 CyberBrick 範例瀏覽器
 └── appendix/                      # 附錄
@@ -56,8 +60,8 @@ docs/specifications/
 
 | 文件                                                  | 說明                                   |
 | ----------------------------------------------------- | -------------------------------------- |
-| [技術架構研究](00-technical-foundation/research.md)   | 依據 Spec Kit 方法論分析的完整技術架構 |
-| [資料模型規格](00-technical-foundation/data-model.md) | 核心資料結構、狀態管理、訊息協定定義   |
+| [架構與核心系統](01-architecture/architecture.md)     | 執行環境、雙 Core、寫入授權與訊息流程  |
+| [資料模型規格](00-technical-foundation/data-model.md) | 保存的檔案、設定與訊息，以及正式定義位置 |
 
 ### 按優先級
 
@@ -76,6 +80,8 @@ docs/specifications/
 | P1     | 整合   | [Agent Skills](06-features/agent-skills.md)                             | ✅ 完成   |
 | P1     | 硬體   | [TXT Controller](03-hardware-support/txt-controller.md)                 | ✅ 完成   |
 | P1     | 功能   | [統一上傳 UI](06-features/unified-upload-ui.md)                         | ✅ 完成   |
+| P1     | 功能   | [快速重新上傳](06-features/upload-build-cache.md)                       | ✅ 完成   |
+| P1     | 功能   | [使用者回饋服務](06-features/user-feedback.md)                          | ✅ 完成   |
 | P1     | 功能   | [Serial Monitor](06-features/serial-monitor.md)                         | ✅ 完成   |
 | P1     | 功能   | [防止孤立積木](06-features/orphan-blocks.md)                            | ✅ 完成   |
 | P1     | 功能   | [CyberBrick 範例瀏覽器](06-features/sample-browser.md)                  | ✅ 完成   |
@@ -122,20 +128,17 @@ docs/specifications/
 
 **Phase 7 (062-066)**：CyberBrick OTA 與 RC Wi-Fi channel 共存、VSCodium／Open VSX provider 自動安裝、CyberBrick 命名防呆與 OTA 設定進度、Blockly 13 現代化，以及專案內 Agent Skills、runtime 契約、外部工作區驗證與舊使用者端 AI server 退役。
 
-**Phase 8 (067)**：Singular 自有 Python／PlatformIO／mpremote managed Core、provider 相容 fallback、無 shell monitor、跨平台路徑矩陣及合併／發布 evidence gate。
+**Phase 8 (067-071)**：Singular 自有 Python／PlatformIO／mpremote managed Core、主程式積木與中文編輯穩定性、使用者回饋服務，以及 ESP32 接收 CyberBrick RC。
+
+**Phase 9 (072-080)**：ESP32 積木包與設計器、Windows 短路徑、回饋自動遮蔽、套件進度與快速重新上傳、CyberBrick Wi-Fi 原子寫入、奇點學院 AI 灰字提示。
 
 ## SDD 保留與歸檔狀態
 
-截至 2026-10-20，`specs/` 保留所有未完成 SDD，以及依規格編號排序後最近五個已完成 SDD：
+截至 2026-12-22，`specs/` 保留編號最新的五個已完成 SDD：081–085。進行中的 SDD（086 起）隨各自的 feature PR 加入。
 
-| 類別 | 保留編號 | 原因 |
-| ---- | -------- | ---- |
-| 未完成 | 無 | 現存 SDD 對應的 feature PR 都已有合併紀錄 |
-| 最近五個已完成 | 067、068、069、070、071 | 保留近期設計上下文，供維護與回溯 |
+完成狀態以 feature PR 的 `MERGED` 與 `mergedAt` 為準，不看規格內的 `Draft` 標記或未勾選的任務。歸檔流程見 `specs-consolidation` 技能。
 
-完成狀態以 feature PR 的 `MERGED` 與 `mergedAt` 為優先證據；因此 PR 已合併時，過時的 `Draft` 標記、缺少 `tasks.md` 或未勾選的人工驗證項目不再誤判為未完成。保留窗口的交付證據：067 [#126](https://github.com/Shen-Ming-Hong/singular-blockly/pull/126)、068 [#134](https://github.com/Shen-Ming-Hong/singular-blockly/pull/134)、069 [#135](https://github.com/Shen-Ming-Hong/singular-blockly/pull/135)、070 [#142](https://github.com/Shen-Ming-Hong/singular-blockly/pull/142)、071 [#191](https://github.com/Shen-Ming-Hong/singular-blockly/pull/191)。
-
-本次（2026-10-20）提煉並自 `specs/` 歸檔的編號為 062（[#92](https://github.com/Shen-Ming-Hong/singular-blockly/pull/92)）、063（[#93](https://github.com/Shen-Ming-Hong/singular-blockly/pull/93)）、064（[#97](https://github.com/Shen-Ming-Hong/singular-blockly/pull/97)）、065（[#99](https://github.com/Shen-Ming-Hong/singular-blockly/pull/99)）、066（[#121](https://github.com/Shen-Ming-Hong/singular-blockly/pull/121)）；2026-08 批次歸檔 045、047–061，更早的 001–044 已於先前批次整合。所有歸檔內容均可透過 Git 歷史回復。
+2026-12-22 歸檔 067–080：067 [#126](https://github.com/Shen-Ming-Hong/singular-blockly/pull/126)、068 [#134](https://github.com/Shen-Ming-Hong/singular-blockly/pull/134)、069 [#135](https://github.com/Shen-Ming-Hong/singular-blockly/pull/135)、070 [#142](https://github.com/Shen-Ming-Hong/singular-blockly/pull/142)、071 [#191](https://github.com/Shen-Ming-Hong/singular-blockly/pull/191)、072 [#232](https://github.com/Shen-Ming-Hong/singular-blockly/pull/232)、073 [#244](https://github.com/Shen-Ming-Hong/singular-blockly/pull/244)、074 [#293](https://github.com/Shen-Ming-Hong/singular-blockly/pull/293)、075 [#295](https://github.com/Shen-Ming-Hong/singular-blockly/pull/295)、076 [#302](https://github.com/Shen-Ming-Hong/singular-blockly/pull/302)、077 [#303](https://github.com/Shen-Ming-Hong/singular-blockly/pull/303)、078 [#307](https://github.com/Shen-Ming-Hong/singular-blockly/pull/307)、079 [#308](https://github.com/Shen-Ming-Hong/singular-blockly/pull/308)、080 [#310](https://github.com/Shen-Ming-Hong/singular-blockly/pull/310)。更早的規格於 2026-10-20 以前分批歸檔。所有原始規格都可從 Git 歷史取回，例如 `git log --all -- specs/072-esp32-block-packs`。
 
 ## 版本對照
 
@@ -143,26 +146,27 @@ docs/specifications/
 | ---- | ------- | ---------- | ---------- | ----------------------------------- |
 | v1.x | 11.2.2  | 5.7.2      | 1.96.0     | 初始版本                            |
 | v2.0 | 13.2.1  | 5.9.3      | 1.109.0    | Agent Skills、runtime 驗證、CyberBrick/TXT 支援 |
+| 0.105.0（2026-12） | 13.5.1 | 6.0.3 | 1.126.0 | 現行基線，以 `AGENTS.md` 與 `package-lock.json` 為準 |
 
 ## 相關資源
 
 - [專案 README](../../README.md)
 - [貢獻指南](../../CONTRIBUTING.md)
 - [變更日誌](../../CHANGELOG.md)
-- [Copilot 指引](../../.github/copilot-instructions.md)
+- [代理與貢獻者指引 AGENTS.md](../../AGENTS.md)
 
 ## 技術棧概覽
 
 | 技術        | 版本     | 用途                 |
 | ----------- | -------- | -------------------- |
-| Blockly     | 13.2.1   | 視覺化程式編輯核心   |
-| TypeScript  | 5.9.3    | Extension Host 開發  |
-| VS Code API | 1.109.0+ | 編輯器整合、Project Skills 支援 |
-| Webpack     | 5.102.1  | 模組打包             |
+| Blockly     | 13.5.1   | 視覺化程式編輯核心   |
+| TypeScript  | 6.0.3    | Extension Host 開發  |
+| VS Code API | 1.126.0+ | 編輯器整合、Project Skills 支援 |
+| Webpack     | 5.114.0  | 模組打包             |
 | PlatformIO  | -        | Arduino 編譯與上傳   |
 
-詳細技術架構請參考 [技術架構研究](00-technical-foundation/research.md)。
+詳細架構請參考 [架構與核心系統](01-architecture/architecture.md)。
 
 ---
 
-_最後更新：2026-10-20_
+_最後更新：2026-12-22_

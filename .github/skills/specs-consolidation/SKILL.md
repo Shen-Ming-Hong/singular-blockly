@@ -34,7 +34,7 @@ description: 整合或歸檔 specs/ 規格到 docs/specifications/ 時使用；�
 find specs -maxdepth 1 -mindepth 1 -type d -print | sort
 
 # 列出 GitHub feature PR 狀態；以 headRefName 對照 spec 的 Feature Branch
-# （雲端工作階段沒有 gh，改用 GitHub MCP 的 list_pull_requests state=all 並分頁讀完）
+# （雲端工作階段只能用 gh api：gh api "repos/Shen-Ming-Hong/singular-blockly/pulls?state=all&per_page=100&page=N" 逐頁讀完，用 merged_at 判斷是否合併）
 gh pr list --state all --limit 300 \
   --json number,title,state,headRefName,mergedAt,closedAt,url,mergeCommit
 

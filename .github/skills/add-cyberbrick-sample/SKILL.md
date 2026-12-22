@@ -76,19 +76,19 @@ https://raw.githubusercontent.com/Shen-Ming-Hong/singular-blockly/master/media/s
 
 ```bash
 # 從目前工作區取得
-Get-Content -Path "blockly/main.json" -Raw
+cat blockly/main.json
 ```
 
 **方法 C：以既有範例為基礎**
 
 ```bash
 # 複製既有範例並修改
-Copy-Item media/samples/cyberbrick-soccer-robot.json media/samples/{new-filename}.json
+cp media/samples/cyberbrick-soccer-robot.json "media/samples/{filename}"
 ```
 
 ### Phase 2: 建立範例 JSON 檔 Create Sample File
 
-建立 `media/samples/{filename}.json`，結構如下：
+建立 `media/samples/{filename}`（`filename` 已含 `.json`），結構如下：
 
 ```jsonc
 {
@@ -115,20 +115,18 @@ Copy-Item media/samples/cyberbrick-soccer-robot.json media/samples/{new-filename
 
 ### Phase 3: 同步索引 Sync index.json
 
-**依照 Phase 0 判斷的模式執行：**
+**依本次要改的內容選擇模式：** 新範例用 ADD；只改 title／description 用 UPDATE metadata；只改積木用 UPDATE workspace；只改 `nameTranslations`／`stringTranslations` 用 UPDATE translations。
 
 #### ADD 模式：在 `samples` 陣列末尾新增條目
 
 #### UPDATE metadata 模式：找到對應 `id` 的條目，只更新 `title` / `description` 欄位，**保留其他欄位不變**
 
-```powershell
+```bash
 # 確認目標 id 存在
-$index = Get-Content media/samples/index.json | ConvertFrom-Json
-$entry = $index.samples | Where-Object { $_.id -eq "{id}" }
-if (-not $entry) { Write-Error "id '{id}' not found in index.json" }
+node -e 'const {samples} = require("./media/samples/index.json"); if (!samples.some(s => s.id === "{id}")) { console.error("id not found in index.json"); process.exit(1); }'
 ```
 
-#### UPDATE workspace 模式：**直接跳過此步驟**（index.json 無需異動）
+#### UPDATE workspace／UPDATE translations 模式：**直接跳過此步驟**（index.json 無需異動）
 
 ---
 
@@ -184,14 +182,12 @@ if (-not $entry) { Write-Error "id '{id}' not found in index.json" }
 
 #### 4.1 JSON 格式驗證
 
-```powershell
+```bash
 # 驗證 index.json 格式合法
-Get-Content media/samples/index.json | ConvertFrom-Json | Select-Object -ExpandProperty samples | Select-Object id, filename, board
+node -e 'console.table(require("./media/samples/index.json").samples.map(({id, filename, board}) => ({id, filename, board})))'
 
 # 驗證新範例 JSON 結構
-$sample = Get-Content "media/samples/{filename}" | ConvertFrom-Json
-Write-Host "board: $($sample.board)"
-Write-Host "workspace type: $($sample.workspace.GetType().Name)"
+node -e 'const s = require("./media/samples/{filename}"); const ok = s.board === "cyberbrick" && s.workspace && typeof s.workspace === "object" && !Array.isArray(s.workspace); console.log(ok ? "OK" : "INVALID"); process.exit(ok ? 0 : 1);'
 ```
 
 #### 4.2 驗證規則確認清單
@@ -205,7 +201,7 @@ Write-Host "workspace type: $($sample.workspace.GetType().Name)"
 
 #### 4.3 Extension 本機測試（強烈建議）
 
-```powershell
+```bash
 # 建置 extension
 npm run compile
 
@@ -237,24 +233,6 @@ npm run validate:i18n
 
 ---
 
-## 翻譯輔助 Translation Helper
-
-若使用者只提供英文，可用以下模板要求 AI 翻譯：
-
-```
-請將以下英文 title 和 description 翻譯成 14 種語言：
-title: "{英文標題}"
-description: "{英文描述}"
-
-需要的語言：繁體中文(zh-hant)、日文(ja)、韓文(ko)、德文(de)、法文(fr)、
-西班牙文(es)、義大利文(it)、葡萄牙文巴西(pt-br)、俄文(ru)、波蘭文(pl)、
-捷克文(cs)、匈牙利文(hu)、保加利亞文(bg)、土耳其文(tr)
-
-以 JSON 格式回傳。
-```
-
----
-
 ## 既有範例格式參考 Reference Format
 
 參考 [`media/samples/cyberbrick-soccer-robot.json`](../../../media/samples/cyberbrick-soccer-robot.json) 的頂層結構：
@@ -275,7 +253,7 @@ description: "{英文描述}"
 
 ### ADD 模式
 
-- [ ] `media/samples/{filename}.json` 已建立，結構合規（有 `workspace` 物件、`board: "cyberbrick"`）
+- [ ] `media/samples/{filename}` 已建立，結構合規（有 `workspace` 物件、`board: "cyberbrick"`）
 - [ ] `media/samples/index.json` 已新增條目（`id` 唯一、`title.en` 和 `description.en` 非空）
 - [ ] title/description 的 `en` 已填寫；其他已提供 locale 皆為通過語意審計的非空字串，未提供 locale 未以空字串佔位
 - [ ] 若含中文變數/函式名稱：`nameTranslations` 已填寫並通過識別字驗證
@@ -287,7 +265,7 @@ description: "{英文描述}"
 
 ### UPDATE workspace 模式
 
-- [ ] `media/samples/{filename}.json` 已覆蓋，結構合規
+- [ ] `media/samples/{filename}` 已覆蓋，結構合規
 - [ ] 若積木有新增/修改中文 text 字串：`stringTranslations` 已同步更新
 - [ ] 若積木有新增/修改中文變數或函式名稱：`nameTranslations` 已同步更新
 - [ ] `media/samples/index.json` **未被異動**
@@ -296,7 +274,7 @@ description: "{英文描述}"
 
 ### UPDATE translations 模式
 
-- [ ] `media/samples/{filename}.json` 已更新 `nameTranslations` 或 `stringTranslations`
+- [ ] `media/samples/{filename}` 已更新 `nameTranslations` 或 `stringTranslations`
 - [ ] `media/samples/index.json` **未被異動**
 - [ ] 切換 3 種以上語系測試翻譯結果正確
 - [ ] `i18n-maintenance` 通過，已交接 `git-workflow`
@@ -304,6 +282,6 @@ description: "{英文描述}"
 ### UPDATE metadata 模式
 
 - [ ] `media/samples/index.json` 中對應條目的 title/description 已更新
-- [ ] `media/samples/{filename}.json` **未被異動**
+- [ ] `media/samples/{filename}` **未被異動**
 - [ ] 本機測試時卡片顯示更新後的 title/description
 - [ ] `i18n-maintenance` 通過，已交接 `git-workflow`

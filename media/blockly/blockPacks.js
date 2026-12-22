@@ -9,7 +9,7 @@
 /**
  * 積木包（ESP32 第一版）：快照存在 Blockly 工作區序列化狀態的 customBlocks 區段，
  * 載入時動態註冊積木與 Arduino 產生器。模板只做字串替換，不執行作者程式。
- * 格式與驗證規則見 specs/072-esp32-block-packs/。
+ * 格式與驗證規則見 docs/specifications/06-features/block-packs.md。
  */
 (function () {
 	const SUPPORTED_BOARD = 'esp32';

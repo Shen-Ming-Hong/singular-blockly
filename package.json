@@ -2,7 +2,7 @@
 	"name": "singular-blockly",
 	"displayName": "Singular Blockly – Block Coding for Arduino & ESP32",
 	"description": "Drag-and-drop block coding (Blockly, Scratch-style) for Arduino, ESP32, CyberBrick MicroPython, and fischertechnik TXT. Guide cards walk first-time users through every step, with live C++/Python code preview, one-click PlatformIO upload, AI camera blocks, Agent Skills, and 15 languages.",
-	"version": "0.104.2",
+	"version": "0.105.0",
 	"license": "Apache-2.0",
 	"engines": {
 		"vscode": "^1.126.0",
@@ -302,10 +302,10 @@
 		"@types/node": "~24.19.5",
 		"@types/sinon": "^22.0.2",
 		"@types/vscode": "~1.125.0",
-		"@typescript-eslint/eslint-plugin": "^8.75.0",
+		"@typescript-eslint/eslint-plugin": "^8.76.0",
 		"@typescript-eslint/parser": "^8.70.0",
 		"@vscode/test-cli": "^0.0.16",
-		"@vscode/test-electron": "^3.1.0",
+		"@vscode/test-electron": "^4.0.0",
 		"@vscode/vsce": "4.1.1",
 		"ajv": "^8.20.0",
 		"blockly": "^13.4.0",
@@ -317,15 +317,15 @@
 		"ts-loader": "^9.6.2",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.12",
-		"webpack": "^5.113.0",
+		"webpack": "^5.114.0",
 		"webpack-cli": "^7.3.3",
-		"wrangler": "^4.173.1"
+		"wrangler": "^4.176.0"
 	},
 	"dependencies": {
 		"@blockly/theme-modern": "^13.5.1",
 		"@vscode/proxy-agent": "0.47.0",
 		"node-ssh": "^14.0.0",
-		"tar": "8.1.8"
+		"tar": "8.1.9"
 	},
 	"overrides": {
 		"sharp": "0.35.5",
