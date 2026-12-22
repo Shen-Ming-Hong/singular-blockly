@@ -8,7 +8,7 @@
 - Generates Arduino C++ through PlatformIO and MicroPython through `mpremote` for CyberBrick.
 - Supports 15 locales; validate localization changes before shipping.
 - Runtime/tooling baseline: TypeScript 6.0.3, Blockly 13.5.1, `@blockly/theme-modern` 13.5.1, VS Code `^1.126.0`, Node.js 24.20.0 for the default contributor toolchain (minimum supported: 22.16.0).
-- PlatformIO IDE (`platformio.platformio-ide`) is an extension dependency.
+- Two PlatformIO Core sources, neither an `extensionDependencies` entry: a provider extension (`platformio.platformio-ide`, or `pioarduino.pioarduino-ide` on Open VSX) and the extension's own managed runtime (Singular Core, which also carries `mpremote`). Arduino tries the provider first and falls back to the managed runtime; CyberBrick does the reverse (`src/services/coreEnvironmentManager.ts`).
 
 ## Project Structure
 - `src/`: TypeScript extension source, services, project-Skill management, and webview orchestration.
@@ -89,7 +89,7 @@ Setup blocks that must always be emitted should register with `arduinoGenerator.
 - Before starting or resuming full SDD, pass the Spec Kit version gate in `.github/skills/maintain-singular-blockly/references/sdd-gate.md`: upgrade the CLI and the project integration to the latest official stable release, preserve project customizations (including the Copilot SDD files), and stop SDD if the check or upgrade fails (Ray, 2026-11-13). Choose No SDD, Lightweight plan, or Full SDD by the tiers in the same file. The installed `speckit` workflow runs core stages only; it does not replace the full skill sequence above.
 - In Copilot, use the matching `speckit.*` agents/prompts from `.github/agents` and `.github/prompts`.
 - Claude Code reads the Spec Kit skills through `.claude/skills/speckit-*` relative links to `.agents/skills/speckit-*`; do not install a Claude integration or edit the linked copies.
-- Feature branches follow the parallel development rules below, not the bare `NNN-name` default. Before `$speckit-specify`, get the next number with `.specify/extensions/git/scripts/bash/create-new-feature.sh --json --dry-run --short-name <name> "<description>"` and confirm no open PR already uses it. On a desktop, create the task worktree with branch `codex/NNN-name` or `claude/NNN-name` from the latest `origin/master` (see `parallel-worktrees.md`); in a cloud session, stay on the system-assigned `claude/…` branch. Run the `before_specify` hook (`speckit.git.feature`) inside that worktree with `GIT_BRANCH_NAME` set to the current branch and `--allow-existing-branch`, so it keeps the task branch instead of creating another one, and set `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name` so the spec folder still uses the numbered name.
+- Feature branches follow the parallel development rules below, not the bare `NNN-name` default. Before `$speckit-specify`, get the next number with `.specify/extensions/git/scripts/bash/create-new-feature.sh --json --dry-run --short-name <name> "<description>"` and confirm no open PR already uses it. On a desktop, create the task worktree with branch `codex/NNN-name` or `claude/NNN-name` from the latest `origin/master` (see `parallel-worktrees.md`); in a cloud session, stay on the system-assigned `claude/…` branch. Run the `before_specify` hook (`speckit.git.feature`) inside that worktree with `GIT_BRANCH_NAME` set to the current branch and `--allow-existing-branch`, so it keeps the task branch instead of creating another one, and set `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name` so the spec folder still uses the numbered name. `speckit-git-validate` only accepts bare `NNN-` or timestamp names, so its "Not on a feature branch" result is expected on these prefixed branches.
 - Feature specs live in `specs/{NNN}-feature-name/`; check existing specs before creating a new one.
 - Keep generated `spec.md`, `plan.md`, and `tasks.md` in the feature spec folder.
 - Project-specific skills from `.github/skills` are linked into `.agents/skills`; update the source under `.github/skills`.
@@ -142,7 +142,7 @@ Setup blocks that must always be emitted should register with `arduinoGenerator.
 ## Security and Configuration
 - Report security issues through `SECURITY.md`.
 - Contributors should use Node.js 24.20.0 to match the build and test toolchain; Node.js 22.16.0 remains the supported minimum.
-- PlatformIO extension is required for hardware upload workflows.
+- Arduino uploads need PlatformIO Core, from a provider extension or the managed runtime.
 
 <!-- SPECKIT START -->
 No feature plan is active. `speckit-plan` points this block at the plan it creates; the feature PR resets it to this line before merging so later sessions are not sent to a finished plan.

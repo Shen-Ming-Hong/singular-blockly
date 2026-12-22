@@ -10,7 +10,7 @@ license: Apache-2.0
 
 # PR Code Review 評估與發布流程 PR Review & Release Workflow
 
-把本地審查、兩次使用者核准、受保護分支合併與 tag 驅動發布串成單一流程。不得在 `master` 合併後直接提交版本檔，也不得在本機建立正式 VSIX 或 GitHub Release。
+把本地審查、兩道發布核准（Phase 1.5 與 3.5；協調者依「誰決定發布」決定的 patch／minor 由協調者的決定取代）、受保護分支合併與 tag 驅動發布串成單一流程。不得在 `master` 合併後直接提交版本檔，也不得在本機建立正式 VSIX 或 GitHub Release。
 
 ## 核心契約 Release Contract
 
@@ -45,8 +45,8 @@ Ray 於 2026-10-22 補充：自動化測試、CI 與雲端本地驗證只證明�
 
 | 類別 | 判斷 | 門檻 |
 | --- | --- | --- |
-| **新的使用者可見介面** | 新增或明顯改變使用者看得到的佈局：面板、對話框、工具箱分類、積木外觀、設定項目的呈現、通知與錯誤畫面的流程；修文字錯字、翻譯、沿用既有樣式的小修正不算 | Ray 看過截圖或實際畫面，並在對話中確認外觀。改動先併進 Ray 本機的 `local/integration` 整合分支、通知 Ray 按 F5 確認（流程見 `maintain-singular-blockly` 的「Mac 測試與使用者工作並行」） |
-| **涉及硬體行為** | 改變在實體板子上執行或與板子溝通的行為：上傳流程、新板型、腳位或板子設定、會在硬體上執行的新積木／積木包與其產生的程式、韌體、序列埠／Wi-Fi／SSH 通訊 | Ray 在實體硬體上測試並回報可用；雲端編譯、模擬或單元測試不算。改動先併進 Ray 本機的 `local/integration` 整合分支讓 Ray 按 F5 實測，通過後才開 PR（流程見 `maintain-singular-blockly` 的「Mac 測試與使用者工作並行」）。只在 Windows 出現的行為改在 Windows 測試機實測，PR 可以先開好跑 CI，Ray 實測通過才合併（見該技能的 `references/windows-testing.md`） |
+| **新的使用者可見介面** | 新增或明顯改變使用者看得到的佈局：面板、對話框、工具箱分類、積木外觀、設定項目的呈現、通知與錯誤畫面的流程；修文字錯字、翻譯、沿用既有樣式的小修正不算 | Ray 看過截圖或實際畫面，並在對話中確認外觀。改動先併進 Ray 本機的 `local/integration` 整合分支、通知 Ray 在開發模式視窗確認（流程見 `maintain-singular-blockly` 的「Mac 測試與使用者工作並行」） |
+| **涉及硬體行為** | 改變在實體板子上執行或與板子溝通的行為：上傳流程、新板型、腳位或板子設定、會在硬體上執行的新積木／積木包與其產生的程式、韌體、序列埠／Wi-Fi／SSH 通訊 | Ray 在實體硬體上測試並回報可用；雲端編譯、模擬或單元測試不算。改動先併進 Ray 本機的 `local/integration` 整合分支讓 Ray 在開發模式視窗實測，通過後才開 PR（流程見 `maintain-singular-blockly` 的「Mac 測試與使用者工作並行」）。只在 Windows 出現的行為改在 Windows 測試機實測，PR 可以先開好跑 CI，Ray 實測通過才合併（見該技能的 `references/windows-testing.md`） |
 
 1. **合併。** 屬於上述類別的 PR，要等 Ray 在 Mac 上真人測試確認（外觀確認或實體硬體測試通過）後才合併，PR 描述記錄 Ray 確認的訊息（時間與內容摘要）。新功能直接以預設開啟的形式合併，不再先藏在預設關閉的實驗性設定後（Ray，2026-12-04：「我現在是人工測試，不用預設關閉」）。還沒取得確認就不合併，PR 留在整合佇列等 Ray 測試。
    - **既有例外：** ESP32 積木包（客製化積木）的 `singular-blockly.experimental.blockPacks` 維持現狀、預設關閉，不要拿掉也不要改成預設開啟。它是 0.92.0 意外把未經 Ray 確認的功能發布出去後，0.92.1 為了收回才加的一次性補救，不是新功能的範本；Ray 之後有空會自己處理（Ray，2026-12-04）。
@@ -177,7 +177,7 @@ Ray 於 2026-10-20 授權：不改版號、不含 CHANGELOG 版本區段、不�
    - `CI Gate` 通過。
    - 目前 PR head 已實際產生 CodeQL 結果且通過；不能只因 `CI Gate` 綠燈就假定 CodeQL 已完成。
    - 若 PR 曾是 draft，轉 ready 後仍沒有 CodeQL result，先確認 ruleset 與 CodeQL/default setup。只有在目前遠端操作已核准、human-owned branch 且 tree 不變時，才可建立 empty commit 觸發新的 PR commit event，之後重新等待全部 required checks；不得繞過 ruleset。
-   - 儲存庫發布擁有者在 Phase 3.5 的明確核准視為 maintainer approval；ruleset 將 required approvals 設為 0，允許發布擁有者直接完成 PR 發布。
+   - 儲存庫發布擁有者在 Phase 3.5 的明確核准，或協調者依「誰決定發布」對 patch／minor 的決定，視為 maintainer approval；ruleset 將 required approvals 設為 0，允許發布擁有者直接完成 PR 發布。
    - review 對話已解決、沒有 merge conflict。
    - 單一 maintainer 直發仍必須走 PR、通過必要檢查並使用 squash merge；不得直接 push `master` 或略過 Phase 3.5。
 4. 若 CI 或人工 review 出現新的實質 finding，回到 Phase 1 評估；未核准不得擴大修正。
@@ -304,7 +304,7 @@ GitHub Release 復原 workflow 必須驗證來源是失敗的正式發布 run，
 - [ ] 只實作已核准內容，測試與 re-review 通過
 - [ ] 版本、lockfile 與雙語 CHANGELOG 已在功能分支／同一 PR
 - [ ] 已通過 Phase 3.5 發布 gate（協調者決定或使用者核准）
-- [ ] `CI Gate`、CodeQL、發布擁有者的 Phase 3.5 明確核准與對話解決條件通過
+- [ ] `CI Gate`、CodeQL、Phase 3.5 核准（發布擁有者明確核准，或協調者對 patch／minor 的決定）與對話解決條件通過
 - [ ] PR 已 squash merge，未直接提交到 `master`
 - [ ] annotated tag 已驗證為 `tag` 並推送
 - [ ] Actions 使用同一 VSIX 完成 GitHub Release、Marketplace、Open VSX
@@ -313,7 +313,7 @@ GitHub Release 復原 workflow 必須驗證來源是失敗的正式發布 run，
 
 ## 完成摘要
 
-回報 findings 採納數、使用者兩次核准、PR／CI 結果、版本、tag 類型、publish run URL、GitHub Release URL、兩個市集版本與 checksum 驗證結果。
+回報 findings 採納數、兩道發布核准（或協調者的決定）、PR／CI 結果、版本、tag 類型、publish run URL、GitHub Release URL、兩個市集版本與 checksum 驗證結果。
 
 ## 相關資源
 
