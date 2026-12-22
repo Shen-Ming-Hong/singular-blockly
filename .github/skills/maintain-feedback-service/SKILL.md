@@ -23,7 +23,7 @@ metadata:
 | 契約與腳本 | `scripts/feedback/`（contracts、portal locales、VSIX 隱私檢查、triage 技能測試） |
 | 正式值、secret 清單、部署順序與回復 | [docs/feedback-deployment.md](../../../docs/feedback-deployment.md) |
 | 發布前人工 gate | [docs/feedback-release-checklist.md](../../../docs/feedback-release-checklist.md) |
-| 規格 | `specs/070-user-feedback/`（整合歸檔後見 `docs/specifications/`） |
+| 規格 | [user-feedback.md](../../../docs/specifications/06-features/user-feedback.md)，API／訊息／命令契約在同層的 `user-feedback-contracts/` |
 
 正式 Worker、網域、D1、R2、私密 repo 與 Access 設定以部署手冊為準；不要從記憶或本文件推定，也不要把手冊的值抄進其他地方。
 

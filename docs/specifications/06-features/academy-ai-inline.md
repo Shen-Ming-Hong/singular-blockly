@@ -1,6 +1,6 @@
 # 奇點學院 AI 灰字提示（Python inline completion）
 
-> 狀態：預設關閉（`singularBlockly.academyAi.enabled`）。規格：`specs/080-academy-ai-inline/`。
+> 狀態：預設關閉（`singularBlockly.academyAi.enabled`）。來源：specs/080-academy-ai-inline（2026-11，[PR #310](https://github.com/Shen-Ming-Hong/singular-blockly/pull/310)），已歸檔，現行行為以本文為準。
 
 ## 用途
 

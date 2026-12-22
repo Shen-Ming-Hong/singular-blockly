@@ -1,6 +1,6 @@
 # Singular Blockly 開發歷程與功能演進
 
-> 本文件記錄專案從 specs/001 到 specs/066 的開發軌跡（067 以後仍保留在 `specs/`），包含功能新增、架構變更、已移除功能的前因後果。
+> 本文件記錄專案從 specs/001 到 specs/080 的開發軌跡（081 以後仍保留在 `specs/`），包含功能新增、架構變更、已移除功能的前因後果。
 
 ## 時間軸總覽
 
@@ -76,7 +76,24 @@
          │
 2026-08 ─┼─ 064 CyberBrick 命名防呆與 OTA 設定進度
          ├─ 065 Blockly 13 現代化
-         └─ 066 Agent Skills 取代舊 AI server
+         ├─ 066 Agent Skills 取代舊 AI server
+         ├─ 067 Singular 受管理的雙 Core 環境
+         ├─ 068 主程式積木不可停用
+         ├─ 069 CyberBrick 中文輸入與存檔穩定性
+         └─ 070 使用者回饋服務
+         │
+2026-09 ─┼─ 071 ESP32 接收 CyberBrick RC（實驗）
+         │
+2026-10 ─┼─ 072 ESP32 積木包（實驗）
+         └─ 073 圖形化積木設計器（實驗）
+         │
+2026-11 ─┼─ 074 Windows 短路徑工作位置
+         ├─ 075 回饋自動遮蔽
+         ├─ 076 套件下載與安裝進度
+         ├─ 077 沒改程式時快速重新上傳
+         ├─ 078 上傳途中改積木的快取修正
+         ├─ 079 CyberBrick Wi-Fi 上傳原子寫入
+         └─ 080 奇點學院 AI 灰字提示（預設關閉）
 ```
 
 ---
@@ -566,4 +583,52 @@ CyberBrick 工作區的變數、函式與參數改用 MicroPython 命名規則�
 
 ---
 
-_最後更新：2026-10-20_
+## 第十三階段：受管理環境、編輯穩定性與回饋（067-071）
+
+### 067 - Singular 受管理的雙 Core 環境（2026-08，[#126](https://github.com/Shen-Ming-Hong/singular-blockly/pull/126)）
+
+擴充自帶 Python、PlatformIO 與 `mpremote`，不再要求系統 Python。Arduino 先用 provider Core，CyberBrick 先用 managed Core，只在專案程序啟動前換一次。詳見[架構](01-architecture/architecture.md)與[跨平台驗證](04-quality-testing/managed-runtime-environment.md)。
+
+### 068、069 - 編輯穩定性（2026-08，[#134](https://github.com/Shen-Ming-Hong/singular-blockly/pull/134)、[#135](https://github.com/Shen-Ming-Hong/singular-blockly/pull/135)）
+
+主程式積木永遠保持啟用；自己的存檔事件不再被當成外部修改；輸入法組字不會被快捷鍵打斷；Monitor 正確顯示中文，並分清楚預期與意外的停止。詳見[Workspace 安全防護](04-quality-testing/workspace-safety.md)、[Bug 修復](06-features/bug-fixes.md)與[Serial Monitor](06-features/serial-monitor.md)。
+
+### 070 - 使用者回饋服務（2026-08，[#142](https://github.com/Shen-Ming-Hong/singular-blockly/pull/142)）
+
+不需 GitHub 帳號即可送出、追蹤與刪除回饋。服務端為獨立的 Cloudflare Worker，私密內容與公開 Issue 完全分開。詳見[使用者回饋服務](06-features/user-feedback.md)。
+
+### 071 - ESP32 接收 CyberBrick RC（2026-09，[#191](https://github.com/Shen-Ming-Hong/singular-blockly/pull/191)）
+
+ESP32 DevKit 新增六種實驗積木，接收 CyberBrick 的 ESP-NOW 訊號。詳見[CyberBrick RC](03-hardware-support/cyberbrick-rc.md)。
+
+---
+
+## 第十四階段：積木包、上傳體驗與學院整合（072-080）
+
+### 072、073 - 積木包與圖形化設計器（2026-10，[#232](https://github.com/Shen-Ming-Hong/singular-blockly/pull/232)、[#235](https://github.com/Shen-Ming-Hong/singular-blockly/pull/235)、[#244](https://github.com/Shen-Ming-Hong/singular-blockly/pull/244)）
+
+以純文字模板把函式庫包成積木，定義隨專案保存；設計器讓使用者拼外觀、填函式本體。#235 起放在實驗設定後，預設關閉。詳見[ESP32 積木包](06-features/block-packs.md)。
+
+### 074 - Windows 短路徑工作位置（2026-11，[#293](https://github.com/Shen-Ming-Hong/singular-blockly/pull/293)）
+
+managed Core 在 Windows 把 PlatformIO 套件與編譯輸出放到短且只含 ASCII 的資料夾，避開 260 字元與編譯命令長度限制。詳見[跨平台驗證](04-quality-testing/managed-runtime-environment.md)。
+
+### 075 - 回饋自動遮蔽（2026-11，[#295](https://github.com/Shen-Ming-Hong/singular-blockly/pull/295)）
+
+原本含路徑或序列埠的回饋會被整段拒收，改為自動換成佔位文字，只拒收憑證。詳見[使用者回饋服務](06-features/user-feedback.md)。
+
+### 076-078 - 上傳進度與快速重新上傳（2026-11，[#302](https://github.com/Shen-Ming-Hong/singular-blockly/pull/302)、[#303](https://github.com/Shen-Ming-Hong/singular-blockly/pull/303)、[#307](https://github.com/Shen-Ming-Hong/singular-blockly/pull/307)）
+
+首次準備套件時顯示下載與安裝百分比；程式沒改時直接燒錄上次的韌體。TLA+ 建模（[#306](https://github.com/Shen-Ming-Hong/singular-blockly/pull/306)）找出上傳途中改積木會記錯韌體的問題，由 078 修正。詳見[統一上傳 UI](06-features/unified-upload-ui.md)與[快速重新上傳](06-features/upload-build-cache.md)。
+
+### 079 - CyberBrick Wi-Fi 上傳原子寫入（2026-11，[#308](https://github.com/Shen-Ming-Hong/singular-blockly/pull/308)）
+
+裝置先寫暫存檔，雜湊相符才換掉正式程式；逾時後以裝置回報的雜湊確認，不再誤報成功。詳見[CyberBrick MicroPython](03-hardware-support/cyberbrick-micropython.md)。
+
+### 080 - 奇點學院 AI 灰字提示（2026-11，[#310](https://github.com/Shen-Ming-Hong/singular-blockly/pull/310)）
+
+登入奇點學院的學生可在 Python 檔案取得行內建議，預設關閉。詳見[奇點學院 AI](06-features/academy-ai-inline.md)。
+
+---
+
+_最後更新：2026-12-22_

@@ -31,59 +31,18 @@ backup_YYYYMMDD_HHMMSS.json
 ### 儲存位置
 
 ```
-{workspace}/blockly/backups/backup_YYYYMMDD_HHMMSS.json
+{workspace}/blockly/backup/backup_YYYYMMDD_HHMMSS.json
 ```
 
 ---
 
 ## 核心功能
 
-### 1. 鍵盤事件監聽
+實作在 `media/js/blocklyEdit.js` 的 `quickBackup`：
 
-**位置**：`media/js/blocklyEdit.js`
-
-```javascript
-document.addEventListener('keydown', e => {
-	if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-		e.preventDefault(); // 攔截瀏覽器預設行為
-		handleQuickSave();
-	}
-});
-```
-
-### 2. 空工作區保護
-
-工作區為空時跳過備份：
-
-```javascript
-function handleQuickSave() {
-	const state = Blockly.serialization.workspaces.save(workspace);
-	if (isEmptyWorkspaceState(state)) {
-		showToast(Blockly.Msg['BACKUP_QUICK_SAVE_EMPTY'], 'warning');
-		return;
-	}
-	// 繼續備份...
-}
-```
-
-### 3. 節流機制（3 秒）
-
-防止短時間內建立過多備份：
-
-```javascript
-let lastQuickSaveTime = 0;
-const QUICK_SAVE_COOLDOWN = 3000; // 3 秒
-
-function handleQuickSave() {
-	const now = Date.now();
-	if (now - lastQuickSaveTime < QUICK_SAVE_COOLDOWN) {
-		showToast(Blockly.Msg['BACKUP_QUICK_SAVE_COOLDOWN'], 'warning');
-		return;
-	}
-	lastQuickSaveTime = now;
-	// 繼續備份...
-}
-```
+1. `init()` 監聽 Ctrl+S／Cmd+S 並攔截瀏覽器預設行為；輸入法組字中不觸發。
+2. `performQuickSave()` 先檢查 3 秒冷卻時間（`COOLDOWN_MS`），再檢查工作區是否為空。TXT 專案只有虛擬控制器時不算空。
+3. 通過後送出 `createBackup` 訊息，由 Extension Host 寫檔。
 
 ---
 
@@ -107,19 +66,7 @@ function handleQuickSave() {
 
 ## i18n 支援
 
-15 種語言翻譯：
-
-```javascript
-// media/locales/zh-hant/messages.js
-Blockly.Msg['BACKUP_QUICK_SAVE_SUCCESS'] = '備份已儲存：{0}';
-Blockly.Msg['BACKUP_QUICK_SAVE_EMPTY'] = '工作區為空，不需要備份';
-Blockly.Msg['BACKUP_QUICK_SAVE_COOLDOWN'] = '請稍候，上次備份剛完成';
-
-// media/locales/en/messages.js
-Blockly.Msg['BACKUP_QUICK_SAVE_SUCCESS'] = 'Backup saved: {0}';
-Blockly.Msg['BACKUP_QUICK_SAVE_EMPTY'] = 'Workspace is empty, no backup needed';
-Blockly.Msg['BACKUP_QUICK_SAVE_COOLDOWN'] = 'Please wait, last backup just completed';
-```
+上表三個訊息鍵在 15 個語系的 `media/locales/*/messages.js` 都有翻譯。
 
 ---
 

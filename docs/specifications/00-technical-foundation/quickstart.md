@@ -303,7 +303,7 @@ export class MyService {
 
 ## 九、相關文件
 
--   [技術架構研究](research.md) - 完整技術架構分析
+-   [架構與核心系統](../01-architecture/architecture.md) - 執行環境、雙 Core 與訊息流程
 -   [資料模型規格](data-model.md) - 資料結構定義
 -   [整合規格書索引](../README.md) - 所有規格文件導覽
 -   [Copilot 指引](../../../.github/copilot-instructions.md) - AI 輔助開發指南
@@ -312,7 +312,7 @@ export class MyService {
 
 ## 十、下一步
 
-1. 閱讀 [技術架構研究](research.md) 了解完整架構
+1. 閱讀 [架構與核心系統](../01-architecture/architecture.md) 了解完整架構
 2. 瀏覽 `media/blockly/blocks/` 學習積木定義範例
 3. 執行 `npm run watch` 開始開發
 4. 提交 PR 前執行 `npm run lint` 和 `npm test`
