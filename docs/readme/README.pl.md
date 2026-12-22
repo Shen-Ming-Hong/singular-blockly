@@ -55,7 +55,7 @@ Opinie korzystają z anonimowego sekretu przechowywanego w VS Code SecretStorage
 - **Jeden edytor wizualny, trzy sposoby programowania**: Arduino C++, CyberBrick MicroPython i TXT Controller Python.
 - **Wgrywanie prosto na sprzęt**: PlatformIO dla Arduino, USB lub OTA w sparowanej sieci LAN dla CyberBrick oraz SSH dla TXT Controller.
 - **Narzędzia do pracy w klasie**: karty przewodnika przy pierwszym uruchomieniu, zlokalizowane przykłady, wirtualne kontrolki TXT, testy wejść/wyjść, kopie zapasowe i czytelna diagnostyka sprzętu.
-- **Nowoczesne Blockly**: Blockly 13.4.0 z `@blockly/theme-modern`, motywy jasny i ciemny, wyszukiwanie bloków, obsługa dotyku, nawigacja klawiaturą i opisowe etykiety kontrolek – wszystko dołączone do pracy offline.
+- **Nowoczesne Blockly**: Blockly 13.5.1 z `@blockly/theme-modern`, motywy jasny i ciemny, wyszukiwanie bloków, obsługa dotyku, nawigacja klawiaturą i opisowe etykiety kontrolek – wszystko dołączone do pracy offline.
 - **Bezpieczne pliki projektu**: automatyczny zapis, odzyskiwanie z kopii zapasowych, ochrona przed osieroconymi blokami i sprawdzanie zewnętrznych zmian obszaru roboczego w czasie działania.
 - **Projekty gotowe na AI**: lokalne Agent Skills projektu przekazują agentom programistycznym bieżącą płytkę, format obszaru roboczego i kontrakt bloków.
 

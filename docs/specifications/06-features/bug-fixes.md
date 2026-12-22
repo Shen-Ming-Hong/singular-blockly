@@ -89,7 +89,7 @@ Blockly.Blocks['encoder_read'] = {
 實作 `scrubNakedValue` 方法，將獨立 value block 轉為註解：
 
 ```javascript
-// generators/arduino/arduino.js
+// generators/arduino/index.js
 arduinoGenerator.scrubNakedValue = function (line) {
 	// 將裸露表達式轉為註解
 	return '// 未連接的表達式: ' + line + '\n';

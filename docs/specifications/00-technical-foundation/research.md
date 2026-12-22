@@ -96,7 +96,7 @@ src/
 │   │   └── detectProjectType()
 │   │
 │   └── logging.ts            # 統一日誌服務
-│       ├── log.info() / log.error()
+│       ├── log(message, level)
 │       └── handleWebViewLog()
 ```
 

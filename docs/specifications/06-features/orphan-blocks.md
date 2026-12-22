@@ -101,5 +101,5 @@ function isInAllowedContext(block) {
 ## 相關文件
 
 - 積木定義：`media/blockly/blocks/loops.js`（`wrapOnchange` 模式）
-- Arduino 生成器：`media/blockly/generators/arduino/arduino.js`（`workspaceToCode`）
-- MicroPython 生成器：`media/blockly/generators/micropython/micropython.js`（`workspaceToCode`）
+- Arduino 生成器：`media/blockly/generators/arduino/index.js`（`workspaceToCode`）
+- MicroPython 生成器：`media/blockly/generators/micropython/index.js`（`workspaceToCode`）

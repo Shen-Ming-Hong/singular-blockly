@@ -55,7 +55,7 @@ Das Feedback verwendet ein anonymes Geheimnis im VS Code SecretStorage und einen
 - **Ein visueller Editor, drei Programmierabläufe**: Arduino C++, CyberBrick MicroPython und TXT Controller Python.
 - **Direkt auf die Hardware hochladen**: PlatformIO für Arduino, USB oder gekoppeltes LAN-OTA für CyberBrick und SSH für den TXT Controller.
 - **Werkzeuge für den Unterricht**: Einführungskarten beim ersten Start, lokalisierte Beispiele, virtuelle TXT-Steuerelemente, I/O-Tests, Backups und klare Hardware-Diagnosen.
-- **Modernes Blockly**: Blockly 13.4.0 mit `@blockly/theme-modern`, helles und dunkles Design, Blocksuche, Touch-Unterstützung, Tastaturnavigation und aussagekräftige Beschriftungen – alles für die Offline-Nutzung mitgeliefert.
+- **Modernes Blockly**: Blockly 13.5.1 mit `@blockly/theme-modern`, helles und dunkles Design, Blocksuche, Touch-Unterstützung, Tastaturnavigation und aussagekräftige Beschriftungen – alles für die Offline-Nutzung mitgeliefert.
 - **Sichere Projektdateien**: automatisches Speichern, Wiederherstellung aus Backups, Schutz vor verwaisten Blöcken und Laufzeitprüfung externer Änderungen am Arbeitsbereich.
 - **KI-fähige Projekte**: Projektlokale Agent Skills geben Coding-Agenten das aktuelle Board, das Arbeitsbereichsformat und den Blockvertrag.
 

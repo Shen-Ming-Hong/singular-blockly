@@ -65,7 +65,7 @@ Feedback uses an anonymous secret stored in VS Code SecretStorage and a dedicate
 - **One visual editor, three programming workflows**: Arduino C++, CyberBrick MicroPython, and TXT Controller Python.
 - **Hardware-ready uploads**: PlatformIO for Arduino, USB or paired LAN OTA for CyberBrick, and SSH for TXT Controller.
 - **Classroom-friendly tools**: first-run guide cards, localized samples, virtual TXT controls, I/O testing, backups, and clear hardware diagnostics.
-- **Modern Blockly experience**: Blockly 13.4.0 with `@blockly/theme-modern`, light and dark themes, block search, touch support, keyboard navigation, and semantic control labels—all packaged for offline use.
+- **Modern Blockly experience**: Blockly 13.5.1 with `@blockly/theme-modern`, light and dark themes, block search, touch support, keyboard navigation, and semantic control labels—all packaged for offline use.
 - **Safe project files**: automatic persistence, backup recovery, orphan-block guards, and runtime validation of external workspace edits.
 - **AI-aware projects**: project-local Agent Skills give coding agents the current board, workspace format, and block contract.
 
@@ -249,7 +249,7 @@ Example project: [CyberBrick SoccerBot](https://github.com/Shen-Ming-Hong/Blockl
 
 ## Development
 
-Contributor baseline: Node.js 24.20.0 (minimum supported: 22.16.0), TypeScript 6.0.3, Blockly 13.4.0, `@blockly/theme-modern` 13.4.0, and VS Code 1.126.0+.
+Contributor baseline: Node.js 24.20.0 (minimum supported: 22.16.0), TypeScript 6.0.3, Blockly 13.5.1, `@blockly/theme-modern` 13.5.1, and VS Code 1.126.0+.
 
 ```bash
 npm install

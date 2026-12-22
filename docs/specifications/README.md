@@ -1,6 +1,6 @@
 # Singular Blockly 整合規格書
 
-> 本文件庫收錄已歸檔規格與已同步的現行架構文件。已歸檔並移出 `specs/` 的範圍是 001–066；文件另引用保留中的 `specs/067`、`specs/071`，保留窗口（067–071）內的 SDD 仍以 `specs/` 原始文件為準。
+> 本文件庫收錄已歸檔規格與已同步的現行架構文件。已歸檔並移出 `specs/` 的範圍是 001–066；`specs/067` 之後的 SDD 尚未歸檔，仍以 `specs/` 原始文件為準（文件另引用其中的 `specs/067`、`specs/071`）。
 
 ## 文件結構
 
@@ -141,26 +141,27 @@ docs/specifications/
 | ---- | ------- | ---------- | ---------- | ----------------------------------- |
 | v1.x | 11.2.2  | 5.7.2      | 1.96.0     | 初始版本                            |
 | v2.0 | 13.2.1  | 5.9.3      | 1.109.0    | Agent Skills、runtime 驗證、CyberBrick/TXT 支援 |
+| 0.105.0（2026-12） | 13.5.1 | 6.0.3 | 1.126.0 | 現行基線，以 `AGENTS.md` 與 `package-lock.json` 為準 |
 
 ## 相關資源
 
 - [專案 README](../../README.md)
 - [貢獻指南](../../CONTRIBUTING.md)
 - [變更日誌](../../CHANGELOG.md)
-- [Copilot 指引](../../.github/copilot-instructions.md)
+- [代理與貢獻者指引 AGENTS.md](../../AGENTS.md)
 
 ## 技術棧概覽
 
 | 技術        | 版本     | 用途                 |
 | ----------- | -------- | -------------------- |
-| Blockly     | 13.2.1   | 視覺化程式編輯核心   |
-| TypeScript  | 5.9.3    | Extension Host 開發  |
-| VS Code API | 1.109.0+ | 編輯器整合、Project Skills 支援 |
-| Webpack     | 5.102.1  | 模組打包             |
+| Blockly     | 13.5.1   | 視覺化程式編輯核心   |
+| TypeScript  | 6.0.3    | Extension Host 開發  |
+| VS Code API | 1.126.0+ | 編輯器整合、Project Skills 支援 |
+| Webpack     | 5.114.0  | 模組打包             |
 | PlatformIO  | -        | Arduino 編譯與上傳   |
 
 詳細技術架構請參考 [技術架構研究](00-technical-foundation/research.md)。
 
 ---
 
-_最後更新：2026-10-20_
+_最後更新：2026-12-22_

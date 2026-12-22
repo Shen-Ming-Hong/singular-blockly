@@ -180,8 +180,8 @@ switch (message.command) {
 ```typescript
 // ✅ 正確：使用 logging service
 import { log } from '../services/logging';
-log.info('載入工作區', { board: 'esp32', file: 'main.json' });
-log.error('儲存失敗', error);
+log('載入工作區', 'info', { board: 'esp32', file: 'main.json' });
+log('儲存失敗', 'error', error);
 
 // ❌ 錯誤：直接使用 console
 console.log('something'); // 僅允許在 WebView 中使用

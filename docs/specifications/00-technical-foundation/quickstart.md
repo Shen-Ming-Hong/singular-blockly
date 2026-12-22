@@ -1,7 +1,7 @@
 # 開發者快速入門指南 (quickstart.md)
 
 > 新開發者進入 Singular Blockly 專案的快速上手指南。
-> 最後更新：2026-08-12
+> 最後更新：2026-12-22
 
 ---
 
@@ -130,6 +130,8 @@ Blockly 積木 → main.json (狀態) → arduinoGenerator → main.cpp
 
 ### 5.1 新增 Blockly 積木
 
+以下以 `myblocks` 代表實際分類檔名（例如 `sensors`）。完整步驟以 `AGENTS.md`「Adding New Blocks」為準。
+
 1. **定義積木** (`media/blockly/blocks/myblocks.js`)
 
 ```javascript
@@ -167,6 +169,8 @@ window.arduinoGenerator.forBlock['my_new_block'] = function (block) {
 "MY_BLOCK_LABEL": "我的積木",
 "MY_BLOCK_TOOLTIP": "這是我的積木"
 ```
+
+5. **MicroPython 生成器與產品 Skill**：板子支援 MicroPython 時，同步在 `media/blockly/generators/micropython/{category}.js` 實作；積木、工具箱或 schema 變更後執行 `npm run generate:project-skills` 與 `npm run check:project-skills`，再跑 `npm run validate:i18n`。
 
 ### 5.2 新增 Extension 命令
 
@@ -217,7 +221,7 @@ case 'myNewMessage':
 
 ### 6.1 Extension Host 除錯
 
--   使用 `log.info()` / `log.error()` (輸出到 "Singular Blockly" 通道)
+-   使用 `log(message, level)`（`level` 為 `debug`／`info`／`warn`／`error`，輸出到 "Singular Blockly" 通道）
 -   按 F5 啟動除錯
 -   在 TypeScript 設定斷點
 
@@ -245,8 +249,8 @@ case 'myNewMessage':
 ```typescript
 // ✅ Extension Host
 import { log } from '../services/logging';
-log.info('訊息', { context: 'value' });
-log.error('錯誤', error);
+log('訊息', 'info', { context: 'value' });
+log('錯誤', 'error', error);
 
 // ❌ 禁止
 console.log('something');

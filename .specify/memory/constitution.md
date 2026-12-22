@@ -1,4 +1,20 @@
 <!--
+SYNC IMPACT REPORT — 2026-12-22
+==============================
+Version Change: 1.9.0 → 1.9.1 (PATCH: correct stale references, no principle change)
+Modified Sections:
+  - VI. Structured Logging: extension code calls log(message, level); log.info does not exist there
+  - VII. UI Testing Exception: WebView checks use contract tests and cloud-local-verification
+  - IX / Documentation / Compliance Review: point to AGENTS.md and .github/skills instead of the
+    removed .github/instructions/ and .specify/ locations
+  - X. Release Management: release decisions follow pr-review-release (coordinator decides
+    patch/minor, major asks Ray) instead of per-release user approval
+Templates Status:
+  - Spec Kit templates read the constitution at runtime; no template changes
+Follow-up TODOs: None
+-->
+
+<!--
 SYNC IMPACT REPORT — 2026-11-13
 ==============================
 Version Change: 1.8.0 → 1.9.0
@@ -134,8 +150,8 @@ Developers MUST verify unstable or third-party facts against current, authoritat
 
 All diagnostic output MUST use the standardized logging service. This means:
 
--   Use `log.info`, `log.error`, `log.debug`, `log.warn` in extension code
--   Use `console.log` only in webview HTML contexts (browser environment)
+-   Use `log(message, level)` from `src/services/logging.ts` in extension code (`level`: `debug`, `info`, `warn`, `error`)
+-   WebView code uses its own `log.*` helper (forwarded to the extension) or `console.log` (browser environment)
 -   Never use ad-hoc `window.log` or direct console calls in extension code
 -   Include contextual information in log messages
 -   Use appropriate log levels for different severity
@@ -156,14 +172,13 @@ Code MUST strive for 100% test coverage with safe, maintainable test design. Thi
 
 **Rationale**: High test coverage ensures code reliability and catches regressions early. Avoiding untestable patterns (like infinite event listeners without escape conditions) prevents test suite failures and makes the codebase more maintainable. Well-designed tests serve as living documentation and enable confident refactoring.
 
-**UI Testing Exception**: WebView interactive features (Blockly editor) are permitted to use manual testing as specified in feature specifications, provided that:
+**UI Testing Exception**: WebView code cannot be imported into Node.js tests, so WebView behavior is covered by contract-style tests (`src/test/suite/`) plus visual and interaction checks of the affected screens, provided that:
 
--   Manual test scenarios are explicitly documented in the feature specification
--   Manual tests are executed and results recorded after each significant change
--   The complexity and ROI of automating WebView tests (requiring Playwright/WebdriverIO setup) outweigh the benefits for the specific feature
+-   Visual and interaction checks run in a real VS Code with the `cloud-local-verification` skill (Playwright screenshots and Blockly drag tests), scoped by `maintain-singular-blockly` `references/verification-tiers.md`
+-   Checks that need Ray (new user-visible UI appearance, physical hardware) follow the release gates in `pr-review-release`
 -   Core business logic remains independently testable and follows the documented coverage target
 
-**Rationale for Exception**: VSCode Extension WebView automation requires significant infrastructure (headless browser, extension host simulation) with limited reusability. For educational tools like Blockly visual programming, manual testing of drag-and-drop interactions provides sufficient quality assurance while maintaining development velocity.
+**Rationale for Exception**: Contract tests keep WebView rules fast and deterministic, while the real-VS Code Playwright harness gives screenshot and drag-and-drop evidence without a separate WebView test framework.
 
 **Anti-Patterns to Avoid**:
 
@@ -208,7 +223,7 @@ All specifications, implementation plans, and user-facing documentation MUST be 
 -   Technical documentation and inline code comments MAY remain in English for international developer collaboration
 -   Commit messages MUST use Traditional Chinese for descriptions (as per existing Git Commit Messages standard)
 
-**Rationale**: The primary user base and development team for Singular Blockly are Traditional Chinese speakers in Taiwan. Standardizing documentation in Traditional Chinese ensures maximum clarity and accessibility for the target audience, reduces miscommunication, and aligns with the project's educational mission. This standard complements the existing language convention in `.github/copilot-instructions.md` and extends it to all specification and planning documents.
+**Rationale**: The primary user base and development team for Singular Blockly are Traditional Chinese speakers in Taiwan. Standardizing documentation in Traditional Chinese ensures maximum clarity and accessibility for the target audience, reduces miscommunication, and aligns with the project's educational mission. This standard complements the existing language convention in `AGENTS.md` and extends it to all specification and planning documents.
 
 **Scope Clarification**:
 
@@ -228,7 +243,8 @@ All specifications, implementation plans, and user-facing documentation MUST be 
 
 正式版本 MUST 遵循語意化版本，並在同一個待合併 PR 中同步更新 `package.json`、
 `package-lock.json` 與繁體中文／英文並列的 `CHANGELOG.md`。發布前 MUST 完成
-本地審查、使用者發布核准、PR 的必要 CI／CodeQL 檢查及受保護分支合併。
+本地審查、`pr-review-release` 的發布決定（patch／minor 由專案協調者依「何時發布」決定並事後回報 Ray，
+major 候選先問 Ray）與發布門檻、PR 的必要 CI／CodeQL 檢查及受保護分支合併。
 
 合併後，正式發布 MUST 只以指向該合併提交的 annotated `vX.Y.Z` tag 觸發
 `.github/workflows/publish.yml`。GitHub Actions MUST 建置並重用同一份 VSIX，
@@ -294,8 +310,8 @@ MUST 先依實際影響判定是否需要完整 SDD。
 -   Update README.md when adding user-facing features
 -   Document breaking changes in CHANGELOG.md
 -   Include inline JSDoc comments for public APIs
--   Maintain instruction files in `.github/instructions/` for development guidance
--   Keep specification documents in `.specify/` for architectural decisions
+-   Maintain agent and contributor guidance in `AGENTS.md` (imported by `CLAUDE.md`, linked as `.github/copilot-instructions.md`) and contributor skills under `.github/skills/`
+-   Keep active feature specifications in `specs/` and archived or current architecture documents in `docs/specifications/`
 -   All specifications, plans, and user-facing documentation MUST be written in Traditional Chinese (zh-TW) per Principle IX
 -   Technical documentation and code comments MAY remain in English for international collaboration
 
@@ -416,7 +432,7 @@ This constitution supersedes all other development practices. All code changes, 
 
 -   All pull requests MUST verify compliance with core principles
 -   Complexity violations MUST be justified in plan documents
--   Use `.github/copilot-instructions.md` for runtime development guidance and architectural patterns
+-   Use `AGENTS.md` and the contributor skills it routes to for runtime development guidance and architectural patterns
 -   Constitution check required before Phase 0 research in implementation plans
 
 ### Versioning Policy
@@ -426,4 +442,4 @@ This constitution supersedes all other development practices. All code changes, 
 -   MINOR: New principle addition, expanded guidance
 -   PATCH: Clarifications, wording improvements, typo fixes
 
-**Version**: 1.9.0 | **Ratified**: 2025-10-17 | **Last Amended**: 2026-11-13
+**Version**: 1.9.1 | **Ratified**: 2025-10-17 | **Last Amended**: 2026-12-22
