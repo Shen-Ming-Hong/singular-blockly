@@ -16,6 +16,9 @@
 		generator.includes_.esp32RcNow = '#include <esp_now.h>';
 		generator.includes_.esp32RcChannel = '#include <esp_wifi.h>';
 		generator.definitions_.esp32RcReceiver = `
+// Wi-Fi upload (spec 086) keeps the access point when it already uses the RC channel; without Wi-Fi upload this weak default keeps the old behaviour.
+extern "C" bool __attribute__((weak)) _sbOtaKeepWifiForRc(uint8_t channel) { (void)channel; return false; }
+
 static portMUX_TYPE _sbRcMux = portMUX_INITIALIZER_UNLOCKED;
 static bool _sbRcReady = false;
 static bool _sbRcNowInitialized = false;
@@ -54,10 +57,12 @@ static bool _sbRcBegin(uint8_t pairId, uint8_t channel) {
     esp_now_deinit();
     _sbRcNowInitialized = false;
   }
-  if (!WiFi.mode(WIFI_STA)) return false;
-  WiFi.setAutoReconnect(false);
-  WiFi.disconnect();
-  if (esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE) != ESP_OK) return false;
+  if (!_sbOtaKeepWifiForRc(channel)) {
+    if (!WiFi.mode(WIFI_STA)) return false;
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect();
+    if (esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE) != ESP_OK) return false;
+  }
   if (esp_now_init() != ESP_OK) return false;
   _sbRcNowInitialized = true;
   if (esp_now_register_recv_cb(_sbRcOnReceive) != ESP_OK) {

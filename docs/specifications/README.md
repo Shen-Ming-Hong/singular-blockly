@@ -21,6 +21,7 @@ docs/specifications/
 │   ├── esp32-pwm.md               # 011 ESP32 PWM 設定
 │   ├── esp32-pixetto.md           # 012 ESP32 Pixetto 修正
 │   ├── esp32-wifi-mqtt.md         # 016 ESP32 WiFi/MQTT
+│   ├── esp32-ota.md               # 086 ESP32 Wi-Fi 上傳
 │   ├── cyberbrick-micropython.md  # 021/022/032-034/059/061/064 CyberBrick MicroPython、OTA 與命名防呆
 │   ├── cyberbrick-rc.md           # 029/045/062/071 ESP-NOW RC 遙控、OTA channel 共存與 ESP32 接收
 │   ├── cyberbrick-expansion-boards.md # 027/028 X11/X12 擴展板積木
@@ -95,6 +96,7 @@ docs/specifications/
 | P2     | 功能   | [語言選擇器](06-features/language-selector.md)                          | ✅ 完成   |
 | P2     | 硬體   | [ESP32 PWM](03-hardware-support/esp32-pwm.md)                           | 📝 草稿   |
 | P2     | 硬體   | [ESP32 WiFi/MQTT](03-hardware-support/esp32-wifi-mqtt.md)               | 📝 草稿   |
+| P2     | 硬體   | [ESP32 Wi-Fi 上傳](03-hardware-support/esp32-ota.md)                    | 🚧 開發中 |
 | P2     | 依賴   | [依賴升級](05-dependencies/dependency-upgrades.md)                      | ✅ 完成   |
 
 ### 按開發順序

@@ -1,0 +1,509 @@
+/**
+ * @license
+ * Copyright 2026 Singular Blockly Contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as assert from 'assert';
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
+import { Esp32OtaRuntimeInjector, planEsp32OtaInjection } from '../../services/esp32OtaRuntimeInjector';
+import {
+	Esp32OtaSettingsService,
+	mergeEsp32WifiNetworks,
+	normalizeEsp32DeviceId,
+	validateEsp32WifiNetwork,
+} from '../../services/esp32OtaSettingsService';
+import { Esp32OtaUploader, Esp32OtaTransport, classifyEsp32OtaResponse } from '../../services/esp32OtaUploader';
+import {
+	Esp32OtaServiceFirmware,
+	describeServiceCommand,
+	parseServiceSessionOutput,
+	renderServicePlatformioIni,
+} from '../../services/esp32OtaServiceFirmware';
+import { Esp32OtaProvisioningService, summarizeEsp32Scan } from '../../services/esp32OtaProvisioningService';
+import { ESP32_OTA_RUNTIME_MARKER, Esp32OtaError } from '../../types/esp32Ota';
+import type { CyberBrickOtaAddressFinder } from '../../services/cyberbrickOtaLanDiscovery';
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const RUNTIME = fs.readFileSync(path.join(ROOT, 'resources', 'esp32-ota', 'runtime', 'singular_blockly_ota.cpp'), 'utf8');
+const DEVICE = 'a0b1c2d3e4f5';
+const TOKEN = 'f'.repeat(64);
+
+function memoryStores() {
+	const state = new Map<string, unknown>();
+	const secrets = new Map<string, string>();
+	return {
+		state: { get: <T>(key: string) => state.get(key) as T | undefined, update: async (key: string, value: unknown) => void state.set(key, value) },
+		secrets: {
+			get: async (key: string) => secrets.get(key),
+			store: async (key: string, value: string) => void secrets.set(key, value),
+			delete: async (key: string) => void secrets.delete(key),
+		},
+		secretMap: secrets,
+		stateMap: state,
+	};
+}
+
+async function pairedSettings(ip = '192.168.0.20') {
+	const stores = memoryStores();
+	const settings = new Esp32OtaSettingsService(stores.state, stores.secrets, 'file:///work/car');
+	await settings.upsertDevice({ deviceId: DEVICE, board: 'esp32' });
+	await settings.ensureToken(DEVICE);
+	await settings.updateAddress(DEVICE, { ipAddress: ip });
+	return { settings, stores, token: (await settings.getToken(DEVICE))! };
+}
+
+function memoryFiles(initial: Record<string, string> = {}) {
+	const files = new Map(Object.entries(initial));
+	return {
+		files,
+		fileSystem: {
+			readFile: async (filePath: string) => {
+				if (!files.has(filePath)) {throw Object.assign(new Error('missing'), { code: 'ENOENT' });}
+				return files.get(filePath)!;
+			},
+			writeFile: async (filePath: string, content: string) => void files.set(filePath, content),
+			unlink: async (filePath: string) => void files.delete(filePath),
+			mkdir: async () => undefined,
+		},
+	};
+}
+
+suite('ESP32 Wi-Fi upload (spec 086)', () => {
+	suite('runtime injector', () => {
+		test('only a paired ESP32 or Super Mini project gets the runtime, with its board name', () => {
+			assert.deepStrictEqual(planEsp32OtaInjection('uno', true, RUNTIME), { action: 'remove' });
+			assert.deepStrictEqual(planEsp32OtaInjection('esp32', false, RUNTIME), { action: 'remove' });
+			const plan = planEsp32OtaInjection('supermini', true, RUNTIME);
+			assert.strictEqual(plan.action, 'write');
+			assert.ok(plan.action === 'write' && plan.content.startsWith(ESP32_OTA_RUNTIME_MARKER));
+			assert.ok(plan.action === 'write' && plan.content.includes('#define SB_OTA_BOARD "supermini"\n#include <Arduino.h>'));
+		});
+
+		test('writes when paired, removes its own file otherwise, and never deletes a student file', async () => {
+			const target = path.join('/work', 'src', 'singular_blockly_ota.cpp');
+			const memory = memoryFiles();
+			const injector = new Esp32OtaRuntimeInjector(memory.fileSystem, async () => RUNTIME);
+			assert.strictEqual(await injector.apply('/work', 'esp32', true), 'write');
+			assert.ok(memory.files.get(target)?.startsWith(ESP32_OTA_RUNTIME_MARKER));
+			assert.strictEqual(await injector.apply('/work', 'uno', true), 'remove');
+			assert.strictEqual(memory.files.has(target), false, 'switching to Uno removes the runtime');
+
+			memory.files.set(target, '// my own code\n');
+			await injector.apply('/work', 'esp32', false);
+			assert.strictEqual(memory.files.get(target), '// my own code\n');
+			await assert.rejects(() => injector.apply('/work', 'esp32', true), /not written by Singular Blockly/);
+		});
+	});
+
+	suite('settings', () => {
+		test('validates Wi-Fi limits, merges networks newest-first, and normalizes MACs', () => {
+			assert.strictEqual(validateEsp32WifiNetwork({ ssid: '', password: '' }), 'ssid');
+			assert.strictEqual(validateEsp32WifiNetwork({ ssid: 'School', password: 'short' }), 'password');
+			assert.strictEqual(validateEsp32WifiNetwork({ ssid: 'Open', password: '' }), undefined);
+			const merged = mergeEsp32WifiNetworks({ ssid: 'B', password: '22222222' }, [
+				{ ssid: 'A', password: '11111111' }, { ssid: 'B', password: 'old-old-old' }, { ssid: 'C', password: '' },
+				{ ssid: 'D', password: '' }, { ssid: 'E', password: '' }, { ssid: 'F', password: '' },
+			]);
+			assert.deepStrictEqual(merged.map(net => net.ssid), ['B', 'A', 'C', 'D', 'E']);
+			assert.strictEqual(merged[0].password, '22222222');
+			assert.strictEqual(normalizeEsp32DeviceId('A0:B1:C2:D3:E4:F5'), DEVICE);
+			assert.strictEqual(normalizeEsp32DeviceId('not-a-mac'), undefined);
+		});
+
+		test('the panel state carries no password or token', async () => {
+			const { settings } = await pairedSettings();
+			await settings.storeNetworks(DEVICE, [{ ssid: 'School', password: 'supersecret1' }]);
+			const state = JSON.stringify(await settings.buildPanelState('esp32'));
+			assert.ok(state.includes('School'));
+			assert.ok(!state.includes('supersecret1'));
+			assert.ok(!state.includes((await settings.getToken(DEVICE))!));
+		});
+
+		test('isPaired needs the same board and a stored token; forgetting deletes the secrets', async () => {
+			const { settings, stores } = await pairedSettings();
+			await settings.storeNetworks(DEVICE, [{ ssid: 'School', password: 'supersecret1' }]);
+			assert.strictEqual(await settings.isPaired('esp32'), true);
+			assert.strictEqual(await settings.isPaired('supermini'), false);
+			await settings.removeDevice(DEVICE);
+			assert.strictEqual(await settings.isPaired('esp32'), false);
+			assert.strictEqual([...stores.secretMap.values()].filter(Boolean).length, 0);
+		});
+
+		test('a second board becomes the target; the first stays listed and can be chosen again', async () => {
+			const { settings } = await pairedSettings();
+			await settings.upsertDevice({ deviceId: 'a1b2c3d4e5f6', board: 'esp32' });
+			assert.strictEqual((await settings.primaryDevice())?.deviceId, 'a1b2c3d4e5f6');
+			await settings.setPrimary(DEVICE);
+			assert.strictEqual((await settings.primaryDevice())?.deviceId, DEVICE);
+			await settings.setPrimary('000000000000');
+			assert.strictEqual((await settings.primaryDevice())?.deviceId, DEVICE, 'an unknown board is ignored');
+			assert.strictEqual((await settings.load()).devices.length, 2);
+		});
+	});
+
+	suite('Wi-Fi uploader', () => {
+		const firmware = Buffer.from('firmware-image');
+		const sha = crypto.createHash('sha256').update(firmware).digest('hex');
+		const notFound: CyberBrickOtaAddressFinder = { find: async () => ({ status: 'not-found', reason: 'no-match' }), isOnLocalSubnet: () => true };
+
+		function fakeBoard(options: { uploadStatus?: number; uploadBody?: unknown; ip?: string } = {}) {
+			const calls: string[] = [];
+			let booted = '';
+			const transport: Esp32OtaTransport = async (url, request) => {
+				calls.push(`${request.method} ${url}`);
+				assert.strictEqual(request.headers.Authorization?.startsWith('Bearer '), true);
+				if (!url.includes(options.ip ?? '192.168.0.20')) {throw Object.assign(new Error('down'), { code: 'EHOSTDOWN' });}
+				if (url.endsWith('/health')) {
+					return { status: 200, body: { deviceId: DEVICE, protocolVersion: 1, appSha256: booted, ipAddress: options.ip ?? '192.168.0.20', runtimeVersion: '1.0.0' } };
+				}
+				assert.strictEqual(request.headers['X-Singular-Content-Sha256'], sha);
+				request.onSent?.(request.body!.length);
+				if ((options.uploadStatus ?? 200) === 200) {booted = sha;}
+				return { status: options.uploadStatus ?? 200, body: options.uploadBody ?? { ok: true } };
+			};
+			return { transport, calls };
+		}
+
+		test('pushes the firmware, finishes when the board accepts it, and confirms the boot in the background', async () => {
+			const { settings } = await pairedSettings();
+			const board = fakeBoard();
+			const progress: number[] = [];
+			const uploader = new Esp32OtaUploader(settings, { transport: board.transport, finder: notFound, readFile: async () => firmware, sleep: async () => undefined });
+			const result = await uploader.upload('/build/firmware.bin', percent => progress.push(percent));
+			assert.strictEqual(result.sha256, sha);
+			assert.ok(board.calls.some(call => call.startsWith('POST http://192.168.0.20:8266/api/v1/upload')));
+			assert.strictEqual(progress[progress.length - 1], 100);
+			assert.strictEqual(await result.bootCheck, 'ok');
+
+			// 板子收下了但新程式起不來、回到舊程式：上傳照樣算完成，背景確認回報 rolled-back
+			let clock = 0;
+			const rollback: Esp32OtaTransport = async (url, request) => {
+				if (url.endsWith('/health')) {return { status: 200, body: { deviceId: DEVICE, protocolVersion: 1, appSha256: 'old' } };}
+				request.onSent?.(request.body!.length);
+				return { status: 200, body: { ok: true } };
+			};
+			const rolled = new Esp32OtaUploader(settings, { transport: rollback, finder: notFound, readFile: async () => firmware, sleep: async () => void (clock += 1000), now: () => clock });
+			const accepted = await rolled.upload('/x');
+			assert.strictEqual(await accepted.bootCheck, 'rolled-back');
+		});
+
+		test('maps board errors and never reports success for a wrong hash', async () => {
+			const { settings } = await pairedSettings();
+			const uploader = new Esp32OtaUploader(settings, {
+				transport: fakeBoard({ uploadStatus: 422, uploadBody: { error: 'sha256' } }).transport,
+				finder: notFound, readFile: async () => firmware, sleep: async () => undefined,
+			});
+			await assert.rejects(() => uploader.upload('/x'), (error: Esp32OtaError) => error.code === 'sha256');
+			assert.strictEqual(classifyEsp32OtaResponse(401, { error: 'auth' }).code, 'auth');
+			assert.strictEqual(classifyEsp32OtaResponse(413, { error: 'size' }).code, 'firmware-too-large');
+			assert.strictEqual(classifyEsp32OtaResponse(409, {}).code, 'device-mismatch');
+		});
+
+		test('rediscovers the board when the remembered IP is gone, and says offline when it is not found', async () => {
+			const { settings } = await pairedSettings('192.168.0.20');
+			const board = fakeBoard({ ip: '192.168.0.77' });
+			const finder: CyberBrickOtaAddressFinder = {
+				find: async () => ({ status: 'found', ipAddress: '192.168.0.77', via: 'scan', health: { deviceId: DEVICE, protocolVersion: 1 } as never }),
+				isOnLocalSubnet: () => true,
+			};
+			const uploader = new Esp32OtaUploader(settings, { transport: board.transport, finder, readFile: async () => firmware, sleep: async () => undefined });
+			await uploader.upload('/x');
+			assert.strictEqual((await settings.primaryDevice())?.lastKnownIp, '192.168.0.77');
+
+			const lost = new Esp32OtaUploader(settings, { transport: fakeBoard({ ip: '10.0.0.1' }).transport, finder: notFound, readFile: async () => firmware, sleep: async () => undefined });
+			await assert.rejects(() => lost.upload('/x'), (error: Esp32OtaError) => error.code === 'offline');
+		});
+
+		test('online check asks health once at the remembered IP and searches the LAN only when asked', async () => {
+			const { settings } = await pairedSettings('192.168.0.20');
+			const timeouts: number[] = [];
+			const board = fakeBoard();
+			const transport: Esp32OtaTransport = async (url, request) => {
+				timeouts.push(request.timeoutMs ?? 0);
+				return board.transport(url, request);
+			};
+			const online = new Esp32OtaUploader(settings, { transport, finder: notFound, readFile: async () => firmware });
+			assert.strictEqual((await online.checkOnline())?.reachable, true);
+			assert.deepStrictEqual(timeouts, [1500]);
+
+			let searched = 0;
+			const finder: CyberBrickOtaAddressFinder = {
+				find: async () => {
+					searched += 1;
+					return { status: 'found', ipAddress: '192.168.0.77', via: 'scan', health: { deviceId: DEVICE, protocolVersion: 1 } as never };
+				},
+				isOnLocalSubnet: () => true,
+			};
+			const powerOff: Esp32OtaTransport = async () => {
+				throw Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' });
+			};
+			const off = new Esp32OtaUploader(settings, { transport: powerOff, finder, readFile: async () => firmware, portProbe: async () => false });
+			assert.deepStrictEqual(await off.checkOnline(), { deviceId: DEVICE, reachable: false });
+			assert.strictEqual(searched, 0, 'the regular check must not sweep the network');
+			assert.strictEqual((await off.checkOnline({ rediscover: true }))?.reachable, true);
+			assert.strictEqual(searched, 1);
+			assert.strictEqual((await settings.primaryDevice())?.lastKnownIp, '192.168.0.77');
+		});
+
+		test('online check treats a slow but open board as online and skips an address from another network', async () => {
+			const { settings } = await pairedSettings('192.168.0.20');
+			const slow: Esp32OtaTransport = async () => {
+				throw Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' });
+			};
+			const busy = new Esp32OtaUploader(settings, { transport: slow, finder: notFound, readFile: async () => firmware, portProbe: async () => true });
+			assert.deepStrictEqual(await busy.checkOnline(), { deviceId: DEVICE, reachable: true, busy: true });
+			const closed = new Esp32OtaUploader(settings, { transport: slow, finder: notFound, readFile: async () => firmware, portProbe: async () => false });
+			assert.strictEqual((await closed.checkOnline())?.reachable, false);
+
+			let asked = 0;
+			const counting: Esp32OtaTransport = async () => {
+				asked += 1;
+				throw Object.assign(new Error('down'), { code: 'EHOSTDOWN' });
+			};
+			const otherNetwork: CyberBrickOtaAddressFinder = { find: async () => ({ status: 'not-found', reason: 'no-match' }), isOnLocalSubnet: () => false };
+			const moved = new Esp32OtaUploader(settings, { transport: counting, finder: otherNetwork, readFile: async () => firmware });
+			assert.strictEqual((await moved.checkOnline())?.reachable, false);
+			assert.strictEqual(asked, 0, 'an address outside every local network is not asked');
+		});
+
+		test('refuses another board and reports not-paired without a pairing', async () => {
+			const { settings } = await pairedSettings();
+			const other: Esp32OtaTransport = async () => ({ status: 200, body: { deviceId: '000000000001', protocolVersion: 1 } });
+			const uploader = new Esp32OtaUploader(settings, { transport: other, finder: notFound, readFile: async () => firmware, sleep: async () => undefined });
+			await assert.rejects(() => uploader.upload('/x'), (error: Esp32OtaError) => error.code === 'device-mismatch');
+
+			const stores = memoryStores();
+			const empty = new Esp32OtaUploader(new Esp32OtaSettingsService(stores.state, stores.secrets, 'file:///w'), { readFile: async () => firmware });
+			await assert.rejects(() => empty.upload('/x'), (error: Esp32OtaError) => error.code === 'not-paired');
+		});
+
+		test('a reset after the whole body went out counts only when the board boots the new image', async () => {
+			const { settings } = await pairedSettings();
+			let booted = '';
+			let clock = 0;
+			const transport: Esp32OtaTransport = async (url, request) => {
+				if (url.endsWith('/health')) {return { status: 200, body: { deviceId: DEVICE, protocolVersion: 1, appSha256: booted } };}
+				request.onSent?.(request.body!.length);
+				booted = sha;
+				throw Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+			};
+			const uploader = new Esp32OtaUploader(settings, { transport, finder: notFound, readFile: async () => firmware, sleep: async () => void (clock += 1000), now: () => clock });
+			assert.strictEqual((await uploader.upload('/x')).sha256, sha);
+			booted = 'other';
+			const never: Esp32OtaTransport = async (url, request) => {
+				if (url.endsWith('/health')) {return { status: 200, body: { deviceId: DEVICE, protocolVersion: 1, appSha256: 'old' } };}
+				request.onSent?.(request.body!.length);
+				throw Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+			};
+			const rolledBack = new Esp32OtaUploader(settings, { transport: never, finder: notFound, readFile: async () => firmware, sleep: async () => void (clock += 1000), now: () => clock });
+			await assert.rejects(() => rolledBack.upload('/x'), (error: Esp32OtaError) => error.code === 'timeout');
+		});
+	});
+
+	suite('setup firmware', () => {
+		test('parses only reply lines and keeps secrets out of logs', () => {
+			const parsed = parseServiceSessionOutput('noise\nSBOTA-R {"ok":true,"deviceId":"a0b1c2d3e4f5"}\r\nSBOTA-R {"ok":false,"error":"wifi"}\n');
+			assert.strictEqual(parsed.replies.length, 2);
+			assert.strictEqual(parsed.replies[1].error, 'wifi');
+			assert.strictEqual(parseServiceSessionOutput('SBOTA-E {"error":"port"}').error, 'port');
+			const described = JSON.stringify(describeServiceCommand({ cmd: 'provision', nets: [{ ssid: 'School', password: 'supersecret1' }], token: TOKEN, host: 'h' }));
+			assert.ok(described.includes('School') && !described.includes('supersecret1') && !described.includes(TOKEN));
+		});
+
+		test('sends the session request on stdin, not on the command line', async () => {
+			let seen: { args: string[]; stdin: string } | undefined;
+			const firmware = new Esp32OtaServiceFirmware({
+				workRoot: '/g', resourceRoot: '/r', fileSystem: memoryFiles().fileSystem,
+				spawnWithStdin: async (_command, args, stdin) => {
+					seen = { args, stdin };
+					return { code: 0, stdout: 'SBOTA-R {"ok":true}\n' };
+				},
+			});
+			await firmware.session({ run: async () => ({ code: 0, stdout: '', stderr: '' }), python: async () => '/py' }, '/dev/ttyUSB0', [
+				{ cmd: 'provision', nets: [{ ssid: 'School', password: 'supersecret1' }], token: TOKEN, host: 'h' },
+			]);
+			assert.ok(seen && !seen.args.join(' ').includes('supersecret1') && seen.stdin.includes('supersecret1'));
+		});
+
+		test('non-English Wi-Fi names travel as raw UTF-8, which is all the board firmware can read', () => {
+			const script = fs.readFileSync(path.join(ROOT, 'resources', 'esp32-ota', 'serial_session.py'), 'utf8');
+			assert.match(script, /json\.dumps\(command, ensure_ascii=False/);
+			assert.match(script, /sys\.stdin\.reconfigure\(encoding="utf-8"\)/);
+			assert.match(script, /sys\.stdout\.reconfigure\(encoding="utf-8"\)/);
+		});
+
+		test('setup firmware platform matches the board configs the student program uses', () => {
+			const boardConfigs = fs.readFileSync(path.join(ROOT, 'media', 'blockly', 'blocks', 'board_configs.js'), 'utf8');
+			for (const board of ['esp32', 'supermini'] as const) {
+				const ini = renderServicePlatformioIni(board);
+				const [envLine, platformLine, boardLine] = ini.split('\n').slice(1, 4);
+				assert.ok(boardConfigs.includes(`${envLine}\n${platformLine}\n${boardLine}\nframework = arduino`), `${board} platform drifted from board_configs.js`);
+			}
+		});
+	});
+
+	suite('provisioning', () => {
+		function deps(helloId = DEVICE, provisionReply: Record<string, unknown> = { ok: true, ip: '192.168.0.33', ssid: 'School' }) {
+			const stores = memoryStores();
+			const settings = new Esp32OtaSettingsService(stores.state, stores.secrets, 'file:///w');
+			const sessions: string[][] = [];
+			let flashes = 0;
+			const firmware = {
+				flash: async () => (++flashes, DEVICE),
+				session: async (_pio: unknown, _port: string, commands: Array<{ cmd: string }>) => {
+					sessions.push(commands.map(command => command.cmd));
+					return commands.map(command =>
+						command.cmd === 'hello'
+							? { ok: true, deviceId: helloId }
+							: command.cmd === 'provision'
+								? provisionReply
+								: command.cmd === 'scan'
+									? { ok: true, networks: [{ ssid: 'School', rssi: -70, secure: true }, { ssid: 'Cafe', rssi: -50, secure: false }, { ssid: 'School', rssi: -55, secure: true }, { ssid: '', rssi: -40, secure: true }] }
+									: { ok: true }
+					);
+				},
+			};
+			let restored = 0;
+			const service = new Esp32OtaProvisioningService({
+				settings,
+				firmware: firmware as never,
+				withPlatformio: operation => operation({} as never),
+				restoreProgram: async () => (++restored, true),
+				verifyOverWifi: async () => ({ ipAddress: '192.168.0.34', ssid: 'School' }),
+			});
+			return { service, settings, sessions, restoredCount: () => restored, flashCount: () => flashes, stores };
+		}
+
+		test('setup stores the pairing, restores the program, and reports all six steps', async () => {
+			const { service, settings, restoredCount } = deps();
+			const steps: string[] = [];
+			const result = await service.provision({ board: 'esp32', port: '/dev/ttyUSB0', network: { ssid: 'School', password: 'supersecret1' } }, step => steps.push(step));
+			assert.deepStrictEqual(steps, ['usb-selected', 'setup-flashed', 'identity-read', 'wifi-configured', 'program-restored', 'wifi-verified']);
+			assert.strictEqual(result.wifiConnected, true);
+			assert.strictEqual(restoredCount(), 1);
+			assert.strictEqual(await settings.isPaired('esp32'), true);
+			assert.strictEqual((await settings.primaryDevice())?.lastKnownIp, '192.168.0.34');
+		});
+
+		test('a board that reports another MAC than esptool flashed is refused', async () => {
+			const { service, settings } = deps('000000000001');
+			await assert.rejects(
+				() => service.provision({ board: 'esp32', port: 'p', network: { ssid: 'School', password: 'supersecret1' } }),
+				(error: Esp32OtaError) => error.code === 'usb-device-mismatch'
+			);
+			assert.strictEqual(await settings.isPaired('esp32'), false);
+		});
+
+		test('clear refuses a different paired board and forgets secrets for the right one', async () => {
+			const { service, settings } = deps();
+			await service.provision({ board: 'esp32', port: 'p', network: { ssid: 'School', password: 'supersecret1' } });
+			await assert.rejects(() => service.clear('esp32', 'p', '000000000001'), (error: Esp32OtaError) => error.code === 'usb-device-mismatch');
+			assert.strictEqual(await settings.isPaired('esp32'), true);
+			const result = await service.clear('esp32', 'p', DEVICE);
+			assert.strictEqual(result.deviceId, DEVICE);
+			assert.strictEqual(await settings.isPaired('esp32'), false);
+		});
+	});
+
+	suite('Wi-Fi scan', () => {
+		function scanDeps() {
+			const sessions: string[][] = [];
+			let flashes = 0;
+			let restored = 0;
+			const stores = memoryStores();
+			const settings = new Esp32OtaSettingsService(stores.state, stores.secrets, 'file:///w');
+			const service = new Esp32OtaProvisioningService({
+				settings,
+				firmware: {
+					flash: async () => (++flashes, DEVICE),
+					session: async (_pio: unknown, _port: string, commands: Array<{ cmd: string }>) => {
+						sessions.push(commands.map(command => command.cmd));
+						return commands.map(command =>
+							command.cmd === 'hello'
+								? { ok: true, deviceId: DEVICE }
+								: command.cmd === 'scan'
+									? { ok: true, networks: [{ ssid: 'School', rssi: -70, secure: true }, { ssid: 'Cafe', rssi: -50, secure: false }, { ssid: 'School', rssi: -55, secure: true }] }
+									: { ok: true, ip: '192.168.0.33', ssid: 'School' }
+						);
+					},
+				} as never,
+				withPlatformio: operation => operation({} as never),
+				restoreProgram: async () => (++restored, true),
+				verifyOverWifi: async () => ({ ipAddress: '192.168.0.34', ssid: 'School' }),
+			});
+			return { service, settings, sessions, flashCount: () => flashes, restoredCount: () => restored };
+		}
+
+		test('keeps the strongest entry per name, strongest first, and drops hidden names', () => {
+			assert.deepStrictEqual(
+				summarizeEsp32Scan([{ ssid: 'A', rssi: -80, secure: true }, { ssid: 'B', rssi: -40, secure: false }, { ssid: 'A', rssi: -60, secure: true }, { ssid: '', rssi: -30, secure: true }]),
+				[{ ssid: 'B', rssi: -40, secure: false }, { ssid: 'A', rssi: -60, secure: true }]
+			);
+		});
+
+		test('scanning flashes the setup firmware once and setup reuses it', async () => {
+			const { service, flashCount, restoredCount, settings } = scanDeps();
+			const steps: string[] = [];
+			const scan = await service.scan('esp32', 'p', step => steps.push(step));
+			assert.deepStrictEqual(scan.networks.map(net => net.ssid), ['Cafe', 'School']);
+			assert.deepStrictEqual(steps, ['setup-flashed']);
+			assert.strictEqual(service.hasSetupFirmware('p'), true);
+			await service.scan('esp32', 'p');
+			assert.strictEqual(flashCount(), 1, 'a second scan reuses the setup firmware');
+			await service.provision({ board: 'esp32', port: 'p', network: { ssid: 'School', password: 'supersecret1' } });
+			assert.strictEqual(flashCount(), 1, 'setup after a scan does not flash again');
+			assert.strictEqual(restoredCount(), 1);
+			assert.strictEqual(service.hasSetupFirmware(), false);
+			assert.strictEqual(await settings.isPaired('esp32'), true);
+			assert.strictEqual(await service.release(), true);
+			assert.strictEqual(restoredCount(), 1, 'nothing to put back after setup restored the program');
+		});
+
+		test('closing after a scan puts the program back; another port flashes again', async () => {
+			const { service, flashCount, restoredCount } = scanDeps();
+			await service.scan('esp32', 'p');
+			await service.scan('esp32', 'q');
+			assert.strictEqual(flashCount(), 2);
+			assert.strictEqual(await service.release(), true);
+			assert.strictEqual(restoredCount(), 1);
+			assert.strictEqual(service.hasSetupFirmware(), false);
+		});
+	});
+
+	suite('WebView message contract', () => {
+		test('every esp32Ota message the extension posts reaches the WebView handler', () => {
+			const controller = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'esp32OtaMessageController.ts'), 'utf8');
+			const webview = fs.readFileSync(path.join(ROOT, 'media', 'js', 'blocklyEdit.js'), 'utf8');
+			const posted = new Set(controller.match(/'esp32Ota[A-Za-z]*(?:Result|Progress|State)'/g)?.map(name => name.slice(1, -1)));
+			assert.ok(posted.size >= 9, `expected the controller's posted messages, found ${[...posted].join(', ')}`);
+			// The case labels right before the main switch's handleEsp32OtaMessage(message) call
+			const routed = webview.match(/((?:\s*case '[A-Za-z0-9]+':)+)\s*handleEsp32OtaMessage\(message\);/);
+			assert.ok(routed, 'the WebView message switch must route esp32Ota messages to handleEsp32OtaMessage');
+			for (const name of posted) {
+				assert.ok(routed[1].includes(`case '${name}':`), `${name} is posted by the extension but the WebView message switch drops it`);
+			}
+		});
+	});
+
+	suite('runtime and generator contracts', () => {
+		test('runtime starts before setup(), defers rollback, checks the token, and never drops Wi-Fi', () => {
+			assert.ok(RUNTIME.startsWith(ESP32_OTA_RUNTIME_MARKER));
+			assert.match(RUNTIME, /extern "C" void initVariant\(\)/);
+			assert.match(RUNTIME, /extern "C" bool verifyRollbackLater\(\) \{ return true; \}/);
+			assert.match(RUNTIME, /esp_ota_mark_app_valid_cancel_rollback\(\)/);
+			assert.match(RUNTIME, /sbSafeEquals\(sbServer->header\("Authorization"\)/);
+			assert.match(RUNTIME, /sbSendError\(401, "auth"\)/);
+			assert.ok(!/WiFi\.disconnect\(/.test(RUNTIME), 'the runtime must not disconnect the student\'s Wi-Fi');
+		});
+
+		test('RC generator asks the runtime before dropping Wi-Fi, with a weak default that keeps the old behaviour', () => {
+			const generator = fs.readFileSync(path.join(ROOT, 'media', 'blockly', 'generators', 'arduino', 'esp32-rc.js'), 'utf8');
+			assert.match(generator, /extern "C" bool __attribute__\(\(weak\)\) _sbOtaKeepWifiForRc\(uint8_t channel\) \{ \(void\)channel; return false; \}/);
+			assert.match(generator, /if \(!_sbOtaKeepWifiForRc\(channel\)\) \{\n\s+if \(!WiFi\.mode\(WIFI_STA\)\) return false;\n\s+WiFi\.setAutoReconnect\(false\);\n\s+WiFi\.disconnect\(\);/);
+			assert.match(RUNTIME, /extern "C" bool _sbOtaKeepWifiForRc\(uint8_t channel\)/);
+		});
+	});
+});

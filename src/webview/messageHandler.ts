@@ -53,6 +53,7 @@ import { TxtTestService } from '../services/txtTestService';
 import { CyberBrickUploadSettingsService, normalizeCyberBrickFriendlyName } from '../services/cyberbrickUploadSettingsService';
 import { CyberBrickOtaProvisioningService } from '../services/cyberbrickOtaProvisioningService';
 import { BoardUsbPortService } from '../services/boardUsbPortService';
+import { Esp32OtaMessageController } from './esp32OtaMessageController';
 import { CyberBrickOtaUploader } from '../services/cyberbrickOtaUploader';
 import { CyberBrickOtaLanDiscovery } from '../services/cyberbrickOtaLanDiscovery';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from '../services/cyberbrickUploadErrors';
@@ -334,6 +335,7 @@ export class WebViewMessageHandler {
 	private cyberBrickUploadSettingsService: CyberBrickUploadSettingsService | null = null;
 	private cyberBrickOtaProvisioningService: CyberBrickOtaProvisioningService | null = null;
 	private boardUsbPortService: BoardUsbPortService | null = null;
+	private esp32OtaController: Esp32OtaMessageController | null = null;
 	private cyberBrickOtaUploader: CyberBrickOtaUploader | null = null;
 	private activeTxtExecutionOperationId: string | null = null;
 	private stoppingTxtExecutionOperationIds = new Set<string>();
@@ -454,6 +456,43 @@ export class WebViewMessageHandler {
 	}
 
 	private createArduinoUploader(workspaceRoot: string): ArduinoUploader {
+		const uploader = this.createPlainArduinoUploader(workspaceRoot);
+		uploader.setEsp32OtaHooks(this.getEsp32OtaController(workspaceRoot)?.buildHooks() ?? null);
+		return uploader;
+	}
+
+	/** ESP32 Wi-Fi upload (spec 086); null in tests that build the handler without secrets or storage. */
+	private getEsp32OtaController(workspaceRoot: string): Esp32OtaMessageController | null {
+		if (this.esp32OtaController) {return this.esp32OtaController;}
+		const workspaceUri = vscodeApi.workspace.workspaceFolders?.[0]?.uri;
+		if (!this.context?.secrets || !this.context.workspaceState || !this.context.globalStorageUri || !this.context.extensionUri || !workspaceUri) {
+			return null;
+		}
+		this.esp32OtaController = new Esp32OtaMessageController({
+			workspaceRoot,
+			workspaceUriText: workspaceUri.toString(),
+			workspaceState: this.context.workspaceState,
+			secrets: this.context.secrets,
+			resourceRoot: vscodeApi.Uri.joinPath(this.context.extensionUri, 'resources', 'esp32-ota').fsPath,
+			workRoot: vscodeApi.Uri.joinPath(this.context.globalStorageUri, 'esp32-ota').fsPath,
+			post: message => {
+				void this.panel.webview.postMessage(message);
+			},
+			createArduinoUploader: () => this.createArduinoUploader(workspaceRoot),
+			usbBoardPresent: async () => {
+				if (!this.boardUsbPortService) {
+					const micropython = this.createMicropythonUploader(workspaceRoot);
+					this.boardUsbPortService = new BoardUsbPortService(() => micropython.listSerialPorts('all', { strict: true }));
+				}
+				const list = await this.boardUsbPortService.list();
+				// Detection failed: stay on USB, the safe default before this feature.
+				return !list.available || list.ports.length > 0;
+			},
+		});
+		return this.esp32OtaController;
+	}
+
+	private createPlainArduinoUploader(workspaceRoot: string): ArduinoUploader {
 		return new ArduinoUploader(
 			workspaceRoot,
 			undefined,
@@ -593,6 +632,20 @@ export class WebViewMessageHandler {
 				case 'boardUsbPortsRequest':
 					await this.handleBoardUsbPortsRequest(message);
 					break;
+				case 'esp32OtaStateRequest':
+				case 'esp32OtaProvisionRequest':
+				case 'esp32OtaClearRequest':
+				case 'esp32OtaScanRequest':
+				case 'esp32OtaReleaseRequest':
+				case 'esp32OtaWifiCheckRequest':
+				case 'esp32OtaSelectRequest':
+				case 'esp32OtaRenameRequest':
+				case 'esp32OtaForgetRequest': {
+					const root = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
+					const controller = root ? this.getEsp32OtaController(root) : null;
+					if (controller) {await controller.handle(message);}
+					break;
+				}
 				case 'cyberbrickWifiScanRequest':
 					await this.handleCyberBrickWifiScanRequest(message);
 					break;
@@ -2965,6 +3018,7 @@ export class WebViewMessageHandler {
 							message: result.error.message,
 							details: result.error.details,
 							...(result.error.errorCode ? { errorCode: result.error.errorCode } : {}),
+							...(result.error.wifiErrorCode ? { wifiErrorCode: result.error.wifiErrorCode } : {}),
 						}
 					: undefined,
 			});
