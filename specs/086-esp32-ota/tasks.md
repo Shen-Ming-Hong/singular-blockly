@@ -32,5 +32,6 @@
 
 - [x] T016 `docs/specifications/03-hardware-support/esp32-ota.md`；產品 Skill 若描述上傳方式則同步（FR-016）
 - [x] T017 型別檢查、lint、單元測試、建置、受影響畫面驗證
-- [ ] T018 Ray 在 Mac 實機測試 ESP32 DevKit 與 Super Mini（SC-006）
-- [ ] T019 AGENTS.md 計畫指標改回、PR、合併、技能回顧
+- [x] T018 Ray 在 Mac 實機測試 ESP32 DevKit（SC-006；2026-12-22 回覆「測試OK」，測試版本含 PR head 97d3968）
+- [ ] T018b Super Mini 實機測試（Ray 2026-12-21 決定：ESP32 測過就合併，Super Mini 之後再測）
+- [x] T019 AGENTS.md 計畫指標改回、PR、合併、技能回顧

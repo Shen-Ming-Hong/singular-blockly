@@ -55,7 +55,7 @@ A visszajelzés a VS Code SecretStorage-ban tárolt névtelen titkos kulcsot és
 - **Egy vizuális szerkesztő, háromféle programozás**: Arduino C++, CyberBrick MicroPython és TXT Controller Python.
 - **Feltöltés közvetlenül a hardverre**: Arduinóhoz PlatformIO, CyberBrickhez USB vagy párosított LAN OTA, a TXT Controllerhez SSH.
 - **Tanórára szánt eszközök**: bemutató kártyák az első indításkor, honosított példák, virtuális TXT-vezérlők, I/O-teszt, biztonsági mentések és érthető hardverdiagnosztika.
-- **Modern Blockly-élmény**: Blockly 13.4.0 a `@blockly/theme-modern` témával, világos és sötét téma, blokkkeresés, érintéses vezérlés, billentyűzetes navigáció és beszédes vezérlőfeliratok – mind a csomag része, internet nélkül is működik.
+- **Modern Blockly-élmény**: Blockly 13.5.1 a `@blockly/theme-modern` témával, világos és sötét téma, blokkkeresés, érintéses vezérlés, billentyűzetes navigáció és beszédes vezérlőfeliratok – mind a csomag része, internet nélkül is működik.
 - **Biztonságos projektfájlok**: automatikus mentés, visszaállítás mentésből, árva blokkok elleni védelem és a munkaterület külső módosításainak futás közbeni ellenőrzése.
 - **MI-re felkészített projektek**: a projektben tárolt Agent Skills átadja a kódoló ágenseknek az aktuális táblát, a munkaterület formátumát és a blokkszerződést.
 

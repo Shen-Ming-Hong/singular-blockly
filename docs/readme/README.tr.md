@@ -55,7 +55,7 @@ Geri bildirim, VS Code SecretStorage'da saklanan anonim bir gizli anahtar ve öz
 - **Tek görsel düzenleyici, üç programlama akışı**: Arduino C++, CyberBrick MicroPython ve TXT Controller Python.
 - **Doğrudan donanıma yükleme**: Arduino için PlatformIO, CyberBrick için USB veya eşleştirilmiş LAN OTA, TXT Controller için SSH.
 - **Sınıfa uygun araçlar**: ilk açılışta rehberli tur kartları, yerelleştirilmiş örnekler, TXT sanal kontrolleri, G/Ç testi, yedekler ve anlaşılır donanım tanılamaları.
-- **Modern Blockly deneyimi**: `@blockly/theme-modern` ile Blockly 13.4.0, açık ve koyu temalar, blok arama, dokunmatik destek, klavyeyle gezinme ve anlamlı kontrol etiketleri; hepsi çevrimdışı kullanım için pakete dahil.
+- **Modern Blockly deneyimi**: `@blockly/theme-modern` ile Blockly 13.5.1, açık ve koyu temalar, blok arama, dokunmatik destek, klavyeyle gezinme ve anlamlı kontrol etiketleri; hepsi çevrimdışı kullanım için pakete dahil.
 - **Güvenli proje dosyaları**: otomatik kaydetme, yedekten kurtarma, sahipsiz blok koruması ve dışarıdan yapılan çalışma alanı değişikliklerinin çalışma anında doğrulanması.
 - **Yapay zekâya hazır projeler**: projeye özel Agent Skills, kodlama ajanlarına geçerli kartı, çalışma alanı biçimini ve blok sözleşmesini verir.
 

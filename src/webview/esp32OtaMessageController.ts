@@ -119,7 +119,7 @@ export class Esp32OtaMessageController {
 				// 上傳已算完成；新程式有沒有正常開機在背景確認，有問題才另外提醒（比照 CyberBrick）
 				void result.bootCheck?.then(status => {
 					this.deps.post({ command: 'esp32OtaBootResult', success: status === 'ok', payload: { status } });
-				});
+				}).catch(() => undefined);
 			},
 		};
 	}

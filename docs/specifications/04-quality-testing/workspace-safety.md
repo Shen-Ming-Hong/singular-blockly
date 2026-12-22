@@ -1,6 +1,6 @@
 # Workspace 安全防護機制
 
-> 整合自 specs/018-fix-preview-board-config、specs/019-empty-workspace-guard、specs/025-fix-drag-reload-crash
+> 整合自 specs/018-fix-preview-board-config、specs/019-empty-workspace-guard、specs/025-fix-drag-reload-crash、specs/068-main-block-disable-guard、specs/069-cyberbrick-editing-stability
 
 ## 概述
 
@@ -34,143 +34,40 @@ ESP32 備份檔案在預覽模式下顯示 Arduino 腳位資訊。
 
 ## 三層防護機制
 
-### 第一層：WebView 端不存空 Workspace
+| 層 | 位置 | 行為 |
+| --- | --- | --- |
+| 1. WebView 不送空狀態 | `media/js/blocklyEdit.js` | 拖曳中或工作區為空時不送出 `saveWorkspace` |
+| 2. Extension Host 拒絕空狀態 | `src/webview/messageHandler.ts` 的 `handleSaveWorkspace()` | 沒有積木、也沒有 TXT 虛擬控制器時拒絕並記錄 `Rejected empty workspace save request`；只有 `forceSave` 可略過 |
+| 3. 主檔與備份一起提交 | `src/services/workspaceCandidateService.ts` 的 `recordValidDocument()` | 編輯器產生的有效文件同時原子寫入 `blockly/main.json` 與 `blockly/main.json.bak`；任一步失敗就還原 |
 
-**位置**：`media/js/blocklyEdit.js`
+## 外部修改與拖曳
 
-```javascript
-function saveWorkspace() {
-	// 檢查是否正在拖曳
-	if (Blockly.getMainWorkspace().isDragging()) {
-		log.debug('跳過保存：正在拖曳');
-		return;
-	}
+`WorkspaceCandidateService` 是 `blockly/main.json` 唯一的 watcher。外部修改先當成候選，經真實 Blockly 載入驗證後才正式載入；失敗時隔離候選並還原最後有效版本（細節見 [Agent Skills](../06-features/agent-skills.md)）。候選抵達時若使用者正在拖曳，WebView 會把載入延到拖曳結束，不會清掉手上的積木，也不需要暫停 watcher。
 
-	// 檢查 Workspace 是否為空
-	const state = Blockly.serialization.workspaces.save(workspace);
-	if (isEmptyWorkspaceState(state)) {
-		log.warn('跳過保存：工作區為空');
-		return;
-	}
+## 內部存檔不當成外部修改（069）
 
-	vscode.postMessage({ command: 'saveWorkspace', state, board });
-}
-```
+> 來源：specs/069-cyberbrick-editing-stability（2026-08）；交付紀錄：[PR #135](https://github.com/Shen-Ming-Hong/singular-blockly/pull/135)
 
-### 第二層：Extension 端拒絕空資料
+同一次存檔可能觸發多個檔案事件。若只忽略第一個，後續事件會把自己的存檔當成外部修改而重新載入，造成畫面跳回舊狀態。因此服務持續記住「預期的主檔狀態」：檔案存在且內容雜湊為某值，或檔案不存在。
 
-**位置**：`src/webview/messageHandler.ts`
+- 儲存、候選提交、復原、內部刪除與初始化都會更新預期狀態；磁碟內容與它相符的事件一律忽略，次數不限。
+- 內容確實不同時才啟動候選驗證。較舊的世代不得覆寫較新的版本。
+- 新增任何會寫 `main.json` 的內部路徑時，要經過這個服務或同步更新預期狀態，否則會被當成外部修改。
 
-```typescript
-case 'saveWorkspace':
-  if (isEmptyWorkspaceState(message.state)) {
-    log('Rejected empty workspace save request', 'warn');
-    return;
-  }
-  await this.fileService.saveWorkspace(message.state);
-  break;
-```
+## 主程式積木不可停用（068）
 
-**空狀態判斷**：`src/services/workspaceValidator.ts`
+> 來源：specs/068-main-block-disable-guard（2026-08）；交付紀錄：[PR #134](https://github.com/Shen-Ming-Hong/singular-blockly/pull/134)
 
-```typescript
-export function isEmptyWorkspaceState(state: WorkspaceState): boolean {
-	if (!state || !state.blocks) return true;
-	if (!state.blocks.blocks || state.blocks.blocks.length === 0) return true;
-	return false;
-}
-```
+`arduino_setup_loop`、`micropython_main` 與 `txt_setup` 停用後，產生的程式會失去必要骨架，所以這三種積木永遠保持啟用。實作在 `media/js/blocklyRuntime.js`：
 
-### 第三層：覆寫前備份到 .bak
+- `installRequiredMainBlockDisableGuard()` 包裝 Blockly 的 `blockDisable` 右鍵選單，對這三種積木隱藏「停用」，可重複呼叫。其他積木（包含 `txt_process`）照常可停用。
+- `repairRequiredMainBlockDisabledReasons()` 移除實際列舉到的每一個停用原因，不寫死原因名稱；修復時關閉 Blockly 事件，不產生額外的復原步驟。
+- 載入時真的修復過，WebView 才在載入結果帶 `mainBlockStateRepaired: true`。Host 只在主檔位元組仍等於載入來源時，才把修復後的文件以單一交易寫回主檔與備份；來源已變就放棄。沒有修復時不重寫主檔，只更新備份。
+- 不提供設定、通知或翻譯字串，也不會自動補上缺少的主程式積木。
 
-**位置**：`src/services/fileService.ts`
+## 預覽模式的開發板設定
 
-```typescript
-async saveWorkspace(state: WorkspaceState): Promise<void> {
-  const mainJsonPath = this.getMainJsonPath();
-
-  // 覆寫前建立 .bak 備份
-  if (await this.fs.exists(mainJsonPath)) {
-    const currentContent = await this.fs.readFile(mainJsonPath);
-    if (currentContent.trim() && !isEmptyWorkspaceState(JSON.parse(currentContent))) {
-      await this.fs.writeFile(mainJsonPath + '.bak', currentContent);
-    }
-  }
-
-  // 寫入新狀態
-  await this.fs.writeFile(mainJsonPath, JSON.stringify(state, null, 2));
-}
-```
-
----
-
-## FileWatcher 競態條件修復
-
-### 問題細節
-
-1. 使用者開始拖曳積木
-2. FileWatcher 偵測到檔案變更（可能來自備份或其他編輯器）
-3. 觸發 `loadWorkspace` 重新載入
-4. 拖曳中的積木被清除，UI 鎖定
-
-### 解決方案
-
-**位置**：`src/webview/webviewManager.ts`
-
-```typescript
-// 拖曳期間暫停 FileWatcher
-workspace.addChangeListener(event => {
-	if (event.type === Blockly.Events.BLOCK_DRAG) {
-		if (event.isStart) {
-			this.pauseFileWatcher();
-		} else {
-			this.resumeFileWatcher();
-		}
-	}
-});
-```
-
----
-
-## 預覽模式開發板配置修復
-
-### 問題細節
-
-預覽備份檔案時，系統使用當前專案的 board 設定而非備份檔案中的設定。
-
-### 解決方案
-
-**位置**：`src/webview/messageHandler.ts`
-
-```typescript
-case 'previewBackup':
-  const backupContent = await this.fs.readFile(message.filePath);
-  const backupState = JSON.parse(backupContent);
-
-  // 使用備份檔案中的 board 設定
-  const board = backupState.board || 'uno';
-
-  panel.webview.postMessage({
-    command: 'loadWorkspace',
-    state: backupState,
-    board: board,  // 使用備份檔案的 board
-    isPreview: true
-  });
-  break;
-```
-
----
-
-## 日誌追蹤
-
-防護機制觸發時記錄日誌：
-
-| 情況             | 日誌層級 | 訊息                              |
-| ---------------- | -------- | --------------------------------- |
-| 拖曳期間跳過儲存 | debug    | 「跳過保存：正在拖曳」            |
-| 空 Workspace     | warn     | 「跳過保存：工作區為空」          |
-| Extension 拒絕   | warn     | 「Rejected empty workspace save」 |
-| 建立 .bak 備份   | info     | 「Created backup: main.json.bak」 |
+預覽備份時以備份檔案自己的 `board` 設定顯示積木與腳位，不使用目前專案的設定。
 
 ---
 

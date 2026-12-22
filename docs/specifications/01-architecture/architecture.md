@@ -79,19 +79,6 @@ function discoverArduinoModules(): string[] {
 
 **優點**：新增 generator 檔案無需修改程式碼
 
-### 6. 魔術數字抽取
-
-**問題**：程式碼中散落數字常數
-
-**解決**：抽取為具名常數
-
-```typescript
-// constants.ts
-export const WEBVIEW_DEBOUNCE_MS = 100;
-export const FILE_WATCH_DEBOUNCE_MS = 300;
-export const MAX_RETRY_COUNT = 3;
-```
-
 ---
 
 ## 架構圖
@@ -100,9 +87,9 @@ export const MAX_RETRY_COUNT = 3;
 Extension Host (Node.js)           WebView (Browser Context)
 ├── extension.ts                   ├── blocklyEdit.html
 │   └── 命令、Skill 與 watcher 生命週期 │   └── DOM 結構、Script 載入
-├── webview/                       ├── blocklyEdit.js (~1930 行)
-│   ├── webviewManager.ts (~970)  │   └── Blockly 初始化、事件處理
-│   └── messageHandler.ts (~800)  └── blockly/
+├── webview/                       ├── blocklyEdit.js
+│   ├── webviewManager.ts  │   └── Blockly 初始化、事件處理
+│   └── messageHandler.ts  └── blockly/
 │       └── 訊息處理、FileService      ├── blocks/*.js (積木定義)
 └── services/
     ├── projectSkillService.ts # 專案 Skill 安裝／更新交易
@@ -180,8 +167,8 @@ switch (message.command) {
 ```typescript
 // ✅ 正確：使用 logging service
 import { log } from '../services/logging';
-log.info('載入工作區', { board: 'esp32', file: 'main.json' });
-log.error('儲存失敗', error);
+log('載入工作區', 'info', { board: 'esp32', file: 'main.json' });
+log('儲存失敗', 'error', error);
 
 // ❌ 錯誤：直接使用 console
 console.log('something'); // 僅允許在 WebView 中使用
@@ -206,17 +193,6 @@ async readFile(path: string): Promise<string>
 async writeFile(path: string, content: string): Promise<void>
 async exists(path: string): Promise<boolean>
 ```
-
----
-
-## 效能目標
-
-| 指標            | 目標值           |
-| --------------- | ---------------- |
-| 編譯時間        | ≤ 5 秒           |
-| Bundle 大小     | ≤ 137KB          |
-| 測試執行        | ≤ 3 秒           |
-| Blockly 11 相容 | main.json 可載入 |
 
 ---
 

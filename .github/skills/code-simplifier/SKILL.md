@@ -51,7 +51,7 @@ Simplifies and refines code for clarity, consistency, and maintainability while 
 ### Phase 2: 分析程式碼 Analyze Code
 
 1. **遵循專案標準** (Project Standards)
-    - 閱讀專案根目錄的 `AGENTS.md`（`CLAUDE.md` 與 `.github/copilot-instructions.md` 都指向它）與 `.editorconfig`
+    - 閱讀專案根目錄的 `AGENTS.md`（`CLAUDE.md` 與 `.github/copilot-instructions.md` 都指向它）
     - 遵循已建立的 coding standards 和 patterns
 
 2. **識別簡化機會**

@@ -1,12 +1,9 @@
 ---
 name: txt-hardware-debug
 description: >
-  fischertechnik TXT Controller 硬體 SSH 除錯技能。當使用者提到 TXT 控制器、ftrobopy、
-  超音波感測器、TXT SSH 除錯、io_server.py 錯誤、TXT 硬體測試、TXT sensor API、
-  txt hardware debug、ftrobopy API、TXT connection、TXT sensor reading、
-  TXT ultrasonic distance、txt.input().state()、txt.ultrasonic().distance()
-  時自動啟用。涵蓋 SSH 連線、ftrobopy API 探索、感測器讀值方法確認、io_server.py 部署
-  與測試的完整除錯流程。
+  fischertechnik TXT Controller 的 SSH 硬體除錯。遇到 TXT 連線、感測器讀值（含超音波）、
+  ftrobopy API，或 txt-runtime/io_server.py 的部署與錯誤時使用；涵蓋 SSH 連線、
+  API 探索、讀值方法確認、部署與端到端驗證。
 metadata:
   author: singular-blockly
   version: '1.0.0'
@@ -34,7 +31,7 @@ metadata:
 | ftrobopy 監聽埠 | `65000`（localhost only） |
 | io_server.py 部署路徑 | `/rom/tmp/singular_blockly/io_server.py` |
 | io_server.py HTTP 埠 | `8080` |
-| Python 常駐程序 | `python3 /opt/ftc/launcher.py`（PID ~1114，不可殺） |
+| Python 常駐程序 | `python3 /opt/ftc/launcher.py`（不可殺；用 `pgrep -f launcher.py` 查 PID） |
 
 ---
 
@@ -81,7 +78,7 @@ sshpass -p ftc ssh -o StrictHostKeyChecking=no -o PubkeyAuthentication=no \
 
 ## ftrobopy API 關鍵知識
 
-### 感測器讀值方法（最重要！）
+### 感測器讀值方法
 
 | 感測器類型 | 正確 Python 呼叫 | 回傳值 | 錯誤呼叫（避免）|
 |---|---|---|---|
@@ -152,49 +149,20 @@ for n in range(5):
 
 ## io_server.py 設計模式
 
-### 感測器讀值：dispatch table（推薦）
+### 感測器讀值
 
-使用字典 dispatch table 取代 `if/else` 鏈，讓新增感測器類型只需加一行：
-
-```python
-# 模組頂層定義（易於擴充）
-_INPUT_READERS = {
-    "SWITCH":     lambda txt, i: txt.input(i).state(),
-    "ULTRASONIC": lambda txt, i: txt.ultrasonic(i).distance(),
-    # 未來新增：只需加一行
-    # "VOLTAGE":  lambda txt, i: txt.voltage(i).value(),
-    # "RESISTOR": lambda txt, i: txt.resistor(i).value(),
-}
-
-# /io 端點使用
-inputs = []
-for i in range(1, 9):
-    reader = _INPUT_READERS.get(_sensor_types[i - 1], _INPUT_READERS["SWITCH"])
-    inputs.append(reader(_txt, i))
-```
-
-**禁止的寫法**（難以維護）：
-```python
-# ❌ 不要這樣：每新增一種感測器就要多一個 elif
-for i in range(1, 9):
-    if _sensor_types[i - 1] == "ULTRASONIC":
-        inputs.append(_txt.ultrasonic(i).distance())
-    elif _sensor_types[i - 1] == "VOLTAGE":
-        inputs.append(_txt.voltage(i).value())
-    else:
-        inputs.append(_txt.input(i).state())
-```
+新增感測器類型時，在 `txt-runtime/io_server.py` 的 `_INPUT_READERS` 加一個讀值函式；`/io` 端點依這張表讀值，不需要修改，也不要改回 `if/elif` 鏈。
 
 ### io_server.py 部署與重啟
 
 ```bash
-# 部署（SCP）
+# 部署（SCP，從儲存庫根目錄執行）
 sshpass -p ftc scp -o StrictHostKeyChecking=no -o PubkeyAuthentication=no \
   -o PreferredAuthentications=password \
-  /Users/user/Documents/singular-blockly/txt-runtime/io_server.py \
+  txt-runtime/io_server.py \
   ftc@192.168.0.85:/rom/tmp/singular_blockly/io_server.py
 
-# 殺掉舊程序並重啟（注意：不可殺 launcher.py PID ~1114）
+# 殺掉舊程序並重啟（注意：不可殺 launcher.py）
 sshpass -p ftc ssh -o StrictHostKeyChecking=no -o PubkeyAuthentication=no \
   -o PreferredAuthentications=password ftc@192.168.0.85 \
   'pkill -f io_server.py 2>/dev/null; sleep 1; nohup python3 /rom/tmp/singular_blockly/io_server.py > /tmp/ioserver.log 2>&1 & echo "pid=$!"'

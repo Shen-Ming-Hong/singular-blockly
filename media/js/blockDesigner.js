@@ -17,6 +17,8 @@
 	const DESIGN_FORMAT_VERSION = 1;
 	const ROOT_TYPE = 'bd_block';
 	const PIECE_CHECK = 'bd_piece';
+	// 與 src/services/blockPackValidator.ts 的 LIB_DEP 相同：只接受 PlatformIO 函式庫庫存的 owner/name@版本
+	const LIB_DEP = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.][A-Za-z0-9_. -]*@[~^]?\d+\.\d+\.\d+$/;
 	const CPP_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
 	const CPP_KEYWORDS = new Set(
 		(
@@ -474,6 +476,274 @@
 		return lines.join('\n');
 	}
 
+	// ===== 把不是用設計器做的積木包轉成設計（例如 AI 或手寫的積木包） =====
+
+	const PARAM_TYPES = { pin: () => 'int', text: () => 'String', dropdown: () => 'int' };
+	const VALUE_TYPES = { Number: 'float', Boolean: 'bool', String: 'String' };
+
+	/** INPUT_NAME → inputName，toInputName 轉回來要一樣，已放在工作區的積木才接得上 */
+	function toParamName(inputName) {
+		const name = String(inputName)
+			.toLowerCase()
+			.replace(/_+([a-z0-9])/g, (_match, char) => char.toUpperCase());
+		return [name, String(inputName)].find(candidate => toInputName(candidate) === inputName && CPP_IDENTIFIER.test(candidate) && !CPP_KEYWORDS.has(candidate)) || null;
+	}
+
+	/** 去掉註解與字串後的程式碼，長度與原文相同，方便用位置對回原文 */
+	function maskCode(code) {
+		return String(code).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, match => match.replace(/[^\n]/g, ' '));
+	}
+
+	function countWord(maskedCode, word) {
+		return (maskedCode.match(new RegExp(`(^|[^A-Za-z0-9_])${word}(?![A-Za-z0-9_])`, 'g')) || []).length;
+	}
+
+	/** 在 globals 找唯一一個 `型別 名稱(參數) { ... }` 定義，連同緊接在上方的註解 */
+	function findFunction(globals, name) {
+		const masked = maskCode(globals);
+		const pattern = new RegExp(`^([A-Za-z_][A-Za-z0-9_]*)[ \\t]+${name}[ \\t]*\\(([^()]*)\\)\\s*\\{`, 'gm');
+		const matches = [...masked.matchAll(pattern)];
+		if (matches.length !== 1) return null;
+		const match = matches[0];
+		const open = match.index + match[0].length - 1;
+		let depth = 0;
+		let close = -1;
+		for (let index = open; index < masked.length; index++) {
+			if (masked[index] === '{') depth++;
+			else if (masked[index] === '}' && --depth === 0) {
+				close = index;
+				break;
+			}
+		}
+		if (close < 0) return null;
+		let start = match.index;
+		// 定義上方連續的 // 註解一起搬進函式本體
+		const comments = [];
+		for (;;) {
+			const lineStart = globals.lastIndexOf('\n', start - 2) + 1;
+			const line = globals.slice(lineStart, start).replace(/\n$/, '');
+			if (start === 0 || !/^\s*\/\//.test(line)) break;
+			comments.unshift(line.trim());
+			start = lineStart;
+		}
+		let end = close + 1;
+		if (globals[end] === '\n') end++;
+		return {
+			returnType: match[1],
+			params: match[2]
+				.split(',')
+				.map(param => param.trim())
+				.filter(Boolean)
+				.map(param => {
+					const parts = param.split(/\s+/);
+					return { type: parts.slice(0, -1).join(' '), name: parts[parts.length - 1] };
+				}),
+			body: globals.slice(open + 1, close).replace(/^[ \t]*\n/, '').replace(/\s+$/, ''),
+			comments,
+			start,
+			end,
+			masked,
+		};
+	}
+
+	/**
+	 * 把積木包轉成設計器的設計；做不到時回傳 { ok: false, reason }。
+	 * 每個積木的名稱、輸入名稱與產生的效果都維持不變，已放在工作區的積木照常可用。
+	 */
+	function designFromPack(pack, localize) {
+		const fail = reason => ({ ok: false, reason });
+		const target = (pack && pack.targets && pack.targets.esp32) || {};
+		const templates = target.blocks || {};
+		let globals = String(target.globals || '');
+		const setup = String(target.setup || '');
+		const entries = [];
+		const extracted = [];
+		const usedNames = new Set();
+		for (const block of pack.blocks || []) {
+			const template = templates[block.name];
+			if (typeof template !== 'string') return fail(`no code for ${block.name}`);
+			const shape = block.shape === 'statement' ? 'statement' : block.output;
+			if (!SHAPES.some(item => item.value === shape)) return fail(`${block.name}: output type`);
+
+			// 函式名稱要轉回原本的積木名稱，工作區裡的積木才不會變成別的積木
+			const functionName = [toParamName(block.name.toUpperCase()), block.name].find(
+				name => name && toBlockName(name) === block.name && !CPP_KEYWORDS.has(name) && !usedNames.has(name)
+			);
+			if (!functionName) return fail(`${block.name}: function name`);
+			usedNames.add(functionName);
+
+			// 標籤依序拆成文字與輸入零件
+			const inputs = new Map((block.inputs || []).map(input => [input.name, input]));
+			const label = localize(block.label);
+			const pieces = [];
+			const used = new Set();
+			for (const part of label.split(/(\{[A-Z][A-Z0-9_]*\})/)) {
+				const token = /^\{([A-Z][A-Z0-9_]*)\}$/.exec(part);
+				const input = token && inputs.get(token[1]);
+				if (!input) {
+					if (part.trim()) pieces.push({ type: 'bd_text', fields: { TEXT: part.trim().replace(/[{}]/g, '') } });
+					continue;
+				}
+				if (used.has(input.name)) return fail(`${block.name}: ${input.name} twice`);
+				used.add(input.name);
+				const name = toParamName(input.name);
+				if (!name || name === functionName) return fail(`${block.name}: ${input.name} name`);
+				switch (input.kind) {
+					case 'pin':
+						pieces.push({ type: 'bd_pin', fields: { NAME: name, DIRECTION: input.direction === 'output' ? 'output' : 'input', MODE: input.mode === 'analog' ? 'analog' : 'digital' } });
+						break;
+					case 'number':
+						pieces.push({ type: 'bd_number', fields: { NAME: name, DEFAULT: Number(input.default) || 0, DECIMAL: typeof input.precision === 'number' && input.precision < 1 ? 'TRUE' : 'FALSE' } });
+						break;
+					case 'text':
+						pieces.push({ type: 'bd_textfield', fields: { NAME: name, DEFAULT: String(input.default ?? '') } });
+						break;
+					case 'dropdown': {
+						const labels = (input.options || []).map(([text, value]) => localize(text) || String(value));
+						if (!labels.length || labels.some(text => /[,，、]/.test(text) || !text.trim())) return fail(`${block.name}: ${input.name} options`);
+						pieces.push({ type: 'bd_dropdown', fields: { NAME: name, OPTIONS: labels.join(', ') } });
+						break;
+					}
+					case 'value': {
+						if (!VALUE_TYPES[input.check]) return fail(`${block.name}: ${input.name} type`);
+						const fallback = input.check === 'Number' ? 0 : input.check === 'Boolean' ? 'true' : '';
+						pieces.push({ type: 'bd_value', fields: { NAME: name, CHECK: input.check, DEFAULT: input.default ?? fallback } });
+						break;
+					}
+					case 'statement':
+						if (shape !== 'statement' || pieces.some(piece => piece.type === 'bd_statement')) return fail(`${block.name}: statement input`);
+						pieces.push({ type: 'bd_statement', fields: { NAME: name } });
+						break;
+					default:
+						return fail(`${block.name}: ${input.kind}`);
+				}
+			}
+			if (used.size !== inputs.size) return fail(`${block.name}: input not in label`);
+
+			const params = pieces.filter(piece => piece.type !== 'bd_text' && piece.type !== 'bd_statement');
+			const paramInputs = params.map(piece => inputs.get(toInputName(piece.fields.NAME)));
+			const statement = pieces.find(piece => piece.type === 'bd_statement');
+			const statementToken = statement ? `{{${toInputName(statement.fields.NAME)}}}` : null;
+			const paramType = input =>
+				input.kind === 'number' ? (typeof input.precision === 'number' && input.precision < 1 ? 'float' : 'int') : input.kind === 'value' ? VALUE_TYPES[input.check] : PARAM_TYPES[input.kind]();
+			const returnType = shape === 'statement' ? (statement ? 'bool' : 'void') : VALUE_TYPES[shape];
+
+			// 模板中呼叫的運算式（有放入積木的陳述積木：if (運算式) { 放入的積木 }）
+			let expression = template.trim();
+			if (statement) {
+				const parts = expression.split(statementToken);
+				const head = /^if\s*\(([\s\S]*)\)\s*\{\s*$/.exec(parts[0] || '');
+				if (parts.length !== 2 || !head || !/^\s*\}$/.test(parts[1])) return fail(`${block.name}: statement template`);
+				expression = head[1].trim();
+			} else if (shape === 'statement') {
+				expression = expression.replace(/;\s*$/, '');
+			}
+
+			// 1) 模板只呼叫 globals 裡的一個函式：把那個函式的內容搬進設計器，之後可以直接改
+			const call = /^([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)$/.exec(expression);
+			const callArgs = call ? call[2].split(',').map(arg => arg.trim()).filter(Boolean) : [];
+			const found = call ? findFunction(globals, call[1]) : null;
+			const indexOptions = paramInputs.every(
+				input => input.kind !== 'dropdown' || input.options.every(([, value], index) => String(value) === String(index))
+			);
+			if (
+				found &&
+				indexOptions &&
+				found.returnType === returnType &&
+				callArgs.length === params.length &&
+				callArgs.every((arg, index) => arg === `{{${paramInputs[index].name}}}`) &&
+				found.params.length === params.length &&
+				found.params.every((param, index) => param.type === paramType(paramInputs[index]) && param.name === params[index].fields.NAME) &&
+				// 只有這個積木用到的函式才能搬走並改名
+				countWord(found.masked, call[1]) === 1 &&
+				countWord(maskCode(setup), call[1]) === 0 &&
+				Object.entries(templates).every(([name, code]) => name === block.name || countWord(maskCode(code), call[1]) === 0) &&
+				(call[1] === functionName || countWord(found.masked, functionName) === 0)
+			) {
+				const comments = found.comments.map(line => `  ${line}`);
+				const body = [...comments, found.body].filter(Boolean).join('\n');
+				extracted.push(found);
+				entries.push({ pieces, shape, functionName, body: body ? `${body}\n` : '' });
+				continue;
+			}
+
+			// 2) 其他情況：函式本體照原本的模板呼叫，globals 保持原樣
+			if (countWord(maskCode(globals), functionName) || countWord(maskCode(setup), functionName)) return fail(`${block.name}: name in use`);
+			let code = expression;
+			for (const [index, input] of paramInputs.entries()) {
+				const name = params[index].fields.NAME;
+				let value = name;
+				if (input.kind === 'text') value = `${name}.c_str()`;
+				else if (input.kind === 'dropdown' && !input.options.every(([, option], position) => String(option) === String(position))) {
+					const values = input.options.map(([, option]) => String(option));
+					value = `(${values.slice(1).map((option, position) => `${name} == ${position + 1} ? ${option} : `).join('')}${values[0]})`;
+				}
+				code = code.split(`{{${input.name}}}`).join(value);
+			}
+			if (/\{\{[A-Z][A-Z0-9_]*\}\}/.test(code)) return fail(`${block.name}: template token`);
+			const lines = code.split('\n').map(line => `  ${line}`.replace(/\s+$/, ''));
+			let body;
+			if (returnType === 'void') body = `${lines.join('\n').replace(/\s+$/, '')};`;
+			else body = lines.length === 1 ? `  return ${code};` : null;
+			if (!body) return fail(`${block.name}: multi-line expression`);
+			entries.push({ pieces, shape, functionName, body: `${body}\n` });
+		}
+		// 從後往前刪，位置才不會跑掉
+		for (const found of extracted.sort((a, b) => b.start - a.start)) {
+			globals = globals.slice(0, found.start) + globals.slice(found.end);
+		}
+		globals = globals.replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
+		return {
+			ok: true,
+			globals,
+			entries: entries.map(entry => ({
+				body: entry.body,
+				state: designState(entry.functionName, entry.shape, entry.pieces),
+			})),
+		};
+	}
+
+	function designState(functionName, shape, pieces) {
+		let next = null;
+		for (const piece of [...pieces].reverse()) next = { block: { type: piece.type, fields: piece.fields, ...(next ? { next } : {}) } };
+		return {
+			blocks: {
+				languageVersion: 0,
+				blocks: [{ type: ROOT_TYPE, x: 24, y: 24, fields: { SHAPE: shape, FUNCTION: functionName }, ...(next ? { inputs: { PIECES: next } } : {}) }],
+			},
+		};
+	}
+
+	/** 比較文字時不管空白，`讀取{PIN}` 與 `讀取 {PIN}` 視為相同 */
+	function sameText(a, b) {
+		return String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, '');
+	}
+
+	/**
+	 * 編輯既有積木包時，設計器沒有編輯介面的內容（其他語言的文字、說明提示、數字範圍）在沒改到時保留下來。
+	 */
+	function keepBlockText(block, original, keep) {
+		const before = (original.blocks || []).find(item => item.name === block.name);
+		if (!before) return block;
+		const result = { ...block, label: keep(before.label, block.label) };
+		if (before.tooltip !== undefined) result.tooltip = before.tooltip;
+		const oldInputs = new Map((before.inputs || []).map(input => [input.name, input]));
+		result.inputs = block.inputs.map(input => {
+			const old = oldInputs.get(input.name);
+			if (!old || old.kind !== input.kind) return input;
+			const merged = { ...input };
+			if (input.kind === 'number') {
+				if (typeof old.min === 'number') merged.min = old.min;
+				if (typeof old.max === 'number') merged.max = old.max;
+			}
+			if (input.kind === 'dropdown' && old.options?.length === input.options.length) {
+				merged.options = input.options.map(([label, value], index) => [keep(old.options[index][0], label), value]);
+			}
+			return merged;
+		});
+		return result;
+	}
+
 	function bumpVersion(version) {
 		const parts = String(version || '1.0.0').split('.').map(part => Number(part) || 0);
 		while (parts.length < 3) parts.push(0);
@@ -508,6 +778,18 @@
 					this.searchLibraries();
 				}
 			});
+			// 邊打邊搜尋：停下來 400 毫秒後才查，避免每個字都連一次網路
+			on('blockDesignerLibQuery', 'input', () => {
+				clearTimeout(this.libraryTimer);
+				const query = document.getElementById('blockDesignerLibQuery').value.trim();
+				if (query.length < 2 || LIB_DEP.test(query)) return;
+				this.libraryTimer = setTimeout(() => this.searchLibraries(), 400);
+			});
+			on('blockDesignerPackSettings', 'click', () => this.showPackSettings());
+			this.tabs().forEach((tab, index) => {
+				tab.addEventListener('click', () => this.selectTab(index, true));
+				tab.addEventListener('keydown', event => this.handleTabKey(event, index));
+			});
 			this.buildShapePicker();
 			on('blockDesignerCategoryName', 'input', () => this.markDirty());
 			on('blockDesignerColour', 'input', () => {
@@ -540,6 +822,9 @@
 			setText('blockDesignerCategoryLabel', 'BLOCK_DESIGNER_CATEGORY', 'Category');
 			setText('blockDesignerColourLabel', 'BLOCK_DESIGNER_COLOUR', 'Colour');
 			setText('blockDesignerBlocksTitle', 'BLOCK_DESIGNER_BLOCKS', 'Blocks');
+			setText('blockDesignerPackTitle', 'BLOCK_DESIGNER_PACK_TITLE', 'Shared by the whole pack');
+			setText('blockDesignerPackItemName', 'BLOCK_DESIGNER_PACK_ITEM', 'Libraries and setup');
+			setText('blockDesignerPackItemHint', 'BLOCK_DESIGNER_PACK_ITEM_HINT', 'Every block uses these');
 			setText('blockDesignerAddBlock', 'BLOCK_DESIGNER_ADD_BLOCK', '+ New block');
 			setText('blockDesignerShapeTitle', 'BLOCK_DESIGNER_SHAPE_TITLE', '1. Build the block from pieces');
 			setText('blockDesignerShapePickerTitle', 'BLOCK_DESIGNER_ROOT_SHAPE', 'Block shape');
@@ -548,18 +833,25 @@
 			});
 			setText('blockDesignerPreviewTitle', 'BLOCK_DESIGNER_PREVIEW_TITLE', 'What students see');
 			setText('blockDesignerCodeTitle', 'BLOCK_DESIGNER_CODE_TITLE', '2. Fill in the function');
-			setText('blockDesignerAdvancedTitle', 'BLOCK_DESIGNER_ADVANCED', 'Libraries and setup (optional)');
+			setText('blockDesignerAdvancedTitle', 'BLOCK_DESIGNER_TAB_LIBRARIES', 'Libraries');
+			setText('blockDesignerSharedTitle', 'BLOCK_DESIGNER_TAB_SHARED', 'Shared code and setup');
 			setText('blockDesignerIncludesLabel', 'BLOCK_DESIGNER_INCLUDES', 'Header files (comma separated)');
-			setText('blockDesignerLibDepsLabel', 'BLOCK_DESIGNER_LIBDEPS', 'PlatformIO libraries (one per line, owner/name@version)');
 			setText('blockDesignerGlobalsLabel', 'BLOCK_DESIGNER_GLOBALS', 'Shared variables and objects');
 			setText('blockDesignerSetupLabel', 'BLOCK_DESIGNER_SETUP', 'Run once in setup()');
 			setText(
 				'blockDesignerLibHelp',
-				'BLOCK_DESIGNER_LIB_HELP',
-				'To use an Arduino library (for example DHT, Servo, or NeoPixel), search for it below and choose Add. PlatformIO downloads the library when you build, and its header file is added for you. Put shared objects such as DHT dht(4, DHT11); in Shared variables and objects, and start-up code such as dht.begin(); in Run once in setup(). Then use them in the function.'
+				'BLOCK_DESIGNER_LIB_HELP_SEARCH',
+				'Type a library name to search, then choose Add. You can also paste owner/name@version. PlatformIO downloads the library when you build, and its header file is added for you.'
 			);
+			setText(
+				'blockDesignerSharedHelp',
+				'BLOCK_DESIGNER_SHARED_HELP',
+				'Code here is shared by every block in this category. Put objects such as DHT dht(4, DHT11); in Shared variables and objects, and start-up code such as dht.begin(); in Run once in setup().'
+			);
+			setText('blockDesignerLibAddedTitle', 'BLOCK_DESIGNER_LIB_LIST', 'Libraries this category uses');
+			setText('blockDesignerLibEmpty', 'BLOCK_DESIGNER_LIB_EMPTY', 'No libraries yet.');
 			setText('blockDesignerLibSearch', 'BLOCK_DESIGNER_LIB_SEARCH', 'Search libraries');
-			document.getElementById('blockDesignerLibQuery').placeholder = t('BLOCK_DESIGNER_LIB_PLACEHOLDER', 'e.g. DHT, Servo, NeoPixel');
+			document.getElementById('blockDesignerLibQuery').placeholder = t('BLOCK_DESIGNER_LIB_PLACEHOLDER_ANY', 'e.g. DHT, Servo, or owner/name@1.2.3');
 			setText('blockDesignerExport', 'BLOCK_DESIGNER_EXPORT', 'Export block pack…');
 			setText('blockDesignerCancel', 'BLOCK_PACK_CANCEL', 'Cancel');
 			setText('blockDesignerSave', 'BLOCK_DESIGNER_SAVE', 'Save to project');
@@ -576,16 +868,22 @@
 		/** 開啟設計器；pack 為 null 時建立新分類 */
 		open(pack) {
 			const packs = window.blockPacks.getPacks(this.mainWorkspace());
+			// 不是用設計器做的積木包（例如 AI 或手寫）先轉成設計
+			const converted = pack && !pack.designer ? this.convert(pack) : null;
+			if (pack && !pack.designer && !converted) return false;
 			if (pack) {
+				const design = pack.designer || converted;
 				this.draft = {
 					id: pack.id,
 					version: pack.version,
 					isNew: false,
+					converted: Boolean(converted),
+					original: pack,
 					name: window.blockPacks.localize(pack.category?.name, pack) || pack.id,
 					colour: this.hexColour(window.blockPacks.packColour(pack)),
-					entries: pack.designer.blocks.map(entry => ({ state: entry.state, body: entry.body })),
+					entries: design.entries ? design.entries : design.blocks.map(entry => ({ state: entry.state, body: entry.body })),
 					target: pack.targets.esp32,
-					designerGlobals: pack.designer.globals || '',
+					designerGlobals: design.globals || '',
 				};
 			} else {
 				let index = 1;
@@ -607,9 +905,21 @@
 			document.getElementById('blockDesignerLibDeps').value = (this.draft.target.libDeps || []).join('\n');
 			document.getElementById('blockDesignerGlobals').value = this.draft.designerGlobals;
 			document.getElementById('blockDesignerSetup').value = this.draft.target.setup || '';
-			document.getElementById('blockDesignerAdvanced').open = Boolean(
-				this.draft.target.includes?.length || this.draft.target.libDeps?.length || this.draft.designerGlobals || this.draft.target.setup
-			);
+			document.getElementById('blockDesignerLibQuery').value = '';
+			document.getElementById('blockDesignerLibStatus').textContent = '';
+			document.getElementById('blockDesignerLibResults').textContent = '';
+			this.renderLibraryList();
+			// 每次開啟都從第一個積木的「積木外形」開始，Blockly 工作區要在看得見時建立才量得到大小
+			this.setMode('block');
+			this.selectTab(0);
+			const notice = document.getElementById('blockDesignerNotice');
+			notice.hidden = !this.draft.converted;
+			notice.textContent = this.draft.converted
+				? t(
+						'BLOCK_DESIGNER_CONVERTED',
+						'This pack was not made in the block designer, so it was turned into a design you can edit here. The blocks already in your project keep working. When you save, the pack is stored in the designer format.'
+					)
+				: '';
 			document.getElementById('blockDesignerExport').disabled = this.draft.isNew;
 			document.getElementById('blockDesignerModal').style.display = 'block';
 			this.ensureWorkspaces();
@@ -617,6 +927,76 @@
 			this.selected = 0;
 			this.loadEntry(0);
 			this.dirty = false;
+			return true;
+		},
+
+		/** 能不能把沒有設計資料的積木包轉成設計；回傳設計或 null */
+		convert(pack) {
+			const result = designFromPack(pack, text => window.blockPacks.localize(text, pack));
+			if (!result.ok) log.info(`[blockDesigner] ${pack.id} cannot be opened in the designer: ${result.reason}`);
+			return result.ok ? result : null;
+		},
+
+		canEdit(pack) {
+			return Boolean(pack.designer) || designFromPack(pack, text => window.blockPacks.localize(text, pack)).ok;
+		},
+
+		tabs() {
+			return [...document.querySelectorAll('#blockDesignerModal [role="tab"]')];
+		},
+
+		/** 目前這一組看得到的分頁：選積木時是外形與函式，選整包共用時是函式庫與共用程式 */
+		visibleTabs() {
+			return this.tabs().filter(tab => !tab.hidden);
+		},
+
+		/** 切換左側選的是「整包共用」還是某個積木，分頁跟著換成那一組 */
+		setMode(mode) {
+			this.mode = mode;
+			const pack = mode === 'pack';
+			this.tabs().forEach((tab, index) => {
+				tab.hidden = pack ? index < 2 : index >= 2;
+			});
+			document.getElementById('blockDesignerPackSettings').setAttribute('aria-current', String(pack));
+		},
+
+		showPackSettings() {
+			if (this.mode === 'pack') return;
+			this.storeEntry();
+			this.setMode('pack');
+			this.selectTab(2);
+			this.renderList();
+		},
+
+		/** 切換中間主區的分頁；focus 為 true 時焦點移到分頁按鈕（鍵盤切換） */
+		selectTab(index, focus = false) {
+			this.tabs().forEach((tab, position) => {
+				const selected = position === index;
+				tab.setAttribute('aria-selected', String(selected));
+				tab.tabIndex = selected ? 0 : -1;
+				document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+				if (selected && focus) tab.focus();
+			});
+			// 學生看到的積木只在拼積木的分頁顯示，其他分頁讓程式與設定用滿寬度
+			document.querySelector('.block-designer-side').hidden = index !== 0;
+			document.querySelector('.block-designer-body').classList.toggle('block-designer-body-wide', index !== 0);
+			// 拼零件的工作區被藏起來時量不到大小；藏著時換過積木，回到這一頁要重新載入才排得正確
+			if (index === 0 && this.workspace) {
+				Blockly.svgResize(this.workspace);
+				if (this.loadedHidden) this.loadEntry(this.selected);
+			}
+		},
+
+		/** WAI-ARIA Tabs：左右鍵切換、Home／End 到第一個與最後一個 */
+		handleTabKey(event, index) {
+			const tabs = this.tabs();
+			const visible = this.visibleTabs();
+			const position = visible.indexOf(tabs[index]);
+			const count = visible.length;
+			const next = { ArrowRight: position + 1, ArrowLeft: position - 1, Home: 0, End: count - 1 }[event.key];
+			if (next === undefined) return;
+			event.preventDefault();
+			this.selectTab(tabs.indexOf(visible[(next + count) % count]), true);
 		},
 
 		ensureWorkspaces() {
@@ -736,6 +1116,7 @@
 		pendingLibrarySearch: null,
 		pendingExport: null,
 		pendingHeaders: new Map(),
+		libraryHeaders: new Map(),
 
 		nextLibraryRequestId() {
 			this.libraryRequest += 1;
@@ -743,8 +1124,17 @@
 		},
 
 		searchLibraries() {
+			clearTimeout(this.libraryTimer);
 			const query = document.getElementById('blockDesignerLibQuery').value.trim();
 			if (!query) return;
+			// 直接貼上 owner/name@版本 時不用搜尋，直接加入
+			if (LIB_DEP.test(query)) {
+				const [owner, rest] = query.split('/');
+				this.addLibrary({ owner, name: rest.split('@')[0], libDep: query });
+				document.getElementById('blockDesignerLibQuery').value = '';
+				document.getElementById('blockDesignerLibStatus').textContent = t('BLOCK_DESIGNER_LIB_ADDED_ONE', 'Added {0}.', query);
+				return;
+			}
 			this.pendingLibrarySearch = this.nextLibraryRequestId();
 			document.getElementById('blockDesignerLibStatus').textContent = t('BLOCK_DESIGNER_LIB_SEARCHING', 'Searching…');
 			document.getElementById('blockDesignerLibResults').textContent = '';
@@ -772,7 +1162,10 @@
 				this.pendingLibrarySearch = null;
 				this.renderLibraryResults(message);
 			} else if (message.command === 'blockPackLibraryHeaders' && this.pendingHeaders.has(message.requestId)) {
+				const item = this.pendingHeaders.get(message.requestId);
 				this.pendingHeaders.delete(message.requestId);
+				// 記住這個函式庫帶進來的標頭檔，移除函式庫時一起拿掉
+				if (item && item.libDep) this.libraryHeaders.set(item.libDep, message.headers || []);
 				const field = document.getElementById('blockDesignerIncludes');
 				const includes = splitOptions(field.value);
 				for (const header of message.headers || []) {
@@ -816,16 +1209,61 @@
 				add.textContent = t('BLOCK_DESIGNER_LIB_ADD', 'Add');
 				if (this.hasLibrary(item)) setAdded();
 				add.addEventListener('click', () => {
-					if (this.hasLibrary(item)) return;
-					const field = document.getElementById('blockDesignerLibDeps');
-					field.value = [...this.libDepLines(), item.libDep].join('\n');
-					const requestId = this.nextLibraryRequestId();
-					this.pendingHeaders.set(requestId, item);
-					vscode.postMessage({ command: 'getBlockPackLibraryHeaders', requestId, owner: item.owner, name: item.name });
-					this.markDirty();
+					this.addLibrary(item);
 					setAdded();
 				});
 				row.append(info, add);
+				list.append(row);
+			}
+		},
+
+		/** 加入一個函式庫，並向擴充功能要它的標頭檔 */
+		addLibrary(item) {
+			if (this.hasLibrary(item)) return;
+			document.getElementById('blockDesignerLibDeps').value = [...this.libDepLines(), item.libDep].join('\n');
+			const requestId = this.nextLibraryRequestId();
+			this.pendingHeaders.set(requestId, item);
+			vscode.postMessage({ command: 'getBlockPackLibraryHeaders', requestId, owner: item.owner, name: item.name });
+			this.markDirty();
+			this.renderLibraryList();
+		},
+
+		/** 已加入的函式庫清單，每一筆可以移除 */
+		renderLibraryList() {
+			const list = document.getElementById('blockDesignerLibList');
+			list.textContent = '';
+			const lines = this.libDepLines();
+			document.getElementById('blockDesignerLibEmpty').hidden = lines.length > 0;
+			for (const line of lines) {
+				const row = document.createElement('li');
+				const info = document.createElement('div');
+				info.className = 'block-designer-lib-info';
+				const name = document.createElement('div');
+				name.className = 'block-designer-lib-name';
+				name.textContent = line;
+				info.append(name);
+				const remove = document.createElement('button');
+				remove.type = 'button';
+				remove.className = 'block-pack-secondary';
+				remove.textContent = t('BLOCK_PACK_REMOVE', 'Remove');
+				remove.setAttribute('aria-label', `${t('BLOCK_PACK_REMOVE', 'Remove')} ${line}`);
+				remove.addEventListener('click', () => {
+					document.getElementById('blockDesignerLibDeps').value = this.libDepLines()
+						.filter(item => item !== line)
+						.join('\n');
+					const headers = this.libraryHeaders.get(line) || [];
+					if (headers.length) {
+						const field = document.getElementById('blockDesignerIncludes');
+						field.value = splitOptions(field.value)
+							.filter(header => !headers.includes(header))
+							.join(', ');
+						this.libraryHeaders.delete(line);
+					}
+					this.markDirty();
+					this.renderLibraryList();
+					document.getElementById('blockDesignerLibQuery').focus();
+				});
+				row.append(info, remove);
 				list.append(row);
 			}
 		},
@@ -840,6 +1278,7 @@
 
 		loadEntry(index) {
 			this.selected = index;
+			this.loadedHidden = document.getElementById('blockDesignerShapePanel').hidden;
 			this.loading = true;
 			Blockly.Events.disable();
 			try {
@@ -899,7 +1338,7 @@
 				const button = document.createElement('button');
 				button.type = 'button';
 				button.className = 'block-designer-list-item';
-				button.setAttribute('aria-current', index === this.selected ? 'true' : 'false');
+				button.setAttribute('aria-current', this.mode !== 'pack' && index === this.selected ? 'true' : 'false');
 				const name = document.createElement('span');
 				name.className = 'block-designer-list-name';
 				if (entry) fillLabel(name, entry);
@@ -909,6 +1348,13 @@
 				fn.textContent = entry ? `${entry.signature.split('(')[0].split(' ').pop()}()` : '';
 				button.append(name, fn);
 				button.addEventListener('click', () => {
+					if (this.mode === 'pack') {
+						// 從整包共用回到積木：先回外形頁再載入，工作區才量得到大小
+						this.setMode('block');
+						this.selectTab(0);
+						this.loadEntry(index);
+						return;
+					}
 					if (index === this.selected) return;
 					this.storeEntry();
 					this.loadEntry(index);
@@ -935,6 +1381,9 @@
 			while (used.has(`block${index}`)) index++;
 			this.draft.entries.push({ state: starterState(`block${index}`, t('BLOCK_DESIGNER_DEFAULT_TEXT', 'read sensor')), body: null });
 			this.markDirty();
+			// 新積木先從外形開始做
+			this.setMode('block');
+			this.selectTab(0);
 			this.loadEntry(this.draft.entries.length - 1);
 		},
 
@@ -981,13 +1430,16 @@
 			if (includes.length) target.includes = includes;
 			if (libDeps.length) target.libDeps = libDeps;
 			if (setup) target.setup = setup;
+			const original = this.draft.original;
+			const keep = (text, current) => (original && sameText(window.blockPacks.localize(text, original), current) && typeof text === 'object' ? text : current);
 			return {
 				formatVersion: 1,
 				id: this.draft.id,
 				version: this.draft.version,
-				defaultLocale: window.languageManager?.currentLanguage || 'en',
-				category: { name, colour: document.getElementById('blockDesignerColour').value },
-				blocks: compiledList.map(compiled => compiled.block),
+				...(original && original.author ? { author: original.author } : {}),
+				defaultLocale: original?.defaultLocale || window.languageManager?.currentLanguage || 'en',
+				category: { name: original ? keep(original.category?.name, name) : name, colour: document.getElementById('blockDesignerColour').value },
+				blocks: compiledList.map(compiled => (original ? keepBlockText(compiled.block, original, keep) : compiled.block)),
 				targets: { esp32: target },
 				designer: {
 					formatVersion: DESIGN_FORMAT_VERSION,
@@ -1163,7 +1615,7 @@
 	};
 
 	// 純邏輯部分給 Node 契約測試使用
-	designer.internals = { defineDesignBlocks, starterState, compileDesign, returnProblems, functionSource };
+	designer.internals = { defineDesignBlocks, starterState, compileDesign, returnProblems, functionSource, designFromPack };
 	window.blockDesigner = designer;
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => designer.init());
 	else designer.init();

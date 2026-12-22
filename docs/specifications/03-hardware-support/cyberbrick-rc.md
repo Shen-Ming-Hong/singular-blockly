@@ -1,6 +1,6 @@
 # CyberBrick ESP-NOW RC 與 ESP32 接收
 
-> 來源：spec/029-espnow-rc-pairing、specs/045-rc-remove-rc-get-button，以及 [071 ESP32 接收規格](../../../specs/071-esp32-cyberbrick-rc/spec.md)。
+> 來源：spec/029-espnow-rc-pairing、specs/045-rc-remove-rc-get-button，以及 specs/071-esp32-cyberbrick-rc（[PR #191](https://github.com/Shen-Ming-Hong/singular-blockly/pull/191)）。
 
 ## 現行通訊方式
 

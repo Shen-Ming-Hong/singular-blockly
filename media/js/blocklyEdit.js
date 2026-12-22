@@ -12343,7 +12343,18 @@ const blockPackManager = {
 			remove.textContent = formatBlockPackMessage('BLOCK_PACK_REMOVE', 'Remove');
 			remove.addEventListener('click', () => this.requestRemove(pack));
 			item.append(info);
-			if (pack.designer && window.blockDesigner) {
+			const editable = Boolean(window.blockDesigner?.canEdit(pack));
+			if (!editable) {
+				// 說明為什麼只有移除：設計器無法還原這個積木包（例如手寫的程式碼片段）
+				const hint = document.createElement('div');
+				hint.className = 'block-pack-item-meta';
+				hint.textContent = formatBlockPackMessage(
+					'BLOCK_PACK_NOT_EDITABLE',
+					'Not made in the block designer and cannot be opened there. Edit its .sbpack.json file and import it again.'
+				);
+				info.append(hint);
+			}
+			if (editable) {
 				const edit = document.createElement('button');
 				edit.type = 'button';
 				edit.className = 'block-pack-secondary';

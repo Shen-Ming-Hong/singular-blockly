@@ -76,7 +76,7 @@
 ```javascript
 // 使用函數動態產生 tooltip
 this.setTooltip(function () {
-	const board = window.currentBoard || 'uno';
+	const board = window.getCurrentBoard() || 'uno';
 	const baseMsg = Blockly.Msg['HUSKYLENS_INIT_I2C_TOOLTIP'];
 	const pinInfo = getPinInfoForBoard(board, 'i2c');
 	return baseMsg + '\n' + pinInfo;
@@ -177,7 +177,7 @@ build_flags =
 
 ## 相關文件
 
-- 積木定義：`media/blockly/blocks/vision_sensors.js`
+- 積木定義：`media/blockly/blocks/huskylens.js`
 - 程式碼生成：`media/blockly/generators/arduino/huskylens.js`
 
 ---

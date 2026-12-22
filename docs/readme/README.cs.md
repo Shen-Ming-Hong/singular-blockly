@@ -55,7 +55,7 @@ Zpětná vazba používá anonymní tajný klíč uložený ve VS Code SecretSto
 - **Jeden vizuální editor, tři způsoby programování**: Arduino C++, CyberBrick MicroPython a TXT Controller Python.
 - **Nahrávání přímo do hardwaru**: PlatformIO pro Arduino, USB nebo OTA ve spárované LAN pro CyberBrick a SSH pro TXT Controller.
 - **Nástroje pro výuku**: karty průvodce při prvním spuštění, lokalizované příklady, virtuální ovládací prvky TXT, testování vstupů a výstupů, zálohy a srozumitelná diagnostika hardwaru.
-- **Moderní Blockly**: Blockly 13.4.0 s `@blockly/theme-modern`, světlý a tmavý motiv, hledání bloků, podpora dotyku, ovládání klávesnicí a výstižné popisky ovládacích prvků – vše přibaleno pro práci offline.
+- **Moderní Blockly**: Blockly 13.5.1 s `@blockly/theme-modern`, světlý a tmavý motiv, hledání bloků, podpora dotyku, ovládání klávesnicí a výstižné popisky ovládacích prvků – vše přibaleno pro práci offline.
 - **Bezpečné soubory projektu**: automatické ukládání, obnova ze záloh, ochrana před osamocenými bloky a kontrola externích úprav pracovní plochy za běhu.
 - **Projekty připravené na AI**: Agent Skills uložené v projektu předávají programovacím agentům aktuální desku, formát pracovní plochy a kontrakt bloků.
 

@@ -30,16 +30,16 @@
 
 **相關檔案**：
 
-- `media/toolbox/cyberbrick.json` - CyberBrick 專用工具箱
+- `media/toolbox/cyberbrick.json` - CyberBrick 專用工具箱（以 `$include` 引用 `media/toolbox/categories/` 的分類）
 - `src/types/arduino.ts` - `getBoardLanguage()` 函數
 
 ### 2. 一鍵上傳流程
 
 ```
-使用者點擊上傳 → mpremote reset → soft-reset → 上傳 rc_main.py → 重啟執行
+準備 mpremote → 偵測連接埠 → 中斷執行中的程式 → 上傳 /app/rc_main.py → mpremote reset 重啟執行
 ```
 
-**實作**：`src/services/micropythonUploader.ts`
+**實作**：`src/services/micropythonUploader.ts`。中斷程式用 pyserial 送 Ctrl+C（`interruptDevice()`），不用 soft-reset，因為 soft-reset 會讓板子重新執行程式；pyserial 失敗時才改用 `mpremote reset`。
 
 ### 2.0 Python／mpremote 執行環境
 
@@ -161,11 +161,13 @@ CyberBrick 設定 modal 提供進階清除動作，讓老師或使用者可透�
 
 ### 3. 主板切換保護
 
-從 Arduino 切換到 CyberBrick（或反向）時：
+切換到程式語言不同的板子，而且工作區有內容時（只有空的主程式積木不算）：
 
-1. 使用 Ctrl+S 備份機制自動儲存當前工作區
-2. 顯示確認對話框
-3. 清空工作區並更新工具箱
+1. 顯示確認對話框；取消就恢復原本的板子。
+2. 確認後先自動建立快速備份，再清空工作區。
+3. 換成新板子的工具箱與主程式積木。
+
+工作區沒有內容時直接切換，不確認也不備份。實作在 `media/js/blocklyEdit.js` 的 `switchBoardTo`。
 
 ---
 
@@ -175,108 +177,69 @@ CyberBrick 設定 modal 提供進階清除動作，讓老師或使用者可透�
 
 > `cyberbrick_led_digital` 來源：specs/060-cyberbrick-led-digital（2026-05）；交付紀錄：[PR #83](https://github.com/Shen-Ming-Hong/singular-blockly/pull/83)
 
-| 積木                       | 用途                     | 生成程式碼                                        |
-| -------------------------- | ------------------------ | ------------------------------------------------- |
-| `cyberbrick_main`          | 主程式進入點             | `async def main(): ...`                           |
-| `cyberbrick_led_set_color` | 設定板載 LED             | `onboard_led[0] = (r, g, b); onboard_led.write()` |
-| `cyberbrick_led_digital`   | 以 ON/OFF 分別控制 R/G/B | ON 對應 255，OFF 對應 0，再寫入 GPIO 8 NeoPixel  |
-| `cyberbrick_led_off`       | 關閉板載 LED             | `onboard_led[0] = (0, 0, 0); onboard_led.write()` |
-| `cyberbrick_delay_ms`      | 毫秒延遲                 | `await asyncio.sleep_ms(ms)`                      |
-| `cyberbrick_delay_s`       | 秒延遲                   | `await asyncio.sleep(s)`                          |
-| `cyberbrick_ticks_ms`      | 取得目前毫秒數           | `time.ticks_ms()`                                 |
-| `cyberbrick_ticks_diff`    | 計算時間差               | `time.ticks_diff(now, start)`                     |
-| `cyberbrick_print`         | 序列埠輸出               | `print(msg)`                                      |
+| 積木 | 用途 | 生成程式碼 |
+| ---- | ---- | ---------- |
+| `micropython_main` | 主程式進入點 | `def main(): ...` |
+| `cyberbrick_led_set_color` | 設定板載 LED | `onboard_led[0] = (r, g, b)`、`onboard_led.write()` |
+| `cyberbrick_led_digital` | 以 ON/OFF 分別控制 R/G/B | ON 對應 255，OFF 對應 0，再寫入 GPIO 8 NeoPixel |
+| `cyberbrick_led_off` | 關閉板載 LED | `onboard_led[0] = (0, 0, 0)`、`onboard_led.write()` |
+| `cyberbrick_gpio_set` | 設定腳位輸出 | `pin_N.value(1 if 值 else 0)` |
+| `cyberbrick_gpio_read` | 讀取腳位（內建上拉） | `bool(pin_N_in.value())` |
+| `cyberbrick_delay_ms` | 毫秒延遲 | `time.sleep_ms(ms)` |
+| `cyberbrick_delay_s` | 秒延遲 | `time.sleep(s)` |
+| `cyberbrick_ticks_ms` | 取得目前毫秒數 | `time.ticks_ms()` |
+| `cyberbrick_ticks_diff` | 計算時間差（處理計數器溢位） | `time.ticks_diff(now, start)` |
+
+生成的程式是同步的，不使用 `asyncio`。序列埠輸出用共用的 `text_print` 積木。
 
 ### WiFi 積木 (cyberbrick_wifi)
 
-| 積木                      | 用途         |
-| ------------------------- | ------------ |
-| `cyberbrick_wifi_connect` | 連接 WiFi    |
-| `cyberbrick_wifi_status`  | 查詢連線狀態 |
-| `cyberbrick_wifi_ip`      | 取得 IP 位址 |
+| 積木 | 用途 |
+| ---- | ---- |
+| `cyberbrick_wifi_connect` | 連接 WiFi，最多等 10 秒 |
+| `cyberbrick_wifi_disconnect` | 中斷連線 |
+| `cyberbrick_wifi_is_connected` | 查詢是否已連線 |
+| `cyberbrick_wifi_get_ip` | 取得 IP 位址 |
 
 ---
 
 ## MicroPython 自訂函數
 
-### 問題背景
-
-`arduino_function` 積木在 MicroPython 模式下無法生成程式碼。
-
-### 解決方案
-
-新增 `micropythonGenerator.forBlock['arduino_function']` 生成器：
-
-```javascript
-micropythonGenerator.forBlock['arduino_function'] = function (block) {
-	const funcName = block.getFieldValue('FUNC_NAME');
-	const params = getParams(block);
-	const statements = generator.statementToCode(block, 'STACK');
-
-	// 生成 async def 函數
-	generator.definitions_[`func_${funcName}`] = `async def ${funcName}(${params}):\n${statements || '  pass\n'}`;
-	return '';
-};
-```
+Arduino 與 MicroPython 共用 `arduino_function`、`arduino_function_call` 積木。MicroPython 生成器輸出一般的 `def 名稱(參數):`，忽略參數型別，空函式補 `pass`；呼叫時沒接上的參數填 `None`。函式以 `generator.addFunction()` 登記，由 `finish()` 輸出在主程式之前。
 
 **相關檔案**：`media/blockly/generators/micropython/functions.js`
 
 ---
 
-## 計時積木穩定版（032、033）
+## 計時積木（032、033）
 
 > 來源：spec/032-cyberbrick-time-blocks（2025-12）、spec/033-remove-timer-experimental（2026-01）
 
-### 新增積木
-
-| 積木類型                | 生成碼                  | 說明                                       |
-| ----------------------- | ----------------------- | ------------------------------------------ |
-| `cyberbrick_ticks_ms`   | `time.ticks_ms()`       | 回傳毫秒級時間戳（由啟動時計起的累計毫秒） |
-| `cyberbrick_ticks_diff` | `time.ticks_diff(a, b)` | 計算兩時間戳的差量（處理溢位回繞）         |
-
-兩個積木均需 `import time`，已透過 `generator.addImport()` 自動注入。
-
-### Experimental 標記移除
-
-`cyberbrick_ticks_ms` 和 `cyberbrick_ticks_diff` 從實驗標記（黃色高亮）增为穩定特性：
-
-- `media/css/experimentalBlocks.css` 不再對這兩積木進行樣式覆寫
-- `experimentalBlockMarker.js` 不再將其標記為實驗
-- 工具箱中顯示檣式渣設計（移除標記樣式）
+`cyberbrick_ticks_ms` 與 `cyberbrick_ticks_diff` 是正式積木，沒有實驗標記。生成碼見上方 Core 積木表，`import time` 由 `generator.addImport()` 自動加入。
 
 ---
 
-## MicroPython 全域變數提升（034）
+## MicroPython 全域變數（034）
 
 > 來源：spec/034-micropython-global-vars（2026-01）
 
-### 問題背景
+Python 函式內要改全域變數，必須先宣告 `global`。生成器自動處理：
 
-MicroPython 在函式內無法直接變更全域變數，必須加入 `global var_name` 宣告。Blockly 自動生成器從未微處理此區別。
-
-### 設計導則
-
-| 情境                                         | 處理                                  |
-| -------------------------------------------- | ------------------------------------- |
-| 在自訂函式內**賭値**全域變數                 | 加入 `global var_name`                |
-| 在自訂函式內**只讀取**全域變數               | 不加 `global`（Python 對只讀不需要）  |
-| `controls_for` / `controls_forEach` 迴圈變數 | 不加 `global`（迴圈變數不是全域變數） |
-| 函式參數與全域變數同名                       | 參數陰藏全域，不加 `global`           |
-| 反覆呼叫的函式（async def）                  | 同樣容對全域變數                      |
-
-### 實現方式
+| 情境 | 處理 |
+| ---- | ---- |
+| 函式或 `main()` 內**賦值**全域變數 | 在函式開頭加入 `global 變數名` |
+| 只讀取全域變數 | 不加 `global` |
+| 函式參數與全域變數同名 | 參數優先，不加 `global`（兩者並存是 Python 語法錯誤） |
 
 ```python
-# 生成範例：在 my_func() 中賭値 counter
-x = 0
-counter = 0
+counter = None
 
-async def my_func():
-  global counter  # 自動注入，x 未賭値則不加
-  counter = counter + 1
+def my_func():
+    global counter
+    counter = (counter + 1)
 ```
 
-**源碼位置**：`media/blockly/generators/micropython/micropython.js` 中 `workspaceToCode` 後處理階段，掌變數使用图分析函式中的賭値操作。
+**實作**：`variables_set`（`variables.js`）與會改變變數的文字積木（`text.js`）把變數名稱記到 `generator.functionGlobals_` 中目前的函式；`functions.js` 輸出函式時、`index.js` 的 `finish()` 輸出 `main()` 時，再加上宣告。檔案都在 `media/blockly/generators/micropython/`。
 
 ---
 
