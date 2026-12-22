@@ -77,7 +77,7 @@ Ray 2026-11-23 決定：改到 `workers/feedback/` 的 PR 合併後，Worker 自
 
 ## 雲端工作階段
 
-- 可以：修改程式、跑上面所有本地驗證、讀部署手冊、用 GitHub MCP 開 PR。
+- 可以：修改程式、跑上面所有本地驗證、讀部署手冊、用 `gh api`（REST）開 PR。
 - 雲端工作階段可以執行正式部署（Ray 2026-10-21 決定；2026-11-23 起合併後的 Worker 部署不必先問，見「合併後自動部署」）。「必須先問 Ray 的事」仍須先在討論串取得 Ray 對該次操作的明確同意。環境的 `api.cloudflare.com` 由 proxy 注入 `CLOUDFLARE_API_TOKEN`，網路允許清單含 `blockly-support.singular-ai.org` 供部署後檢查。
 - wrangler 的環境變數：`CLOUDFLARE_API_TOKEN=proxy-injected`（實際值由 proxy 注入）與 `CLOUDFLARE_ACCOUNT_ID`（由 `GET /client/v4/accounts` 取得）。部署步驟見「合併後自動部署」。
 - `wrangler secret` 與正式 D1 migration 一樣各自需要 Ray 同意；secret 值不得出現在雲端命令參數、log 或對話。

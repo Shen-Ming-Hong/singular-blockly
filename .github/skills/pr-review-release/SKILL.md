@@ -202,18 +202,18 @@ Ray 於 2026-10-20 授權：不改版號、不含 CHANGELOG 版本區段、不�
 
 ### 雲端工作階段的對照
 
-雲端工作階段（claude.ai 專案討論串、Claude Code on the web）沒有 `gh`，改用 GitHub MCP；條件與順序不變：
+雲端工作階段（claude.ai 專案討論串、Claude Code on the web）的 `gh` 只能用 `gh api` 呼叫 REST；`gh pr`、`gh run`、`gh workflow` 等指令與 GraphQL 會被拒（2026-12-22 確認，當時也沒有 GitHub MCP 工具；環境另有 GitHub MCP 時也可以用對應工具）。條件與順序不變，`{repo}` 是 `repos/Shen-Ming-Hong/singular-blockly`：
 
-| 本機 `gh` | 雲端 GitHub MCP |
+| 本機 `gh` | 雲端 `gh api`（REST） |
 | --- | --- |
-| `gh pr checks`／`gh pr view --json statusCheckRollup` | `pull_request_read`（`get_check_runs`） |
-| `gh pr merge --squash --match-head-commit {HEAD_SHA}` | `merge_pull_request`（`merge_method: squash`、`expectedHeadSha`） |
-| `gh run list --workflow publish.yml`、`gh run view` | `actions_list`（`list_workflow_runs`、`list_workflow_jobs`） |
-| `gh run rerun --failed` | `actions_run_trigger`（`rerun_failed_jobs`） |
-| `gh workflow run ... -f release_tag=...` | `actions_run_trigger`（`run_workflow`，`ref: master`、`inputs`） |
-| 失敗 log | `get_job_logs` |
+| `gh pr checks`／`gh pr view --json statusCheckRollup` | `gh api {repo}/commits/{HEAD_SHA}/check-runs` |
+| `gh pr merge --squash --match-head-commit {HEAD_SHA}` | `gh api -X PUT {repo}/pulls/{N}/merge -f merge_method=squash -f sha={HEAD_SHA}` |
+| `gh run list --workflow publish.yml`、`gh run view` | `gh api {repo}/actions/workflows/publish.yml/runs`、`gh api {repo}/actions/runs/{RUN_ID}/jobs` |
+| `gh run rerun --failed` | `gh api -X POST {repo}/actions/runs/{RUN_ID}/rerun-failed-jobs` |
+| `gh workflow run ... -f release_tag=...` | `gh api -X POST {repo}/actions/workflows/create-release-tag.yml/dispatches -f ref=master -f 'inputs[release_tag]=v{VERSION}'` |
+| 失敗 log | `gh api {repo}/actions/jobs/{JOB_ID}/logs` |
 
-雲端工作階段通常只能推送指定的 `claude/…` 分支，不直接推 tag。Phase 5.1–5.2 改為以 `actions_run_trigger`（`run_workflow`、`workflow_id: create-release-tag.yml`、`ref: master`、`inputs: {release_tag: "v{VERSION}"}`）觸發 `.github/workflows/create-release-tag.yml`（Ray 2026-10-20 同意）：它在最新 `master` 驗證 `release:prepare`、確認 tag 不存在後建立 annotated tag，以 `release` environment secret `RELEASE_TAG_DEPLOY_KEY` 的 deploy key 推送；這個 tag push 會像本機推送一樣觸發 `publish.yml`。之後依 5.3–5.4 追蹤 `publish.yml` 的 run；tag 已建立後失敗只重跑失敗 jobs，不重新觸發 `create-release-tag.yml`（tag 已存在會被拒）。tag 尚未建立就失敗時（例如缺少 secret，或 ruleset「release tag creation」的 bypass 沒有「Deploy keys」而出現 `Cannot create ref due to creations being restricted`），這是儲存庫設定，回報 Ray 補上後再觸發一次，或請 Ray 在本機執行 5.1–5.2。個人 repo 不能把 GitHub Actions 加進 ruleset bypass，不要再走 `GITHUB_TOKEN` 推 tag。
+雲端工作階段通常只能推送指定的 `claude/…` 分支，不直接推 tag。Phase 5.1–5.2 改為以上表的 workflow dispatch（`create-release-tag.yml`、`ref: master`、`inputs[release_tag]=v{VERSION}`）觸發 `.github/workflows/create-release-tag.yml`（Ray 2026-10-20 同意）：它在最新 `master` 驗證 `release:prepare`、確認 tag 不存在後建立 annotated tag，以 `release` environment secret `RELEASE_TAG_DEPLOY_KEY` 的 deploy key 推送；這個 tag push 會像本機推送一樣觸發 `publish.yml`。之後依 5.3–5.4 追蹤 `publish.yml` 的 run；tag 已建立後失敗只重跑失敗 jobs，不重新觸發 `create-release-tag.yml`（tag 已存在會被拒）。tag 尚未建立就失敗時（例如缺少 secret，或 ruleset「release tag creation」的 bypass 沒有「Deploy keys」而出現 `Cannot create ref due to creations being restricted`），這是儲存庫設定，回報 Ray 補上後再觸發一次，或請 Ray 在本機執行 5.1–5.2。個人 repo 不能把 GitHub Actions 加進 ruleset bypass，不要再走 `GITHUB_TOKEN` 推 tag。
 
 ## Phase 5：Annotated Tag 與 Actions CD
 

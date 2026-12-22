@@ -7,6 +7,7 @@ Modified Sections:
   - VII. UI Testing Exception: WebView checks use contract tests and cloud-local-verification
   - IX / Documentation / Compliance Review: point to AGENTS.md and .github/skills instead of the
     removed .github/instructions/ and .specify/ locations
+  - IX. Traditional Chinese Documentation: README.md stays English for the Marketplace
   - X. Release Management: release decisions follow pr-review-release (coordinator decides
     patch/minor, major asks Ray) instead of per-release user approval
 Templates Status:
@@ -216,7 +217,7 @@ All specifications, implementation plans, and user-facing documentation MUST be 
 
 -   Feature specifications (spec.md) written in Traditional Chinese
 -   Implementation plans (plan.md) written in Traditional Chinese
--   User-facing documentation (README.md, user guides) written in Traditional Chinese
+-   User-facing guides written in Traditional Chinese; `README.md` is the exception: it stays English for the VS Code Marketplace, with the Traditional Chinese and 13 other translations under `docs/readme/`
 -   Task lists (tasks.md) written in Traditional Chinese
 -   Research documents (research.md) written in Traditional Chinese
 -   All specification artifacts in `/specs/` directory written in Traditional Chinese
@@ -227,7 +228,7 @@ All specifications, implementation plans, and user-facing documentation MUST be 
 
 **Scope Clarification**:
 
--   **MUST be Traditional Chinese**: User stories, acceptance criteria, requirements, success metrics, implementation plans, research findings, user guides, README files
+-   **MUST be Traditional Chinese**: User stories, acceptance criteria, requirements, success metrics, implementation plans, research findings, user guides (the English `README.md` and its `docs/readme/` translations are the exception above)
 -   **MAY be English**: Code comments, API documentation for developers, technical architecture diagrams with English labels, library integration notes
 -   **Already standardized in Traditional Chinese**: Git commit message descriptions (per existing standard)
 

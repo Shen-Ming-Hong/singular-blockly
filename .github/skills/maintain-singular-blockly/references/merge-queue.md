@@ -34,7 +34,7 @@ Ray 於 2026-10-20 授權：**一般 PR 合併不需再問 Ray。** 執行任務
 4. **雲端本地驗證。** 依 `cloud-local-verification` 在最終 head 執行與變更範圍相符的檢查，至少 `npm run ci:static` 與 `npm audit --audit-level=high`；程式碼變更另跑 `xvfb-run -a npm run test:unit:ci`；影響 WebView、積木、工具箱、主題或 i18n 顯示時，做真實 VS Code 的視覺與互動驗證並附截圖，範圍依 [驗證分層](verification-tiers.md)：受影響的畫面與改到的元件，`auditSummary` 沒有本次新增的問題。同步進來的 `master` 變更碰到本 PR 驗過的程式時，視覺與互動驗證也要在同步後重做。
 5. **GitHub 檢查。** PR 不是草稿；目前 head 的 `CI Gate` 成功，且 CodeQL 的 `Analyze (javascript-typescript)` 已對**這個 head** 產生結果並成功，不能只看 `CI Gate`。純文件 PR 在 CI 只跑 static，仍要等 `CI Gate` 與 CodeQL 完成。
 6. **無衝突與對話。** GitHub 顯示可合併、沒有 merge conflict；review 對話都已處理（修正，或回覆不修的理由後 resolve）。
-7. **合併。** 以 squash 合併並帶最終 head SHA，避免合併到沒驗過的 head：本機 `gh pr merge <N> --squash --delete-branch --match-head-commit <SHA>`；雲端用 GitHub MCP `merge_pull_request`（`merge_method: squash`、`expectedHeadSha`）。合併前若 `master` 又前進，回到第 3 步。
+7. **合併。** 以 squash 合併並帶最終 head SHA，避免合併到沒驗過的 head：本機 `gh pr merge <N> --squash --delete-branch --match-head-commit <SHA>`；雲端用 `gh api -X PUT repos/Shen-Ming-Hong/singular-blockly/pulls/<N>/merge -f merge_method=squash -f sha=<SHA>`（`sha` 不符時 GitHub 拒絕合併，等同 `expectedHeadSha`）。合併前若 `master` 又前進，回到第 3 步。
 
 PR 描述要寫明本地驗證的命令、結果與截圖位置，並註明依本文件自主合併。
 
