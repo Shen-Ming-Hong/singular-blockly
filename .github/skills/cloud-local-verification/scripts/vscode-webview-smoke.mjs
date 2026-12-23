@@ -8,6 +8,7 @@
 //     [--main-json <file>] [--click "<selector>,<selector>"] [--skip-default] [--keep-tour]
 //     [--command "Singular Blockly: Provide Feedback" --ready "#feedbackForm"]
 //     [--frame-steps <file.json>] [--reduced-motion] [--workspace-settings <file.json>]
+//     [--platformio-ini <file>]
 //
 // --frame-steps 在點擊之後，於 webview frame 內依序執行 [{ "name": "running", "eval": "JS 運算式", "wait": 600 }]，
 // 每一步截圖為 NN-step-<name>.png，用來把元件推到特定狀態（例如進度卡的各個步驟）；
@@ -15,6 +16,8 @@
 // 步驟加 "frame": "<選擇器>" 時，改在含有該元素的 webview frame 執行（例如比較頁的 "#bdVersions"）。
 // --reduced-motion 模擬作業系統的「減少動態效果」（prefers-reduced-motion: reduce）。
 // --workspace-settings 把 JSON 物件併進工作區 .vscode/settings.json（例如預先放好已加入的 CyberBrick）。
+// --platformio-ini 先放好專案的 platformio.ini；結束時和原本不同就把 checks.platformioIniChangedOnDisk 設為 true，
+// 並另存 platformio.after.ini（檔案被刪掉時記為 "missing"）。
 //
 // --main-json 直接放入準備好的 blockly/main.json（不靠拖曳備資料）；--click 依序點擊指定元素，
 // 每一步截圖並自動檢查；--skip-default 略過工具箱、拖曳與右鍵選單；--command／--ready 開其他面板。
@@ -110,6 +113,12 @@ const initialMainJson = args["main-json"]
       board,
     });
 fs.writeFileSync(path.join(workspace, "blockly", "main.json"), initialMainJson);
+const initialPlatformioIni = args["platformio-ini"]
+  ? fs.readFileSync(path.resolve(args["platformio-ini"]), "utf8")
+  : null;
+if (initialPlatformioIni !== null) {
+  fs.writeFileSync(path.join(workspace, "platformio.ini"), initialPlatformioIni);
+}
 // 主題由 SettingsManager 從工作區 .vscode/settings.json 讀取。
 fs.mkdirSync(path.join(workspace, ".vscode"), { recursive: true });
 fs.writeFileSync(
@@ -479,6 +488,16 @@ try {
     }
   } catch (error) {
     results.checks.mainJsonChangedOnDisk = `unreadable: ${error.message}`;
+  }
+  if (initialPlatformioIni !== null) {
+    const iniPath = path.join(workspace, "platformio.ini");
+    if (!fs.existsSync(iniPath)) {
+      results.checks.platformioIniChangedOnDisk = "missing";
+    } else {
+      const finalIni = fs.readFileSync(iniPath, "utf8");
+      results.checks.platformioIniChangedOnDisk = finalIni !== initialPlatformioIni;
+      if (finalIni !== initialPlatformioIni) fs.writeFileSync(path.join(outDir, "platformio.after.ini"), finalIni);
+    }
   }
   // 彙總：任何一項不為 0／false 都要看截圖判斷，並和 base 分支比較是否為本次新增。
   const audits = Object.values(results.checks.uiAudit).filter((audit) => !audit.error);

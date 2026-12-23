@@ -180,95 +180,6 @@ describe('Settings Manager', () => {
 		assert.strictEqual(updatedSettings['singular-blockly.autoBackupInterval'], 1);
 	});
 
-	// 新增測試覆蓋 syncLibraryDeps 方法 (T027)
-	describe('syncLibraryDeps', () => {
-		const platformIOIniPath = path.join(workspacePath, 'platformio.ini').replace(/\\/g, '/');
-
-		it('should handle missing platformio.ini file', async () => {
-			// 測試當 platformio.ini 不存在時的行為
-			await settingsManager.syncLibraryDeps(['Servo', 'Wire']);
-
-			// 驗證沒有錯誤,且檔案仍然不存在
-			assert.strictEqual(fsMock.files.has(platformIOIniPath), false);
-		});
-
-		it('should update existing lib_deps in platformio.ini', async () => {
-			// 設定現有的 platformio.ini 檔案
-			const iniContent = `[env:uno]
-platform = atmelavr
-board = uno
-framework = arduino
-lib_deps = OldLibrary`;
-
-			fsMock.addFile(platformIOIniPath, iniContent);
-
-			// 測試更新依賴
-			await settingsManager.syncLibraryDeps(['Servo', 'Wire']);
-
-			// 驗證更新後的內容
-			const updatedContent = fsMock.files.get(platformIOIniPath);
-			assert.ok(updatedContent);
-			assert.ok(updatedContent.includes('lib_deps = Servo, Wire'));
-			assert.ok(!updatedContent.includes('OldLibrary'));
-		});
-
-		it('should not update lib_deps if dependencies are the same', async () => {
-			// 設定現有的 platformio.ini 檔案
-			const iniContent = `[env:uno]
-platform = atmelavr
-board = uno
-framework = arduino
-lib_deps = Servo, Wire`;
-
-			fsMock.addFile(platformIOIniPath, iniContent);
-			const originalContent = iniContent;
-
-			// 測試使用相同的依賴列表
-			await settingsManager.syncLibraryDeps(['Servo', 'Wire']);
-
-			// 驗證內容沒有變化
-			const updatedContent = fsMock.files.get(platformIOIniPath);
-			assert.strictEqual(updatedContent, originalContent);
-		});
-
-		it('should remove lib_deps if empty list provided', async () => {
-			// 設定現有的 platformio.ini 檔案
-			const iniContent = `[env:uno]
-platform = atmelavr
-board = uno
-framework = arduino
-lib_deps = Servo, Wire`;
-
-			fsMock.addFile(platformIOIniPath, iniContent);
-
-			// 測試移除所有依賴
-			await settingsManager.syncLibraryDeps([]);
-
-			// 驗證 lib_deps 行被移除
-			const updatedContent = fsMock.files.get(platformIOIniPath);
-			assert.ok(updatedContent);
-			assert.ok(!updatedContent.includes('lib_deps'));
-		});
-
-		it('should add lib_deps if not present in platformio.ini', async () => {
-			// 設定沒有 lib_deps 的 platformio.ini 檔案
-			const iniContent = `[env:uno]
-platform = atmelavr
-board = uno
-framework = arduino`;
-
-			fsMock.addFile(platformIOIniPath, iniContent);
-
-			// 測試添加依賴
-			await settingsManager.syncLibraryDeps(['Servo', 'Wire']);
-
-			// 驗證 lib_deps 被添加
-			const updatedContent = fsMock.files.get(platformIOIniPath);
-			assert.ok(updatedContent);
-			assert.ok(updatedContent.includes('lib_deps = Servo, Wire'));
-		});
-	});
-
 	// 新增測試覆蓋 syncPlatformIOSettings 方法 (T027)
 	describe('syncPlatformIOSettings', () => {
 		const platformIOIniPath = path.join(workspacePath, 'platformio.ini').replace(/\\/g, '/');
@@ -311,9 +222,9 @@ framework = arduino`;
 platform = atmelavr
 board = uno
 framework = arduino
-lib_deps = OldLib
-build_flags = -DOLD_FLAG
-lib_ldf_mode = chain`;
+lib_deps = arduino-libraries/Servo@^1.2.2, UserLib
+build_flags = -DUSER_FLAG
+lib_ldf_mode = deep+`;
 
 			fsMock.addFile(platformIOIniPath, iniContent);
 
@@ -325,12 +236,13 @@ lib_ldf_mode = chain`;
 			assert.ok(updatedContent);
 			assert.ok(updatedContent.includes('lib_deps'));
 			assert.ok(updatedContent.includes('NewLib'));
-			assert.ok(!updatedContent.includes('OldLib'));
+			assert.ok(!updatedContent.includes('arduino-libraries/Servo'));
+			assert.ok(updatedContent.includes('UserLib'));
 			assert.ok(updatedContent.includes('build_flags'));
 			assert.ok(updatedContent.includes('-DNEW_FLAG'));
-			assert.ok(!updatedContent.includes('-DOLD_FLAG'));
+			assert.ok(updatedContent.includes('-DUSER_FLAG'));
 			assert.ok(updatedContent.includes('lib_ldf_mode = deep'));
-			assert.ok(!updatedContent.includes('chain'));
+			assert.ok(!updatedContent.includes('lib_ldf_mode = deep+'));
 		});
 
 		it('should add missing settings when encountering new section', async () => {
@@ -391,7 +303,7 @@ board = uno`;
 			const iniContent = `[env:uno]
 platform = atmelavr
 board = uno
-lib_ldf_mode = deep`;
+lib_ldf_mode = deep+`;
 
 			fsMock.addFile(platformIOIniPath, iniContent);
 
@@ -406,7 +318,7 @@ lib_ldf_mode = deep`;
 			const iniContent = `[env:uno]
 platform = atmelavr
 board = uno
-lib_deps = Servo, Wire`;
+lib_deps = arduino-libraries/Servo@^1.2.2, pixetto/Pixetto@^1.6.6`;
 
 			fsMock.addFile(platformIOIniPath, iniContent);
 
@@ -422,8 +334,7 @@ lib_deps = Servo, Wire`;
 platform = atmelavr
 board = uno
 build_flags = 
-    -DDEBUG
-    -DTEST`;
+    -I"$PROJECT_PACKAGES_DIR/framework-arduino-avr/libraries/SoftwareSerial/src"`;
 
 			fsMock.addFile(platformIOIniPath, iniContent);
 

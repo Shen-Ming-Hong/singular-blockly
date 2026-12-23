@@ -47,6 +47,7 @@ import {
 	WorkspaceInitialLoadResultMessage,
 } from '../types/workspaceValidation';
 import { fetchSampleIndex, fetchSampleWorkspace, validateSampleWorkspace, applyNameTranslations } from '../services/sampleBrowserService';
+import { applyBoardConfig } from '../services/platformioIni';
 import { TxtConnectionService } from '../services/txtConnectionService';
 import { TxtUploader } from '../services/txtUploader';
 import { TxtTestService } from '../services/txtTestService';
@@ -1087,7 +1088,6 @@ export class WebViewMessageHandler {
 			}
 
 			// Arduino 模式：處理函式庫依賴
-			// 使用新的 syncLibraryDeps 方法同步函式庫依賴
 			const libDeps = message.lib_deps && Array.isArray(message.lib_deps) ? message.lib_deps : [];
 			const buildFlags = message.build_flags && Array.isArray(message.build_flags) ? message.build_flags : [];
 			const libLdfMode = message.lib_ldf_mode || null;
@@ -1100,6 +1100,11 @@ export class WebViewMessageHandler {
 				log(`收到庫連結模式: ${libLdfMode}`, 'info');
 			}
 
+			// 訊息沒有帶函式庫清單時不能當成「都不需要」，否則會把積木要用的函式庫移除（spec 089）
+			if (!Array.isArray(message.lib_deps)) {
+				log('程式碼更新沒有帶函式庫清單，不同步 platformio.ini', 'warn');
+				return;
+			}
 			await this.settingsManager.syncPlatformIOSettings(libDeps, buildFlags, libLdfMode);
 		} catch (error) {
 			const errText = (error as Error).message;
@@ -1153,38 +1158,34 @@ export class WebViewMessageHandler {
 
 				log(`更新開發板時的函式庫依賴列表: ${libDeps.length > 0 ? libDeps.join(', ') : '(無依賴)'}`, 'info');
 
-				const isFirstTime = !this.fileService.fileExists(platformioIni);
-
-				// 檢查 platformio.ini 內容是否需要更新，避免無謂的覆寫觸發 PlatformIO 重新檢查
-				let needsUpdate = isFirstTime;
-				if (!isFirstTime) {
-					try {
-						const existingConfig = await this.fileService.readFile(platformioIni);
-						// 比較基礎配置是否相同（忽略額外的 lib_deps 等設定，那些由 syncPlatformIOSettings 處理）
-						needsUpdate = existingConfig.trim() !== boardConfig.trim();
-						if (!needsUpdate) {
-							log(`platformio.ini 基礎配置未變更，跳過覆寫`, 'info');
+				// 只換板子的設定，使用者自己寫的留著（spec 089）；和程式碼更新排隊，避免同時讀寫同一個檔案
+				let isFirstTime = false;
+				let boardChanged = false;
+				const update = this.codeWriteTail.then(async () => {
+					isFirstTime = !this.fileService.fileExists(platformioIni);
+					if (isFirstTime) {
+						await this.fileService.writeFile(platformioIni, boardConfig);
+						boardChanged = true;
+					} else {
+						// readFile() 讀取失敗會回傳空字串，會被當成空檔案而覆寫；readBuffer() 會丟出錯誤
+						const existing = (await this.fileService.readBuffer(platformioIni)).toString('utf8');
+						const result = applyBoardConfig(existing, boardConfig);
+						boardChanged = result.boardChanged;
+						if (result.content !== existing) {
+							await this.fileService.writeFile(platformioIni, result.content);
 						}
-					} catch (readError) {
-						// 讀取失敗時仍需更新
-						needsUpdate = true;
-						log(`讀取現有 platformio.ini 失敗，將重新寫入`, 'warn');
 					}
-				}
+					// 開啟編輯器時的訊息沒有帶函式庫清單，不能當成「都不需要」
+					if (Array.isArray(message.lib_deps)) {
+						await this.settingsManager.syncPlatformIOSettings(libDeps, buildFlags, libLdfMode);
+					}
+				});
+				this.codeWriteTail = update.catch(() => undefined);
+				await update;
+				log(`platformio.ini 板子設定: ${boardChanged ? '已更新' : '未變更'}`, 'info', { board: message.board });
 
-				if (needsUpdate) {
-					await this.fileService.writeFile(platformioIni, boardConfig);
-					log(`已更新 platformio.ini 基礎配置`, 'info');
-				}
-
-				// 如果有額外的 platformio.ini 設定，將它們同步到更新後的檔案
-				if (libDeps.length > 0 || buildFlags.length > 0 || libLdfMode) {
-					await this.settingsManager.syncPlatformIOSettings(libDeps, buildFlags, libLdfMode);
-					log(`更新開發板配置後同步 platformio.ini 設定`, 'info');
-				}
-
-				// 只有在首次建立或實際更新時才顯示訊息
-				if (needsUpdate) {
+				// 只有在首次建立或真的換板子時才顯示訊息
+				if (boardChanged) {
 					// 使用 setTimeout 延遲訊息顯示，避免干擾面板顯示
 					setTimeout(async () => {
 						const boardUpdatedMsg = await this.localeService.getLocalizedMessage(

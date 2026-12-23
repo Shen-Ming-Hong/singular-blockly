@@ -33,6 +33,14 @@
 | CyberBrick | `src/rc_main.py` | 不使用 `platformio.ini` |
 | TXT | `src/main.py` | 不使用 `platformio.ini` |
 
+`platformio.ini` 由使用者和擴充功能共用（spec 089，`src/services/platformioIni.ts`）：
+
+- 擴充功能寫入的板子設定、函式庫、編譯旗標記在環境區段裡的 `; Managed by Singular Blockly` 註解，之後只更新或移除這些；其他內容一律保留。
+- 重開編輯器不改檔案。換板只換環境名稱、`platform`、`board`、`framework`；換到不同晶片時，`board_build.*`、`upload_speed` 等只適用原晶片的設定改成 `; Singular Blockly kept for <平台>:` 註解，換回來時恢復。
+- 使用者自己指定的函式庫版本或來源優先，不另加一份。
+- 換到 CyberBrick、TXT 或 None 時會刪除整個檔案，包含使用者的內容。
+- WebView 送出的每個 `updateCode` 都要用 `getGeneratedBuildSettings()` 帶函式庫清單。
+
 產生器狀態定義在 `media/blockly/generators/{arduino,micropython,txt}/index.js`；開發板腳位在 `media/blockly/blocks/board_configs.js`。
 
 ## Extension 與 WebView 的訊息

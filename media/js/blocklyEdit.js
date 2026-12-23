@@ -2301,6 +2301,16 @@ function generateCode(workspace) {
 	return window.arduinoGenerator.workspaceToCode(workspace);
 }
 
+/** 上一次 generateCode() 得到的函式庫與編譯設定；每個 updateCode 訊息都要帶，否則 platformio.ini 不會同步 */
+function getGeneratedBuildSettings() {
+	const generator = getCurrentGenerator();
+	return {
+		lib_deps: generator.lib_deps_ || [],
+		build_flags: generator.build_flags_ || [],
+		lib_ldf_mode: generator.lib_ldf_mode_ || null,
+	};
+}
+
 /**
  * 獲取當前使用的生成器
  * @returns {Blockly.Generator} 當前的程式碼生成器
@@ -4170,7 +4180,6 @@ function handleRefreshCode() {
 
 		// 根據當前程式語言生成程式碼
 		const code = generateCode(workspace);
-		const generator = getCurrentGenerator();
 
 		// 發送更新訊息到擴充功能
 		vscode.postMessage({
@@ -4178,9 +4187,7 @@ function handleRefreshCode() {
 			code: code,
 			language: window.currentProgrammingLanguage,
 			mOutputValidation,
-			lib_deps: generator.lib_deps_ || [],
-			build_flags: generator.build_flags_ || [],
-			lib_ldf_mode: generator.lib_ldf_mode_ || null,
+			...getGeneratedBuildSettings(),
 		});
 
 		log.info(`程式碼重新整理完成 (語言: ${window.currentProgrammingLanguage})`);
@@ -4869,15 +4876,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 					return;
 				}
 				const code = generateCode(workspace);
-				const generator = getCurrentGenerator();
 				vscode.postMessage({
 					command: 'updateCode',
 					code: code,
 					language: window.currentProgrammingLanguage,
 					mOutputValidation,
-					lib_deps: generator.lib_deps_ || [],
-					build_flags: generator.build_flags_ || [],
-					lib_ldf_mode: generator.lib_ldf_mode_ || null,
+					...getGeneratedBuildSettings(),
 				});
 			} catch (err) {
 				log.warn('代碼生成錯誤（積木設定有問題，仍繼續儲存工作區）:', err);
@@ -5052,13 +5056,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 					log.debug('[PWM Config] PWM 設定積木變動，觸發程式碼更新');
 					try {
 						const code = generateCode(workspace);
-						const generator = getCurrentGenerator();
 						vscode.postMessage({
 							command: 'updateCode',
 							code: code,
 							language: window.currentProgrammingLanguage,
-							libDeps: generator.lib_deps_ || [],
-							buildFlags: generator.build_flags_ || [],
+							...getGeneratedBuildSettings(),
 						});
 					} catch (error) {
 						log.error('[PWM Config] 程式碼生成失敗:', error);
@@ -5436,13 +5438,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 				vscode.postMessage({ command: 'deletePlatformioIni' });
 			}
 
-			vscode.postMessage({
-				command: 'updateBoard',
-				board: selectedBoard,
-				lib_deps: window.arduinoGenerator.lib_deps_ || [],
-				build_flags: window.arduinoGenerator.build_flags_ || [],
-				lib_ldf_mode: window.arduinoGenerator.lib_ldf_mode_ || null,
-			});
+			// 產生器還留著舊板子的函式庫，先用新板子產生一次；產生失敗就不送清單，等下次程式更新再同步。
+			let boardSettings = {};
+			if (newLanguage === 'arduino' && selectedBoard !== 'none') {
+				try {
+					generateCode(workspace);
+					boardSettings = getGeneratedBuildSettings();
+				} catch (error) {
+					log.warn('切換開發板後產生程式失敗，先不更新函式庫清單:', error);
+				}
+			}
+			vscode.postMessage({ command: 'updateBoard', board: selectedBoard, ...boardSettings });
 
 			// 如果需要強制儲存（工作區被清空後），直接發送空狀態
 			if (forceEmptySave) {
@@ -5517,6 +5523,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 					command: 'updateCode',
 					code: generateCode(targetWorkspace),
 					language: window.currentProgrammingLanguage,
+					...getGeneratedBuildSettings(),
 				});
 			} catch (error) {
 				log.warn('更新程式碼失敗:', error);

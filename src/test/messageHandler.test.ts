@@ -1715,6 +1715,56 @@ describe('WebView Message Handler', () => {
 			assert(settingsManagerStub.syncPlatformIOSettings.calledWith(['Servo'], ['-DDEBUG'], 'deep'));
 		});
 
+		describe('updateBoard keeps user settings in platformio.ini (spec 089)', () => {
+			const ESP32 = '[env:esp32]\nplatform = platformio/espressif32@7.0.1\nboard = esp32dev\nframework = arduino';
+			const CUSTOM = `${ESP32}\nmonitor_speed = 115200\nlib_deps =\n    me/Mine\n`;
+
+			beforeEach(() => {
+				fileServiceStub.fileExists.returns(true);
+				fileServiceStub.readBuffer.resolves(Buffer.from(CUSTOM));
+				fileServiceStub.writeFile.resolves();
+				settingsManagerStub.syncPlatformIOSettings.resolves();
+				webviewMock.postMessage.callsFake((message: any) => {
+					if (message.command === 'getBoardConfig') {
+						const config = message.board === 'uno' ? '[env:uno]\nplatform = platformio/atmelavr@5.3.0\nboard = uno\nframework = arduino' : ESP32;
+						setImmediate(() => void messageHandler.handleMessage({ command: 'boardConfigResult', messageId: message.messageId, config }));
+					}
+					return Promise.resolve();
+				});
+			});
+
+			it('reopening the editor writes nothing and shows no notice', async () => {
+				await messageHandler.handleMessage({ command: 'updateBoard', board: 'esp32' });
+				await new Promise(resolve => setTimeout(resolve, 150));
+				sinon.assert.notCalled(fileServiceStub.writeFile);
+				sinon.assert.notCalled(settingsManagerStub.syncPlatformIOSettings);
+				sinon.assert.notCalled(vscodeMock.window.showInformationMessage);
+			});
+
+			it('a file that cannot be read is never overwritten', async () => {
+				fileServiceStub.readBuffer.rejects(new Error('EACCES'));
+				await messageHandler.handleMessage({ command: 'updateBoard', board: 'uno', lib_deps: [] });
+				sinon.assert.notCalled(fileServiceStub.writeFile);
+				sinon.assert.called(vscodeMock.window.showErrorMessage);
+			});
+
+			it('a code update without a library list does not remove libraries', async () => {
+				await messageHandler.handleMessage({ command: 'updateCode', code: '// Test', language: 'arduino' });
+				sinon.assert.calledWith(fileServiceStub.writeFile, 'src/main.cpp', '// Test');
+				sinon.assert.notCalled(settingsManagerStub.syncPlatformIOSettings);
+			});
+
+			it('changing the board keeps the other settings and syncs even an empty library list', async () => {
+				await messageHandler.handleMessage({ command: 'updateBoard', board: 'uno', lib_deps: [], build_flags: [], lib_ldf_mode: null });
+				const [file, content] = fileServiceStub.writeFile.firstCall.args;
+				assert.strictEqual(file, 'platformio.ini');
+				assert.match(content, /^board = uno$/m);
+				assert.match(content, /^monitor_speed = 115200$/m);
+				assert.match(content, /^ {4}me\/Mine$/m);
+				sinon.assert.calledOnceWithExactly(settingsManagerStub.syncPlatformIOSettings, [], [], null);
+			});
+		});
+
 		it('should handle updateBoard error during file write', async () => {
 			fileServiceStub.fileExists.returns(false);
 			fileServiceStub.writeFile.rejects(new Error('Write failed'));

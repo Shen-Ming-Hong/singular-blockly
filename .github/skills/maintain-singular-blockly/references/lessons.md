@@ -132,3 +132,9 @@
 - **問題：** #405 讓擴充套件從 `resources/esp32-ota/` 讀設定韌體、執行碼與序列腳本，但 `.vscodeignore` 排除整個 `resources/`。單元測試與 Ray 的開發模式視窗都直接讀 repo，全部通過；裝正式版的人會無法設定 Wi-Fi 上傳。準備 0.106.0 時對照 `vsce ls` 才發現。
 - **規則：** 程式新增用 `extensionUri`／`extensionPath` 讀的檔案時，同一個 PR 確認它在 `npx vsce ls` 的清單裡（`resources/` 底下的由 `webpack.config.js` 複製到 `dist/`），並加進 `scripts/managed-runtime/smoke-vsix.js` 的必要檔案，讓 CI 擋下缺檔。開發模式實測通過不代表安裝版可用。
 - **證據：** 0.106.0 發布 PR（`webpack.config.js`、`src/webview/messageHandler.ts`、`smoke-vsix.js`、`esp32Ota.test.ts` 的 packaging contract）；同類前例 #203（VSIX 缺 `safer-buffer`／`tweetnacl`，TXT SSH 失效）。
+
+## [WebView] 沒帶欄位不等於「不需要」
+
+- **問題：** 兩處 `updateCode` 訊息沒帶（或寫錯欄位名稱）函式庫清單，擴充功能用 `|| []` 補成空清單，重開編輯器就把積木要用的函式庫從 `platformio.ini` 移除。單元測試都手動帶齊欄位，全部通過；用真實 VS Code 重開、比對檔案才看到。
+- **規則：** 會刪東西的同步，收到缺欄位的訊息時跳過，不當成空清單；送同一種訊息的地方共用一個組裝函式。改到使用者專案檔案的流程，用冒煙腳本放入自訂過的檔案，重開後逐位元組比對。
+- **證據：** spec 089（`getGeneratedBuildSettings()`、`platformioIniMessages.contract.test.ts`、`--platformio-ini`）。
