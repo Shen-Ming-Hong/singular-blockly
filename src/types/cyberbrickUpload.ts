@@ -11,7 +11,7 @@ export const CYBERBRICK_UPLOAD_SETTINGS_KEY = `${CYBERBRICK_UPLOAD_SETTINGS_SECT
 export const CYBERBRICK_OTA_REMOTE_PATH = '/app/rc_main.py';
 export const CYBERBRICK_OTA_PROTOCOL_VERSION = 2;
 export const CYBERBRICK_OTA_DEFAULT_PORT = 8266;
-export const CYBERBRICK_OTA_AGENT_TARGET_VERSION = '1.8.1';
+export const CYBERBRICK_OTA_AGENT_TARGET_VERSION = '1.8.2';
 export const CYBERBRICK_OTA_UPLOAD_AGENT_MIN_VERSION = '1.4.0';
 export const CYBERBRICK_OTA_RESET_MIN_VERSION = '1.5.0';
 
@@ -69,7 +69,13 @@ export type CyberBrickUploadErrorCode =
 	| 'restart-failed'
 	| 'network-error'
 	| 'unknown'
-	| 'agent-upgrade-failed';
+	| 'agent-upgrade-failed'
+	/** The USB CyberBrick is not the one "Add Wi-Fi" was opened for (spec 087). */
+	| 'usb-device-mismatch'
+	/** The CyberBrick already remembers five networks and none was chosen to replace (spec 087). */
+	| 'wifi-list-full'
+	/** Asked to join a remembered network the board no longer has (spec 087). */
+	| 'wifi-not-remembered';
 export type CyberBrickUploadProgressStage =
 	| 'preparing'
 	| 'checking_settings'
@@ -124,6 +130,10 @@ export interface CyberBrickDeviceWifiStatus {
 	/** 從哪裡讀到：板子用 Wi-Fi 回報，或 USB 接著時讀取。 */
 	source: 'wifi' | 'usb';
 	seenAt: string;
+	/** Remembered network names the board reported, board order (spec 087). No passwords. */
+	knownNetworks?: string[];
+	/** When `knownNetworks` was last read; kept when a newer report has no list (older agent). */
+	knownNetworksSeenAt?: string;
 }
 
 export interface CyberBrickUploadPanelState {
@@ -157,6 +167,12 @@ export interface OtaProvisioningRequest {
 	wifiPassword?: string;
 	reuseExistingWifiSecret?: boolean;
 	targetDeviceId?: string;
+	/** "Add Wi-Fi" for this CyberBrick (spec 087): the USB board must report this ID. */
+	expectedDeviceId?: string;
+	/** When the board already remembers five networks: the one the new network replaces. */
+	replaceSsid?: string;
+	/** Join `ssid` with the password the board already remembers (needs `expectedDeviceId`). */
+	useRemembered?: boolean;
 }
 
 export interface OtaProvisioningStepResult {

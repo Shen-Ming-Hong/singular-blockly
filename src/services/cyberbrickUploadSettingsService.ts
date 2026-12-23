@@ -36,6 +36,8 @@ type WorkspaceStateStore = Pick<vscode.Memento, 'get' | 'update'>;
 const CYBERBRICK_UPLOAD_SETTINGS_FALLBACK_STATE_KEY_PREFIX = 'singular-blockly.cyberbrick.uploadSettings.fallback';
 const CYBERBRICK_WIFI_STATUS_STATE_KEY_PREFIX = 'singular-blockly.cyberbrick.wifiStatus';
 const CYBERBRICK_WIFI_SSID_MAX_LENGTH = 64;
+/** Same limit as the board's NETS list (`CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS`). */
+const CYBERBRICK_OTA_MAX_KNOWN_NETWORKS = 5;
 const IPV4_PATTERN = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 
 /**
@@ -59,14 +61,44 @@ export function normalizeCyberBrickDeviceWifiStatus(value: unknown): CyberBrickD
 	const rssi = typeof raw.rssi === 'number' && Number.isFinite(raw.rssi) && raw.rssi < 0 && raw.rssi >= -120 ? Math.round(raw.rssi) : undefined;
 	const ipAddress = typeof raw.ipAddress === 'string' && IPV4_PATTERN.test(raw.ipAddress) && raw.ipAddress !== '0.0.0.0' ? raw.ipAddress : undefined;
 	const connected = raw.connected === true && Boolean(ssid || ipAddress);
+	const seenAt = new Date(Date.parse(raw.seenAt)).toISOString();
+	const knownNetworks = normalizeCyberBrickNetworkNames(raw.knownNetworks);
+	const knownNetworksSeenAt = typeof raw.knownNetworksSeenAt === 'string' && !Number.isNaN(Date.parse(raw.knownNetworksSeenAt))
+		? new Date(Date.parse(raw.knownNetworksSeenAt)).toISOString()
+		: seenAt;
 	return {
 		connected,
 		...(connected && ssid ? { ssid } : {}),
 		...(connected && rssi !== undefined ? { rssi } : {}),
 		...(connected && ipAddress ? { ipAddress } : {}),
 		source: raw.source,
-		seenAt: new Date(Date.parse(raw.seenAt)).toISOString(),
+		seenAt,
+		...(knownNetworks ? { knownNetworks, knownNetworksSeenAt } : {}),
 	};
+}
+
+/**
+ * Network names a CyberBrick reported (spec 087): drop control characters, empty and repeated names,
+ * keep board order, at most five. Undefined when the value is not a list (older agent or script).
+ */
+export function normalizeCyberBrickNetworkNames(value: unknown): string[] | undefined {
+	if (!Array.isArray(value)) {
+		return undefined;
+	}
+	const names: string[] = [];
+	for (const item of value) {
+		if (typeof item !== 'string') {
+			continue;
+		}
+		const name = item.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, CYBERBRICK_WIFI_SSID_MAX_LENGTH);
+		if (name.trim() && !names.includes(name)) {
+			names.push(name);
+		}
+		if (names.length >= CYBERBRICK_OTA_MAX_KNOWN_NETWORKS) {
+			break;
+		}
+	}
+	return names;
 }
 
 interface LegacySettingsShape {
@@ -299,7 +331,50 @@ export class CyberBrickUploadSettingsService {
 			return;
 		}
 		const stored = this.loadWifiStatusStore();
+		// An older agent's health has no list: keep the last list and when it was read (spec 087).
+		const previous = stored[normalizedDeviceId];
+		if (!normalized.knownNetworks && previous?.knownNetworks) {
+			normalized.knownNetworks = previous.knownNetworks;
+			normalized.knownNetworksSeenAt = previous.knownNetworksSeenAt;
+		}
 		stored[normalizedDeviceId] = normalized;
+		await workspaceState.update(this.getWifiStatusKey(), stored);
+	}
+
+	/**
+	 * Update only the remembered network names of a board that already has a Wi-Fi status (spec 087),
+	 * e.g. read over USB when "Add Wi-Fi" found the list full. Without a status nothing is stored, so
+	 * the card does not start saying "not on Wi-Fi".
+	 */
+	async rememberDeviceKnownNetworks(
+		deviceId: string,
+		names: string[],
+		seenAt: string,
+		observedOverUsb?: { connected: boolean; ssid?: string }
+	): Promise<void> {
+		const workspaceState = this.getWorkspaceState();
+		const normalizedDeviceId = this.normalizeDeviceId(deviceId);
+		const knownNetworks = normalizeCyberBrickNetworkNames(names);
+		const stored = this.loadWifiStatusStore();
+		const previous = stored[normalizedDeviceId];
+		if (!workspaceState || !knownNetworks) {
+			return;
+		}
+		if (!previous) {
+			// No earlier report: keep the list together with what USB just saw, so the
+			// "choose one to replace" step has names to show (spec 087).
+			if (observedOverUsb) {
+				await this.rememberDeviceWifiStatus(normalizedDeviceId, {
+					connected: observedOverUsb.connected,
+					...(observedOverUsb.connected && observedOverUsb.ssid ? { ssid: observedOverUsb.ssid } : {}),
+					source: 'usb',
+					seenAt,
+					knownNetworks,
+				});
+			}
+			return;
+		}
+		stored[normalizedDeviceId] = { ...previous, knownNetworks, knownNetworksSeenAt: seenAt };
 		await workspaceState.update(this.getWifiStatusKey(), stored);
 	}
 

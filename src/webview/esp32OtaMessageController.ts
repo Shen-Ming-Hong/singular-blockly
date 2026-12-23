@@ -83,9 +83,9 @@ export class Esp32OtaMessageController {
 			firmware,
 			withPlatformio: operation => this.deps.createArduinoUploader().withPlatformio(operation),
 			restoreProgram: () => this.restoreProgram(this.pending.program, this.pending.requestId),
-			verifyOverWifi: async () => {
+			verifyOverWifi: async deviceId => {
 				if (!this.pending.verify) {return undefined;}
-				const health = await this.uploader.waitForBoard();
+				const health = await this.uploader.waitForBoard(30_000, deviceId, { sameNetworkOnly: true });
 				return health ? { ipAddress: health.ipAddress, ssid: health.ssid } : undefined;
 			},
 		});
@@ -232,6 +232,9 @@ export class Esp32OtaMessageController {
 					port,
 					network: { ssid: asString(payload.ssid, 64), password: asString(payload.password, 128) },
 					friendlyName: asString(payload.friendlyName, 80) || undefined,
+					expectedDeviceId: asString(payload.deviceId, 12) || undefined,
+					replaceSsid: asString(payload.replaceSsid, 64) || undefined,
+					useRemembered: payload.useRemembered === true,
 				},
 				step => this.deps.post({ command: 'esp32OtaSetupProgress', requestId, payload: { step } })
 			);
@@ -313,7 +316,10 @@ export class Esp32OtaMessageController {
 	private postFailure(command: string, requestId: unknown, error: unknown): void {
 		const code = error instanceof Esp32OtaError ? error.code : 'serial';
 		const message = error instanceof Esp32OtaError ? error.message : 'Wi-Fi setup failed';
+		// A full board sends back its network names (never passwords) so a board this computer has
+		// not listed yet can still show "choose one to replace" (spec 087).
+		const nets = error instanceof Esp32OtaError && error.code === 'wifi-full' ? error.nets : undefined;
 		log('[esp32-ota] request failed', 'warn', { command, code });
-		this.deps.post({ command, requestId, success: false, error: { code, message } });
+		this.deps.post({ command, requestId, success: false, error: { code, message, ...(nets ? { nets } : {}) } });
 	}
 }

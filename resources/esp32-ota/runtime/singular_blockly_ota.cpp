@@ -14,7 +14,7 @@
 #include <esp_mac.h>
 #include <mbedtls/sha256.h>
 
-#define SB_OTA_RUNTIME_VERSION "1.0.0"
+#define SB_OTA_RUNTIME_VERSION "1.1.0"
 #define SB_OTA_PROTOCOL_VERSION 1
 #define SB_OTA_PORT 8266
 #define SB_OTA_MAX_NETS 5
@@ -125,8 +125,14 @@ void sbHandleHealth() {
   body += "\"appSha256\":\"" + sbAppSha + "\",";
   body += "\"ipAddress\":\"" + WiFi.localIP().toString() + "\",";
   body += "\"ssid\":\"" + sbJsonEscape(WiFi.SSID()) + "\",";
-  body += "\"rssi\":" + String(WiFi.RSSI());
-  body += "}";
+  body += "\"rssi\":" + String(WiFi.RSSI()) + ",";
+  // Remembered network names, board order (spec 087); passwords are never sent.
+  body += "\"nets\":[";
+  for (int i = 0; i < sbNetCount; ++i) {
+    if (i > 0) body += ",";
+    body += "\"" + sbJsonEscape(sbNetSsid[i]) + "\"";
+  }
+  body += "]}";
   sbServer->sendHeader("Connection", "close");
   sbServer->send(200, "application/json", body);
 }

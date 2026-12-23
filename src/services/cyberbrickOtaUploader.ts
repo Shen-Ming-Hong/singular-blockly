@@ -132,6 +132,8 @@ interface HealthResponse {
 	status?: string;
 	/** 板子目前連的 Wi-Fi 名稱與訊號（agent 1.8.0+，spec 081 T034）。 */
 	ssid?: string;
+	/** Remembered network names (agent 1.8.2+, spec 087). */
+	nets?: string[];
 	rssi?: number;
 }
 
@@ -542,6 +544,7 @@ export class CyberBrickOtaUploader {
 				ssid: health.ssid,
 				...(typeof health.rssi === 'number' ? { rssi: health.rssi } : {}),
 				...(health.ipAddress || device.lastKnownIp ? { ipAddress: health.ipAddress || device.lastKnownIp } : {}),
+				...(Array.isArray(health.nets) ? { knownNetworks: health.nets } : {}),
 				source: 'wifi',
 				seenAt: this.nowIso(),
 			});

@@ -7,8 +7,8 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import { log } from './logging';
-import { CyberBrickUploadSettingsService } from './cyberbrickUploadSettingsService';
-import { MicropythonUploader, ComPortInfo } from './micropythonUploader';
+import { CyberBrickUploadSettingsService, normalizeCyberBrickNetworkNames } from './cyberbrickUploadSettingsService';
+import { CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS, MicropythonUploader, ComPortInfo } from './micropythonUploader';
 import { buildCyberBrickOtaAgentSource } from './cyberbrickOtaAgentSource';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from './cyberbrickUploadErrors';
 import {
@@ -64,6 +64,11 @@ export function listPosixSerialDeviceNames(): string[] | undefined {
 	}
 }
 
+/** Board-side merge in TypeScript: newest first, same name once, `replaceSsid` dropped, at most five. */
+export function mergeKnownNetworkNames(ssid: string, onBoard: string[], replaceSsid?: string): string[] {
+	return [ssid, ...onBoard.filter(name => name !== ssid && name !== replaceSsid)].slice(0, CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS);
+}
+
 export class CyberBrickOtaProvisioningService {
 	private readonly now: () => Date;
 	private readonly randomBytes: (size: number) => Buffer;
@@ -79,6 +84,7 @@ export class CyberBrickOtaProvisioningService {
 			| 'listPorts'
 			| 'ensureMpremoteAvailable'
 			| 'readCyberBrickDeviceId'
+			| 'readCyberBrickBoardNetworks'
 			| 'writeCyberBrickDeviceId'
 			| 'scanCyberBrickWifi'
 			| 'deployCyberBrickOtaAgent'
@@ -197,7 +203,44 @@ export class CyberBrickOtaProvisioningService {
 		try {
 			emit({ step: 'detect-usb', success: true, message: 'CyberBrick USB port selected.' });
 
-			let deviceId = request.targetDeviceId?.trim() || (await this.uploader.readCyberBrickDeviceId(port));
+			// "Add Wi-Fi" for a CyberBrick already in the list (spec 087): read the USB board first, refuse
+			// another board, and stop before writing when it already remembers five networks.
+			const expectedDeviceId = request.expectedDeviceId?.trim() || '';
+			let boardNetworks: string[] | undefined;
+			let deviceId: string | undefined;
+			if (expectedDeviceId) {
+				const onBoard = await this.uploader.readCyberBrickBoardNetworks(port);
+				if (onBoard.deviceId !== expectedDeviceId) {
+					const error = createCyberBrickUploadError('usb-device-mismatch');
+					emit({ step: 'read-device-id', success: false, message: error.message, error });
+					throw error;
+				}
+				deviceId = expectedDeviceId;
+				boardNetworks = normalizeCyberBrickNetworkNames(onBoard.networks) ?? [];
+				if (request.useRemembered && !boardNetworks.includes(request.ssid)) {
+					await this.settingsService.rememberDeviceKnownNetworks(deviceId, boardNetworks, this.nowIso()).catch(() => undefined);
+					const error = createCyberBrickUploadError('wifi-not-remembered');
+					emit({ step: 'read-device-id', success: false, message: error.message, deviceId, error });
+					throw error;
+				}
+				const kept = boardNetworks.filter(name => name !== request.ssid && name !== request.replaceSsid);
+				if (kept.length + 1 > CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS) {
+					await this.settingsService
+						.rememberDeviceKnownNetworks(
+							deviceId,
+							boardNetworks,
+							this.nowIso(),
+							typeof onBoard.connected === 'boolean' ? { connected: onBoard.connected, ssid: onBoard.ssid } : undefined
+						)
+						.catch(() => undefined);
+					// The panel state sent with the result carries the list for the form to choose from.
+					const error = createCyberBrickUploadError('wifi-list-full');
+					emit({ step: 'read-device-id', success: false, message: error.message, deviceId, error });
+					throw error;
+				}
+			} else {
+				deviceId = request.targetDeviceId?.trim() || (await this.uploader.readCyberBrickDeviceId(port));
+			}
 			emit({ step: 'read-device-id', success: Boolean(deviceId), message: deviceId ? 'Device identity found.' : 'Creating device identity.' });
 			if (!deviceId) {
 				deviceId = `cyberbrick-${this.randomToken(8)}`;
@@ -215,10 +258,13 @@ export class CyberBrickOtaProvisioningService {
 			const configureResult = await this.uploader.configureCyberBrickOtaAgent(port, {
 				deviceId,
 				ssid: request.ssid,
-				wifiPassword: request.wifiPassword,
+				wifiPassword: request.useRemembered ? '' : request.wifiPassword,
 				otaToken,
 				pairingSecret,
 				otaPort: CYBERBRICK_OTA_DEFAULT_PORT,
+				...(request.replaceSsid ? { replaceSsid: request.replaceSsid } : {}),
+				...(request.useRemembered ? { useRemembered: true } : {}),
+				...(boardNetworks ? { expectedNetworks: mergeKnownNetworkNames(request.ssid, boardNetworks, request.replaceSsid).length } : {}),
 			});
 			emit({
 				step: 'configure-wifi',
@@ -246,7 +292,7 @@ export class CyberBrickOtaProvisioningService {
 				this.settingsService.storeDeviceSecret(deviceId, 'otaToken', otaToken),
 				this.settingsService.storeDeviceSecret(deviceId, 'pairingSecret', pairingSecret),
 			];
-			if (request.wifiPassword) {
+			if (request.wifiPassword && !request.useRemembered) {
 				secretWrites.push(this.settingsService.storeDeviceSecret(deviceId, 'wifiPassword', request.wifiPassword));
 			}
 			await Promise.all(secretWrites);
@@ -277,12 +323,19 @@ export class CyberBrickOtaProvisioningService {
 						connected: true,
 						ssid: request.ssid,
 						ipAddress: configureResult.ipAddress,
+						// Same merge the board ran: new network first, the replaced one dropped (spec 087)
+						...(boardNetworks ? { knownNetworks: mergeKnownNetworkNames(request.ssid, boardNetworks, request.replaceSsid) } : {}),
 						source: 'usb',
 						seenAt: now,
 					});
 				} catch {
 					// 只影響清單上的 Wi-Fi 名稱顯示，不讓設定失敗
 				}
+			} else if (boardNetworks) {
+				// 沒連上也已經寫進板子：清單照樣要看得到新的網路
+				await this.settingsService
+					.rememberDeviceKnownNetworks(deviceId, mergeKnownNetworkNames(request.ssid, boardNetworks, request.replaceSsid), now)
+					.catch(() => undefined);
 			}
 
 			const panelState = await this.settingsService.buildPanelState();

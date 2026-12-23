@@ -237,6 +237,7 @@ export class Esp32OtaUploader {
 			const bootCheck = this.waitForImage(base, device.deviceId, token, sha256).then(async health => {
 				if (health) {
 					await this.settings.updateAddress(device.deviceId, { ipAddress: health.ipAddress, ssid: health.ssid, runtimeVersion: health.runtimeVersion });
+		await this.settings.recordKnownNetworks(device.deviceId, health.nets, 'wifi');
 					return 'ok' as const;
 				}
 				log('[esp32-ota] the new program did not come back on Wi-Fi with the uploaded image', 'warn', { deviceId: device.deviceId });
@@ -253,21 +254,30 @@ export class Esp32OtaUploader {
 			throw new Esp32OtaError('timeout');
 		}
 		await this.settings.updateAddress(device.deviceId, { ipAddress: health.ipAddress, ssid: health.ssid, runtimeVersion: health.runtimeVersion });
+		await this.settings.recordKnownNetworks(device.deviceId, health.nets, 'wifi');
 		onProgress?.(100, 'Upload successful!', 'completed');
 		return { deviceId: device.deviceId, ipAddress, bytes: firmware.length, sha256, durationMs: this.now() - startedAt };
 	}
 
-	/** After a USB upload restarts the board: wait until the paired board answers over Wi-Fi. */
-	async waitForBoard(timeoutMs = 30_000): Promise<Esp32OtaHealth | undefined> {
-		const device = await this.settings.primaryDevice();
+	/**
+	 * After a USB upload restarts the board: wait until the paired board answers over Wi-Fi.
+	 * `sameNetworkOnly`: do not wait when the board just joined a network this computer is not on.
+	 */
+	async waitForBoard(timeoutMs = 30_000, deviceId?: string, options: { sameNetworkOnly?: boolean } = {}): Promise<Esp32OtaHealth | undefined> {
+		const device = deviceId ? (await this.settings.load()).devices.find(item => item.deviceId === deviceId) : await this.settings.primaryDevice();
 		const token = device ? await this.settings.getToken(device.deviceId) : undefined;
 		if (!device || !token) {return undefined;}
+		if (options.sameNetworkOnly && device.lastKnownIp && !this.finder.isOnLocalSubnet(device.lastKnownIp)) {
+			log('[esp32-ota] the board is on another network than this computer; not waiting for it', 'info', { deviceId: device.deviceId });
+			return undefined;
+		}
 		const deadline = this.now() + timeoutMs;
 		while (this.now() < deadline) {
 			if (device.lastKnownIp) {
 				const result = await this.tryHealth(`http://${device.lastKnownIp}:${device.otaPort}/api/v1`, device.deviceId, token);
 				if (result.kind === 'ok' && result.health.deviceId?.toLowerCase() === device.deviceId) {
 					await this.settings.updateAddress(device.deviceId, { ipAddress: result.health.ipAddress, ssid: result.health.ssid, runtimeVersion: result.health.runtimeVersion });
+					await this.settings.recordKnownNetworks(device.deviceId, result.health.nets, 'wifi');
 					return result.health;
 				}
 			}
@@ -276,6 +286,9 @@ export class Esp32OtaUploader {
 		try {
 			const ipAddress = await this.locate(device, token);
 			const result = await this.tryHealth(`http://${ipAddress}:${device.otaPort}/api/v1`, device.deviceId, token);
+			if (result.kind === 'ok') {
+				await this.settings.recordKnownNetworks(device.deviceId, result.health.nets, 'wifi');
+			}
 			return result.kind === 'ok' ? result.health : undefined;
 		} catch {
 			return undefined;
@@ -302,6 +315,7 @@ export class Esp32OtaUploader {
 				if (result.health.ssid && result.health.ssid !== device.ssid) {
 					await this.settings.updateAddress(device.deviceId, { ipAddress: result.health.ipAddress ?? device.lastKnownIp, ssid: result.health.ssid, runtimeVersion: result.health.runtimeVersion });
 				}
+				await this.settings.recordKnownNetworks(device.deviceId, result.health.nets, 'wifi');
 				return { deviceId: device.deviceId, reachable: true, ssid: result.health.ssid, rssi: typeof result.health.rssi === 'number' ? result.health.rssi : undefined };
 			}
 			// 學生的程式很忙時 health 會慢：只在逾時時看上傳連接埠，連得上就是在線、只是在忙（比照 CyberBrick）

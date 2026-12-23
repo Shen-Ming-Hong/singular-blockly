@@ -2,7 +2,7 @@ import assert = require('assert');
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import { suite, test, beforeEach } from 'mocha';
-import { CyberBrickOtaProvisioningService } from '../../services/cyberbrickOtaProvisioningService';
+import { CyberBrickOtaProvisioningService, mergeKnownNetworkNames } from '../../services/cyberbrickOtaProvisioningService';
 import { CyberBrickUploadSettingsService } from '../../services/cyberbrickUploadSettingsService';
 import { MockMemento, MockSecretStorage, MockWorkspaceConfiguration, createCyberBrickMockContext } from '../helpers/cyberbrickUploadMocks';
 import { CYBERBRICK_UPLOAD_SETTINGS_PROPERTY } from '../../types/cyberbrickUpload';
@@ -42,6 +42,7 @@ suite('CyberBrickOtaProvisioningService', () => {
 			ensureMpremoteAvailable: sinon.stub().resolves({ success: true }),
 			listPorts: sinon.stub().resolves({ ports: [] }),
 			readCyberBrickDeviceId: sinon.stub().resolves(CYBERBRICK_TEST_DEVICE_ID),
+			readCyberBrickBoardNetworks: sinon.stub().resolves({ deviceId: CYBERBRICK_TEST_DEVICE_ID, networks: ['Home', 'School'] }),
 			writeCyberBrickDeviceId: sinon.stub().resolves(),
 			scanCyberBrickWifi: sinon.stub().resolves([{ ssid: 'Classroom', rssi: -42 }]),
 			deployCyberBrickOtaAgent: sinon.stub().resolves(),
@@ -421,5 +422,85 @@ suite('CyberBrickOtaProvisioningService', () => {
 		assert.strictEqual(result.error?.code, 'identity-mismatch');
 		assert.strictEqual(uploader.removeCyberBrickOtaArtifacts.called, false);
 		assert.strictEqual(panelState.settings.pairedDevices.length, 1);
+	});
+
+	suite('add Wi-Fi to a listed CyberBrick (spec 087)', () => {
+		beforeEach(async () => {
+			await settingsService.upsertPairedDevice(createCyberBrickDevice({ deviceId: CYBERBRICK_TEST_DEVICE_ID, friendlyName: 'Car' }));
+		});
+
+		test('keeps the networks the board remembers and lists the new one first', async () => {
+			const service = new CyberBrickOtaProvisioningService(settingsService, uploader);
+
+			const { result, panelState } = await service.provision({
+				usbPort: '/dev/cu.usbmodem1',
+				ssid: 'Classroom',
+				wifiPassword: CYBERBRICK_TEST_WIFI_PASSWORD,
+				expectedDeviceId: CYBERBRICK_TEST_DEVICE_ID,
+			});
+
+			assert.strictEqual(result.success, true);
+			assert.strictEqual(uploader.readCyberBrickDeviceId.called, false, 'the board list read already gave its ID');
+			assert.strictEqual(uploader.configureCyberBrickOtaAgent.firstCall.args[1].replaceSsid, undefined);
+			const status = panelState.wifiStatus?.[CYBERBRICK_TEST_DEVICE_ID];
+			assert.deepStrictEqual(status?.knownNetworks, ['Classroom', 'Home', 'School']);
+			assert.strictEqual(JSON.stringify(panelState).includes(CYBERBRICK_TEST_WIFI_PASSWORD), false);
+		});
+
+		test('refuses another CyberBrick on USB before writing anything', async () => {
+			uploader.readCyberBrickBoardNetworks.resolves({ deviceId: 'cyberbrick-other', networks: [] });
+			const service = new CyberBrickOtaProvisioningService(settingsService, uploader);
+
+			const { result } = await service.provision({ usbPort: '/dev/cu.usbmodem1', ssid: 'Classroom', expectedDeviceId: CYBERBRICK_TEST_DEVICE_ID });
+
+			assert.strictEqual(result.success, false);
+			assert.strictEqual(result.error?.code, 'usb-device-mismatch');
+			assert.strictEqual(uploader.deployCyberBrickOtaAgent.called, false);
+			assert.strictEqual(uploader.configureCyberBrickOtaAgent.called, false);
+		});
+
+		test('a full board asks which network to replace, and the chosen one is dropped', async () => {
+			uploader.readCyberBrickBoardNetworks.resolves({ deviceId: CYBERBRICK_TEST_DEVICE_ID, networks: ['A', 'B', 'C', 'D', 'E'], connected: true, ssid: 'C' });
+			const service = new CyberBrickOtaProvisioningService(settingsService, uploader);
+
+			const refused = await service.provision({ usbPort: '/dev/cu.usbmodem1', ssid: 'F', expectedDeviceId: CYBERBRICK_TEST_DEVICE_ID });
+			assert.strictEqual(refused.result.error?.code, 'wifi-list-full');
+			const seen = refused.panelState.wifiStatus?.[CYBERBRICK_TEST_DEVICE_ID];
+			assert.deepStrictEqual(seen?.knownNetworks, ['A', 'B', 'C', 'D', 'E'], 'the list to choose from reaches the form even without an earlier report');
+			assert.strictEqual(seen?.ssid, 'C');
+			assert.strictEqual(uploader.deployCyberBrickOtaAgent.called, false, 'nothing is written to a full board');
+
+			const replaced = await service.provision({ usbPort: '/dev/cu.usbmodem1', ssid: 'F', expectedDeviceId: CYBERBRICK_TEST_DEVICE_ID, replaceSsid: 'B' });
+			assert.strictEqual(replaced.result.success, true);
+			assert.strictEqual(uploader.configureCyberBrickOtaAgent.firstCall.args[1].replaceSsid, 'B');
+			assert.deepStrictEqual(replaced.panelState.wifiStatus?.[CYBERBRICK_TEST_DEVICE_ID]?.knownNetworks, ['F', 'A', 'C', 'D', 'E']);
+		});
+
+		test('switching to a remembered Wi-Fi (FR-013) keeps the password on the board', async () => {
+			const service = new CyberBrickOtaProvisioningService(settingsService, uploader);
+
+			const { result, panelState } = await service.provision({ usbPort: '/dev/cu.usbmodem1', ssid: 'School', wifiPassword: '', useRemembered: true, expectedDeviceId: CYBERBRICK_TEST_DEVICE_ID });
+
+			assert.strictEqual(result.success, true);
+			const config = uploader.configureCyberBrickOtaAgent.firstCall.args[1];
+			assert.strictEqual(config.useRemembered, true);
+			assert.strictEqual(config.wifiPassword, '');
+			assert.deepStrictEqual(panelState.wifiStatus?.[CYBERBRICK_TEST_DEVICE_ID]?.knownNetworks, ['School', 'Home']);
+		});
+
+		test('switching to a Wi-Fi the board forgot writes nothing', async () => {
+			const service = new CyberBrickOtaProvisioningService(settingsService, uploader);
+
+			const { result } = await service.provision({ usbPort: '/dev/cu.usbmodem1', ssid: 'Gone', useRemembered: true, expectedDeviceId: CYBERBRICK_TEST_DEVICE_ID });
+
+			assert.strictEqual(result.error?.code, 'wifi-not-remembered');
+			assert.strictEqual(uploader.deployCyberBrickOtaAgent.called, false);
+			assert.strictEqual(uploader.configureCyberBrickOtaAgent.called, false);
+		});
+
+		test('merges like the board: new first, same name updated in place, at most five', () => {
+			assert.deepStrictEqual(mergeKnownNetworkNames('B', ['A', 'B', 'C']), ['B', 'A', 'C']);
+			assert.deepStrictEqual(mergeKnownNetworkNames('F', ['A', 'B', 'C', 'D', 'E'], 'C'), ['F', 'A', 'B', 'D', 'E']);
+		});
 	});
 });

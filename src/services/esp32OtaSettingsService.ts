@@ -9,6 +9,7 @@ import { log } from './logging';
 import {
 	ESP32_OTA_DEFAULT_PORT,
 	ESP32_OTA_MAX_NETWORKS,
+	Esp32KnownNetworks,
 	Esp32OtaBoard,
 	Esp32OtaPanelState,
 	Esp32OtaSettings,
@@ -35,6 +36,8 @@ const IPV4_PATTERN = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d
 const FRIENDLY_NAME_MAX_LENGTH = 40;
 const SSID_MAX_BYTES = 32;
 const PASSWORD_MAX_BYTES = 63;
+/** Refresh the "last checked" time of an unchanged list at most once a minute. */
+const KNOWN_NETWORKS_REFRESH_MS = 60_000;
 
 /** Board-reported or user-typed MAC in any common shape → 12 lowercase hex, or undefined. */
 export function normalizeEsp32DeviceId(value: unknown): string | undefined {
@@ -59,6 +62,30 @@ export function validateEsp32WifiNetwork(network: Esp32WifiNetwork): 'ssid' | 'p
 /** Newest first, de-duplicated by SSID, at most five (same rule as CyberBrick, spec 081). */
 export function mergeEsp32WifiNetworks(newest: Esp32WifiNetwork, remembered: Esp32WifiNetwork[]): Esp32WifiNetwork[] {
 	return [newest, ...remembered.filter(network => network.ssid !== newest.ssid)].slice(0, ESP32_OTA_MAX_NETWORKS);
+}
+
+/**
+ * Network names a board reported (spec 087): strip control characters, drop empty and repeated
+ * names, keep board order, at most five. Returns undefined when the value is not a list.
+ */
+export function normalizeEsp32NetworkNames(value: unknown): string[] | undefined {
+	if (!Array.isArray(value)) {return undefined;}
+	const names: string[] = [];
+	for (const item of value) {
+		if (typeof item !== 'string') {continue;}
+		const name = item.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 64);
+		if (name.trim() && !names.includes(name)) {names.push(name);}
+		if (names.length >= ESP32_OTA_MAX_NETWORKS) {break;}
+	}
+	return names;
+}
+
+function normalizeKnownNetworks(value: unknown): Esp32KnownNetworks | undefined {
+	if (!value || typeof value !== 'object') {return undefined;}
+	const raw = value as Partial<Esp32KnownNetworks>;
+	const ssids = normalizeEsp32NetworkNames(raw.ssids);
+	if (!ssids || typeof raw.checkedAt !== 'string' || Number.isNaN(Date.parse(raw.checkedAt))) {return undefined;}
+	return { ssids, checkedAt: new Date(Date.parse(raw.checkedAt)).toISOString(), source: raw.source === 'wifi' ? 'wifi' : 'usb' };
 }
 
 export class Esp32OtaSettingsService {
@@ -99,7 +126,7 @@ export class Esp32OtaSettingsService {
 		return device !== undefined && device.board === board && (await this.getToken(device.deviceId)) !== undefined;
 	}
 
-	async upsertDevice(device: Pick<PairedEsp32Device, 'deviceId' | 'board'> & Partial<PairedEsp32Device>): Promise<Esp32OtaSettings> {
+	async upsertDevice(device: Pick<PairedEsp32Device, 'deviceId' | 'board'> & Partial<PairedEsp32Device>, options: { makePrimary?: boolean } = {}): Promise<Esp32OtaSettings> {
 		const current = await this.load();
 		const existing = current.devices.find(item => item.deviceId === device.deviceId);
 		const merged: PairedEsp32Device = {
@@ -110,7 +137,8 @@ export class Esp32OtaSettingsService {
 			...device,
 		};
 		const devices = [merged, ...current.devices.filter(item => item.deviceId !== device.deviceId)];
-		return this.save({ ...current, devices, primaryDeviceId: device.deviceId });
+		const makePrimary = options.makePrimary !== false || !current.primaryDeviceId;
+		return this.save({ ...current, devices, primaryDeviceId: makePrimary ? device.deviceId : current.primaryDeviceId });
 	}
 
 	async updateAddress(deviceId: string, update: { ipAddress?: string; ssid?: string; runtimeVersion?: string }): Promise<void> {
@@ -121,6 +149,26 @@ export class Esp32OtaSettingsService {
 		if (update.ssid !== undefined) {device.ssid = update.ssid.slice(0, 64);}
 		if (update.runtimeVersion) {device.runtimeVersion = update.runtimeVersion.slice(0, 16);}
 		device.lastSeenAt = this.now().toISOString();
+		await this.save(current);
+	}
+
+	/**
+	 * Remember the network names the board reported over Wi-Fi (health) or USB (setup firmware),
+	 * spec 087. Only names and the time are kept; the board is the source of truth.
+	 */
+	async recordKnownNetworks(deviceId: string, names: unknown, source: 'wifi' | 'usb'): Promise<void> {
+		const ssids = normalizeEsp32NetworkNames(names);
+		if (!ssids) {return;}
+		const current = await this.load();
+		const device = current.devices.find(item => item.deviceId === deviceId);
+		if (!device) {return;}
+		const previous = device.knownNetworks;
+		const checkedAt = this.now().toISOString();
+		// Health runs every few seconds: rewrite settings only when the list changed or the time is stale.
+		if (previous && previous.ssids.join('\n') === ssids.join('\n') && previous.source === source && Date.parse(checkedAt) - Date.parse(previous.checkedAt) < KNOWN_NETWORKS_REFRESH_MS) {
+			return;
+		}
+		device.knownNetworks = { ssids, checkedAt, source };
 		await this.save(current);
 	}
 
@@ -185,11 +233,22 @@ export class Esp32OtaSettingsService {
 
 	async buildPanelState(board: Esp32OtaBoard): Promise<Esp32OtaPanelState> {
 		const settings = await this.load();
-		const devices = await Promise.all(settings.devices.map(async device => ({
-			...device,
-			hasToken: (await this.getToken(device.deviceId)) !== undefined,
-			rememberedNetworks: (await this.getNetworks(device.deviceId)).map(network => network.ssid),
-		})));
+		const devices = await Promise.all(settings.devices.map(async device => {
+			// Boards set up before spec 087 have no reported list yet: show what this computer sent them,
+			// dated when the board was last seen, until the board reports its own list.
+			let knownNetworks = device.knownNetworks;
+			if (!knownNetworks) {
+				const legacy = (await this.getNetworks(device.deviceId)).map(network => network.ssid);
+				if (legacy.length > 0) {
+					knownNetworks = { ssids: legacy, checkedAt: device.lastSeenAt ?? device.pairedAt, source: 'usb' };
+				}
+			}
+			return {
+				...device,
+				...(knownNetworks ? { knownNetworks } : {}),
+				hasToken: (await this.getToken(device.deviceId)) !== undefined,
+			};
+		}));
 		return { board, primaryDeviceId: settings.primaryDeviceId, devices };
 	}
 
@@ -211,6 +270,7 @@ export class Esp32OtaSettingsService {
 				pairedAt: typeof item.pairedAt === 'string' ? item.pairedAt : this.now().toISOString(),
 				lastSeenAt: typeof item.lastSeenAt === 'string' ? item.lastSeenAt : undefined,
 				ssid: typeof item.ssid === 'string' ? item.ssid : undefined,
+				knownNetworks: normalizeKnownNetworks(item.knownNetworks),
 			});
 		}
 		const primaryDeviceId = devices.some(device => device.deviceId === value.primaryDeviceId) ? value.primaryDeviceId : undefined;

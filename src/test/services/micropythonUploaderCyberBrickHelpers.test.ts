@@ -516,9 +516,10 @@ print('CALLS ' + json.dumps({'calls': calls, 'restored': restored}))
 			'configure helper rc_main.py read block should use valid space indentation'
 		);
 		const writePaths = [...helperScript.matchAll(/with open\('([^']+)'\s*,\s*'w'\)/g)].map(match => match[1]);
-		assert.deepStrictEqual(writePaths, ['/cyberbrick_ota_config.py', '/app/rc_main.py']);
+		assert.deepStrictEqual(writePaths, ['/cyberbrick_ota_config.tmp', '/app/rc_main.tmp']);
+		assert.ok(helperScript.includes("_replace('/cyberbrick_ota_config.tmp', '/cyberbrick_ota_config.py')"), 'files are swapped in only once complete');
 		assert.ok(helperScript.includes("f.write('WIFI_PASSWORD = ' + repr(config.get('wifiPassword') or '')"));
-		assert.ok(helperScript.includes("with open('/app/rc_main.py', 'w') as f:"));
+		assert.ok(helperScript.includes("_replace('/app/rc_main.tmp', '/app/rc_main.py')"));
 		assert.ok(helperScript.includes('Singular Blockly CyberBrick OTA bootstrap START'));
 		assert.ok(helperScript.includes('_singular_blockly_ota_agent.start_background(False)'));
 		assert.strictEqual(helperScript.includes('/boot.py'), false);

@@ -357,7 +357,7 @@
             </div>
             </div>
             <div id="toolbarPrimaryActions" class="toolbar-action-group toolbar-primary-actions">
-                <!-- USB 開發板（Arduino、ESP32）連線狀態膠囊：沿用 CyberBrick 膠囊的外觀；點一下看偵測到的連接埠 -->
+                <!-- USB 開發板（Arduino、ESP32）連線狀態膠囊：沿用 CyberBrick 膠囊的外觀；點一下看偵測到的連接埠；ESP32／Super Mini 直接開 Wi-Fi 上傳設定（和 CyberBrick 一樣） -->
                 <div class="board-usb-status-switch" id="boardUsbStatusContainer" style="display: none;">
                     <button id="boardUsbStatusButton" type="button" class="cyberbrick-status-chip is-checking" title=""
                         popovertarget="boardUsbStatusPopover" aria-controls="boardUsbStatusPopover" data-testid="board-usb-status">
@@ -367,23 +367,19 @@
                     </button>
                     <span id="boardUsbStatusLive" class="cyberbrick-visually-hidden" role="status" aria-live="polite"></span>
                     <div id="boardUsbStatusPopover" class="board-usb-popover" popover="auto" aria-labelledby="boardUsbPopoverTitle" data-testid="board-usb-popover">
-                        <div class="board-usb-popover-title" id="boardUsbPopoverTitle"></div>
-                        <ul class="board-usb-port-list" id="boardUsbPortList"></ul>
-                        <div class="board-usb-popover-empty" id="boardUsbPopoverEmpty">
-                            <p id="boardUsbEmptyLead"></p>
-                            <ul>
-                                <li id="boardUsbTipCable"></li>
-                                <li id="boardUsbTipDriver"></li>
-                                <li id="boardUsbTipReplug"></li>
-                            </ul>
-                        </div>
-                        <p class="board-usb-popover-note" id="boardUsbPopoverNote"></p>
-                        <!-- ESP32 Wi-Fi 上傳（spec 086）：只在 ESP32／Super Mini 顯示；同一個入口設定與管理 -->
-                        <div class="board-usb-wifi" id="boardUsbWifiSection" hidden>
-                            <div class="board-usb-popover-title" id="boardUsbWifiTitle">Wi-Fi upload</div>
-                            <p class="board-usb-popover-note" id="boardUsbWifiSummary"></p>
-                            <button type="button" class="secondary-btn board-usb-wifi-button" id="boardUsbWifiButton"
-                                aria-haspopup="dialog" aria-controls="esp32OtaModal">Set up Wi-Fi upload…</button>
+                        <!-- 這一塊會依板子搬移：Uno 等板子在彈出框，ESP32／Super Mini 在 Wi-Fi 上傳設定裡（spec 087 FR-014） -->
+                        <div id="boardUsbInfo">
+                            <div class="board-usb-popover-title" id="boardUsbPopoverTitle" role="heading" aria-level="3"></div>
+                            <ul class="board-usb-port-list" id="boardUsbPortList"></ul>
+                            <div class="board-usb-popover-empty" id="boardUsbPopoverEmpty">
+                                <p id="boardUsbEmptyLead"></p>
+                                <ul>
+                                    <li id="boardUsbTipCable"></li>
+                                    <li id="boardUsbTipDriver"></li>
+                                    <li id="boardUsbTipReplug"></li>
+                                </ul>
+                            </div>
+                            <p class="board-usb-popover-note" id="boardUsbPopoverNote"></p>
                         </div>
                     </div>
                 </div>
@@ -907,10 +903,7 @@
             </div>
             <div class="modal-body">
                 <p id="esp32OtaIntro" class="cyberbrick-upload-help"></p>
-                <section class="cyberbrick-upload-section hidden" id="esp32OtaPairedSection">
-                    <h3 id="esp32OtaPairedTitle">Board on Wi-Fi</h3>
-                    <div class="cyberbrick-paired-device-list" id="esp32OtaPairedCard"></div>
-                </section>
+                <!-- 進度與結果放最上面：新增 Wi-Fi 後回到清單，「有沒有連上」不用捲動就看得到 -->
                 <div id="esp32OtaProgress" class="cyberbrick-provisioning-progress-card idle hidden">
                     <div class="cyberbrick-provisioning-progress-heading">
                         <span id="esp32OtaProgressIcon" class="cyberbrick-provisioning-icon" aria-hidden="true"></span>
@@ -929,6 +922,16 @@
                     </div>
                     <p id="esp32OtaKeepConnected" class="cyberbrick-provisioning-keep-connected"></p>
                 </div>
+                <section class="cyberbrick-upload-section esp32-ota-usb-section" id="esp32OtaUsbSection" aria-labelledby="boardUsbPopoverTitle"></section>
+                <section class="cyberbrick-upload-section hidden" id="esp32OtaPairedSection">
+                    <h3 id="esp32OtaPairedTitle">Board on Wi-Fi</h3>
+                    <div class="cyberbrick-paired-device-list" id="esp32OtaPairedCard"></div>
+                    <!-- 新板子另外一個入口，和「幫這塊板子新增 Wi-Fi」分開（spec 087 FR-009） -->
+                    <button type="button" class="secondary-btn known-wifi-add-board" id="esp32OtaAddBoardButton">
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                        <span id="esp32OtaAddBoardLabel">Set up another board</span>
+                    </button>
+                </section>
                 <!-- 設定完成畫面：沿用 CyberBrick 的完成畫面（拔 USB、按上傳、換地方再設定一次） -->
                 <section class="cyberbrick-upload-section cyberbrick-provisioning-done" id="esp32OtaDone" aria-labelledby="esp32OtaDoneTitle">
                     <div class="cyberbrick-provisioning-done-hero">
@@ -948,12 +951,15 @@
                 </section>
                 <!-- 沒設定過：直接顯示表單；設定過：收成「更換 Wi-Fi」（WAI-ARIA APG Disclosure，比照 CyberBrick 的新增區） -->
                 <section class="cyberbrick-upload-section cyberbrick-accordion-section esp32-ota-form-section" id="esp32OtaFormSection">
-                    <button type="button" class="cyberbrick-accordion-toggle" id="esp32OtaFormToggle" aria-expanded="false" aria-controls="esp32OtaFormBody" hidden>
-                        <svg class="cyberbrick-accordion-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
-                        <span id="esp32OtaFormToggleLabel">Change Wi-Fi or set up again over USB</span>
+                    <!-- 新增 Wi-Fi／新增板子是專注畫面：返回連結＋綁定板子的標題（spec 087，比照 CyberBrick 新增表單） -->
+                    <button type="button" class="cyberbrick-back-link esp32-ota-back-link" id="esp32OtaFormBack" hidden>
+                        <svg class="cyberbrick-back-link-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>
+                        <span id="esp32OtaFormBackLabel">Boards on Wi-Fi</span>
                     </button>
-                    <h3 id="esp32OtaFormTitle">Set up over USB</h3>
+                    <h3 id="esp32OtaFormTitle" tabindex="-1">Set up over USB</h3>
                     <div class="cyberbrick-accordion-body" id="esp32OtaFormBody">
+                        <div class="known-wifi-keep" id="esp32OtaKeepNote" hidden></div>
+                        <fieldset class="known-wifi-replace" id="esp32OtaReplace" hidden></fieldset>
                         <div class="cyberbrick-upload-grid">
                             <label for="esp32OtaPortSelect" id="esp32OtaPortLabel">USB port</label>
                             <div class="cyberbrick-upload-inline-field">
@@ -982,6 +988,7 @@
                             </button>
                         </div>
                         </div>
+                        <p id="esp32OtaUsbNote" class="known-wifi-usb-note" hidden></p>
                         <p id="esp32OtaPrivacy" class="cyberbrick-upload-help"></p>
                         <p id="esp32OtaError" class="esp32-ota-error" role="alert" hidden></p>
                         <button type="button" class="primary-btn esp32-ota-setup-button" id="esp32OtaSetupButton">Set up over USB</button>
@@ -1012,12 +1019,6 @@
                 <button type="button" class="modal-close" id="cyberbrickUploadSettingsClose">&times;</button>
             </div>
             <div class="modal-body">
-                <section class="cyberbrick-upload-section">
-                    <h3 id="cyberbrickPairedDevicesTitle">My CyberBricks</h3>
-                    <div id="cyberbrickPairedDevicesList" class="cyberbrick-paired-device-list" aria-live="polite">
-                    </div>
-                    <p id="cyberbrickUsbWifiReadStatus" class="cyberbrick-upload-help cyberbrick-usb-wifi-read-status hidden" role="status" aria-live="polite"></p>
-                </section>
                 <div id="cyberbrickProvisioningStatus"
                     class="cyberbrick-provisioning-progress-card idle hidden">
                     <div class="cyberbrick-provisioning-progress-heading">
@@ -1044,6 +1045,12 @@
                     <p id="cyberbrickProvisioningKeepConnected"
                         class="cyberbrick-provisioning-keep-connected"></p>
                 </div>
+                <section class="cyberbrick-upload-section">
+                    <h3 id="cyberbrickPairedDevicesTitle">My CyberBricks</h3>
+                    <div id="cyberbrickPairedDevicesList" class="cyberbrick-paired-device-list" aria-live="polite">
+                    </div>
+                    <p id="cyberbrickUsbWifiReadStatus" class="cyberbrick-upload-help cyberbrick-usb-wifi-read-status hidden" role="status" aria-live="polite"></p>
+                </section>
                 <section class="cyberbrick-upload-section cyberbrick-provisioning-section cyberbrick-accordion-section">
                     <!-- 展開新增表單時改成專注畫面：只留返回連結與表單（spec 081 UI） -->
                     <button type="button" class="cyberbrick-back-link" id="cyberbrickProvisioningBack">
@@ -1057,6 +1064,9 @@
                         <span id="cyberbrickProvisioningTitle">Add CyberBrick Wireless Upload</span>
                     </button>
                     <div class="cyberbrick-accordion-body hidden" id="cyberbrickProvisioningBody">
+                        <!-- 「幫這台新增 Wi-Fi」時：說明原本的網路會保留，存滿時選要取代哪一個（spec 087） -->
+                        <div class="known-wifi-keep" id="cyberbrickKeepNote" hidden></div>
+                        <fieldset class="known-wifi-replace" id="cyberbrickReplace" hidden></fieldset>
                         <div class="cyberbrick-upload-grid">
                             <label for="cyberbrickUsbPortSelect" id="cyberbrickUsbPortLabel">USB Port</label>
                             <div class="cyberbrick-upload-inline-field">

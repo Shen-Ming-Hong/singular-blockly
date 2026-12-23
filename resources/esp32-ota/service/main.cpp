@@ -8,7 +8,7 @@
 #include <Preferences.h>
 #include <esp_mac.h>
 
-#define SB_SERVICE_VERSION "1.0.0"
+#define SB_SERVICE_VERSION "1.1.2"
 #define SB_MAX_NETS 5
 #define SB_LINE_MAX 2048
 #define SB_CONNECT_WAIT_MS 15000UL
@@ -84,8 +84,37 @@ static bool sbHasConfig() {
   return has;
 }
 
+// Networks already on the board, in their stored order (spec 087). Names and passwords stay paired.
+static int sbLoadNets(String ssids[], String passwords[]) {
+  Preferences prefs;
+  if (!prefs.begin("sb_ota", true)) return 0;
+  int count = 0;
+  for (int i = 0; i < SB_MAX_NETS; ++i) {
+    const String ssid = prefs.getString((String("s") + i).c_str(), "");
+    if (ssid.length() == 0) continue;
+    ssids[count] = ssid;
+    passwords[count] = prefs.getString((String("p") + i).c_str(), "");
+    ++count;
+  }
+  prefs.end();
+  return count;
+}
+
+// JSON array of network names only; passwords never leave the board.
+static String sbNetsJson(const String ssids[], int count) {
+  String json = "[";
+  for (int i = 0; i < count; ++i) {
+    if (i > 0) json += ",";
+    json += "\"" + sbEscape(ssids[i]) + "\"";
+  }
+  return json + "]";
+}
+
 static void sbHello() {
-  sbReply(String("{\"ok\":true,\"deviceId\":\"") + sbDeviceId() + "\",\"board\":\"" SB_OTA_BOARD "\",\"service\":\"" SB_SERVICE_VERSION "\",\"hasConfig\":" + (sbHasConfig() ? "true" : "false") + "}");
+  String ssids[SB_MAX_NETS];
+  String passwords[SB_MAX_NETS];
+  const int count = sbLoadNets(ssids, passwords);
+  sbReply(String("{\"ok\":true,\"deviceId\":\"") + sbDeviceId() + "\",\"board\":\"" SB_OTA_BOARD "\",\"service\":\"" SB_SERVICE_VERSION "\",\"hasConfig\":" + (sbHasConfig() ? "true" : "false") + ",\"nets\":" + sbNetsJson(ssids, count) + "}");
 }
 
 static void sbScan() {
@@ -103,6 +132,9 @@ static void sbScan() {
   sbReply(json);
 }
 
+// Add networks without losing the ones already on the board (spec 087): the new ones go first, a
+// network with the same name is updated, `replace` names one to drop. When the result would hold
+// more than SB_MAX_NETS the board answers "full" and writes nothing, so nothing is dropped silently.
 static void sbProvision(const String &json) {
   String token;
   if (!sbReadString(json, "token", token) || token.length() < 32) {
@@ -131,35 +163,78 @@ static void sbProvision(const String &json) {
     sbReply("{\"ok\":false,\"error\":\"request\"}");
     return;
   }
+  String replace;
+  sbReadString(json, "replace", replace);
+  // "remembered": join a network the board already has; its password never leaves the board.
+  const bool remembered = json.indexOf("\"remembered\":true") >= 0;
+
+  String oldSsids[SB_MAX_NETS];
+  String oldPasswords[SB_MAX_NETS];
+  const int oldCount = sbLoadNets(oldSsids, oldPasswords);
+  if (remembered) {
+    int stored = -1;
+    for (int i = 0; i < oldCount; ++i) {
+      if (oldSsids[i] == ssids[0]) stored = i;
+    }
+    if (count != 1 || stored < 0) {
+      sbReply("{\"ok\":false,\"error\":\"unknown\",\"nets\":" + sbNetsJson(oldSsids, oldCount) + "}");
+      return;
+    }
+    passwords[0] = oldPasswords[stored];
+  }
+  for (int i = 0; i < oldCount; ++i) {
+    bool keep = oldSsids[i] != replace;
+    for (int j = 0; j < count && keep; ++j) keep = oldSsids[i] != ssids[j];
+    if (!keep) continue;
+    if (count >= SB_MAX_NETS) {
+      sbReply("{\"ok\":false,\"error\":\"full\",\"nets\":" + sbNetsJson(oldSsids, oldCount) + "}");
+      return;
+    }
+    ssids[count] = oldSsids[i];
+    passwords[count] = oldPasswords[i];
+    ++count;
+  }
+
   Preferences prefs;
   if (!prefs.begin("sb_ota", false)) {
     sbReply("{\"ok\":false,\"error\":\"storage\"}");
     return;
   }
+  // Picking a remembered network makes it the preferred one even when it is out of range right now.
+  const String last = remembered ? ssids[0] : prefs.getString("last", "");
   prefs.clear();
   prefs.putString("tok", token);
+  if (last.length() > 0) prefs.putString("last", last);
   for (int i = 0; i < count; ++i) {
     prefs.putString((String("s") + i).c_str(), ssids[i]);
     prefs.putString((String("p") + i).c_str(), passwords[i]);
   }
   prefs.end();
+  const String nets = sbNetsJson(ssids, count);
 
-  // Check the first network that answers, so the extension can remember the board's IP.
+  // Check the first network that answers, so the extension can remember the board's IP. The new network
+  // is tried first; once it answers it also becomes the one the runtime joins next, even while an older
+  // remembered network is still in range (like phones and laptops: the last network you joined wins).
   WiFi.mode(WIFI_STA);
-  for (int i = 0; i < count; ++i) {
+  const int tries = remembered ? 1 : count;
+  for (int i = 0; i < tries; ++i) {
     WiFi.begin(ssids[i].c_str(), passwords[i].c_str());
     const unsigned long started = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - started < SB_CONNECT_WAIT_MS / count + 3000) {
+    while (WiFi.status() != WL_CONNECTED && millis() - started < SB_CONNECT_WAIT_MS / tries + 3000) {
       delay(100);
     }
     if (WiFi.status() == WL_CONNECTED) {
-      sbReply(String("{\"ok\":true,\"ip\":\"") + WiFi.localIP().toString() + "\",\"ssid\":\"" + sbEscape(WiFi.SSID()) + "\",\"rssi\":" + String(WiFi.RSSI()) + "}");
+      if (ssids[i] != last && prefs.begin("sb_ota", false)) {
+        prefs.putString("last", ssids[i]);
+        prefs.end();
+      }
+      sbReply(String("{\"ok\":true,\"ip\":\"") + WiFi.localIP().toString() + "\",\"ssid\":\"" + sbEscape(WiFi.SSID()) + "\",\"rssi\":" + String(WiFi.RSSI()) + ",\"nets\":" + nets + "}");
       WiFi.disconnect();
       return;
     }
     WiFi.disconnect();
   }
-  sbReply("{\"ok\":false,\"error\":\"wifi\"}");
+  sbReply("{\"ok\":false,\"error\":\"wifi\",\"nets\":" + nets + "}");
 }
 
 static void sbClear() {

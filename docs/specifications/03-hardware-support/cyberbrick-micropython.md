@@ -128,12 +128,13 @@ OTA v1 使用區域網路 HTTP API：
 - **工具列狀態膠囊。** 選 CyberBrick 時，上傳按鈕左邊顯示燈號＋圖示＋文字（USB 已接上、名稱 · Wi-Fi、確認中、找不到、設定無線上傳、上傳中 n%），點一下開設定。對話框關著時，只要 Blockly 分頁看得到就每 1 秒列一次 USB 連接埠、Wi-Fi 在線時每 4 秒問一次、找不到時前 1 分鐘每 2 秒、之後每 10 秒；上傳、序列埠監看與設定 Wi-Fi 時暫停，主畫面不用 USB 讀 Wi-Fi（會讓板子重開）。不知道是哪塊板子的 USB 消失時，上傳目標改成確認中並馬上用 Wi-Fi 問。找不到或確認中時，Wi-Fi 那行變灰、改寫「上次在 Wi-Fi：名稱」並拿掉訊號強度。只有「上次看到」時間變動時，設定檔最多每 10 分鐘寫一次，避免頻繁確認讓 `.vscode/settings.json` 一直變動。
 - **其他 USB 板子共用同一顆膠囊（spec 082）。** 選 Arduino Uno、Nano、Mega、ESP32 或 Super Mini 時，膠囊只顯示 USB：「USB · 連接埠」、「n 個 USB 裝置」、「沒接上板子」、「無法偵測 USB」（偵測工具還沒準備好，不能說成沒接上）、「上傳中 n%」。擴充用 PlatformIO Python 的 pyserial 列出有 USB VID 的序列埠，不開啟序列埠；macOS／Linux 的 /dev 名稱沒變就沿用上次結果，Windows 最多每 2 秒列一次。點一下以 Popover 小框列出連接埠與晶片（CH340、CP210x 等）或三個排除方法。上傳仍由 PlatformIO 自動偵測連接埠。
 - **斷線重連（agent 1.8.1）。** Agent 的 `accept()` 每 5 秒逾時一次，發現 Wi-Fi 斷了就照記住的清單重新連線，不必重新開機；連線的 socket 設 30 秒逾時，避免卡住的連線擋住重連。
+- **已記住的 Wi-Fi（spec 087，agent 1.8.2）。** `/api/v1/health` 多帶 `nets`（板上記住的 Wi-Fi 名稱，最多 5 個，沒有密碼）；USB 的設定檢查也讀同一份清單。「我的 CyberBrick」每張卡片可展開這份清單並看到最後確認時間；「新增 Wi-Fi」綁定那塊板子：USB 接錯板子不寫入，原有網路保留，存滿 5 個時要先選一個取代，不會自動刪掉最舊的。
 
 #### OTA Agent 自動升級（061）
 
 > 來源：specs/061-cyberbrick-wifi-monitor-ota-upgrade（2026-05）；交付紀錄：[PR #84](https://github.com/Shen-Ming-Hong/singular-blockly/pull/84)
 
-OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.8.1`，支援無線自動升級的最低版本是 `1.4.0`：
+OTA 上傳前會比較 `/api/v1/health` 回報的 agent 版本。現行目標版本是 `1.8.2`，支援無線自動升級的最低版本是 `1.4.0`：
 
 - `1.4.0` 以上但低於目標版本：以 `POST /api/v1/upload-agent` 傳送新 agent，驗證 SHA-256（1.6.0 起同樣先寫暫存檔再換檔；從更舊版本升級的那一次由舊 agent 直接覆寫），等待重啟及 health readiness 後再上傳學生程式。
 - 等於或高於目標版本：直接上傳，不降級裝置上的較新 agent。
