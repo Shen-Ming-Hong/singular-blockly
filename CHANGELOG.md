@@ -10,12 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.106.1] - 2026-12-23
+
 ### 🐛 修復 Fixes
 
-- Uno、Nano、Mega、ESP32 與 Super Mini 的監看不再一打開就關閉。監看打不開時，終端機會留著顯示 PlatformIO 的錯誤原文；`platformio.ini` 沒有設定 `monitor_speed` 時，監看速度會跟著程式裡的 `Serial.begin()`，不再固定用 9600
-  The monitor for Uno, Nano, Mega, ESP32, and Super Mini no longer closes right after it opens. If it cannot start, the terminal stays open and shows PlatformIO's own error message; when `platformio.ini` has no `monitor_speed`, the monitor speed follows `Serial.begin()` in the program instead of always using 9600
-- 不再改壞或清空 `platformio.ini` 裡自己寫的設定：重開編輯器不會動到檔案；上傳與改積木只增減積木需要的函式庫，多行的 `lib_deps` 也能正確更新（以前 PlatformIO 會報 `VCS: Unknown repository type`），已經被改壞的清單會自動修好；換開發板只換板子的設定，只適用原晶片的設定會變成註解，換回來時恢復
-  Your own settings in `platformio.ini` are no longer broken or erased: reopening the editor leaves the file alone; uploading and editing blocks only add or remove the libraries the blocks need, and multi-line `lib_deps` lists are updated correctly (PlatformIO used to fail with `VCS: Unknown repository type`), with already broken lists repaired automatically; changing the board only changes the board settings, and settings for the old chip become comments that come back when you switch back
+- Uno、Nano、Mega、ESP32 與 Super Mini 的監看不再一打開就關閉。監看打不開時，終端機會留著顯示 PlatformIO 的錯誤原文
+  The monitor for Uno, Nano, Mega, ESP32, and Super Mini no longer closes right after it opens. If it cannot start, the terminal stays open and shows PlatformIO's own error message
+- 不再改壞或清空 `platformio.ini` 裡自己寫的設定：重開編輯器會保留你的設定；上傳與改積木只增減積木需要的函式庫，多行的 `lib_deps` 也能正確更新（以前 PlatformIO 會報 `VCS: Unknown repository type`），已經被改壞的清單會自動修好；換開發板只換板子的設定，只適用原晶片的設定會變成註解，換回來時恢復。換成 CyberBrick、TXT 或 None 時仍會刪除整個 `platformio.ini`，有自訂設定請先備份
+  Your own settings in `platformio.ini` are no longer broken or erased: reopening the editor keeps them; uploading and editing blocks only add or remove the libraries the blocks need, and multi-line `lib_deps` lists are updated correctly (PlatformIO used to fail with `VCS: Unknown repository type`), with already broken lists repaired automatically; changing the board only changes the board settings, and settings for the old chip become comments that come back when you switch back. Switching to CyberBrick, TXT, or None still deletes the whole `platformio.ini`, so back up custom settings first
+
+### 🔄 變更 Changed
+
+- 按下監看時，VS Code 預設會先儲存所有未存檔的檔案（上面列出的 Arduino 系列板子）。不想自動儲存，可以把 VS Code 設定 `task.saveBeforeRun` 改成 `prompt` 或 `never`
+  Starting the monitor on the Arduino-family boards listed above now makes VS Code save all unsaved files first, which is its default. To turn this off, set the VS Code setting `task.saveBeforeRun` to `prompt` or `never`
+- `platformio.ini` 沒有設定 `monitor_speed` 時，監看速度改用程式裡 `Serial.begin()` 的鮑率，程式裡也沒有時才用 9600；有設定時照設定
+  When `platformio.ini` has no `monitor_speed`, the monitor uses the baud rate from `Serial.begin()` in the program and falls back to 9600 only when the program has none; if it is set, your setting is used
+- `platformio.ini` 會多一行 `; Managed by Singular Blockly` 開頭的註解，記錄哪些設定由擴充功能管理；沒有記錄在這行的設定都算你自己的，請保留這行
+  `platformio.ini` gets one extra comment line starting with `; Managed by Singular Blockly` that records which settings the extension manages; anything not recorded there is treated as yours, so keep this line
 
 ## [0.106.0] - 2026-12-23
 
