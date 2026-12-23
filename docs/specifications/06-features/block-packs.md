@@ -1,6 +1,6 @@
 # ESP32 積木包
 
-> 整合自 specs/072-esp32-block-packs、specs/073-block-designer
+> 整合自 specs/072-esp32-block-packs、specs/073-block-designer；共用零件見 specs/088-block-pack-components
 
 ## 概述
 
@@ -32,10 +32,20 @@
 
 沒有 `designer` 區段的手寫積木包不顯示編輯按鈕，只能整包更新或移除。
 
+## 共用零件（088，格式 v2）
+
+一個硬體元件（燈條、按鈕、讀卡機）做成「零件」：函式庫、物件宣告、共用小函式與 setup 只寫一次，用 `{{設定}}` 引用學生要填的腳位或數字。
+
+- **學生**：每接一個零件就在 `setup()` 放一個設定積木（`packcomp_<packId>__<componentId>`）並取名稱；用到零件的積木多一個下拉選單（`INSTANCE_<COMPONENTID>`）選要用哪一個。沒放設定積木時用預設值；選到不存在的名稱時該積木略過並提示。
+- **設計器**：左側「零件」區按「＋新增零件」可選空白、I2C 感測器、UART 裝置、NeoPixel 燈條、按鈕範本；零件有「零件設定、函式庫、程式與 setup」三頁，積木外形頁勾選「這個積木使用的零件」。有零件時存成格式 v2，沒有時仍存成 v1。
+- **程式碼**：零件放在 `namespace sbc_<id>::i_<實例>`，每個實例一份；積木函式放在 `namespace sbp_<pack>::<實例組合>`，呼叫 `sbp_<pack>::<組合>::fn(...)`。不同積木包中 id 與內容都相同的零件共用一份；內容不同時各自 `sbc_<pack>__<id>`，清單顯示提示。
+- **函式庫合併**：同一函式庫同主版本取最高版；不同主版本全部保留並提示。
+- **相容性**：格式 v2 禁用呼叫模板（`targets.esp32.blocks`），改用 `targets.esp32.functions`；舊版擴充套件無法匯入 v2 積木包。
+
 ## 儲存格式
 
 - 積木包定義完整存在 `blockly/main.json` 的 `workspace.customBlocks`（Blockly 自訂 serializer，priority 200），複製專案時不需要原始檔。
-- 積木型別為 `pack_<packId>_<blockName>`。
+- 積木型別為 `pack_<packId>_<blockName>`；零件設定積木為 `packcomp_<packId>__<componentId>`。
 - 缺少積木包時，積木會變成 `block_pack_placeholder_statement`／`block_pack_placeholder_value` 佔位積木，`extraState.original` 保留原狀態；積木包回來後自動還原。
 
 ## 程式碼產生

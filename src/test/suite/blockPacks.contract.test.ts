@@ -264,4 +264,224 @@ suite('Block pack WebView runtime contract', () => {
 			assert.ok(packIndex > source.indexOf('{boardConfigsUri}'), html);
 		}
 	});
+
+	suite('formatVersion 2 components (088)', () => {
+		function lights(): any {
+			return readExample('neopixel-lights.sbpack.json');
+		}
+
+		function program(workspace: any): { setupLoop: any; addSetup: (type: string, fields: Record<string, unknown>) => any; addLoop: (type: string, fields?: Record<string, unknown>) => any } {
+			const setupLoop = workspace.newBlock('arduino_setup_loop');
+			const append = (inputName: string, block: any) => {
+				let last = setupLoop.getInputTargetBlock(inputName);
+				if (!last) {
+					setupLoop.getInput(inputName).connection.connect(block.previousConnection);
+					return;
+				}
+				while (last.getNextBlock()) {
+					last = last.getNextBlock();
+				}
+				last.nextConnection.connect(block.previousConnection);
+			};
+			const create = (type: string, fields: Record<string, unknown> = {}) => {
+				const block = workspace.newBlock(type);
+				for (const [name, value] of Object.entries(fields)) {
+					block.setFieldValue(value, name);
+				}
+				return block;
+			};
+			return {
+				setupLoop,
+				addSetup: (type, fields) => {
+					const block = create(type, fields);
+					append('SETUP', block);
+					return block;
+				},
+				addLoop: (type, fields) => {
+					const block = create(type, fields);
+					append('LOOP', block);
+					return block;
+				},
+			};
+		}
+
+		test('one instance with default settings when no set-up block is placed', () => {
+			const workspace = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [lights()]);
+				const { addLoop } = program(workspace);
+				addLoop('pack_lights_set_pixel', { R: 10 });
+				addLoop('pack_lights_clear');
+				const code = generator.workspaceToCode(workspace);
+				assert.strictEqual(code.match(/#include <Adafruit_NeoPixel\.h>/g)?.length, 1);
+				assert.match(code, /namespace sbc_neopixel \{\nnamespace i_default \{\nAdafruit_NeoPixel strip\(8, 5, NEO_GRB \+ NEO_KHZ800\);/);
+				assert.strictEqual(code.match(/void clearAll\(\)/g)?.length, 1);
+				assert.match(code, /namespace sbp_lights \{\nnamespace i_default \{\nusing namespace sbc_neopixel::i_default;\nvoid setPixel\(float n, int r, int g, int b\) \{/);
+				assert.match(code, /using namespace sbc_neopixel::i_default;\n {4}strip\.begin\(\);/);
+				assert.match(code, /sbp_lights::i_default::setPixel\(\(0\), 10, 0, 0\);/);
+				assert.match(code, /sbp_lights::i_default::clear\(\);/);
+				assert.deepStrictEqual(generator.lib_deps_, ['adafruit/Adafruit NeoPixel@^1.12.3']);
+			} finally {
+				workspace.dispose();
+			}
+		});
+
+		test('named instances each get their own objects, functions and set-up; the block picks one', () => {
+			const workspace = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [lights()]);
+				const { addSetup, addLoop } = program(workspace);
+				addSetup('packcomp_lights__neopixel', { NAME: 'left', PIN: '18', COUNT: 12 });
+				addSetup('packcomp_lights__neopixel', { NAME: '右燈', PIN: '19', COUNT: 4 });
+				const duplicate = addSetup('packcomp_lights__neopixel', { NAME: 'left', PIN: '21', COUNT: 1 });
+				addLoop('pack_lights_set_pixel', { INSTANCE_NEOPIXEL: 'left' });
+				addLoop('pack_lights_set_pixel', { INSTANCE_NEOPIXEL: '右燈' });
+				const missing = addLoop('pack_lights_clear', { INSTANCE_NEOPIXEL: 'gone' });
+				assert.strictEqual(missing.getFieldValue('INSTANCE_NEOPIXEL'), 'gone');
+				const code = generator.workspaceToCode(workspace);
+				const right = 'i_' + code.match(/sbp_lights::(i_[0-9a-f]{8})::setPixel/)![1].slice(2);
+				assert.match(code, /namespace i_left \{\nAdafruit_NeoPixel strip\(12, 18, /);
+				assert.match(code, new RegExp(`namespace ${right} \\{\\nAdafruit_NeoPixel strip\\(4, 19, `));
+				assert.doesNotMatch(code, /strip\(1, 21/);
+				assert.strictEqual(code.match(/void setPixel\(/g)?.length, 2);
+				assert.match(code, /\{ \/\/ left\n {4}using namespace sbc_neopixel::i_left;/);
+				assert.match(code, /\{ \/\/ 右燈\n/);
+				assert.match(code, /sbp_lights::i_left::setPixel\(/);
+				assert.match(code, /\/\/ \[Skipped\] pack_lights_clear: the selected component name is not set up in setup\(\)/);
+				assert.doesNotMatch(code, /i_default/);
+				assert.deepStrictEqual(
+					duplicate.getField('NAME') && win.blockPacks.isPackBlockType('packcomp_lights__neopixel'),
+					true
+				);
+			} finally {
+				workspace.dispose();
+			}
+		});
+
+		test('two packs with the same component share one copy; different content gets prefixed namespaces', () => {
+			const other = lights();
+			other.id = 'party';
+			other.category = { name: 'Party', colour: 10 };
+			const workspace = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [lights(), other]);
+				const { addLoop } = program(workspace);
+				addLoop('pack_lights_set_pixel');
+				addLoop('pack_party_set_pixel');
+				let code = generator.workspaceToCode(workspace);
+				assert.strictEqual(code.match(/namespace sbc_neopixel \{/g)?.length, 1);
+				assert.strictEqual(code.match(/Adafruit_NeoPixel strip\(/g)?.length, 1);
+				assert.strictEqual(code.match(/strip\.begin\(\);/g)?.length, 1);
+				assert.deepStrictEqual(win.blockPacks.packNotices([lights(), other]), []);
+
+				other.components[0].targets.esp32.declarations = 'Adafruit_NeoPixel strip({{COUNT}}, {{PIN}}, NEO_RGB + NEO_KHZ800);';
+				other.components[0].targets.esp32.libDeps = ['adafruit/Adafruit NeoPixel@^2.0.0'];
+				win.blockPacks.setPacks(workspace, [lights(), other]);
+				code = generator.workspaceToCode(workspace);
+				assert.match(code, /namespace sbc_lights__neopixel \{/);
+				assert.match(code, /namespace sbc_party__neopixel \{/);
+				assert.doesNotMatch(code, /namespace sbc_neopixel \{/);
+				assert.deepStrictEqual(win.blockPacks.packNotices([lights(), other]), [
+					{ code: 'COMPONENT_DIVERGED', component: 'neopixel', packs: ['lights', 'party'] },
+					{ code: 'LIB_DEP_CONFLICT', library: 'adafruit/Adafruit NeoPixel', packs: ['lights', 'party'] },
+				]);
+			} finally {
+				workspace.dispose();
+			}
+		});
+
+		test('library versions in the same major merge to the highest', () => {
+			assert.deepStrictEqual(win.blockPacks.mergeLibDeps(['a/B@^1.2.0', 'a/B@1.10.1', 'c/D@^1.0.0', 'a/B@^1.4.4']), {
+				libDeps: ['a/B@1.10.1', 'c/D@^1.0.0'],
+				conflicts: [],
+			});
+			assert.deepStrictEqual(win.blockPacks.mergeLibDeps(['a/B@^1.2.0', 'a/B@^2.0.0']), {
+				libDeps: ['a/B@^1.2.0', 'a/B@^2.0.0'],
+				conflicts: ['a/B'],
+			});
+		});
+
+		test('a block function brings along the block functions it calls, in pack order', () => {
+			const pack = lights();
+			pack.blocks.push({ name: 'half', shape: 'value', output: 'Number', label: 'half', inputs: [] });
+			pack.targets.esp32.functions.half = { name: 'half', body: '  return 0.5;' };
+			pack.targets.esp32.functions.clear.body = '  setPixel(half(), 0, 0, 0);';
+			const workspace = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [pack]);
+				const { addSetup, addLoop } = program(workspace);
+				addSetup('packcomp_lights__neopixel', { NAME: 'back\\', PIN: '18', COUNT: 12 });
+				addLoop('pack_lights_clear').setFieldValue('back\\', 'INSTANCE_NEOPIXEL');
+				const code = generator.workspaceToCode(workspace);
+				const position = (text: string) => {
+					assert.ok(code.includes(text), `${text}\n${code}`);
+					return code.indexOf(text);
+				};
+				// 沒用零件的函式在積木包層級，其餘依積木包順序，呼叫時都已宣告
+				assert.ok(position('float half() {') < position('void setPixel('));
+				assert.ok(position('void setPixel(') < position('void clear() {'));
+				// 名稱結尾的反斜線不能把下一行變成註解
+				assert.doesNotMatch(code, /\/\/[^\n]*\\\n/);
+			} finally {
+				workspace.dispose();
+			}
+		});
+
+		test('deleting a part counts the set-up blocks that would become placeholders', () => {
+			const workspace = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [lights()]);
+				const { addSetup } = program(workspace);
+				addSetup('packcomp_lights__neopixel', { NAME: 'a' });
+				assert.strictEqual(win.blockPacks.countPackBlocks(workspace, 'lights', [], ['neopixel']), 1);
+				assert.strictEqual(win.blockPacks.countPackBlocks(workspace, 'lights', []), 0);
+			} finally {
+				workspace.dispose();
+			}
+		});
+
+		test('set-up blocks outside setup() and removed packs keep the workspace loadable', () => {
+			const workspace = new Blockly.Workspace();
+			const restored = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [lights()]);
+				const { addLoop } = program(workspace);
+				const loopy = addLoop('packcomp_lights__neopixel', { NAME: 'loopy' });
+				// 新放的設定積木：腳位是作者指定的預設值，不是選單的第一個
+				assert.strictEqual(loopy.getFieldValue('PIN'), '5');
+				addLoop('pack_lights_clear');
+				const code = generator.workspaceToCode(workspace);
+				assert.match(code, /\/\/ \[Skipped\] packcomp_lights__neopixel must be inside setup\(\)/);
+				assert.match(code, /sbp_lights::i_default::clear\(\);/);
+				const saved = Blockly.serialization.workspaces.save(workspace);
+				delete saved.customBlocks;
+				win.blockPacks.activatePacks([]);
+				Blockly.serialization.workspaces.load(win.blockPacks.prepareState(saved), restored);
+				assert.deepStrictEqual(
+					restored.getAllBlocks(true).map((block: any) => block.type).sort(),
+					['arduino_setup_loop', 'block_pack_placeholder_statement', 'block_pack_placeholder_statement'].sort()
+				);
+			} finally {
+				workspace.dispose();
+				restored.dispose();
+			}
+		});
+
+		test('version 1 packs keep their exact output next to version 2 packs', () => {
+			const workspace = new Blockly.Workspace();
+			const alone = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(alone, [readExample('dht11.sbpack.json'), readExample('hc-sr04.sbpack.json')]);
+				buildProgram(alone);
+				const before = generator.workspaceToCode(alone);
+				win.blockPacks.setPacks(workspace, [readExample('dht11.sbpack.json'), readExample('hc-sr04.sbpack.json'), lights()]);
+				buildProgram(workspace);
+				assert.strictEqual(generator.workspaceToCode(workspace), before);
+				assert.match(win.blockPacks.previewCode(lights()), /void setPixel\(float n, int r, int g, int b\) \{/);
+			} finally {
+				workspace.dispose();
+				alone.dispose();
+			}
+		});
+	});
 });

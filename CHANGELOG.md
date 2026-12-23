@@ -8,6 +8,13 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### 🧪 實驗功能 Experimental
+
+- 積木包可以把一個硬體元件做成「零件」（仍在預設關閉的 `singular-blockly.experimental.blockPacks` 設定後面，只支援 ESP32 DevKit）：函式庫、物件、共用小函式與 setup 只寫一次，同一個積木包的積木勾選要用哪個零件。在 `setup()` 放「設定」積木並取名稱，就能接兩條燈條這類相同的硬體，各積木用下拉選單選要控制哪一個。積木設計器的「＋ 新增零件」有空白、I2C 感測器、UART 裝置、NeoPixel 燈條、按鈕五個範本。沒有零件的積木包格式不變；有零件的積木包使用新格式（`formatVersion: 2`），0.105.0 以前的版本無法匯入，也請不要用舊版開啟並儲存含這種積木包的專案，積木包定義可能遺失。格式說明見 `resources/project-skills/singular-blockly/canonical/references/block-packs.md`
+  Block packs can turn a piece of hardware into a "part" (still behind the default-off `singular-blockly.experimental.blockPacks` setting, ESP32 DevKit only): its libraries, objects, helper functions, and setup are written once, and blocks in the pack choose which part they use. Put a "set up" block in `setup()` and name it to connect two of the same hardware, such as two light strips; each block picks which one to control from a dropdown. "+ New part" in the block designer offers five templates: blank, I2C sensor, UART device, NeoPixel strip, and button. Packs without parts keep the same format; packs with parts use a new format (`formatVersion: 2`) that version 0.105.0 and earlier cannot import; do not open and save a project containing them in those versions either, because the pack definition can be lost. See `resources/project-skills/singular-blockly/canonical/references/block-packs.md` for the format
+
 ## [0.105.0] - 2026-12-21
 
 ### 🧪 實驗功能 Experimental
