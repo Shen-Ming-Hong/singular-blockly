@@ -357,7 +357,7 @@
             </div>
             </div>
             <div id="toolbarPrimaryActions" class="toolbar-action-group toolbar-primary-actions">
-                <!-- USB 開發板（Arduino、ESP32）連線狀態膠囊：沿用 CyberBrick 膠囊的外觀；點一下看偵測到的連接埠 -->
+                <!-- USB 開發板（Arduino、ESP32）連線狀態膠囊：沿用 CyberBrick 膠囊的外觀；點一下看偵測到的連接埠；ESP32／Super Mini 直接開 Wi-Fi 上傳設定（和 CyberBrick 一樣） -->
                 <div class="board-usb-status-switch" id="boardUsbStatusContainer" style="display: none;">
                     <button id="boardUsbStatusButton" type="button" class="cyberbrick-status-chip is-checking" title=""
                         popovertarget="boardUsbStatusPopover" aria-controls="boardUsbStatusPopover" data-testid="board-usb-status">
@@ -367,23 +367,19 @@
                     </button>
                     <span id="boardUsbStatusLive" class="cyberbrick-visually-hidden" role="status" aria-live="polite"></span>
                     <div id="boardUsbStatusPopover" class="board-usb-popover" popover="auto" aria-labelledby="boardUsbPopoverTitle" data-testid="board-usb-popover">
-                        <div class="board-usb-popover-title" id="boardUsbPopoverTitle"></div>
-                        <ul class="board-usb-port-list" id="boardUsbPortList"></ul>
-                        <div class="board-usb-popover-empty" id="boardUsbPopoverEmpty">
-                            <p id="boardUsbEmptyLead"></p>
-                            <ul>
-                                <li id="boardUsbTipCable"></li>
-                                <li id="boardUsbTipDriver"></li>
-                                <li id="boardUsbTipReplug"></li>
-                            </ul>
-                        </div>
-                        <p class="board-usb-popover-note" id="boardUsbPopoverNote"></p>
-                        <!-- ESP32 Wi-Fi 上傳（spec 086）：只在 ESP32／Super Mini 顯示；同一個入口設定與管理 -->
-                        <div class="board-usb-wifi" id="boardUsbWifiSection" hidden>
-                            <div class="board-usb-popover-title" id="boardUsbWifiTitle">Wi-Fi upload</div>
-                            <p class="board-usb-popover-note" id="boardUsbWifiSummary"></p>
-                            <button type="button" class="secondary-btn board-usb-wifi-button" id="boardUsbWifiButton"
-                                aria-haspopup="dialog" aria-controls="esp32OtaModal">Set up Wi-Fi upload…</button>
+                        <!-- 這一塊會依板子搬移：Uno 等板子在彈出框，ESP32／Super Mini 在 Wi-Fi 上傳設定裡（spec 087 FR-014） -->
+                        <div id="boardUsbInfo">
+                            <div class="board-usb-popover-title" id="boardUsbPopoverTitle" role="heading" aria-level="3"></div>
+                            <ul class="board-usb-port-list" id="boardUsbPortList"></ul>
+                            <div class="board-usb-popover-empty" id="boardUsbPopoverEmpty">
+                                <p id="boardUsbEmptyLead"></p>
+                                <ul>
+                                    <li id="boardUsbTipCable"></li>
+                                    <li id="boardUsbTipDriver"></li>
+                                    <li id="boardUsbTipReplug"></li>
+                                </ul>
+                            </div>
+                            <p class="board-usb-popover-note" id="boardUsbPopoverNote"></p>
                         </div>
                     </div>
                 </div>
@@ -872,6 +868,7 @@
                     </div>
                     <p id="esp32OtaKeepConnected" class="cyberbrick-provisioning-keep-connected"></p>
                 </div>
+                <section class="cyberbrick-upload-section esp32-ota-usb-section" id="esp32OtaUsbSection" aria-labelledby="boardUsbPopoverTitle"></section>
                 <section class="cyberbrick-upload-section hidden" id="esp32OtaPairedSection">
                     <h3 id="esp32OtaPairedTitle">Board on Wi-Fi</h3>
                     <div class="cyberbrick-paired-device-list" id="esp32OtaPairedCard"></div>

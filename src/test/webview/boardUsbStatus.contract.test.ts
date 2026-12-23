@@ -37,6 +37,18 @@ describe('USB board connection status WebView contract', () => {
 		assert.ok(js.includes('updateBoardUsbStatusVisibility(boardId);'), 'board changes update the chip');
 	});
 
+	it('opens Wi-Fi upload settings in one click on ESP32 boards and keeps the port details there (spec 087 FR-014)', () => {
+		const target = extractFunctionBody(script(), 'applyBoardUsbStatusTarget');
+		assertContainsAll(
+			target,
+			["removeAttribute('popovertarget')", "setAttribute('aria-haspopup', 'dialog')", 'modalSection.append(info)', "setAttribute('popovertarget', 'boardUsbStatusPopover')", 'popover.append(info)'],
+			'chip target per board'
+		);
+		assert.ok(extractFunctionBody(script(), 'updateBoardUsbStatusVisibility').includes('applyBoardUsbStatusTarget(boardId)'));
+		assert.ok(html().includes('id="esp32OtaUsbSection"'));
+		assert.ok(!html().includes('boardUsbWifiButton'), 'no second click through the popover');
+	});
+
 	it('orders states so a failed listing never reads as "no board"', () => {
 		const body = extractFunctionBody(script(), 'getBoardUsbStatusKey');
 		const order = ["'uploading'", "'checking'", "'unavailable'", "'usb'"].map(token => body.indexOf(token));

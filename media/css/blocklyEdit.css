@@ -1393,38 +1393,6 @@ body .controls-container .toolbar-action-group :is(#cyberbrickUploadSettingsButt
 	font-size: 12px;
 }
 
-/* ESP32 Wi-Fi 上傳（spec 086）：同一個 USB 狀態彈出框裡的第二段，用分隔線與上方的連接埠清單分開 */
-.board-usb-wifi {
-	margin-top: 12px;
-	padding-top: 10px;
-	border-top: 1px solid var(--ui-border);
-}
-
-.board-usb-wifi .board-usb-popover-title {
-	margin-bottom: 4px;
-}
-
-/* 比工具列圖示按鈕的規則多一個類別（多 .board-usb-popover），才蓋得過：彈出框裡的是一般文字按鈕（VS Code 次要按鈕樣式） */
-body .controls-container .toolbar-action-group .board-usb-popover button.board-usb-wifi-button:not(#ui-none) {
-	display: block;
-	flex: none;
-	width: 100%;
-	height: auto;
-	min-height: 28px;
-	margin: 8px 0 0;
-	padding: 4px 12px;
-	border: 1px solid var(--ui-border);
-	border-radius: 6px;
-	background-color: var(--ui-surface-subtle);
-	color: var(--ui-text);
-	font: inherit;
-	text-align: center;
-}
-
-body .controls-container .toolbar-action-group .board-usb-popover button.board-usb-wifi-button:not(#ui-none):hover {
-	background-color: var(--ui-hover);
-}
-
 /* ESP32 Wi-Fi 上傳對話框沿用 CyberBrick 上傳設定的樣式（:is(#cyberbrickUploadSettingsModal, #esp32OtaModal)），這裡只補 ESP32 才有的部分 */
 #esp32OtaSsidInput[hidden],
 #esp32OtaFormToggle[hidden],

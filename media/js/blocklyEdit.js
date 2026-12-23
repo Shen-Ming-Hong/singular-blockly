@@ -8327,11 +8327,38 @@ function updateBoardUsbStatusVisibility(boardId) {
 	}
 	const visible = isBoardUsbStatusBoard(boardId);
 	container.style.display = visible ? 'flex' : 'none';
+	applyBoardUsbStatusTarget(boardId);
 	if (visible) {
 		renderBoardUsbStatus();
 		tickBoardUsbStatus(true);
 	} else {
 		document.getElementById('boardUsbStatusPopover')?.hidePopover?.();
+	}
+}
+
+/**
+ * 膠囊點下去開什麼：ESP32／Super Mini 直接開 Wi-Fi 上傳設定（和 CyberBrick 一樣點一下就到，Ray 2026-12-23），
+ * 連接埠資訊搬進設定裡；沒有 Wi-Fi 上傳的板子維持開彈出框看連接埠。
+ */
+function applyBoardUsbStatusTarget(boardId) {
+	const button = document.getElementById('boardUsbStatusButton');
+	const popover = document.getElementById('boardUsbStatusPopover');
+	const info = document.getElementById('boardUsbInfo');
+	const modalSection = document.getElementById('esp32OtaUsbSection');
+	if (!button || !popover || !info || !modalSection) {
+		return;
+	}
+	if (isEsp32OtaBoard(boardId)) {
+		popover.hidePopover?.();
+		button.removeAttribute('popovertarget');
+		button.setAttribute('aria-haspopup', 'dialog');
+		button.setAttribute('aria-controls', 'esp32OtaModal');
+		modalSection.append(info);
+	} else {
+		button.setAttribute('popovertarget', 'boardUsbStatusPopover');
+		button.removeAttribute('aria-haspopup');
+		button.setAttribute('aria-controls', 'boardUsbStatusPopover');
+		popover.append(info);
 	}
 }
 
@@ -8442,7 +8469,9 @@ function renderBoardUsbStatus() {
 	}
 	textEl.textContent = text;
 	updateEsp32OtaUploadButtonTitle();
-	const hint = getCyberBrickMessage('BOARD_USB_STATUS_OPEN_HINT', 'Click to see the detected USB ports');
+	const hint = isEsp32OtaBoard(getCurrentBoardId())
+		? getCyberBrickMessage('ESP32_OTA_STATUS_OPEN_HINT', 'Click to open Wi-Fi upload settings')
+		: getCyberBrickMessage('BOARD_USB_STATUS_OPEN_HINT', 'Click to see the detected USB ports');
 	const lines = [text, ...(boardUsbState.ports || []).map(port => (port.chip ? `${port.path} · ${port.chip}` : port.path)), hint];
 	button.title = lines.join('\n');
 	button.setAttribute('aria-label', `${text}. ${hint}`);
@@ -8503,7 +8532,6 @@ function renderBoardUsbPopover() {
 		: ports.length > 1
 			? getCyberBrickMessage('BOARD_USB_MULTIPLE_NOTE', 'More than one USB device is connected. Upload uses the first board PlatformIO finds, so unplug the others if it picks the wrong one.')
 			: getCyberBrickMessage('BOARD_USB_POPOVER_NOTE', 'Upload finds the board automatically. Only the port list is read; the board is not touched.');
-	renderEsp32OtaPopoverSection();
 }
 
 function handleBoardUsbPortsResult(message) {
@@ -8752,33 +8780,12 @@ function getEsp32OtaErrorText(code) {
 	return getCyberBrickMessage(entry[0], entry[1]);
 }
 
-function renderEsp32OtaPopoverSection() {
-	const section = document.getElementById('boardUsbWifiSection');
-	if (!section) {
-		return;
-	}
-	const visible = isEsp32OtaBoard(getCurrentBoardId());
-	section.hidden = !visible;
-	if (!visible) {
-		return;
-	}
-	const device = getEsp32OtaPrimaryDevice();
-	document.getElementById('boardUsbWifiTitle').textContent = getCyberBrickMessage('ESP32_OTA_POPOVER_TITLE', 'Wi-Fi upload');
-	document.getElementById('boardUsbWifiSummary').textContent = device
-		? getCyberBrickMessage('ESP32_OTA_POPOVER_READY', '{0} is set up. Without USB, Upload sends the program over Wi-Fi.').replace('{0}', device.friendlyName)
-		: getCyberBrickMessage('ESP32_OTA_POPOVER_NOT_SET', 'Set it up once over USB, then upload without a cable.');
-	document.getElementById('boardUsbWifiButton').textContent = device
-		? getCyberBrickMessage('ESP32_OTA_POPOVER_MANAGE', 'Wi-Fi upload settings…')
-		: getCyberBrickMessage('ESP32_OTA_POPOVER_SETUP', 'Set up Wi-Fi upload…');
-}
-
 function openEsp32OtaModal(opener) {
 	const modal = document.getElementById('esp32OtaModal');
 	if (!modal) {
 		return;
 	}
 	esp32OtaState.opener = opener || document.activeElement;
-	document.getElementById('boardUsbStatusPopover')?.hidePopover?.();
 	esp32OtaState.lastResult = null;
 	esp32OtaState.done = null;
 	esp32OtaState.addTarget = null;
@@ -8861,6 +8868,8 @@ function renderEsp32OtaModal() {
 	modal.querySelector('.modal-body')?.classList.toggle('is-esp32-ota-focus', focusMode);
 	const pairedSection = document.getElementById('esp32OtaPairedSection');
 	pairedSection.classList.toggle('hidden', !device || focusMode);
+	// 新增畫面有自己的 USB 提示，連接埠資訊只在清單和第一次設定時顯示
+	document.getElementById('esp32OtaUsbSection').classList.toggle('hidden', focusMode || Boolean(esp32OtaState.done));
 	document.getElementById('esp32OtaPairedTitle').textContent = getCyberBrickMessage('ESP32_OTA_PAIRED_TITLE', 'Board on Wi-Fi');
 	document.getElementById('esp32OtaAddBoardLabel').textContent = getCyberBrickMessage('ESP32_OTA_ADD_BOARD', 'Set up another board');
 	document.getElementById('esp32OtaAddBoardButton').disabled = busy;
@@ -9638,7 +9647,11 @@ function handleEsp32OtaMessage(message) {
 }
 
 function initEsp32OtaPanel() {
-	document.getElementById('boardUsbWifiButton')?.addEventListener('click', event => openEsp32OtaModal(document.getElementById('boardUsbStatusButton') || event.currentTarget));
+	document.getElementById('boardUsbStatusButton')?.addEventListener('click', event => {
+		if (isEsp32OtaBoard(getCurrentBoardId())) {
+			openEsp32OtaModal(event.currentTarget);
+		}
+	});
 	document.getElementById('esp32OtaClose')?.addEventListener('click', closeEsp32OtaModal);
 	document.getElementById('esp32OtaSetupButton')?.addEventListener('click', submitEsp32OtaSetup);
 	document.getElementById('esp32OtaScanButton')?.addEventListener('click', submitEsp32OtaScan);
