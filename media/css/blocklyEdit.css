@@ -3529,6 +3529,7 @@ body.preview-mode .txt-preview-canvas,
 .block-pack-modal-content .modal-body,
 .block-pack-code,
 .block-designer-list,
+.block-designer-component,
 .block-designer-side,
 .block-designer-advanced,
 .block-designer-code textarea,
@@ -3560,6 +3561,7 @@ body.preview-mode .txt-preview-canvas,
 	.block-pack-modal-content .modal-body,
 	.block-pack-code,
 	.block-designer-list,
+	.block-designer-component,
 	.block-designer-side,
 	.block-designer-advanced,
 	.block-designer-code textarea,
@@ -3593,6 +3595,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
 .block-pack-code::-webkit-scrollbar,
 .block-designer-list::-webkit-scrollbar,
 .block-designer-side::-webkit-scrollbar,
+.block-designer-component::-webkit-scrollbar,
 .block-designer-advanced::-webkit-scrollbar,
 .block-designer-code textarea::-webkit-scrollbar,
 .block-designer-body::-webkit-scrollbar,
@@ -3623,6 +3626,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
 .block-pack-code::-webkit-scrollbar-track,
 .block-designer-list::-webkit-scrollbar-track,
 .block-designer-side::-webkit-scrollbar-track,
+.block-designer-component::-webkit-scrollbar-track,
 .block-designer-advanced::-webkit-scrollbar-track,
 .block-designer-code textarea::-webkit-scrollbar-track,
 .block-designer-body::-webkit-scrollbar-track,
@@ -3655,6 +3659,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
 .block-pack-code::-webkit-scrollbar-thumb,
 .block-designer-list::-webkit-scrollbar-thumb,
 .block-designer-side::-webkit-scrollbar-thumb,
+.block-designer-component::-webkit-scrollbar-thumb,
 .block-designer-advanced::-webkit-scrollbar-thumb,
 .block-designer-code textarea::-webkit-scrollbar-thumb,
 .block-designer-body::-webkit-scrollbar-thumb,
@@ -3687,6 +3692,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
 .block-pack-code::-webkit-scrollbar-thumb:hover,
 .block-designer-list::-webkit-scrollbar-thumb:hover,
 .block-designer-side::-webkit-scrollbar-thumb:hover,
+.block-designer-component::-webkit-scrollbar-thumb:hover,
 .block-designer-advanced::-webkit-scrollbar-thumb:hover,
 .block-designer-code textarea::-webkit-scrollbar-thumb:hover,
 .block-designer-body::-webkit-scrollbar-thumb:hover,
@@ -3715,6 +3721,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-corner,
 .block-pack-code::-webkit-scrollbar-corner,
 .block-designer-list::-webkit-scrollbar-corner,
 .block-designer-side::-webkit-scrollbar-corner,
+.block-designer-component::-webkit-scrollbar-corner,
 .block-designer-advanced::-webkit-scrollbar-corner,
 .block-designer-code textarea::-webkit-scrollbar-corner,
 .block-designer-body::-webkit-scrollbar-corner,
@@ -6976,4 +6983,247 @@ body.theme-dark #blockImportButton:hover {
 			margin: 16px 0 0;
 		}
 	}
+}
+
+/* ===== 積木設計器：零件（088） ===== */
+
+#blockDesignerComponentsTitle {
+	margin-top: 8px;
+}
+
+#blockDesignerComponentList {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+#blockDesignerComponentList li {
+	display: flex;
+}
+
+#blockDesignerComponentList .block-designer-list-fn {
+	font-family: inherit;
+}
+
+#blockDesignerAddComponent[aria-expanded='true'] {
+	background-color: var(--editor-notice-bg);
+}
+
+/* 新增零件的範本選單：按鈕下方展開，碰到邊緣時翻到另一側（CSS Anchor Positioning） */
+.block-designer-menu {
+	position-area: block-end span-inline-end;
+	position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+	inset: auto;
+	margin: 4px 0;
+	min-width: 180px;
+	padding: 4px;
+	border-radius: 6px;
+	border: 1px solid var(--editor-card-border);
+	background-color: var(--editor-card-bg);
+	color: var(--editor-card-fg);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.block-designer-menu:popover-open {
+	display: flex;
+	flex-direction: column;
+}
+
+.block-designer-menu-item {
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	font-size: 0.9rem;
+	cursor: pointer;
+}
+
+.block-designer-menu-item:hover,
+.block-designer-menu-item:focus-visible {
+	background-color: var(--editor-notice-bg);
+	outline: 2px solid var(--editor-focus-ring);
+	outline-offset: -2px;
+}
+
+/* 外形頁：這個積木用到的零件 */
+.block-designer-uses {
+	margin: 0;
+	padding: 6px 10px;
+	border: 1px solid var(--editor-card-border);
+	border-radius: 6px;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.block-designer-uses[hidden] {
+	display: none;
+}
+
+.block-designer-uses legend {
+	float: left;
+	padding: 0;
+	font-size: 0.9rem;
+	color: var(--editor-description-fg);
+}
+
+.block-designer-uses-list {
+	display: flex;
+	gap: 6px 16px;
+	flex-wrap: wrap;
+}
+
+.block-designer-use {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 24px;
+	font-size: 0.9rem;
+	cursor: pointer;
+}
+
+.block-designer-use input {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+
+/* 零件設定分頁 */
+.block-designer-component {
+	overflow-y: auto;
+}
+
+.block-designer-component-fields {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 320px);
+	align-items: center;
+	gap: 6px 12px;
+	font-size: 0.9rem;
+}
+
+.block-designer-component-fields .block-designer-help {
+	margin: -4px 0 0;
+}
+
+.block-designer-component .block-designer-component-fields input,
+.block-designer-settings input,
+.block-designer-settings select {
+	margin-top: 0;
+	font-family: inherit;
+}
+
+.block-designer-component .block-designer-code-input,
+#blockDesignerComponentId,
+#blockDesignerComponentInstance {
+	font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.block-designer-settings {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.9rem;
+}
+
+.block-designer-settings th {
+	padding: 4px 6px;
+	text-align: left;
+	font-weight: 600;
+	color: var(--editor-description-fg);
+	border-bottom: 1px solid var(--editor-surface-border);
+}
+
+.block-designer-settings td {
+	padding: 4px 6px;
+}
+
+.block-designer-settings td:last-child {
+	width: 32px;
+}
+
+.block-designer-settings select {
+	width: 100%;
+	padding: 4px 6px;
+	border-radius: 4px;
+	border: 1px solid var(--editor-field-border);
+	background-color: var(--editor-field-bg);
+	color: var(--editor-field-fg);
+}
+
+.block-designer-settings .block-designer-list-remove {
+	height: 28px;
+}
+
+.block-designer-component-actions {
+	display: flex;
+	gap: 8px;
+}
+
+.block-designer-danger {
+	color: var(--editor-status-error-fg);
+}
+
+.block-designer-shared #blockDesignerHelpers {
+	min-height: 96px;
+	resize: vertical;
+}
+
+.block-designer-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+@media (max-width: 900px) {
+	.block-designer-component-fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.block-designer-component-fields > span:empty {
+		display: none;
+	}
+}
+
+.block-designer-preview-code[hidden] {
+	display: none;
+}
+
+.block-designer-preview-code summary {
+	cursor: pointer;
+	font-size: 0.9rem;
+	color: var(--editor-description-fg);
+}
+
+.block-designer-preview-code pre {
+	margin: 6px 0 0;
+	padding: 8px 10px;
+	border-radius: 6px;
+	border: 1px solid var(--txt-virtual-controls-code-border);
+	background-color: var(--txt-virtual-controls-code-bg);
+	color: var(--txt-virtual-controls-code-fg);
+	font-family: var(--vscode-editor-font-family, monospace);
+	font-size: 0.85rem;
+	white-space: pre-wrap;
+}
+
+/* 預覽展開時，setup 與小函式的程式框不被擠扁 */
+.block-designer-shared #blockDesignerSetup,
+.block-designer-shared #blockDesignerHelpers,
+.block-designer-preview-code {
+	flex: none;
+}
+
+.block-designer-shared #blockDesignerSetup {
+	min-height: 72px;
 }

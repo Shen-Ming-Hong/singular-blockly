@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "singular-blockly://block-pack.schema.json",
 	"title": "Singular Blockly block pack",
-	"description": "A set of custom blocks with C++ templates. Version 1 supports the ESP32 DevKit board only.",
+	"description": "A set of custom blocks for the ESP32 DevKit board. Version 1 uses C++ call templates; version 2 adds shared components and writes each block as a C++ function.",
 	"type": "object",
 	"required": [
 		"formatVersion",
@@ -19,7 +19,11 @@
 			"type": "string"
 		},
 		"formatVersion": {
-			"const": 1
+			"enum": [
+				1,
+				2
+			],
+			"description": "Use 2 when the pack has components or function blocks."
 		},
 		"id": {
 			"type": "string",
@@ -91,12 +95,7 @@
 		"targets": {
 			"type": "object",
 			"minProperties": 1,
-			"additionalProperties": false,
-			"properties": {
-				"esp32": {
-					"$ref": "#/$defs/target"
-				}
-			}
+			"description": "Per-board code. Version 1 uses #/$defs/target, version 2 uses #/$defs/targetV2."
 		},
 		"designer": {
 			"type": "object",
@@ -144,6 +143,14 @@
 					}
 				}
 			}
+		},
+		"components": {
+			"type": "array",
+			"maxItems": 10,
+			"items": {
+				"$ref": "#/$defs/component"
+			},
+			"description": "Version 2 only. Shared parts such as a sensor module: headers, libraries, declarations, helpers and setup are written once."
 		}
 	},
 	"$defs": {
@@ -403,6 +410,16 @@
 							}
 						]
 					}
+				},
+				"components": {
+					"type": "array",
+					"maxItems": 10,
+					"uniqueItems": true,
+					"items": {
+						"type": "string",
+						"pattern": "^[a-z][a-z0-9_]{1,31}$"
+					},
+					"description": "Version 2 only. Ids of the components this block uses. Each one adds an instance menu to the block."
 				}
 			}
 		},
@@ -445,6 +462,328 @@
 					}
 				}
 			}
+		},
+		"targetV2": {
+			"type": "object",
+			"required": [
+				"functions"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"includes": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_./-]+\\.h(pp)?$"
+					}
+				},
+				"libDeps": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.][A-Za-z0-9_. -]*@[~^]?\\d+\\.\\d+\\.\\d+$"
+					},
+					"description": "PlatformIO registry owner/name@version only. URLs are rejected."
+				},
+				"globals": {
+					"type": "string",
+					"maxLength": 20000,
+					"description": "Pack-level variables, inside namespace sbp_<pack id>."
+				},
+				"helpers": {
+					"type": "string",
+					"maxLength": 20000,
+					"description": "Pack-level helper functions, inside namespace sbp_<pack id>."
+				},
+				"setup": {
+					"type": "string",
+					"maxLength": 20000,
+					"description": "Runs once in setup() after every component instance is set up."
+				},
+				"functions": {
+					"type": "object",
+					"description": "One entry per block, keyed by block name. The return type and parameters come from the block shape and inputs.",
+					"additionalProperties": {
+						"$ref": "#/$defs/function"
+					}
+				}
+			}
+		},
+		"function": {
+			"type": "object",
+			"required": [
+				"name",
+				"body"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$",
+					"description": "C++ function name, unique in the pack."
+				},
+				"body": {
+					"type": "string",
+					"maxLength": 20000,
+					"description": "Function body without the signature or braces."
+				},
+				"params": {
+					"type": "object",
+					"description": "Input name to C++ parameter name. Defaults to the input name in camelCase.",
+					"additionalProperties": {
+						"type": "string",
+						"pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"
+					}
+				}
+			}
+		},
+		"component": {
+			"type": "object",
+			"required": [
+				"id",
+				"name",
+				"targets"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"type": "string",
+					"pattern": "^[a-z](?!.*__)[a-z0-9_]{1,31}$",
+					"description": "Packs that carry a component with the same id and the same code share one copy."
+				},
+				"name": {
+					"$ref": "#/$defs/localizedText"
+				},
+				"instanceName": {
+					"type": "string",
+					"pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+					"description": "Default name on the set-up block."
+				},
+				"settings": {
+					"type": "array",
+					"maxItems": 10,
+					"items": {
+						"oneOf": [
+							{
+								"type": "object",
+								"required": [
+									"name",
+									"kind",
+									"mode"
+								],
+								"properties": {
+									"name": {
+										"type": "string",
+										"pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+										"description": "Setting name. Use it as {{NAME}} in the component code. NAME is reserved."
+									},
+									"kind": {
+										"const": "pin"
+									},
+									"mode": {
+										"enum": [
+											"digital",
+											"analog"
+										]
+									},
+									"direction": {
+										"enum": [
+											"input",
+											"output"
+										]
+									},
+									"exclusive": {
+										"type": "boolean",
+										"description": "Warn when another exclusive pin field selects the same pin."
+									},
+									"label": {
+										"$ref": "#/$defs/localizedText",
+										"description": "Text shown before the field on the set-up block."
+									},
+									"default": {
+										"type": "string",
+										"pattern": "^\\d{1,2}$"
+									}
+								},
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"required": [
+									"name",
+									"kind",
+									"default"
+								],
+								"properties": {
+									"name": {
+										"type": "string",
+										"pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+										"description": "Setting name. Use it as {{NAME}} in the component code. NAME is reserved."
+									},
+									"kind": {
+										"const": "number"
+									},
+									"default": {
+										"type": "number"
+									},
+									"min": {
+										"type": "number"
+									},
+									"max": {
+										"type": "number"
+									},
+									"precision": {
+										"type": "number",
+										"minimum": 0
+									},
+									"label": {
+										"$ref": "#/$defs/localizedText",
+										"description": "Text shown before the field on the set-up block."
+									}
+								},
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"required": [
+									"name",
+									"kind",
+									"options"
+								],
+								"properties": {
+									"name": {
+										"type": "string",
+										"pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+										"description": "Setting name. Use it as {{NAME}} in the component code. NAME is reserved."
+									},
+									"kind": {
+										"const": "dropdown"
+									},
+									"options": {
+										"type": "array",
+										"minItems": 1,
+										"maxItems": 50,
+										"items": {
+											"type": "array",
+											"prefixItems": [
+												{
+													"$ref": "#/$defs/localizedText"
+												},
+												{
+													"type": "string",
+													"pattern": "^[A-Za-z0-9_]+$"
+												}
+											],
+											"minItems": 2,
+											"maxItems": 2
+										}
+									},
+									"label": {
+										"$ref": "#/$defs/localizedText",
+										"description": "Text shown before the field on the set-up block."
+									},
+									"default": {
+										"type": "string"
+									}
+								},
+								"additionalProperties": false
+							}
+						]
+					}
+				},
+				"targets": {
+					"type": "object",
+					"minProperties": 1,
+					"additionalProperties": false,
+					"properties": {
+						"esp32": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"includes": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"pattern": "^[A-Za-z0-9_./-]+\\.h(pp)?$"
+									}
+								},
+								"libDeps": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.][A-Za-z0-9_. -]*@[~^]?\\d+\\.\\d+\\.\\d+$"
+									},
+									"description": "PlatformIO registry owner/name@version only. URLs are rejected."
+								},
+								"declarations": {
+									"type": "string",
+									"maxLength": 20000,
+									"description": "Objects and variables. Each instance gets its own copy inside namespace sbc_<id>::i_<instance>."
+								},
+								"helpers": {
+									"type": "string",
+									"maxLength": 20000,
+									"description": "Helper functions shared by the blocks that use this component."
+								},
+								"setup": {
+									"type": "string",
+									"maxLength": 20000,
+									"description": "Runs once in setup() for each instance."
+								}
+							}
+						}
+					}
+				}
+			}
 		}
-	}
+	},
+	"allOf": [
+		{
+			"if": {
+				"properties": {
+					"formatVersion": {
+						"const": 1
+					}
+				}
+			},
+			"then": {
+				"not": {
+					"required": [
+						"components"
+					]
+				},
+				"properties": {
+					"targets": {
+						"additionalProperties": false,
+						"properties": {
+							"esp32": {
+								"$ref": "#/$defs/target"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"if": {
+				"properties": {
+					"formatVersion": {
+						"const": 2
+					}
+				}
+			},
+			"then": {
+				"properties": {
+					"targets": {
+						"additionalProperties": false,
+						"properties": {
+							"esp32": {
+								"$ref": "#/$defs/targetV2"
+							}
+						}
+					}
+				}
+			}
+		}
+	]
 }

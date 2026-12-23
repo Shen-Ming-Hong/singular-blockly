@@ -1,0 +1,67 @@
+{
+	"$schema": "../../media/schemas/block-pack.schema.json",
+	"formatVersion": 2,
+	"id": "lights",
+	"version": "1.0.0",
+	"author": "Singular Blockly",
+	"defaultLocale": "en",
+	"category": {
+		"name": { "en": "Light strip", "zh-hant": "燈條" },
+		"colour": "#e67e22"
+	},
+	"components": [
+		{
+			"id": "neopixel",
+			"name": { "en": "NeoPixel strip", "zh-hant": "NeoPixel 燈條" },
+			"instanceName": "strip1",
+			"settings": [
+				{ "name": "PIN", "label": { "en": "pin", "zh-hant": "腳位" }, "kind": "pin", "mode": "digital", "direction": "output", "default": "5" },
+				{ "name": "COUNT", "label": { "en": "LEDs", "zh-hant": "燈數" }, "kind": "number", "default": 8, "min": 1, "max": 300, "precision": 1 }
+			],
+			"targets": {
+				"esp32": {
+					"includes": ["Adafruit_NeoPixel.h"],
+					"libDeps": ["adafruit/Adafruit NeoPixel@^1.12.3"],
+					"declarations": "Adafruit_NeoPixel strip({{COUNT}}, {{PIN}}, NEO_GRB + NEO_KHZ800);",
+					"helpers": "void clearAll() {\n  strip.clear();\n  strip.show();\n}",
+					"setup": "strip.begin();\nstrip.setBrightness(50);\nclearAll();"
+				}
+			}
+		}
+	],
+	"blocks": [
+		{
+			"name": "set_pixel",
+			"shape": "statement",
+			"label": {
+				"en": "set pixel {N} red {R} green {G} blue {B}",
+				"zh-hant": "設定第 {N} 顆燈 紅 {R} 綠 {G} 藍 {B}"
+			},
+			"components": ["neopixel"],
+			"inputs": [
+				{ "name": "N", "kind": "value", "check": "Number", "default": 0 },
+				{ "name": "R", "kind": "number", "default": 255, "min": 0, "max": 255, "precision": 1 },
+				{ "name": "G", "kind": "number", "default": 0, "min": 0, "max": 255, "precision": 1 },
+				{ "name": "B", "kind": "number", "default": 0, "min": 0, "max": 255, "precision": 1 }
+			]
+		},
+		{
+			"name": "clear",
+			"shape": "statement",
+			"label": { "en": "turn all pixels off", "zh-hant": "關掉全部的燈" },
+			"components": ["neopixel"],
+			"inputs": []
+		}
+	],
+	"targets": {
+		"esp32": {
+			"functions": {
+				"set_pixel": {
+					"name": "setPixel",
+					"body": "  strip.setPixelColor((int)n, strip.Color(r, g, b));\n  strip.show();"
+				},
+				"clear": { "name": "clear", "body": "  clearAll();" }
+			}
+		}
+	}
+}
