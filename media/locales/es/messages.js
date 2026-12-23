@@ -1777,6 +1777,7 @@ window.languageManager.loadMessages('es', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "El nombre de función «{0}» ya es una función auxiliar de «{1}».",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "El primer nombre de «{0}» solo puede usar letras en inglés, dígitos o _.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "Cada ajuste de «{0}» necesita una etiqueta.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "GPIO {1} no puede ser el valor predeterminado de «{0}». Elige otro pin o cambia el tipo.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "Los códigos de ajuste de «{0}» deben ser distintos, usar mayúsculas, dígitos o _, y no pueden ser NAME: {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "El código de «{0}» usa {{{1}}}, pero no hay ningún ajuste con ese código.",
 	BLOCK_DESIGNER_SETTINGS: "Ajustes que completan los estudiantes",

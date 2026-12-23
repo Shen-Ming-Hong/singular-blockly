@@ -1782,6 +1782,7 @@ window.languageManager.loadMessages('hu', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "A(z) „{0}” függvénynév már a(z) „{1}” segédfüggvénye.",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "A(z) „{0}” első neve csak angol betűket, számjegyeket vagy _ jelet tartalmazhat.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "A(z) „{0}” minden beállításához kell címke.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "A GPIO {1} nem lehet a(z) „{0}” alapértéke. Válassz másik lábat, vagy módosítsd a típust.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "A(z) „{0}” beállításkódjai legyenek különbözők, csak nagybetűket, számjegyeket vagy _ jelet tartalmazzanak, és nem lehetnek NAME: {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "A(z) „{0}” kódja {{{1}}} értéket használ, de nincs ilyen kódú beállítás.",
 	BLOCK_DESIGNER_SETTINGS: "A diákok által kitöltött beállítások",

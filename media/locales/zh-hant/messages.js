@@ -1764,6 +1764,7 @@ window.languageManager.loadMessages('zh-hant', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "函式名稱「{0}」已經是「{1}」的小函式。",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "「{0}」的第一個名稱只能用英文字母、數字或 _。",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "「{0}」的每個設定都需要標籤。",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "「{0}」的預設腳位不能用 GPIO {1}，請換一個腳位或改類型。",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "「{0}」的設定代號不能重複，只能用大寫字母、數字或 _，也不能是 NAME：{1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "「{0}」的程式用了 {{{1}}}，但沒有這個代號的設定。",
 	BLOCK_DESIGNER_SETTINGS: "學生要填的設定",

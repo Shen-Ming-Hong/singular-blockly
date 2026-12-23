@@ -1782,6 +1782,7 @@ window.languageManager.loadMessages('bg', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "Името на функция „{0}“ вече е помощна функция на „{1}“.",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "Първото име на „{0}“ може да съдържа само английски букви, цифри или _.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "Всяка настройка в „{0}“ трябва да има етикет.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "GPIO {1} не може да е стойност по подразбиране за „{0}“. Изберете друг пин или сменете типа.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "Кодовете на настройките в „{0}“ трябва да са различни, да съдържат само главни букви, цифри или _ и не могат да бъдат NAME: {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "Кодът на „{0}“ използва {{{1}}}, но няма настройка с този код.",
 	BLOCK_DESIGNER_SETTINGS: "Настройки, които попълват учениците",

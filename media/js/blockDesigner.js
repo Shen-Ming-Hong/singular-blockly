@@ -299,12 +299,13 @@
 					pinSetting('RX', 'BLOCK_DESIGNER_SETTING_RX', 'RX pin', 16, 'input'),
 					pinSetting('TX', 'BLOCK_DESIGNER_SETTING_TX', 'TX pin', 17),
 					numberSetting('BAUD', 'BLOCK_DESIGNER_SETTING_BAUD', 'baud rate', 9600, 1200, 921600),
+					// ESP32 的 UART0 給 USB 序列埠用；接兩個裝置時一個用 1、一個用 2
+					{ name: 'UART', label: 'UART', kind: 'number', default: 2, min: 1, max: 2, precision: 1 },
 				],
 				target: {
 					includes: [],
 					libDeps: [],
-					// ESP32 的 UART2；接兩個裝置時第二個改成 HardwareSerial port(1);
-					declarations: 'HardwareSerial port(2);',
+					declarations: 'HardwareSerial port({{UART}});',
 					helpers: '',
 					setup: 'port.begin({{BAUD}}, SERIAL_8N1, {{RX}}, {{TX}});',
 				},
@@ -351,6 +352,23 @@
 		},
 	];
 
+	/** 設定的類型選項；腳位要分輸入、輸出與類比，因為 ESP32 的 34–39 只能輸入 */
+	function settingChoices() {
+		const pin = t('BLOCK_DESIGNER_PIECE_PIN', 'pin');
+		const input = t('BLOCK_DESIGNER_PIN_INPUT', 'input');
+		const digital = t('BLOCK_DESIGNER_PIN_DIGITAL', 'digital');
+		return {
+			'pin output digital': `${pin} (${t('BLOCK_DESIGNER_PIN_OUTPUT', 'output')}, ${digital})`,
+			'pin input digital': `${pin} (${input}, ${digital})`,
+			'pin input analog': `${pin} (${input}, ${t('BLOCK_DESIGNER_PIN_ANALOG', 'analog')})`,
+			number: t('BLOCK_DESIGNER_PIECE_NUMBER', 'number'),
+		};
+	}
+
+	function settingChoice(setting) {
+		return setting.kind === 'pin' ? `pin ${setting.direction === 'output' ? 'output' : 'input'} ${setting.mode === 'analog' ? 'analog' : 'digital'}` : setting.kind;
+	}
+
 	/** 零件程式中用到的 {{設定}}；沒有這個設定時回報 */
 	function unknownSettings(component) {
 		const names = new Set(component.settings.map(setting => setting.name));
@@ -361,6 +379,12 @@
 			}
 		}
 		return [...missing];
+	}
+
+	/** 標籤沒改過時保留原本各語言的文字 */
+	function settingToPack({ originalLabel, originalLabelText, ...setting }) {
+		if (originalLabel !== undefined && sameText(originalLabelText, setting.label)) return { ...setting, label: originalLabel };
+		return setting;
 	}
 
 	/** 設計器的零件轉成積木包格式 v2 的零件 */
@@ -376,7 +400,7 @@
 			id: component.id,
 			name: component.originalName && sameText(component.originalNameText, component.name) ? component.originalName : component.name,
 			...(component.instanceName ? { instanceName: component.instanceName } : {}),
-			...(component.settings.length ? { settings: component.settings.map(setting => ({ ...setting })) } : {}),
+			...(component.settings.length ? { settings: component.settings.map(settingToPack) } : {}),
 			targets: { esp32: target },
 		};
 	}
@@ -390,7 +414,12 @@
 			originalName: component.name,
 			originalNameText: localize(component.name) || component.id,
 			instanceName: component.instanceName || '',
-			settings: (component.settings || []).map(setting => ({ ...setting, label: setting.label === undefined ? undefined : localize(setting.label) })),
+			settings: (component.settings || []).map(setting => {
+				// 沒有標籤的設定在積木上顯示代號，設計器也填代號
+				if (setting.label === undefined) return { ...setting, label: setting.name };
+				const text = localize(setting.label);
+				return { ...setting, label: text, originalLabel: setting.label, originalLabelText: text };
+			}),
 			target: {
 				includes: [...(target.includes || [])],
 				libDeps: [...(target.libDeps || [])],
@@ -733,6 +762,11 @@
 		return String(code).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, match => match.replace(/[^\n]/g, ' '));
 	}
 
+	/** 有沒有定義這個函式；`strip.clear();` 這類呼叫不算 */
+	function definesFunction(maskedCode, name) {
+		return new RegExp(`(^|[;}\\n])\\s*[A-Za-z_][\\w:<>,*& \\t]*[\\s*&]${name}\\s*\\([^()]*\\)\\s*\\{`).test(maskedCode);
+	}
+
 	function countWord(maskedCode, word) {
 		return (maskedCode.match(new RegExp(`(^|[^A-Za-z0-9_])${word}(?![A-Za-z0-9_])`, 'g')) || []).length;
 	}
@@ -1058,9 +1092,15 @@
 			on('blockDesignerComponentId', 'input', event => {
 				const component = this.currentComponent();
 				const before = component.id;
-				component.id = event.target.value.trim();
-				// 積木勾選的是零件代號，跟著改
-				for (const entry of this.draft.entries) entry.components = (entry.components || []).map(id => (id === before ? component.id : id));
+				const typed = event.target.value.trim();
+				// 打到一半可能不合規或剛好和別的零件相同；這時只提示，不改代號，積木的勾選才不會混到別的零件
+				const taken = this.draft.components.some(item => item !== component && item.id === typed);
+				component.typedId = COMPONENT_ID.test(typed) && !taken ? undefined : typed;
+				if (component.typedId === undefined) {
+					component.id = typed;
+					// 積木勾選的是零件代號，跟著改
+					for (const entry of this.draft.entries) entry.components = (entry.components || []).map(id => (id === before ? typed : id));
+				}
 				this.markDirty();
 				this.renderComponentList();
 				this.scheduleRender();
@@ -1239,7 +1279,8 @@
 			this.draft.shared = {
 				includes: [...(this.draft.target.includes || [])],
 				libDeps: [...(this.draft.target.libDeps || [])],
-				declarations: this.draft.designerGlobals,
+				// 整包的小函式在設計器沒有另外的欄位，接在共用程式後面（輸出順序相同），儲存時才不會遺失
+				declarations: [this.draft.designerGlobals, this.draft.target.helpers].filter(Boolean).join('\n\n'),
 				helpers: '',
 				setup: this.draft.target.setup || '',
 			};
@@ -1499,7 +1540,7 @@
 			const component = this.currentComponent();
 			if (!component) return;
 			document.getElementById('blockDesignerComponentName').value = component.name;
-			document.getElementById('blockDesignerComponentId').value = component.id;
+			document.getElementById('blockDesignerComponentId').value = component.typedId ?? component.id;
 			document.getElementById('blockDesignerComponentInstance').value = component.instanceName || '';
 			const rows = document.getElementById('blockDesignerSettingRows');
 			rows.textContent = '';
@@ -1533,14 +1574,16 @@
 				});
 				const kind = cell(document.createElement('select'));
 				kind.setAttribute('aria-label', t('BLOCK_DESIGNER_SETTING_KIND', 'Type'));
-				for (const value of SETTING_KINDS.includes(setting.kind) ? SETTING_KINDS : [...SETTING_KINDS, setting.kind]) {
+				const choices = settingChoices();
+				const current = settingChoice(setting);
+				for (const [value, text] of current in choices ? Object.entries(choices) : [...Object.entries(choices), [current, setting.kind]]) {
 					const option = document.createElement('option');
 					option.value = value;
-					option.textContent = { pin: t('BLOCK_DESIGNER_PIECE_PIN', 'pin'), number: t('BLOCK_DESIGNER_PIECE_NUMBER', 'number') }[value] || value;
-					option.disabled = !SETTING_KINDS.includes(value);
+					option.textContent = text;
+					option.disabled = !(value in choices);
 					kind.append(option);
 				}
-				kind.value = setting.kind;
+				kind.value = current;
 				const value = cell(document.createElement('input'));
 				value.type = 'number';
 				value.className = 'block-designer-code-input';
@@ -1549,9 +1592,16 @@
 				value.disabled = !SETTING_KINDS.includes(setting.kind);
 				kind.disabled = value.disabled;
 				kind.addEventListener('change', () => {
-					const next = kind.value === 'pin' ? pinSetting(setting.name, 'BLOCK_DESIGNER_SETTING_PIN', 'pin', 4) : numberSetting(setting.name, 'BLOCK_DESIGNER_SETTING_PIN', 'pin', 0);
+					const [nextKind, direction, mode] = kind.value.split(' ');
+					// 腳位之間切換（輸入、輸出、類比）保留原本的預設腳位
+					const pin = setting.kind === 'pin' ? setting.default : mode === 'analog' ? '34' : '4';
+					const next =
+						nextKind === 'pin'
+							? { ...pinSetting(setting.name, 'BLOCK_DESIGNER_SETTING_PIN', 'pin', pin, direction), mode }
+							: { name: setting.name, kind: 'number', default: 0, precision: 1 };
+					const { originalLabel, originalLabelText } = setting;
 					for (const key of Object.keys(setting)) delete setting[key];
-					Object.assign(setting, next, { label: label.value });
+					Object.assign(setting, next, { label: label.value }, originalLabel === undefined ? {} : { originalLabel, originalLabelText });
 					value.value = setting.default;
 					this.settingChanged();
 				});
@@ -2119,12 +2169,13 @@
 			const ids = new Set();
 			for (const component of this.draft.components) {
 				const label = component.name || component.id;
-				if (!COMPONENT_ID.test(component.id)) {
+				const id = component.typedId ?? component.id;
+				if (!COMPONENT_ID.test(id)) {
 					problems.push(t('BLOCK_DESIGNER_PROBLEM_COMPONENT_ID', 'The code name of "{0}" must start with a lowercase letter and use only lowercase letters, digits, or single _.', label));
-				} else if (ids.has(component.id)) {
-					problems.push(t('BLOCK_DESIGNER_PROBLEM_COMPONENT_SAME_ID', 'Two parts use the code name "{0}".', component.id));
+				} else if (component.typedId !== undefined || ids.has(id)) {
+					problems.push(t('BLOCK_DESIGNER_PROBLEM_COMPONENT_SAME_ID', 'Two parts use the code name "{0}".', id));
 				}
-				ids.add(component.id);
+				ids.add(id);
 				if (!String(component.name || '').trim()) problems.push(t('BLOCK_DESIGNER_PROBLEM_COMPONENT_NAME', 'Every part needs a name.'));
 				if (component.instanceName && !INSTANCE_NAME.test(component.instanceName)) {
 					problems.push(t('BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME', 'The first name of "{0}" must use English letters, digits, or _.', label));
@@ -2135,6 +2186,9 @@
 						problems.push(t('BLOCK_DESIGNER_PROBLEM_SETTING_NAME', 'Setting codes in "{0}" must be different, use capital letters, digits, or _, and cannot be NAME: {1}', label, setting.name || '?'));
 					}
 					settingNames.add(setting.name);
+					if (setting.kind === 'pin' && setting.default !== undefined && !window.blockPacks.pinOptions(setting).some(([, value]) => value === String(setting.default))) {
+						problems.push(t('BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT', 'GPIO {1} cannot be the default of "{0}". Choose another pin or change the type.', setting.label || setting.name, setting.default));
+					}
 					if (!String(setting.label || '').trim()) {
 						problems.push(t('BLOCK_DESIGNER_PROBLEM_SETTING_LABEL', 'Every setting in "{0}" needs a label.', label));
 					}
@@ -2145,7 +2199,7 @@
 				// 積木函式與零件的小函式在同一處可見，同名會編譯失敗
 				const masked = maskCode(component.target.helpers || '');
 				for (const fn of names.keys()) {
-					if (countWord(masked, fn)) problems.push(t('BLOCK_DESIGNER_PROBLEM_HELPER_NAME', 'The function name "{0}" is already a helper function of "{1}".', fn, label));
+					if (definesFunction(masked, fn)) problems.push(t('BLOCK_DESIGNER_PROBLEM_HELPER_NAME', 'The function name "{0}" is already a helper function of "{1}".', fn, label));
 				}
 			}
 			return problems;
@@ -2267,7 +2321,9 @@
 			if (existing) this.draft.version = bumpVersion(existing.version);
 			const pack = this.draftPack(compiledList);
 			const removed = existing ? existing.blocks.map(block => block.name).filter(name => !pack.blocks.some(block => block.name === name)) : [];
-			const affected = removed.length ? window.blockPacks.countPackBlocks(workspace, pack.id, removed) : 0;
+			// 零件刪除或改代號後，已放在 setup() 的設定積木也會變成佔位積木，一起算進確認訊息
+			const removedParts = (existing?.components || []).map(component => component.id).filter(id => !(pack.components || []).some(component => component.id === id));
+			const affected = removed.length || removedParts.length ? window.blockPacks.countPackBlocks(workspace, pack.id, removed, removedParts) : 0;
 			blockPackManager.confirmThen('update', pack, affected, () => {
 				const installed = { ...pack, importedAt: new Date().toISOString() };
 				const packs = existing
@@ -2311,7 +2367,7 @@
 	};
 
 	// 純邏輯部分給 Node 契約測試使用
-	designer.internals = { defineDesignBlocks, starterState, compileDesign, returnProblems, functionSource, designFromPack, packFromDraft, componentFromPack, COMPONENT_TEMPLATES };
+	designer.internals = { defineDesignBlocks, starterState, compileDesign, returnProblems, functionSource, designFromPack, packFromDraft, componentFromPack, componentToPack, definesFunction, COMPONENT_TEMPLATES };
 	window.blockDesigner = designer;
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => designer.init());
 	else designer.init();

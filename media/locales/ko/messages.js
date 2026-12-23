@@ -1770,6 +1770,7 @@ window.languageManager.loadMessages('ko', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "함수 이름 \"{0}\"은(는) 이미 \"{1}\"의 도우미 함수입니다.",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "\"{0}\"의 첫 이름에는 영어 글자, 숫자, _만 사용할 수 있습니다.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "\"{0}\"의 모든 설정에는 라벨이 필요합니다.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "\"{0}\"의 기본 핀으로 GPIO {1}을(를) 사용할 수 없습니다. 다른 핀을 고르거나 종류를 바꾸세요.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "\"{0}\"의 설정 코드는 서로 달라야 하고, 대문자, 숫자, _만 사용하며, NAME일 수 없습니다: {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "\"{0}\"의 코드가 {{{1}}}을(를) 사용하지만 그 코드의 설정이 없습니다.",
 	BLOCK_DESIGNER_SETTINGS: "학생이 채우는 설정",

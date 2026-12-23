@@ -1784,6 +1784,7 @@ window.languageManager.loadMessages('en', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "The function name \"{0}\" is already a helper function of \"{1}\".",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "The first name of \"{0}\" must use English letters, digits, or _.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "Every setting in \"{0}\" needs a label.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "GPIO {1} cannot be the default of \"{0}\". Choose another pin or change the type.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "Setting codes in \"{0}\" must be different, use capital letters, digits, or _, and cannot be NAME: {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "The code of \"{0}\" uses {{{1}}}, but there is no setting with that code.",
 	BLOCK_DESIGNER_SETTINGS: "Settings students fill in",

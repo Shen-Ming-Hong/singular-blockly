@@ -492,4 +492,22 @@ suite('Block designer WebView contract', () => {
 		assert.strictEqual(design.ok, true, design.reason);
 		assert.deepStrictEqual(design.entries.map((entry: any) => entry.components), [['neopixel'], ['neopixel']]);
 	});
+
+	test('opening and saving a hand-written format 2 pack keeps every translation of its parts (088)', () => {
+		const example = JSON.parse(fs.readFileSync(path.join(ROOT, 'resources', 'block-pack-examples', 'neopixel-lights.sbpack.json'), 'utf8'));
+		const localize = (text: any) => (typeof text === 'object' ? text['zh-hant'] : text);
+		const original = example.components[0];
+		assert.deepStrictEqual(designer.componentToPack(designer.componentFromPack(original, localize)), original);
+		// 改過的標籤才換成新文字
+		const edited = designer.componentFromPack(original, localize);
+		edited.settings[0].label = '資料腳位';
+		assert.strictEqual(designer.componentToPack(edited).settings[0].label, '資料腳位');
+		assert.deepStrictEqual(designer.componentToPack(edited).settings[1].label, original.settings[1].label);
+	});
+
+	test('only helper definitions clash with a block function, not method calls of the same name (088)', () => {
+		assert.strictEqual(designer.definesFunction('void clearAll() {\n  strip.clear();\n  if (clear()) {\n  }\n}', 'clear'), false);
+		assert.strictEqual(designer.definesFunction('int a;\nvoid clear() {\n}', 'clear'), true);
+		assert.strictEqual(designer.definesFunction('const char *clear(int a, int b)\n{\n}', 'clear'), true);
+	});
 });

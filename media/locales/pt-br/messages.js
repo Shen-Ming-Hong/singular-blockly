@@ -1774,6 +1774,7 @@ window.languageManager.loadMessages('pt-br', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "O nome de função \"{0}\" já é uma função auxiliar de \"{1}\".",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "O primeiro nome de \"{0}\" só pode usar letras em inglês, dígitos ou _.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "Toda configuração de \"{0}\" precisa de um rótulo.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "GPIO {1} não pode ser o padrão de \"{0}\". Escolha outro pino ou mude o tipo.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "Os códigos de configuração de \"{0}\" devem ser diferentes, usar maiúsculas, dígitos ou _, e não podem ser NAME: {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "O código de \"{0}\" usa {{{1}}}, mas não há configuração com esse código.",
 	BLOCK_DESIGNER_SETTINGS: "Configurações que os alunos preenchem",

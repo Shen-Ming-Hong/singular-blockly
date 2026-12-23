@@ -401,6 +401,45 @@ suite('Block pack WebView runtime contract', () => {
 			});
 		});
 
+		test('a block function brings along the block functions it calls, in pack order', () => {
+			const pack = lights();
+			pack.blocks.push({ name: 'half', shape: 'value', output: 'Number', label: 'half', inputs: [] });
+			pack.targets.esp32.functions.half = { name: 'half', body: '  return 0.5;' };
+			pack.targets.esp32.functions.clear.body = '  setPixel(half(), 0, 0, 0);';
+			const workspace = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [pack]);
+				const { addSetup, addLoop } = program(workspace);
+				addSetup('packcomp_lights__neopixel', { NAME: 'back\\', PIN: '18', COUNT: 12 });
+				addLoop('pack_lights_clear').setFieldValue('back\\', 'INSTANCE_NEOPIXEL');
+				const code = generator.workspaceToCode(workspace);
+				const position = (text: string) => {
+					assert.ok(code.includes(text), `${text}\n${code}`);
+					return code.indexOf(text);
+				};
+				// 沒用零件的函式在積木包層級，其餘依積木包順序，呼叫時都已宣告
+				assert.ok(position('float half() {') < position('void setPixel('));
+				assert.ok(position('void setPixel(') < position('void clear() {'));
+				// 名稱結尾的反斜線不能把下一行變成註解
+				assert.doesNotMatch(code, /\/\/[^\n]*\\\n/);
+			} finally {
+				workspace.dispose();
+			}
+		});
+
+		test('deleting a part counts the set-up blocks that would become placeholders', () => {
+			const workspace = new Blockly.Workspace();
+			try {
+				win.blockPacks.setPacks(workspace, [lights()]);
+				const { addSetup } = program(workspace);
+				addSetup('packcomp_lights__neopixel', { NAME: 'a' });
+				assert.strictEqual(win.blockPacks.countPackBlocks(workspace, 'lights', [], ['neopixel']), 1);
+				assert.strictEqual(win.blockPacks.countPackBlocks(workspace, 'lights', []), 0);
+			} finally {
+				workspace.dispose();
+			}
+		});
+
 		test('set-up blocks outside setup() and removed packs keep the workspace loadable', () => {
 			const workspace = new Blockly.Workspace();
 			const restored = new Blockly.Workspace();

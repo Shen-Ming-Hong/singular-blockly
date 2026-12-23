@@ -1770,6 +1770,7 @@ window.languageManager.loadMessages('ja', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "関数名「{0}」はすでに「{1}」の補助関数です。",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "「{0}」の最初の名前には英字、数字、_ だけを使ってください。",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "「{0}」の設定にはすべてラベルが必要です。",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "「{0}」の既定のピンに GPIO {1} は使えません。別のピンにするか、種類を変えてください。",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "「{0}」の設定コードは重複できず、大文字、数字、_ だけを使い、NAME にはできません：{1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "「{0}」のコードで {{{1}}} を使っていますが、そのコードの設定がありません。",
 	BLOCK_DESIGNER_SETTINGS: "生徒が入力する設定",

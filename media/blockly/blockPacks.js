@@ -448,6 +448,11 @@
 		return ASCII_INSTANCE.test(name) ? `i_${name}` : `i_${fnv1a(name)}`;
 	}
 
+	/** 放在 // 註解裡的名稱：行尾的反斜線會把下一行也變成註解 */
+	function commentText(name) {
+		return name.replace(/\\/g, '/');
+	}
+
 	function normalizeInstanceName(value) {
 		const name = String(value ?? '')
 			.replace(/[\u0000-\u001f\u007f]/g, '')
@@ -596,6 +601,23 @@
 	function packFunction(pack, packBlock) {
 		const target = packTarget(pack);
 		return target && target.functions ? target.functions[packBlock.name] : undefined;
+	}
+
+	/**
+	 * 這個積木的函式，加上它（間接）呼叫到的同包其他積木函式。
+	 * 只看得到沒用零件、或用同一組零件的函式；用別組零件的函式無法決定要用哪一個實例。
+	 */
+	function functionClosure(pack, packBlock) {
+		const key = block => (block.components || []).join(',');
+		const visible = pack.blocks.filter(block => packFunction(pack, block) && (!key(block) || key(block) === key(packBlock)));
+		const found = new Map([[packBlock.name, { block: packBlock, fn: packFunction(pack, packBlock) }]]);
+		for (const entry of found.values()) {
+			for (const block of visible) {
+				const fn = packFunction(pack, block);
+				if (!found.has(block.name) && new RegExp(`(?<![\\w.]|->)${fn.name}\\s*\\(`).test(String(entry.fn.body || ''))) found.set(block.name, { block, fn });
+			}
+		}
+		return [...found.values()];
 	}
 
 	/** 積木使用的零件實例組合名稱，例如 i_left 或 i_left__i_reader；沒有零件時為空字串 */
@@ -826,7 +848,12 @@
 			if (!call) continue;
 			const packEntry = usedPacks.get(pack.id);
 			if (!packEntry.combos.has(call.combo)) packEntry.combos.set(call.combo, { selections: call.selections, functions: new Map() });
-			packEntry.combos.get(call.combo).functions.set(call.fn.name, functionSource(packBlock, call.fn));
+			for (const { block: needed, fn } of functionClosure(pack, packBlock)) {
+				// 沒用零件的函式放在積木包層級，其他積木都呼叫得到
+				const combo = (needed.components || []).length > 0 ? call.combo : '';
+				if (!packEntry.combos.has(combo)) packEntry.combos.set(combo, { selections: [], functions: new Map() });
+				packEntry.combos.get(combo).functions.set(needed.name, { block: needed, fn });
+			}
 			for (const selection of call.selections) {
 				if (!usedInstances.has(selection.ns)) usedInstances.set(selection.ns, new Map());
 				usedInstances.get(selection.ns).set(selection.instance.cpp, selection.instance);
@@ -854,7 +881,7 @@
 					.join('\n\n');
 				parts.push(`namespace ${instance.cpp} {\n${body}\n}`);
 				const setup = substitute(target.setup, instance.values).replace(/\s+$/, '');
-				if (setup) setupEntries.push(`{ // ${instance.name}\n  using namespace ${ns}::${instance.cpp};\n${indent(setup, 2)}\n}`);
+				if (setup) setupEntries.push(`{ // ${commentText(instance.name)}\n  using namespace ${ns}::${instance.cpp};\n${indent(setup, 2)}\n}`);
 			}
 			generator.definitions_[`blockpack_component_${ns}`] = `// Block pack component: ${ns}\nnamespace ${ns} {\n${parts.join('\n')}\n}\n\n`;
 		}
@@ -863,8 +890,14 @@
 			for (const header of target.includes || []) generator.includes_[`blockpack_include_${header}`] = `#include <${header}>`;
 			libDeps.push(...(target.libDeps || []));
 			const sections = [target.globals, target.helpers].map(code => String(code || '').replace(/\s+$/, '')).filter(Boolean);
-			for (const [combo, entry] of combos) {
-				const functions = [...entry.functions.values()].join('\n\n');
+			// 積木包層級的函式先輸出，用零件的函式才呼叫得到
+			const ordered = [...combos].sort(([a], [b]) => (a ? 1 : 0) - (b ? 1 : 0));
+			for (const [combo, entry] of ordered) {
+				// 依積木包裡的順序輸出，和 v1 的共用程式相同：後面的函式可以呼叫前面的
+				const functions = pack.blocks
+					.filter(packBlock => entry.functions.has(packBlock.name))
+					.map(packBlock => functionSource(packBlock, entry.functions.get(packBlock.name).fn))
+					.join('\n\n');
 				if (!combo) {
 					sections.push(functions);
 					continue;
@@ -1207,9 +1240,9 @@
 	}
 
 	/** 工作區中屬於某積木包的積木數（含佔位積木） */
-	function countPackBlocks(workspace, packId, blockNames) {
+	function countPackBlocks(workspace, packId, blockNames, componentIds = []) {
 		const prefixes = [`${TYPE_PREFIX}${packId}_`, `${COMPONENT_TYPE_PREFIX}${packId}__`];
-		const names = blockNames ? new Set(blockNames.map(name => blockType(packId, name))) : null;
+		const names = blockNames ? new Set([...blockNames.map(name => blockType(packId, name)), ...componentIds.map(id => componentBlockType(packId, id))]) : null;
 		return workspace.getAllBlocks(false).filter(block => {
 			const type = isPlaceholderType(block.type) ? block.original_ && block.original_.type : block.type;
 			return typeof type === 'string' && prefixes.some(prefix => type.startsWith(prefix)) && (!names || names.has(type));

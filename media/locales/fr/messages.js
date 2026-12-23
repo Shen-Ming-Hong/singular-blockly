@@ -1767,6 +1767,7 @@ window.languageManager.loadMessages('fr', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "Le nom de fonction « {0} » est déjà une fonction utilitaire de « {1} ».",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "Le premier nom de « {0} » ne peut contenir que des lettres anglaises, des chiffres ou _.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "Chaque réglage de « {0} » a besoin d'une étiquette.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "GPIO {1} ne peut pas être la valeur par défaut de « {0} ». Choisissez une autre broche ou changez le type.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "Les codes de réglage de « {0} » doivent être différents, n'utiliser que des majuscules, des chiffres ou _, et ne pas valoir NAME : {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "Le code de « {0} » utilise {{{1}}}, mais aucun réglage n'a ce code.",
 	BLOCK_DESIGNER_SETTINGS: "Réglages remplis par les élèves",

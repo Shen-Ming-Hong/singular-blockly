@@ -1780,6 +1780,7 @@ window.languageManager.loadMessages('tr', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "\"{0}\" fonksiyon adı zaten \"{1}\" parçasının yardımcı fonksiyonu.",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "\"{0}\" için ilk ad yalnızca İngilizce harf, rakam veya _ içerebilir.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "\"{0}\" içindeki her ayarın bir etiketi olmalıdır.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "GPIO {1}, \"{0}\" için varsayılan olamaz. Başka bir pin seçin veya türü değiştirin.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "\"{0}\" içindeki ayar kodları farklı olmalı, yalnızca büyük harf, rakam veya _ içermeli ve NAME olamaz: {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "\"{0}\" kodu {{{1}}} kullanıyor ama bu koda sahip bir ayar yok.",
 	BLOCK_DESIGNER_SETTINGS: "Öğrencilerin doldurduğu ayarlar",

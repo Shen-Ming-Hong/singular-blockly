@@ -1777,6 +1777,7 @@ window.languageManager.loadMessages('cs', {
 	BLOCK_DESIGNER_PROBLEM_HELPER_NAME: "Název funkce „{0}“ už je pomocnou funkcí součástky „{1}“.",
 	BLOCK_DESIGNER_PROBLEM_INSTANCE_NAME: "První jméno „{0}“ smí obsahovat jen anglická písmena, číslice nebo _.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_LABEL: "Každé nastavení v „{0}“ potřebuje popisek.",
+	BLOCK_DESIGNER_PROBLEM_SETTING_DEFAULT: "GPIO {1} nemůže být výchozí hodnotou „{0}“. Vyberte jiný pin nebo změňte typ.",
 	BLOCK_DESIGNER_PROBLEM_SETTING_NAME: "Kódy nastavení v „{0}“ musí být různé, obsahovat jen velká písmena, číslice nebo _ a nesmí být NAME: {1}",
 	BLOCK_DESIGNER_PROBLEM_UNKNOWN_SETTING: "Kód „{0}“ používá {{{1}}}, ale nastavení s tímto kódem neexistuje.",
 	BLOCK_DESIGNER_SETTINGS: "Nastavení, která vyplňují žáci",
