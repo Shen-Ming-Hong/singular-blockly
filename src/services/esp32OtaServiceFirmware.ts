@@ -83,6 +83,11 @@ export function describeServiceCommand(command: Esp32ServiceCommand): Record<str
 	return { cmd: 'provision', networks: command.nets.map(net => net.ssid), host: command.host, token: '<redacted>', ...(command.replace ? { replace: command.replace } : {}), ...(command.remembered ? { remembered: true } : {}) };
 }
 
+/** PlatformIO prints this once compiling is over. (`esptool` alone also shows up in the package list.) */
+export function isServiceUploadStart(line: string): boolean {
+	return /^\s*(Looking for upload port|Uploading |Serial port |Connecting\.\.\.)/m.test(line);
+}
+
 export interface Esp32PlatformioRunner {
 	run(args: string[], options: { cwd: string; timeoutMs: number; onOutput?: (line: string) => void }): Promise<{ code: number; stdout: string; stderr: string }>;
 	python(): Promise<string | undefined>;
@@ -131,8 +136,12 @@ export class Esp32OtaServiceFirmware {
 		this.spawnWithStdin = options.spawnWithStdin ?? nodeStdinSpawner;
 	}
 
+	/**
+	 * One folder per board, not per version: `prepare` rewrites only what changed, so a new setup
+	 * program recompiles one file (seconds) instead of the whole Arduino core (a minute or two).
+	 */
 	projectDir(board: Esp32OtaBoard): string {
-		return path.join(this.options.workRoot, `esp32-ota-setup-${board}-${ESP32_OTA_SERVICE_VERSION}`);
+		return path.join(this.options.workRoot, `esp32-ota-setup-${board}`);
 	}
 
 	/** Write the setup firmware project (only when it changed, so PlatformIO can reuse its build). */
@@ -158,7 +167,7 @@ export class Esp32OtaServiceFirmware {
 	}
 
 	/** Build and flash the setup firmware over USB. Returns the chip MAC esptool printed (12 hex). */
-	async flash(pio: Esp32PlatformioRunner, board: Esp32OtaBoard, port: string, onOutput?: (line: string) => void): Promise<string | undefined> {
+	async flash(pio: Esp32PlatformioRunner, board: Esp32OtaBoard, port: string, onWriting?: () => void): Promise<string | undefined> {
 		const dir = await this.prepare(board);
 		let mac: string | null = null;
 		const started = Date.now();
@@ -170,14 +179,15 @@ export class Esp32OtaServiceFirmware {
 			timeoutMs: SERVICE_BUILD_TIMEOUT_MS,
 			onOutput: line => {
 				mac = mac ?? parseEsptoolMac(line);
-				// esptool starts talking to the chip once the build is done
-				if (buildMs === undefined && /esptool|Serial port|Connecting\.\.\./.test(line)) {buildMs = Date.now() - started;}
+				if (buildMs === undefined && isServiceUploadStart(line)) {
+					buildMs = Date.now() - started;
+					onWriting?.();
+				}
 				const trimmed = line.trim();
 				if (trimmed) {
 					tail.push(trimmed.slice(0, 300));
 					if (tail.length > 12) {tail.shift();}
 				}
-				onOutput?.(line);
 			},
 		});
 		const totalMs = Date.now() - started;

@@ -364,6 +364,24 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			assert.ok(seen && !seen.args.join(' ').includes('supersecret1') && seen.stdin.includes('supersecret1'));
 		});
 
+		test('tells compiling from writing, and one build folder serves every setup program version', async () => {
+			const files = memoryFiles();
+			const firmware = new Esp32OtaServiceFirmware({ workRoot: '/g', resourceRoot: path.join(ROOT, 'resources', 'esp32-ota'), fileSystem: { ...files.fileSystem, readFile: async () => 'source' } });
+			assert.ok(!firmware.projectDir('supermini').includes(ESP32_OTA_SERVICE_VERSION), 'a new version recompiles only the changed file');
+			const seen: string[] = [];
+			await firmware.flash({
+				run: async (_args, options) => {
+					for (const line of [' - tool-esptoolpy @ 2.41100.0 (4.11.0)', 'Compiling .pio/build/src/main.cpp.o', 'esptool.py v4.11.0', 'Looking for upload port...', 'Uploading .pio/build/firmware.bin', 'MAC: a0:b1:c2:d3:e4:f5']) {
+						options.onOutput?.(line);
+						seen.push(line.trim().split(' ')[0]);
+					}
+					return { code: 0, stdout: '', stderr: '' };
+				},
+				python: async () => '/py',
+			}, 'supermini', '/dev/ttyUSB0', () => seen.push('writing'));
+			assert.deepStrictEqual(seen, ['-', 'Compiling', 'esptool.py', 'writing', 'Looking', 'Uploading', 'MAC:'], 'reported once, only after compiling');
+		});
+
 		test('non-English Wi-Fi names travel as raw UTF-8, which is all the board firmware can read', () => {
 			const script = fs.readFileSync(path.join(ROOT, 'resources', 'esp32-ota', 'serial_session.py'), 'utf8');
 			assert.match(script, /json\.dumps\(command, ensure_ascii=False/);

@@ -9255,9 +9255,9 @@ function renderEsp32OtaProgress() {
 	document.getElementById('esp32OtaProgressStepCount').textContent = succeeded
 		? ''
 		: getCyberBrickMessage('ESP32_OTA_STEP_COUNT', 'Step {0} of {1}').replace('{0}', String(stepIndex + 1)).replace('{1}', String(allSteps.length));
-	const stepText = {
+	let stepText = {
 		'usb-selected': ['ESP32_OTA_STEP_USB', 'Checking the USB board…'],
-		'setup-flashed': ['ESP32_OTA_STEP_FLASH', 'Loading the Wi-Fi setup program (the first time takes a minute)…'],
+		'setup-flashed': ['ESP32_OTA_STEP_FLASH', 'Preparing the Wi-Fi setup program (the first time can take 1 to 2 minutes)…'],
 		'identity-read': ['ESP32_OTA_STEP_IDENTITY', 'Reading the board ID…'],
 		'wifi-configured': ['ESP32_OTA_STEP_WIFI', 'Saving Wi-Fi on the board…'],
 		'board-cleared': ['ESP32_OTA_STEP_CLEARED', 'Removing Wi-Fi settings from the board…'],
@@ -9265,6 +9265,10 @@ function renderEsp32OtaProgress() {
 		'wifi-verified': ['ESP32_OTA_STEP_VERIFY', 'Checking the board answers over Wi-Fi…'],
 		'wifi-scanned': ['ESP32_OTA_STEP_SCAN', 'Looking for nearby Wi-Fi…'],
 	}[allSteps[stepIndex]];
+	if (allSteps[stepIndex] === 'setup-flashed' && done.includes('setup-writing')) {
+		// 同一步的後半段：編譯完了，正在寫進板子
+		stepText = ['ESP32_OTA_STEP_WRITE', 'Writing the Wi-Fi setup program to the board…'];
+	}
 	document.getElementById('esp32OtaProgressStepText').textContent = succeeded ? '' : getCyberBrickMessage(stepText[0], stepText[1]);
 	document.getElementById('esp32OtaKeepConnected').textContent = esp32OtaState.busy
 		? getCyberBrickMessage('ESP32_OTA_KEEP_CONNECTED', 'Keep the USB cable plugged in until this finishes.')

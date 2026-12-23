@@ -10,11 +10,14 @@ import { Esp32OtaSettingsService, normalizeEsp32DeviceId, normalizeEsp32NetworkN
 import { ESP32_OTA_MAX_NETWORKS, Esp32OtaBoard, Esp32OtaError, Esp32WifiNetwork, esp32OtaMdnsHostname } from '../types/esp32Ota';
 
 /** Setup milestones, in order (shown as the six-step progress card, like CyberBrick spec 064). */
+/** Second half of `setup-flashed`: compiling is over, esptool is writing to the board. Not counted as a step. */
+export type Esp32OtaFlashPhase = 'setup-writing';
+
 export const ESP32_OTA_SETUP_STEPS = ['usb-selected', 'setup-flashed', 'identity-read', 'wifi-configured', 'program-restored', 'wifi-verified'] as const;
-export type Esp32OtaSetupStep = (typeof ESP32_OTA_SETUP_STEPS)[number];
+export type Esp32OtaSetupStep = (typeof ESP32_OTA_SETUP_STEPS)[number] | Esp32OtaFlashPhase;
 
 export const ESP32_OTA_CLEAR_STEPS = ['setup-flashed', 'identity-read', 'board-cleared', 'program-restored'] as const;
-export type Esp32OtaClearStep = (typeof ESP32_OTA_CLEAR_STEPS)[number];
+export type Esp32OtaClearStep = (typeof ESP32_OTA_CLEAR_STEPS)[number] | Esp32OtaFlashPhase;
 
 export interface Esp32OtaProvisionRequest {
 	board: Esp32OtaBoard;
@@ -100,7 +103,7 @@ export class Esp32OtaProvisioningService {
 		return this.exclusive(async () => {
 			onStep?.('usb-selected');
 			const { deviceId, ip, ssid, connected, joinedRequested, nets } = await this.deps.withPlatformio(async pio => {
-				const id = await this.loadSetupFirmware(pio, request.board, request.port);
+				const id = await this.loadSetupFirmware(pio, request.board, request.port, () => onStep?.('setup-writing'));
 				if (request.expectedDeviceId && id !== request.expectedDeviceId) {
 					throw new Esp32OtaError('usb-device-mismatch');
 				}
@@ -170,7 +173,7 @@ export class Esp32OtaProvisioningService {
 	async clear(board: Esp32OtaBoard, port: string, expectedDeviceId: string | undefined, onStep?: (step: Esp32OtaClearStep) => void): Promise<{ deviceId: string; programRestored: boolean }> {
 		return this.exclusive(async () => {
 			const deviceId = await this.deps.withPlatformio(async pio => {
-				await this.deps.firmware.flash(pio, board, port);
+				await this.deps.firmware.flash(pio, board, port, () => onStep?.('setup-writing'));
 				onStep?.('setup-flashed');
 				const [hello] = await this.deps.firmware.session(pio, port, [{ cmd: 'hello' }]);
 				const id = normalizeEsp32DeviceId(hello.deviceId);
@@ -196,10 +199,10 @@ export class Esp32OtaProvisioningService {
 	 * Scan nearby Wi-Fi from the board (like CyberBrick). An Arduino board runs the student's program,
 	 * so the setup firmware goes on first; setup then reuses it instead of flashing again.
 	 */
-	async scan(board: Esp32OtaBoard, port: string, onStep?: (step: 'setup-flashed') => void): Promise<{ deviceId: string; networks: Esp32ScannedNetwork[] }> {
+	async scan(board: Esp32OtaBoard, port: string, onStep?: (step: Esp32OtaFlashPhase | 'setup-flashed') => void): Promise<{ deviceId: string; networks: Esp32ScannedNetwork[] }> {
 		return this.exclusive(() =>
 			this.deps.withPlatformio(async pio => {
-				const deviceId = await this.loadSetupFirmware(pio, board, port);
+				const deviceId = await this.loadSetupFirmware(pio, board, port, () => onStep?.('setup-writing'));
 				onStep?.('setup-flashed');
 				const replies = await this.deps.firmware.session(pio, port, [{ cmd: 'hello' }, { cmd: 'scan' }]);
 				const reply = replies[1];
@@ -227,7 +230,7 @@ export class Esp32OtaProvisioningService {
 	}
 
 	/** Make sure the setup firmware runs on the board at `port` and return its ID. */
-	private async loadSetupFirmware(pio: Esp32PlatformioRunner, board: Esp32OtaBoard, port: string): Promise<string> {
+	private async loadSetupFirmware(pio: Esp32PlatformioRunner, board: Esp32OtaBoard, port: string, onWriting: () => void): Promise<string> {
 		const reuse = this.loaded && this.loaded.board === board && this.loaded.port === port ? this.loaded : undefined;
 		if (reuse) {
 			try {
@@ -241,7 +244,7 @@ export class Esp32OtaProvisioningService {
 				// The board was swapped or reset into another program: flash the setup firmware again.
 			}
 		}
-		const flashedMac = await this.deps.firmware.flash(pio, board, port);
+		const flashedMac = await this.deps.firmware.flash(pio, board, port, onWriting);
 		const [hello] = await this.deps.firmware.session(pio, port, [{ cmd: 'hello' }]);
 		const id = normalizeEsp32DeviceId(hello.deviceId);
 		if (!id || (flashedMac && id !== flashedMac)) {
