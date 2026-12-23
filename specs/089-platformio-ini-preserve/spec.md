@@ -4,7 +4,7 @@
 
 **建立日期**：2026-12-23
 
-**狀態**：Implemented（待 Ray 實機測試與決定是否合併）
+**狀態**：Implemented（2026-12-23 Ray 以 ESP32 實機測試通過）
 
 **輸入**：Ray 轉來的實測回報（0.106.0、macOS、espressif32@7.0.1、ESP32）：多行 `lib_deps` 上傳後被改壞，PlatformIO 報 `VCSBaseException: VCS: Unknown repository type`；重開編輯器後 `monitor_speed` 與 `lib_deps` 消失。
 
