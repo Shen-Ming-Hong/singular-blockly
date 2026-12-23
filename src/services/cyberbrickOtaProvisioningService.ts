@@ -264,6 +264,7 @@ export class CyberBrickOtaProvisioningService {
 				otaPort: CYBERBRICK_OTA_DEFAULT_PORT,
 				...(request.replaceSsid ? { replaceSsid: request.replaceSsid } : {}),
 				...(request.useRemembered ? { useRemembered: true } : {}),
+				...(boardNetworks ? { expectedNetworks: mergeKnownNetworkNames(request.ssid, boardNetworks, request.replaceSsid).length } : {}),
 			});
 			emit({
 				step: 'configure-wifi',

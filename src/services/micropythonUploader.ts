@@ -128,6 +128,7 @@ export const CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS = 5;
  * 設定 Wi-Fi 時保留之前設定過的網路（spec 081 第二步）：新的放第一個，依 SSID 去重，最多 5 組。
  * `config['replaceSsid']` 指定要被取代的網路（spec 087：存滿時由使用者選，擴充端先擋下沒選的情況）。
  * `config['useRemembered']`：改連已記住的網路，密碼用板子上存的那一份（不經過電腦）；找不到就中止，不寫任何設定。
+ * `config['expectedNetworks']`：合併後至少該有幾組；讀舊設定出錯而少了，就中止，不讓原有的 Wi-Fi 被洗掉。
  * 需要已存在的 `config` 字典（含 `ssid`、`wifiPassword`）；執行後 `_nets` 是要寫入 `NETS` 的清單。
  */
 export function buildCyberBrickRememberedNetworksScript(configPath: string): string[] {
@@ -154,9 +155,24 @@ export function buildCyberBrickRememberedNetworksScript(configPath: string): str
 		'    except Exception:',
 		'        pass',
 		`_nets = _nets[:${CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS}]`,
+		"if len(_nets) < (config.get('expectedNetworks') or 0):",
+		"    raise ValueError('wifi-list-unreadable')",
 		'del _old, _rp',
 	];
 }
+
+/**
+ * 整份寫好才換上去（和板子上的 OTA agent 收程式時同一個做法）：寫到一半拔線、斷電或空間不足，
+ * 原本的檔案都還在。rename 不能蓋過舊檔的檔案系統，才先刪再改名。
+ */
+const CYBERBRICK_REPLACE_FILE_SCRIPT = [
+	'def _replace(tmp, path):',
+	'    try:',
+	'        os.rename(tmp, path)',
+	'    except OSError:',
+	'        os.remove(path)',
+	'        os.rename(tmp, path)',
+];
 
 /**
  * USB 上傳既有的 OTA 設定檢查（spec 081）：同一次 USB 指令順便印出裝置 ID 與目前 Wi-Fi IP。
@@ -862,7 +878,7 @@ print('OK')
 
 	async configureCyberBrickOtaAgent(
 		port: string,
-		config: { deviceId: string; ssid: string; wifiPassword?: string; otaToken: string; pairingSecret: string; otaPort: number; replaceSsid?: string; useRemembered?: boolean }
+		config: { deviceId: string; ssid: string; wifiPassword?: string; otaToken: string; pairingSecret: string; otaPort: number; replaceSsid?: string; useRemembered?: boolean; expectedNetworks?: number }
 	): Promise<{ ipAddress?: string; agentVersion?: string; agentStarted?: boolean; agentMode?: string; agentError?: string; rcMainPatched?: boolean; rcMainError?: string }> {
 		const configJson = JSON.stringify(config);
 		const rcMainBootstrap = buildCyberBrickRcMainOtaBootstrap();
@@ -874,7 +890,8 @@ print('OK')
 			'import os',
 			`config = json.loads(${JSON.stringify(configJson)})`,
 			...buildCyberBrickRememberedNetworksScript('/cyberbrick_ota_config.py'),
-			"with open('/cyberbrick_ota_config.py', 'w') as f:",
+			...CYBERBRICK_REPLACE_FILE_SCRIPT,
+			"with open('/cyberbrick_ota_config.tmp', 'w') as f:",
 			"    f.write('DEVICE_ID = ' + repr(config['deviceId']) + '\\n')",
 			"    f.write('SSID = ' + repr(config['ssid']) + '\\n')",
 			"    f.write('WIFI_PASSWORD = ' + repr(config.get('wifiPassword') or '') + '\\n')",
@@ -882,6 +899,7 @@ print('OK')
 			"    f.write('OTA_TOKEN = ' + repr(config['otaToken']) + '\\n')",
 			"    f.write('PAIRING_SECRET = ' + repr(config['pairingSecret']) + '\\n')",
 			"    f.write('OTA_PORT = ' + repr(config['otaPort']) + '\\n')",
+			"_replace('/cyberbrick_ota_config.tmp', '/cyberbrick_ota_config.py')",
 			'# Save credentials and token before freeing config to reclaim heap for large file I/O',
 			"_ssid = config.get('ssid') or ''",
 			"_wifi_password = config.get('wifiPassword') or ''",
@@ -914,17 +932,33 @@ print('OK')
 			'        try:',
 			"            with open('/app/rc_main.py', 'r') as f:",
 			'                rc_main_source = f.read()',
-			'        except (OSError, MemoryError):',
+			'        except OSError:',
 			"            rc_main_source = ''",
-			'        if start_marker in rc_main_source and end_marker in rc_main_source:',
+			'        except MemoryError:',
+			'            # Too big to hold in memory: copied in small pieces below, never dropped.',
+			'            rc_main_source = None',
+			'            gc.collect()',
+			'        if rc_main_source is None:',
+			'            pass',
+			'        elif start_marker in rc_main_source and end_marker in rc_main_source:',
 			'            before, rest = rc_main_source.split(start_marker, 1)',
 			'            _old, after = rest.split(end_marker, 1)',
 			"            rc_main_source = before.rstrip() + '\\n\\n' + rc_bootstrap + '\\n\\n' + after.lstrip('\\n')",
 			'        else:',
 			"            rc_main_source = rc_bootstrap + '\\n\\n' + rc_main_source.lstrip('\\n')",
 			"        _ensure_dir('/app')",
-			"        with open('/app/rc_main.py', 'w') as f:",
-			'            f.write(rc_main_source)',
+			"        with open('/app/rc_main.tmp', 'w') as f:",
+			'            if rc_main_source is None:',
+			"                f.write(rc_bootstrap + '\\n\\n')",
+			"                with open('/app/rc_main.py', 'r') as _src:",
+			'                    while True:',
+			'                        _chunk = _src.read(512)',
+			'                        if not _chunk:',
+			'                            break',
+			'                        f.write(_chunk)',
+			'            else:',
+			'                f.write(rc_main_source)',
+			"        _replace('/app/rc_main.tmp', '/app/rc_main.py')",
 			'        rc_main_patched = True',
 			'except Exception as exc:',
 			'    rc_main_error = str(exc)',
@@ -1083,6 +1117,11 @@ def _remove(path, key, error_key):
 
 _remove('/cyberbrick_ota_agent.py', 'removedAgent', 'agentRemoveError')
 _remove('/cyberbrick_ota_config.py', 'removedConfig', 'configRemoveError')
+try:
+    # Left only when power was lost while saving; it holds Wi-Fi passwords too
+    _unlink('/cyberbrick_ota_config.tmp')
+except Exception:
+    pass
 print(json.dumps(result))
 `;
 		const normalizedScript = script.replace(/\t/g, '    ');

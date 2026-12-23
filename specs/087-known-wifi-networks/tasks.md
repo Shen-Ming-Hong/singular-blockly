@@ -13,4 +13,5 @@
 - [x] T012 FR-013：接 USB 時從清單選要改連哪一個，不用重打密碼（ESP32、Super Mini、CyberBrick）
 - [x] T013 FR-014：ESP32／Super Mini 點狀態膠囊直接開設定
 - [x] T014 FR-015：設定程式的編譯與寫入分開顯示，更新後增量編譯
+- [x] T015 FR-016：CyberBrick 設定失敗時保留原有 Wi-Fi 與程式
 - [ ] T009 Ray 實機測試（ESP32、CyberBrick）
