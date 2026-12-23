@@ -38,4 +38,4 @@ CyberBrick 主板模式在工具列提供範例按鈕與 modal，讓使用者依
 - `src/services/sampleBrowserService.ts`：雲端／本地取得、資料驗證與在地化。
 - `media/samples/index.json`：套件內建範例目錄。
 - `media/samples/*.json`：套件內建離線 workspace。
-- `media/blockly/main.js`：modal 狀態、確認與 workspace 載入協調。
+- `media/js/blocklyEdit.js`：modal 狀態、確認與 workspace 載入協調。

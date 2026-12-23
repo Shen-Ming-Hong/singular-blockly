@@ -4,19 +4,9 @@
 
 ## 概述
 
-**目標**：將測試覆蓋率從 87.21% 提升至 90%+
+**目標**：業務邏輯與服務的覆蓋率維持 90% 以上（憲法 Principle VII 以 100% 為方向）。CI 不設覆蓋率門檻，只在 Linux 的 VS Code 單元測試產生報告供下載；合併門檻依 `maintain-singular-blockly` 的 `references/verification-tiers.md`。
 
-**狀態**：🔄 進行中
-
----
-
-## 基線數據
-
-| 指標         | 基線值 | 目標值 |
-| ------------ | ------ | ------ |
-| 整體覆蓋率   | 87.21% | 90%+   |
-| 測試數量     | 190    | TBD    |
-| 測試執行時間 | < 3s   | ≤ 3s   |
+**狀態**：🔄 持續維護。2025 年 specs/004 的基線為 87.21%、190 項測試，現在的測試數量以 CI 輸出為準，不再於本文件記錄。
 
 ---
 
@@ -24,23 +14,21 @@
 
 ### 目錄結構
 
+測試放在 `src/test/`，檔名為 `{module}.test.ts`，以 Mocha TDD 介面（`suite`／`test`）撰寫：
+
 ```
 src/test/
-├── extension.test.ts          # 擴展啟動測試
-├── services/
-│   ├── fileService.test.ts    # 檔案服務
-│   ├── settingsManager.test.ts # 設定管理
-│   ├── localeService.test.ts  # i18n 服務
-│   └── workspaceValidator.test.ts # 專案驗證
-├── webview/
-│   ├── webviewManager.test.ts # WebView 管理
-│   └── messageHandler.test.ts # 訊息處理
-├── integration/               # 整合測試
-│   └── ...
-└── helpers/                   # 測試工具
-    ├── mockFactory.ts         # Mock 工廠
-    └── testUtils.ts           # 通用工具
+├── *.test.ts          # Extension 啟動、FileService、LocaleService、WebView 管理等
+├── services/          # src/services/ 各服務的單元測試
+├── webview/           # WebView 訊息與控制器測試
+├── suite/             # WebView 契約測試（積木、工具箱、積木包、設計器等，以讀檔方式驗證）
+├── integration/       # 整合測試（label `integration`，不在單元測試內執行）
+├── fixtures/          # 測試資料
+├── helpers/           # mocks.ts、testHelpers.ts 等共用工具
+└── setup.ts           # Mocha 全域設定
 ```
+
+測試設定在 `.vscode-test.mjs`：`unit` 與 `integration` 兩個 label 都固定 VS Code 1.126.0、使用隔離的 extensions 與 user-data 目錄。
 
 ### 測試框架
 
@@ -149,7 +137,7 @@ suite('FileService', () => {
 suite('Workspace Flow', () => {
 	test('建立新專案流程', async () => {
 		// 1. 觸發命令
-		await vscode.commands.executeCommand('singularBlockly.openEditor');
+		await vscode.commands.executeCommand('singular-blockly.openBlocklyEdit');
 
 		// 2. 驗證 WebView 開啟
 		assert.ok(/* WebView panel exists */);
@@ -181,7 +169,7 @@ suite('FileService', () => {
 ### Mock 工廠
 
 ```typescript
-// helpers/mockFactory.ts
+// helpers/mocks.ts（示意，實際函式以檔案為準）
 export function createMockPanel(): vscode.WebviewPanel {
 	return {
 		webview: {
@@ -208,8 +196,9 @@ export function createMockWorkspaceFolder(path: string): vscode.WorkspaceFolder 
 
 ### 生成方式
 
-```powershell
-npm test -- --coverage
+```bash
+npm run test:coverage      # 本機
+npm run test:coverage:ci   # 與 CI 相同：unit label、html／lcov／text-summary 報告輸出到 coverage/
 ```
 
 ### 報告位置
@@ -262,27 +251,11 @@ test('應在無效輸入時拋出錯誤', async () => {
 
 ## CI 整合
 
-```yaml
-# .github/workflows/test.yml
-name: Tests
-on: [push, pull_request]
-
-jobs:
-    test:
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@v4
-            - uses: actions/setup-node@v4
-            - run: npm ci
-            - run: npm test -- --coverage
-            - uses: codecov/codecov-action@v4
-              with:
-                  files: ./coverage/lcov.info
-```
+`.github/workflows/ci.yml` 的三平台矩陣執行單元測試；只有 Linux 的 VS Code job 執行 `npm run test:coverage:ci`，把 `coverage/` 打包成 `coverage-linux` artifact（保留 14 天）。CI 沒有上傳到 Codecov，也沒有覆蓋率門檻。
 
 ---
 
 ## 相關文件
 
--   測試配置：`.vscode/launch.json`
+-   測試配置：`.vscode-test.mjs`（`unit`／`integration` label）與 `.vscode/launch.json`
 -   覆蓋率報告：`coverage/index.html`

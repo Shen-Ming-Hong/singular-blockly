@@ -1244,7 +1244,7 @@ body .controls-container .toolbar-action-group :is(#cyberbrickUploadSettingsButt
 	background-color: var(--ui-hover);
 }
 
-body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.cyberbrick-status-chip.is-lost:not(#ui-none) {
+body .controls-container .toolbar-action-group :is(#cyberbrickUploadSettingsButton, #boardUsbStatusButton).cyberbrick-status-chip.is-lost:not(#ui-none) {
 	border-color: var(--ui-warn-border);
 	background-color: var(--ui-warn-bg);
 	color: var(--ui-warn-fg);
@@ -1393,6 +1393,80 @@ body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.c
 	font-size: 12px;
 }
 
+/* ESP32 Wi-Fi 上傳（spec 086）：同一個 USB 狀態彈出框裡的第二段，用分隔線與上方的連接埠清單分開 */
+.board-usb-wifi {
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid var(--ui-border);
+}
+
+.board-usb-wifi .board-usb-popover-title {
+	margin-bottom: 4px;
+}
+
+/* 比工具列圖示按鈕的規則多一個類別（多 .board-usb-popover），才蓋得過：彈出框裡的是一般文字按鈕（VS Code 次要按鈕樣式） */
+body .controls-container .toolbar-action-group .board-usb-popover button.board-usb-wifi-button:not(#ui-none) {
+	display: block;
+	flex: none;
+	width: 100%;
+	height: auto;
+	min-height: 28px;
+	margin: 8px 0 0;
+	padding: 4px 12px;
+	border: 1px solid var(--ui-border);
+	border-radius: 6px;
+	background-color: var(--ui-surface-subtle);
+	color: var(--ui-text);
+	font: inherit;
+	text-align: center;
+}
+
+body .controls-container .toolbar-action-group .board-usb-popover button.board-usb-wifi-button:not(#ui-none):hover {
+	background-color: var(--ui-hover);
+}
+
+/* ESP32 Wi-Fi 上傳對話框沿用 CyberBrick 上傳設定的樣式（:is(#cyberbrickUploadSettingsModal, #esp32OtaModal)），這裡只補 ESP32 才有的部分 */
+#esp32OtaSsidInput[hidden],
+#esp32OtaFormToggle[hidden],
+#esp32OtaFormTitle[hidden] {
+	display: none;
+}
+
+.esp32-ota-scan-status {
+	margin: 0;
+}
+
+.esp32-ota-scan-status:empty {
+	display: none;
+}
+
+#esp32OtaIntro {
+	margin: 0 0 16px;
+}
+
+/* 沒設定過：表單直接展開，按鈕靠右（同 CyberBrick 展開的新增表單） */
+.esp32-ota-form-section > .cyberbrick-accordion-body {
+	padding-top: 0;
+}
+
+.esp32-ota-form-section .esp32-ota-setup-button {
+	align-self: flex-end;
+}
+
+/* 設定過：收成揭露區，展開後內容和切換鈕連成一張卡片（同 CyberBrick 收起的新增區） */
+.esp32-ota-form-section.has-toggle > .cyberbrick-accordion-body {
+	border: 1px solid var(--editor-card-border);
+	border-top: none;
+	border-radius: 0 0 6px 6px;
+	padding: 12px 14px;
+}
+
+.esp32-ota-error {
+	margin: 0;
+	color: var(--ui-danger);
+	font-size: 12px;
+}
+
 @media (forced-colors: active) {
 	.cyberbrick-status-chip-dot {
 		background: CanvasText;
@@ -1420,7 +1494,7 @@ body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.c
  * CyberBrick 設定對話框不超出視窗（Ray 2026-11-30 選 B）：卡片垂直置中、最高等於可視高度減邊距，
  * 只有內容區捲動，頁面本身不跟著捲（Material 3 Dialogs、Apple HIG Sheets、WCAG 2.2 SC 1.4.10）。
  */
-#cyberbrickUploadSettingsModal[open] {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal)[open] {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1428,7 +1502,7 @@ body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.c
 	box-sizing: border-box;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-upload-modal-content {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-upload-modal-content {
 	display: flex;
 	flex-direction: column;
 	width: min(560px, 100%);
@@ -1436,11 +1510,11 @@ body .controls-container .toolbar-action-group #cyberbrickUploadSettingsButton.c
 	margin: 0;
 }
 
-#cyberbrickUploadSettingsModal .modal-header {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-header {
 	flex: none;
 }
 
-#cyberbrickUploadSettingsModal .modal-body {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body {
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow-y: auto;
@@ -3480,7 +3554,7 @@ body.theme-dark .empty-backup-list {
  * 交給下面的 ::-webkit-scrollbar 規則畫；只有不支援的瀏覽器才用標準屬性。
  */
 body.preview-mode .txt-preview-canvas,
-#cyberbrickUploadSettingsModal .modal-body,
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body,
 #txtTestPanelDialog .modal-body,
 .modal,
 .sample-modal-content .modal-body,
@@ -3512,7 +3586,7 @@ body.preview-mode .txt-preview-canvas,
 
 @supports not selector(::-webkit-scrollbar) {
 	body.preview-mode .txt-preview-canvas,
-	#cyberbrickUploadSettingsModal .modal-body,
+	:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body,
 	#txtTestPanelDialog .modal-body,
 	.modal,
 	.sample-modal-content .modal-body,
@@ -3545,7 +3619,7 @@ body.preview-mode .txt-preview-canvas,
 
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
-#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar,
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body::-webkit-scrollbar,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar,
 .modal::-webkit-scrollbar,
 .sample-modal-content .modal-body::-webkit-scrollbar,
@@ -3576,7 +3650,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
-#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-track,
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body::-webkit-scrollbar-track,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-track,
 .modal::-webkit-scrollbar-track,
 .sample-modal-content .modal-body::-webkit-scrollbar-track,
@@ -3609,7 +3683,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
-#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-thumb,
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body::-webkit-scrollbar-thumb,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-thumb,
 .modal::-webkit-scrollbar-thumb,
 .sample-modal-content .modal-body::-webkit-scrollbar-thumb,
@@ -3642,7 +3716,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
-#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-thumb:hover,
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body::-webkit-scrollbar-thumb:hover,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-thumb:hover,
 .modal::-webkit-scrollbar-thumb:hover,
 .sample-modal-content .modal-body::-webkit-scrollbar-thumb:hover,
@@ -3671,7 +3745,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
 }
 
 body.preview-mode .txt-preview-canvas::-webkit-scrollbar-corner,
-#cyberbrickUploadSettingsModal .modal-body::-webkit-scrollbar-corner,
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body::-webkit-scrollbar-corner,
 #txtTestPanelDialog .modal-body::-webkit-scrollbar-corner,
 .modal::-webkit-scrollbar-corner,
 .sample-modal-content .modal-body::-webkit-scrollbar-corner,
@@ -5338,7 +5412,7 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 }
 
 /* ---- 對話框：CyberBrick 上傳設定、備份管理 ---- */
-:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-content {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-content {
 	background-color: var(--ui-surface);
 	color: var(--ui-text);
 	border: 1px solid var(--ui-border);
@@ -5347,29 +5421,29 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	overflow: hidden;
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-header {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-header {
 	padding: 14px 20px;
 	background-color: transparent;
 	border-bottom: 1px solid var(--ui-border);
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-header h2 {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-header h2 {
 	flex: 1 1 auto;
 }
 
 /* 標題旁的「?」重看說明卡片，和關閉按鈕排在一起 */
-#cyberbrickUploadSettingsModal .cyberbrick-tour-button {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-tour-button {
 	margin-right: 4px;
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-header h2 {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-header h2 {
 	margin: 0;
 	font-size: 16px;
 	font-weight: 600;
 	color: var(--ui-text);
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-close {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-close {
 	display: grid;
 	place-items: center;
 	width: 28px;
@@ -5380,30 +5454,30 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	color: var(--ui-muted);
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-close:hover {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-close:hover {
 	background-color: var(--ui-hover);
 	color: var(--ui-text);
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-close:focus-visible {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-close:focus-visible {
 	outline: 2px solid var(--ui-focus);
 	outline-offset: 1px;
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .modal-body {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .modal-body {
 	padding: 16px 20px 20px;
 	background-color: transparent;
 	color: var(--ui-text);
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) h3 {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) h3 {
 	margin: 0 0 8px;
 	font-size: 13px;
 	font-weight: 600;
 	color: var(--ui-text);
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .primary-btn {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .primary-btn {
 	min-height: 32px;
 	padding: 0 14px;
 	border: 0;
@@ -5414,11 +5488,11 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	box-shadow: none;
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .primary-btn:hover:not(:disabled) {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .primary-btn:hover:not(:disabled) {
 	background-color: var(--ui-primary-hover);
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .secondary-btn {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .secondary-btn {
 	min-height: 32px;
 	padding: 0 12px;
 	border: 1px solid var(--ui-border);
@@ -5428,23 +5502,23 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	box-shadow: none;
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) .secondary-btn:hover:not(:disabled) {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) .secondary-btn:hover:not(:disabled) {
 	background-color: var(--ui-hover);
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) :is(.primary-btn, .secondary-btn):disabled {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) :is(.primary-btn, .secondary-btn):disabled {
 	background-color: var(--ui-disabled-bg);
 	color: var(--ui-disabled-fg);
 	border-color: transparent;
 	cursor: not-allowed;
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) :is(.primary-btn, .secondary-btn, button):focus-visible {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) :is(.primary-btn, .secondary-btn, button):focus-visible {
 	outline: 2px solid var(--ui-focus);
 	outline-offset: 1px;
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) :is(input:not([type='checkbox']):not([type='radio']), select) {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) :is(input:not([type='checkbox']):not([type='radio']), select) {
 	box-sizing: border-box;
 	min-height: 32px;
 	padding: 0 10px;
@@ -5455,25 +5529,25 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	font-size: 13px;
 }
 
-:is(#backupModal, #cyberbrickUploadSettingsModal) :is(input, select):focus-visible {
+:is(#backupModal, #cyberbrickUploadSettingsModal, #esp32OtaModal) :is(input, select):focus-visible {
 	outline: 2px solid var(--ui-focus);
 	outline-offset: -1px;
 }
 
 /* CyberBrick 上傳設定 */
-#cyberbrickUploadSettingsModal .cyberbrick-upload-modal-content {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-upload-modal-content {
 	width: min(560px, calc(100vw - 32px));
 	max-width: none;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-upload-section {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-upload-section {
 	margin: 0 0 16px;
 	padding: 0;
 	border: 0;
 	background-color: transparent;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-paired-device-empty {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-paired-device-empty {
 	padding: 14px 16px;
 	border: 1px dashed var(--ui-border);
 	border-radius: 10px;
@@ -5481,19 +5555,19 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	color: var(--ui-muted);
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-paired-device-card {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-paired-device-card {
 	border: 1px solid var(--ui-border);
 	border-radius: 10px;
 	background-color: transparent;
 	box-shadow: none;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-paired-device-card.primary {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-paired-device-card.primary {
 	border-color: var(--ui-primary);
 	background-color: color-mix(in srgb, var(--ui-primary) 6%, transparent);
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-accordion-toggle {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-accordion-toggle {
 	padding: 12px 0;
 	border: 0;
 	border-top: 1px solid var(--ui-border);
@@ -5505,12 +5579,12 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	box-shadow: none;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-accordion-toggle:hover {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-accordion-toggle:hover {
 	background-color: transparent;
 	color: var(--ui-primary);
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-ota-cleanup-section .cyberbrick-accordion-toggle {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-ota-cleanup-section .cyberbrick-accordion-toggle {
 	background-color: transparent;
 	border-color: var(--ui-border);
 	color: var(--ui-muted);
@@ -5520,12 +5594,12 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
  * 展開圖示（Ray 2026-11-30 選 C）：照 VS Code Codicons 用 16px 細線 chevron，放在標題左邊、展開時轉向下；
  * 「新增」會換到專注畫面而不是往下展開，所以改成「＋」按鈕（Material 3 Buttons、Apple HIG Disclosure controls）。
  */
-#cyberbrickUploadSettingsModal .cyberbrick-accordion-toggle {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-accordion-toggle {
 	justify-content: flex-start;
 	gap: 6px;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-accordion-arrow {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-accordion-arrow {
 	flex: none;
 	width: 16px;
 	height: 16px;
@@ -5534,15 +5608,15 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	transition: transform 0.15s ease;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-accordion-section.is-open > .cyberbrick-accordion-toggle .cyberbrick-accordion-arrow {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-accordion-section.is-open > .cyberbrick-accordion-toggle .cyberbrick-accordion-arrow {
 	transform: rotate(90deg);
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-ota-cleanup-section .cyberbrick-accordion-toggle {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-ota-cleanup-section .cyberbrick-accordion-toggle {
 	font-weight: 500;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-provisioning-section > .cyberbrick-accordion-toggle {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-provisioning-section > .cyberbrick-accordion-toggle {
 	align-self: flex-start;
 	width: auto;
 	min-height: 32px;
@@ -5554,13 +5628,13 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	font-weight: 500;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-provisioning-section > .cyberbrick-accordion-toggle:hover {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-provisioning-section > .cyberbrick-accordion-toggle:hover {
 	border-color: var(--ui-primary);
 	color: var(--ui-primary);
 }
 
 /* 下拉選單用和工具列開發板選單同一個細線箭頭；只改按鈕，選項清單維持原生（不支援 base-select 時退回原生 select） */
-#cyberbrickUploadSettingsModal select.cyberbrick-upload-input {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) select.cyberbrick-upload-input {
 	appearance: base-select;
 	display: flex;
 	align-items: center;
@@ -5569,7 +5643,7 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	cursor: pointer;
 }
 
-#cyberbrickUploadSettingsModal select.cyberbrick-upload-input::picker-icon {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) select.cyberbrick-upload-input::picker-icon {
 	content: '';
 	flex-shrink: 0;
 	width: 16px;
@@ -5580,40 +5654,40 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	transition: rotate 0.2s ease;
 }
 
-#cyberbrickUploadSettingsModal select.cyberbrick-upload-input:open::picker-icon {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) select.cyberbrick-upload-input:open::picker-icon {
 	rotate: 180deg;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-accordion-body {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-accordion-body {
 	padding: 4px 0 0;
 	border: 0;
 	background-color: transparent;
 }
 
 /* 欄位標籤放在欄位上方，窄視窗也不會擠 */
-#cyberbrickUploadSettingsModal .cyberbrick-upload-grid {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-upload-grid {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 6px 0;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-upload-grid > label {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-upload-grid > label {
 	margin-top: 8px;
 	color: var(--ui-muted);
 	font-size: 12px;
 	font-weight: 600;
 }
 
-#cyberbrickUploadSettingsModal :is(.cyberbrick-upload-inline-field, .cyberbrick-password-field) {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) :is(.cyberbrick-upload-inline-field, .cyberbrick-password-field) {
 	display: flex;
 	gap: 6px;
 }
 
-#cyberbrickUploadSettingsModal :is(.cyberbrick-upload-inline-field, .cyberbrick-password-field) .cyberbrick-upload-input {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) :is(.cyberbrick-upload-inline-field, .cyberbrick-password-field) .cyberbrick-upload-input {
 	flex: 1 1 auto;
 	min-width: 0;
 }
 
-#cyberbrickUploadSettingsModal :is(.cyberbrick-icon-btn, .cyberbrick-password-toggle) {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) :is(.cyberbrick-icon-btn, .cyberbrick-password-toggle) {
 	display: grid;
 	place-items: center;
 	flex: 0 0 32px;
@@ -5623,18 +5697,18 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	color: var(--ui-text);
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-password-toggle svg {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-password-toggle svg {
 	fill: none;
 	stroke: currentColor;
 }
 
-#cyberbrickUploadSettingsModal #cyberbrickProvisionButton {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) #cyberbrickProvisionButton {
 	display: block;
 	width: auto;
 	margin: 16px 0 0 auto;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-upload-help {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-upload-help {
 	color: var(--ui-muted);
 	font-size: 12px;
 }
@@ -5643,7 +5717,7 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
  * 已配對板子就地改名（Ray 2026-12-17）：名稱旁的鉛筆按鈕 → 輸入框與「儲存／取消」。
  * 參考 VS Code 檔案總管的就地改名、PatternFly Inline edit；按鈕至少 24px（WCAG 2.2 SC 2.5.8）。
  */
-#cyberbrickUploadSettingsModal .cyberbrick-paired-device-title-row {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-paired-device-title-row {
 	display: flex;
 	align-items: center;
 	gap: 4px;
@@ -5651,7 +5725,7 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	margin-bottom: 3px;
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-paired-device-title-row .cyberbrick-paired-device-title {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-paired-device-title-row .cyberbrick-paired-device-title {
 	min-width: 0;
 	margin-bottom: 0;
 	overflow-wrap: anywhere;
@@ -5684,7 +5758,7 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	color: var(--ui-text);
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-paired-device-card.is-renaming {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-paired-device-card.is-renaming {
 	grid-template-columns: minmax(0, 1fr);
 }
 
@@ -5718,7 +5792,7 @@ body .controls-container .toolbar-action-group button#txtVirtualControlsToggle.h
 	color: var(--ui-muted);
 }
 
-#cyberbrickUploadSettingsModal .cyberbrick-danger-btn {
+:is(#cyberbrickUploadSettingsModal, #esp32OtaModal) .cyberbrick-danger-btn {
 	color: var(--ui-danger);
 	border-color: color-mix(in srgb, var(--ui-danger) 45%, transparent);
 }

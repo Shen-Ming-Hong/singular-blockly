@@ -125,9 +125,9 @@ ledcWrite(0, 128);
 `arduino_analog_write` 積木在 ESP32 環境下會參考全域 PWM 配置：
 
 ```javascript
-// generators/arduino/arduino.js
+// generators/arduino/io.js（示意）
 arduinoGenerator.forBlock['arduino_analog_write'] = function (block) {
-	if (window.currentBoard.includes('esp32')) {
+	if (window.getCurrentBoard().includes('esp32')) {
 		const freq = window.esp32PwmFrequency || 75000;
 		const res = window.esp32PwmResolution || 8;
 		// 生成 LEDC 程式碼
@@ -163,4 +163,4 @@ arduinoGenerator.forBlock['arduino_analog_write'] = function (block) {
 ## 相關文件
 
 -   積木定義：`media/blockly/blocks/arduino.js`
--   程式碼生成：`media/blockly/generators/arduino/arduino.js`
+-   程式碼生成：`media/blockly/generators/arduino/io.js`

@@ -89,7 +89,7 @@ Blockly.Blocks['encoder_read'] = {
 實作 `scrubNakedValue` 方法，將獨立 value block 轉為註解：
 
 ```javascript
-// generators/arduino/arduino.js
+// generators/arduino/index.js
 arduinoGenerator.scrubNakedValue = function (line) {
 	// 將裸露表達式轉為註解
 	return '// 未連接的表達式: ' + line + '\n';
@@ -295,6 +295,20 @@ micropythonGenerator.forBlock['text_print'] = function (block) {
 
 ---
 
+## CyberBrick 中文輸入（069）
+
+> 來源：specs/069-cyberbrick-editing-stability（2026-08）；交付紀錄：[PR #135](https://github.com/Shen-Ming-Hong/singular-blockly/pull/135)
+
+用輸入法組字時，Enter、Escape 等按鍵會被 Blockly 當成提交欄位或快捷鍵，中文因此中斷。`media/js/blocklyRuntime.js` 以 `ImeSafeFieldTextInput` 取代內建的 `field_input`，在 `isComposing`、`key === 'Process'` 或鍵碼 229 時不處理按鍵；編輯器的全域快捷鍵套用同一判斷。
+
+- JSON 定義的文字欄位自動套用。以 JavaScript 建立文字欄位時，要用 `createImeSafeFieldTextInput()`，不要直接 `new Blockly.FieldTextInput()`。
+- 欄位驗證、識別字限制、序列化與產生的程式碼都不變。
+- 契約測試在 `src/test/suite/blocklyImeCompatibility.contract.test.ts`。
+
+同一規格的其他修復：存檔事件判斷見[Workspace 安全防護](../04-quality-testing/workspace-safety.md)，Monitor 中文與停止原因見[Serial Monitor](serial-monitor.md)。
+
+---
+
 ## 修復歷史總結
 
 | 規格 | 問題                 | 影響             | 狀態    |
@@ -308,6 +322,7 @@ micropythonGenerator.forBlock['text_print'] = function (block) {
 | 031  | 還原無自動備份       | 資料可能遺失     | ✅ 完成 |
 | 031  | 缺少翻譯鍵           | 介面顯示錯誤     | ✅ 完成 |
 | 039  | MicroPython 換行控制 | 輸出格式無法控制 | ✅ 完成 |
+| 069  | 輸入法組字被中斷     | 無法輸入中文     | ✅ 完成 |
 
 ---
 

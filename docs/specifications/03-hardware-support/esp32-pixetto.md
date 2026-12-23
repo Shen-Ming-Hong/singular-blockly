@@ -48,7 +48,7 @@ arduinoGenerator.forBlock['pixetto_init'] = function (block) {
 	const rxPin = block.getFieldValue('RX_PIN');
 	const txPin = block.getFieldValue('TX_PIN');
 
-	if (window.currentBoard.includes('esp32')) {
+	if (window.getCurrentBoard().includes('esp32')) {
 		// ESP32: 使用 HardwareSerial
 		arduinoGenerator.includes_['pixetto'] = '#include <Pixetto.h>';
 		arduinoGenerator.definitions_['pixetto'] = 'Pixetto ss(Serial2);';
@@ -160,5 +160,5 @@ if ((rx == 16 && tx == 17) || (rx == 19 && tx == 20)) {
 ## 相關文件
 
 -   Pixetto 官方庫：https://github.com/pixetto/Pixetto
--   積木定義：`media/blockly/blocks/vision_sensors.js`
+-   積木定義：`media/blockly/blocks/pixetto.js`
 -   程式碼生成：`media/blockly/generators/arduino/pixetto.js`

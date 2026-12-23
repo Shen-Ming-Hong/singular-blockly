@@ -36,7 +36,8 @@ import {
 	type PackageProgress,
 	type ProgressFileSystem,
 } from './packageInstallProgress';
-import { ArduinoBuildCache, parseEsptoolMac, reuseModeFor, type BuildInputs, type CoreIdentity } from './arduinoBuildCache';
+import { ArduinoBuildCache, parseEsptoolMac, resolveBuildRoot, resolveDefaultEnvironment, reuseModeFor, type BuildInputs, type CoreIdentity } from './arduinoBuildCache';
+import { Esp32OtaError, type Esp32OtaErrorCode } from '../types/esp32Ota';
 
 /**
  * 預設的編譯逾時時間（毫秒）。ESP32 第一次編譯在較慢的電腦上可能超過兩分鐘，
@@ -102,6 +103,26 @@ export function findUnpinnedPlatformPackages(source: string): string[] {
 	return [...packages];
 }
 
+/** ESP32 Wi-Fi upload hooks (spec 086); wired by the composition root, absent in plain USB setups. */
+export interface Esp32OtaBuildHooks {
+	/** Write or remove src/singular_blockly_ota.cpp for this build. */
+	beforeBuild(board: string): Promise<void>;
+	/** True when this upload should go over Wi-Fi instead of USB. */
+	wifiTarget(board: string): Promise<boolean>;
+	/**
+	 * Before building, check the paired board answers on Wi-Fi (searching the LAN if its IP changed),
+	 * so a board that is off fails in seconds instead of after the build (like CyberBrick's connect step).
+	 */
+	findBoard?(): Promise<boolean>;
+	/**
+	 * After a USB upload to a paired board: read its current Wi-Fi address in the background, so it
+	 * is found right away once the cable is unplugged (CyberBrick reads it over USB the same way).
+	 */
+	afterUsbUpload?(board: string): void;
+	/** Send the built firmware over Wi-Fi; throws Esp32OtaError. */
+	push(firmwarePath: string, onProgress: (percent: number, message: string, stage?: 'connecting' | 'uploading' | 'verifying' | 'restarting' | 'completed') => void): Promise<void>;
+}
+
 /**
  * Arduino 上傳服務
  * 負責 Arduino C++ 程式碼的編譯與上傳
@@ -128,6 +149,7 @@ export class ArduinoUploader {
 	/** Skips unchanged package preparation and rebuilds (spec 077; replaceable in tests). */
 	buildCache: ArduinoBuildCache;
 	private coreId: string | null = null;
+	private esp32OtaHooks: Esp32OtaBuildHooks | null = null;
 
 	/**
 	 * 建立 ArduinoUploader 實例
@@ -210,6 +232,56 @@ export class ArduinoUploader {
 				}).then(result => ({ code: result.exitCode ?? 0, stdout: result.stdout, stderr: result.stderr }));
 			},
 		};
+	}
+
+	setEsp32OtaHooks(hooks: Esp32OtaBuildHooks | null): void {
+		this.esp32OtaHooks = hooks;
+	}
+
+	/**
+	 * Run PlatformIO for a project outside the workspace (the ESP32 Wi-Fi setup firmware, spec 086)
+	 * with the same Core the workspace uses. `python()` is the interpreter that runs PlatformIO,
+	 * which ships pyserial for the serial setup session.
+	 */
+	async withPlatformio<T>(operation: (pio: {
+		run(args: string[], options: { cwd: string; timeoutMs: number; onOutput?: (line: string) => void }): Promise<{ code: number; stdout: string; stderr: string }>;
+		python(): Promise<string | undefined>;
+		/** Environment PlatformIO runs with (managed Cores redirect build and package folders). */
+		env(): NodeJS.ProcessEnv | undefined;
+	}) => Promise<T>): Promise<T> {
+		if (!this.workspaceTrusted()) {throw new Error('WORKSPACE_UNTRUSTED');}
+		if (!(await this.checkPioInstalled())) {throw new Error('PIO_NOT_FOUND');}
+		const api = {
+			run: (args: string[], options: { cwd: string; timeoutMs: number; onOutput?: (line: string) => void }) => {
+				const platformio = this.getPlatformioSpawnCommand(args);
+				const forward = (data: string) => data.split('\n').filter(line => line.trim()).forEach(line => options.onOutput?.(line));
+				return this.streamingExecutor.spawn(platformio.command, platformio.args, { cwd: options.cwd, timeout: options.timeoutMs, env: platformio.env }, forward, forward);
+			},
+			python: async () => {
+				const invocation = this.pioInvocation;
+				if (invocation?.mode === 'python-module') {return invocation.command;}
+				try {
+					const { stdout } = await this.executePlatformio(['system', 'info', '--json-output'], { timeout: 30_000 });
+					const value = (JSON.parse(stdout) as { python_exe?: { value?: unknown } }).python_exe?.value;
+					return typeof value === 'string' && value ? value : undefined;
+				} catch {
+					return undefined;
+				}
+			},
+			env: () => this.pioEnvironment,
+		};
+		if (!this.coreEnvironmentManager) {
+			return operation(api);
+		}
+		return this.coreEnvironmentManager.run({
+			workload: 'arduino',
+			workspaceUri: this.workspacePath,
+			phase: 'project-process',
+			operation: environment => {
+				this.useCoreEnvironment(environment);
+				return operation(api);
+			},
+		});
 	}
 
 	private quoteInjectedExecutorArg(value: string): string {
@@ -949,6 +1021,82 @@ export class ArduinoUploader {
 	}
 
 	/**
+	 * ESP32 Wi-Fi upload (spec 086): build only (or reuse an unchanged build, spec 077), then push
+	 * firmware.bin to the paired board. Never falls back to USB (FR-011).
+	 */
+	private async compileAndPushOverWifi(
+		sendProgress: (stage: ArduinoUploadStage, progress: number, message: string, subProgress?: number) => void
+	): Promise<{ success: boolean; error?: string; details?: string; stage?: 'compiling' | 'uploading'; wifiErrorCode?: Esp32OtaErrorCode; errorCode?: 'path-too-long'; reachedUpload?: boolean; uploadPort?: string; chipMac?: string }> {
+		const hooks = this.esp32OtaHooks;
+		if (!hooks) {
+			return { success: false, stage: 'uploading', error: 'Wi-Fi upload is not available', wifiErrorCode: 'not-paired' };
+		}
+		// 先找板子再編譯（比照 CyberBrick 先連線）：板子沒開時幾秒內就說找不到，不用等編譯完
+		if (hooks.findBoard) {
+			sendProgress('connecting', 15, 'Looking for the board on Wi-Fi...');
+			if (!(await hooks.findBoard())) {
+				log('[arduino] Wi-Fi 上傳前找不到板子', 'info');
+				return { success: false, stage: 'uploading', error: 'Wi-Fi upload failed', details: 'offline', wifiErrorCode: 'offline' };
+			}
+		}
+		const fingerprint = await this.computeBuildInputs();
+		const reusable = fingerprint ? await this.buildCache.canReuseBuild(fingerprint.inputs, fingerprint.core) : false;
+		if (!reusable) {
+			sendProgress('compiling', 20, 'Building...', 0);
+			if (fingerprint) {await this.buildCache.invalidateBuild(fingerprint.core);}
+			const built = await this.compileWithProgress((subProgress, message) => {
+				sendProgress('compiling', 20 + Math.round(subProgress * 0.35), message, subProgress);
+			});
+			if (!built.success) {
+				return { success: false, stage: 'compiling', error: built.error, details: built.details };
+			}
+			if (fingerprint && await this.isUnchangedSince(fingerprint)) {
+				await this.buildCache.markBuilt(fingerprint.inputs, fingerprint.core);
+			}
+		} else {
+			log('[arduino] 程式沒有變更，經 Wi-Fi 上傳上次的韌體', 'info');
+		}
+		let env = fingerprint?.inputs.env ?? null;
+		if (!env) {
+			try {
+				env = resolveDefaultEnvironment(String(await fs.promises.readFile(path.join(this.workspacePath, 'platformio.ini'), 'utf8')));
+			} catch {
+				env = null;
+			}
+		}
+		if (!env) {
+			return { success: false, stage: 'uploading', error: 'Wi-Fi upload failed', wifiErrorCode: 'firmware-missing' };
+		}
+		const firmwarePath = path.join(resolveBuildRoot(this.workspacePath, this.pioEnvironment ?? process.env), env, 'firmware.bin');
+		try {
+			// 和 CyberBrick 一樣分段顯示：連接裝置 → 上傳程式 → 驗證（板子比對並寫入）→ 重啟裝置，進度一路往上
+			await hooks.push(firmwarePath, (percent, message, stage) => {
+				switch (stage) {
+					case 'connecting':
+						sendProgress('connecting', 60, message);
+						break;
+					case 'verifying':
+						sendProgress('verifying', 88, message);
+						break;
+					case 'restarting':
+						sendProgress('restarting', 93, message);
+						break;
+					case 'completed':
+						sendProgress('restarting', 98, message);
+						break;
+					default:
+						sendProgress('uploading', 63 + Math.round(percent * 0.25), message, percent);
+				}
+			});
+			return { success: true };
+		} catch (error) {
+			const code: Esp32OtaErrorCode = error instanceof Esp32OtaError ? error.code : 'offline';
+			log('[arduino] Wi-Fi 上傳失敗', 'warn', { code });
+			return { success: false, stage: 'uploading', error: 'Wi-Fi upload failed', details: code, wifiErrorCode: code };
+		}
+	}
+
+	/**
 	 * 執行編譯並上傳到裝置（含即時進度）
 	 * PlatformIO 的 --target upload 會自動檢查是否需要重新編譯
 	 * @param port 連接埠，使用 'auto' 讓 PlatformIO 自動偵測
@@ -1400,6 +1548,7 @@ export class ArduinoUploader {
 			// 階段 2: 儲存工作區 (10%)
 			sendProgress('saving', 10, 'Saving workspace...');
 			await this.saveCode(request.code);
+			await this.esp32OtaHooks?.beforeBuild(request.board);
 			await this.warnForUnpinnedPlatform();
 
 			// 階段 3: 檢查 PlatformIO (15%)
@@ -1448,7 +1597,11 @@ export class ArduinoUploader {
 			// 2. 編譯（如有需要）
 			// 3. 嘗試上傳到連接的裝置
 			// 若無板子，至少能確認編譯是否有語法錯誤
-			const runCompileAndUpload = async () => {
+			const viaWifi = (await this.esp32OtaHooks?.wifiTarget(request.board)) === true;
+			const runCompileAndUpload = async (): Promise<Awaited<ReturnType<typeof runPlatformio>> & { wifiErrorCode?: Esp32OtaErrorCode }> => {
+				if (viaWifi) {
+					return this.compileAndPushOverWifi(sendProgress);
+				}
 				// 程式、設定與 Core 都沒變、上次的韌體也還在：跳過約半分鐘的相依掃描，直接燒錄（spec 077）
 				const fingerprint = await this.computeBuildInputs();
 				const reuse = fingerprint ? await this.findReuse(fingerprint.inputs, fingerprint.core) : null;
@@ -1515,14 +1668,21 @@ export class ArduinoUploader {
 				// 清楚區分錯誤類型，幫助用戶判斷問題
 				const errorMessage = isCompileError
 					? 'Compilation failed - check your code' // 程式碼問題
-					: 'Upload failed - check device connection'; // 硬體連接問題
+					: result.wifiErrorCode
+						? 'Wi-Fi upload failed' // 原因與下一步由 wifiErrorCode 決定（spec 086）
+						: 'Upload failed - check device connection'; // 硬體連接問題
 
 				sendProgress('failed', failProgress, errorMessage, undefined, result.details);
-				return this.createFailureResult(
+				const failure = this.createFailureResult(
 					this.startTime, 'auto', failStage, result.error || errorMessage, result.details, result.errorCode
 				);
+				if (result.wifiErrorCode && failure.error) {failure.error.wifiErrorCode = result.wifiErrorCode;}
+				return failure;
 			}
 
+			if (!viaWifi) {
+				this.esp32OtaHooks?.afterUsbUpload?.(request.board);
+			}
 			// 完成
 			sendProgress('completed', 100, 'Upload successful!');
 			return {

@@ -14,7 +14,7 @@ description: 盤點、排序、分類並逐項處理本專案的 Dependabot Pull
 - Security Update 與 Version Update 分流。只有安全公告／Alert／audit finding 才使用安全修補發布流程。
 - 不按 PR 編號盲目處理。先排序 urgency、blast radius、依賴關係與 CI 狀態。
 - 一次只實作一個獨立風險群組。上一項未合併且 `master` 未同步前，不開始下一項。
-- 不直接把額外 commits 推到 Dependabot bot branch。需要相容性修正時，從最新 `master` 建立 human-owned `codex/deps-*` 分支與替代 PR。
+- 不直接把額外 commits 推到 Dependabot bot branch。需要相容性修正時，從最新 `master` 建立 human-owned `codex/deps-*`（Codex）或 `claude/deps-*`（Claude Code；雲端工作階段用系統指定的 `claude/…` 分支）分支與替代 PR。
 - 不使用 `npm audit fix --force`、寬鬆 `npm update` 或未限定範圍的 overrides。
 - 依賴與 Actions 的 breaking change 必須查官方 release notes／migration guide；技術判斷只採一手來源。
 

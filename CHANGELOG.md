@@ -8,6 +8,20 @@ All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.105.0] - 2026-12-21
+
+### 🧪 實驗功能 Experimental
+
+- 積木設計器可以編輯不是用設計器做的積木包（仍在預設關閉的 `singular-blockly.experimental.blockPacks` 設定後面，只支援 ESP32 DevKit）：手寫或 AI 寫的 `.sbpack.json` 在積木包清單按「編輯」，會自動轉成設計器的設計，積木名稱與輸入不變，工作區裡已經放好的積木照常可用；儲存後改存成設計器格式，並保留其他語言的標籤、說明提示與選單翻譯。轉不了的積木包會在清單說明原因，請修改 `.sbpack.json` 後重新匯入
+  The block designer can edit block packs that were not made in it (still behind the default-off `singular-blockly.experimental.blockPacks` setting, ESP32 DevKit only): press "Edit" in the block pack list on a hand-written or AI-written `.sbpack.json` and it is converted into a designer design, with block names and inputs unchanged so blocks already in your workspace keep working; saving stores it in the designer format and keeps labels in other languages, tooltips, and dropdown translations. Block packs that cannot be converted say why in the list, so you can fix the `.sbpack.json` and import it again
+- 積木設計器版面改成分頁：選一個積木時有「用零件拼出積木」與「填寫函式內容」兩頁，程式碼框佔滿整個分頁、不自動換行；學生看到的積木預覽只在拼積木那一頁顯示。整個積木包共用的函式庫與 setup 移到積木清單最上面的「整個積木包共用」一項，函式庫可以輸入名稱搜尋 PlatformIO Registry，或直接貼上 `owner/name@1.2.3` 加入，已加入的函式庫各有「移除」按鈕。分頁可以用左右鍵、Home、End 切換
+  The block designer now uses tabs: for a block there are "Build the block from pieces" and "Fill in the function" tabs, with the code box filling the tab without wrapping; the student-facing block preview shows only on the build tab. Libraries and setup shared by the whole pack move to a "Shared by the whole pack" item at the top of the block list, where you can search the PlatformIO Registry by name or paste `owner/name@1.2.3` to add a library, and each added library has a "Remove" button. Switch tabs with the arrow keys, Home, and End
+
+### 🔧 維護 Maintenance
+
+- 更新內建的 `tar` 至 8.1.9
+  Updated the bundled `tar` to 8.1.9
+
 ## [0.104.2] - 2026-12-20
 
 ### ⚡ 效能 Performance

@@ -73,7 +73,7 @@
 - [ ] `npm run lint` 通過
 - [ ] `npm run compile` 成功
 - [ ] `npm run test` 通過
-- [ ] `npm run generate:dictionary` 成功 (如涉及積木)
+- [ ] `npm run generate:project-skills` 與 `npm run check:project-skills` 通過 (如涉及積木、工具箱或 schema)
 
 ### 手動測試 Manual Tests
 
