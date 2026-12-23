@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.106.0] - 2026-12-23
+
+### ✨ 新功能 Features
+
+- ESP32 與 ESP32-C3 Super Mini 可以用 Wi-Fi 上傳：按工具列的連線狀態打開「Wi-Fi 上傳」設定，用 USB 設定一次，之後不插 USB 時按上傳就會經 Wi-Fi 傳到這塊板子；插著 USB 時仍用 USB，Wi-Fi 上傳失敗也不會自動改用 USB。電腦和板子要在同一個 Wi-Fi，板子只支援 2.4 GHz。設定時由板子掃描附近的 Wi-Fi 讓你選，工具列會顯示板子目前找不找得到；同一個專案可以設定多塊板子並選要傳到哪一塊。新程式啟動失敗時，板子會回到上一個程式。Wi-Fi 上傳會讓程式多占約 550 KB，太大的程式請用 USB
+  Upload to ESP32 and ESP32-C3 Super Mini over Wi-Fi: click the connection status in the toolbar to open the Wi-Fi upload settings and set the board up once over USB. After that, Upload sends the program over Wi-Fi when no USB cable is plugged in; with a cable plugged in it still uses USB, and a failed Wi-Fi upload never switches to USB by itself. The computer and the board must be on the same Wi-Fi, and the board only supports 2.4 GHz. During setup the board scans for nearby networks for you to pick from, and the toolbar shows whether the board can be found; one project can have several boards, and you choose which one to upload to. If a new program fails to start, the board goes back to the previous one. Wi-Fi upload adds about 550 KB to the program; use USB for programs that are too large
+- 每塊 ESP32、Super Mini 與 CyberBrick 都會列出「已記住的 Wi-Fi」。接上 USB 按「新增 Wi-Fi」不會洗掉原有的網路；一塊板子最多記住 5 個，存滿時由你選一個取代。接上 USB 也可以按「改連這個」換到已記住的 Wi-Fi，不用重打密碼
+  Each ESP32, Super Mini, and CyberBrick now lists its remembered Wi-Fi networks. With USB connected, "Add Wi-Fi" keeps the existing networks; a board remembers up to 5, and when it is full you choose which one to replace. With USB connected you can also switch the board to a remembered network without typing its password again
+
+### ⚡ 改進 Improvements
+
+- CyberBrick 設定 Wi-Fi 時更安全：設定檔和程式先完整寫好才替換，讀不到板子原有的 Wi-Fi 清單、空間不足或中途失敗時，保留原有的 Wi-Fi 和程式
+  Safer CyberBrick Wi-Fi setup: settings and the program are written completely before they replace the old ones, so the existing Wi-Fi networks and program are kept if the board's current list cannot be read, space runs out, or setup fails partway
+
 ### 🧪 實驗功能 Experimental
 
 - 積木包可以把一個硬體元件做成「零件」（仍在預設關閉的 `singular-blockly.experimental.blockPacks` 設定後面，只支援 ESP32 DevKit）：函式庫、物件、共用小函式與 setup 只寫一次，同一個積木包的積木勾選要用哪個零件。在 `setup()` 放「設定」積木並取名稱，就能接兩條燈條這類相同的硬體，各積木用下拉選單選要控制哪一個。積木設計器的「＋ 新增零件」有空白、I2C 感測器、UART 裝置、NeoPixel 燈條、按鈕五個範本。沒有零件的積木包格式不變；有零件的積木包使用新格式（`formatVersion: 2`），0.105.0 以前的版本無法匯入，也請不要用舊版開啟並儲存含這種積木包的專案，積木包定義可能遺失。格式說明見 `resources/project-skills/singular-blockly/canonical/references/block-packs.md`

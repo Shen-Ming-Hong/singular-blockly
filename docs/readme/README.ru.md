@@ -113,8 +113,8 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 | Arduino Uno                   | `src/main.cpp`   | `uno`        | PlatformIO                                                   |
 | Arduino Nano                  | `src/main.cpp`   | `nano`       | PlatformIO                                                   |
 | Arduino Mega                  | `src/main.cpp`   | `mega`       | PlatformIO                                                   |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO                                                   |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO                                                   |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO (USB или Wi-Fi)                                   |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO (USB или Wi-Fi)                                   |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick` | USB `mpremote` или OTA по сопряжённой LAN → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`        | SSH + `python3` → `/tmp/singular_blockly/main.py`            |
 
@@ -126,6 +126,7 @@ code --install-extension singular-blockly-X.Y.Z.vsix
 
 - Генерирует C++ для Arduino и автоматически синхронизирует `platformio.ini`.
 - Компилирует и загружает через PlatformIO с определением порта под конкретную плату и сообщениями об ошибках, в которых сказано, что делать.
+- Загружает на ESP32 и ESP32-C3 Super Mini и по Wi-Fi: плату нужно один раз настроить по USB, нажав на состояние подключения на панели инструментов. Каждая плата запоминает до 5 сетей Wi-Fi и показывает их список.
 - Показывает вывод последовательного порта в терминале VS Code; для проектов ESP32 автоматически включается декодирование исключений.
 - Содержит блоки ввода-вывода, ШИМ, сервопривода, мотора с энкодером, Wi-Fi/MQTT, Pixetto, HUSKYLENS и стандартные блоки программирования.
 - Принимает на ESP32 DevKit сигналы пульта CyberBrick по ESP-NOW с помощью экспериментальных блоков RC-приёмника.

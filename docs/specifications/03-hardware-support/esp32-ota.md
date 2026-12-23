@@ -6,7 +6,7 @@
 
 `esp32`（ESP32 DevKit）與 `supermini`（ESP32-C3 Super Mini）比照 CyberBrick，可以先用 USB 設定一次，之後不接線、用 Wi-Fi 上傳 Arduino 程式。傳送方式比照 CyberBrick 的 HTTP 推送（Ray 2026-12-19 決定），不用 espota／ArduinoOTA。
 
-**狀態**：🚧 開發中，等 Ray 實機測試
+**狀態**：✅ 0.106.0 發布。已實機測試 USB 設定與 Wi-Fi 上傳（ESP32 DevKit、Super Mini）及改連已記住的 Wi-Fi（Super Mini）；ESP32 DevKit 改連、存滿 5 個時的取代、USB 接錯板子的阻擋尚未實機測試
 
 ## 使用者看到的流程
 
@@ -34,6 +34,8 @@
 | 序列交接 | `resources/esp32-ota/serial_session.py` | 用 PlatformIO 的 Python（pyserial）執行，指令從 stdin 讀，不放命令列。 |
 | 擴充端 | `src/services/esp32Ota*.ts`、`src/webview/esp32OtaMessageController.ts` | 設定、配對、機密、上傳與設定流程。 |
 | 上傳器整合 | `src/services/arduinoUploader.ts` | `Esp32OtaBuildHooks`：編譯前注入、決定走不走 Wi-Fi、推送 `firmware.bin`；快速重燒（spec 077）一樣有效。 |
+
+`resources/` 不進 VSIX；webpack 把 `resources/esp32-ota/` 複製到 `dist/esp32-ota/`，擴充套件從那裡讀取。
 
 ### 板上協定 v1
 

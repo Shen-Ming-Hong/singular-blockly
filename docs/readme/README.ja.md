@@ -113,8 +113,8 @@ Windows ではパスの長さに制限があるため、Singular Core は `C:\Si
 | Arduino Uno                   | `src/main.cpp`   | `uno`         | PlatformIO                                                 |
 | Arduino Nano                  | `src/main.cpp`   | `nano`        | PlatformIO                                                 |
 | Arduino Mega                  | `src/main.cpp`   | `mega`        | PlatformIO                                                 |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`       | PlatformIO                                                 |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`   | PlatformIO                                                 |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`       | PlatformIO（USB または Wi-Fi）                             |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`   | PlatformIO（USB または Wi-Fi）                             |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick`  | USB `mpremote` またはペアリング済み LAN OTA → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`         | SSH + `python3` → `/tmp/singular_blockly/main.py`          |
 
@@ -126,6 +126,7 @@ Arduino プロジェクトは `platformio.ini` を保持します。CyberBrick �
 
 - Arduino C++ を生成し、`platformio.ini` を自動で同期します。
 - ボードに応じたポート検出と、対処方法がわかるエラーメッセージ付きで、PlatformIO によるコンパイルとアップロードを行います。
+- ESP32 と ESP32-C3 Super Mini には Wi-Fi でもアップロードできます。ツールバーの接続状態をクリックし、USB で一度だけ設定します。ボードごとに最大 5 つの Wi-Fi を記憶し、一覧で確認できます。
 - VS Code のターミナルでシリアル出力をモニターできます。ESP32 プロジェクトでは例外デコードが自動で有効になります。
 - I/O、PWM、サーボ、エンコーダーモーター、Wi-Fi/MQTT、Pixetto、HUSKYLENS、標準のプログラミングブロックを使えます。
 - 実験的な RC 受信ブロックで、ESP32 DevKit が CyberBrick の ESP-NOW リモコン入力を受け取れます。

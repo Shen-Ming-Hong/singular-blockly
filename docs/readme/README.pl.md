@@ -113,8 +113,8 @@ Animacja pokazuje wbudowane okno folderów VS Code; w systemie Windows otworzy s
 | Arduino Uno                   | `src/main.cpp`   | `uno`           | PlatformIO                                                 |
 | Arduino Nano                  | `src/main.cpp`   | `nano`          | PlatformIO                                                 |
 | Arduino Mega                  | `src/main.cpp`   | `mega`          | PlatformIO                                                 |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`         | PlatformIO                                                 |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`     | PlatformIO                                                 |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`         | PlatformIO (USB lub Wi-Fi)                                 |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`     | PlatformIO (USB lub Wi-Fi)                                 |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick`    | USB `mpremote` lub OTA w sparowanej sieci LAN → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`           | SSH + `python3` → `/tmp/singular_blockly/main.py`          |
 
@@ -126,6 +126,7 @@ Projekty Arduino zachowują `platformio.ini`; projekty CyberBrick i TXT korzysta
 
 - Generuje C++ dla Arduino i automatycznie synchronizuje `platformio.ini`.
 - Kompiluje i wgrywa przez PlatformIO z wykrywaniem portu zależnym od płytki i komunikatami błędów, które mówią, co zrobić.
+- Wgrywa na ESP32 i ESP32-C3 Super Mini także przez Wi-Fi: płytkę konfiguruje się raz przez USB, klikając stan połączenia na pasku narzędzi. Każda płytka zapamiętuje do 5 sieci Wi-Fi i pokazuje ich listę.
 - Pokazuje wyjście portu szeregowego w terminalu VS Code; w projektach ESP32 dekodowanie wyjątków włącza się automatycznie.
 - Zawiera bloki wejść/wyjść, PWM, serwa, silnika z enkoderem, Wi-Fi/MQTT, Pixetto, HUSKYLENS i standardowe bloki programistyczne.
 - Odbiera na ESP32 DevKit sygnały z pilota CyberBrick przez ESP-NOW dzięki eksperymentalnym blokom odbiornika RC.

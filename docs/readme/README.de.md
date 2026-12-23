@@ -113,8 +113,8 @@ Die Animation zeigt das in VS Code integrierte Ordnerfenster; unter Windows öff
 | Arduino Uno                   | `src/main.cpp`   | `uno`        | PlatformIO                                              |
 | Arduino Nano                  | `src/main.cpp`   | `nano`       | PlatformIO                                              |
 | Arduino Mega                  | `src/main.cpp`   | `mega`       | PlatformIO                                              |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO                                              |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO                                              |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO (USB oder WLAN)                              |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO (USB oder WLAN)                              |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick` | USB `mpremote` oder gekoppeltes LAN-OTA → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`        | SSH + `python3` → `/tmp/singular_blockly/main.py`       |
 
@@ -126,6 +126,7 @@ Arduino-Projekte behalten `platformio.ini`; CyberBrick- und TXT-Projekte verwend
 
 - Erzeugt Arduino C++ und synchronisiert `platformio.ini` automatisch.
 - Kompiliert und lädt über PlatformIO hoch, mit boardabhängiger Porterkennung und verständlichen Fehlermeldungen.
+- Lädt auf ESP32 und ESP32-C3 Super Mini auch über WLAN hoch: Das Board einmal per USB einrichten, dazu auf den Verbindungsstatus in der Symbolleiste klicken. Jedes Board merkt sich bis zu 5 WLANs und zeigt sie an.
 - Zeigt die serielle Ausgabe in einem VS-Code-Terminal an; bei ESP32-Projekten wird die Exception-Dekodierung automatisch aktiviert.
 - Bietet Blöcke für I/O, PWM, Servo, Encoder-Motor, WLAN/MQTT, Pixetto, HUSKYLENS und die üblichen Programmierbausteine.
 - Empfängt mit den experimentellen RC-Empfängerblöcken Fernsteuerungseingaben von CyberBrick über ESP-NOW auf einem ESP32 DevKit.

@@ -113,8 +113,8 @@ Az animáció a VS Code beépített mappaablakát mutatja; Windows rendszeren he
 | Arduino Uno                   | `src/main.cpp`   | `uno`              | PlatformIO                                                |
 | Arduino Nano                  | `src/main.cpp`   | `nano`             | PlatformIO                                                |
 | Arduino Mega                  | `src/main.cpp`   | `mega`             | PlatformIO                                                |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`            | PlatformIO                                                |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`        | PlatformIO                                                |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`            | PlatformIO (USB vagy Wi-Fi)                               |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`        | PlatformIO (USB vagy Wi-Fi)                               |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick`       | USB `mpremote` vagy párosított LAN OTA → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`              | SSH + `python3` → `/tmp/singular_blockly/main.py`         |
 
@@ -126,6 +126,7 @@ Az Arduino-projektek megtartják a `platformio.ini` fájlt; a CyberBrick- és TX
 
 - Arduino C++ kódot generál, és automatikusan szinkronizálja a `platformio.ini` fájlt.
 - PlatformIO-val fordít és tölt fel, a táblához igazított portfelismeréssel és teendőket megjelölő hibaüzenetekkel.
+- ESP32-re és ESP32-C3 Super Minire Wi-Fin keresztül is feltölt: a táblát egyszer kell USB-n beállítani, az eszköztár kapcsolatállapotára kattintva. Minden tábla legfeljebb 5 Wi-Fi-hálózatot jegyez meg, és ezek listája megtekinthető.
 - A soros kimenetet egy VS Code-terminálban figyeli; ESP32-projekteknél a kivételek dekódolása automatikusan bekapcsol.
 - I/O-, PWM-, szervó-, enkóderes motor-, Wi-Fi/MQTT-, Pixetto-, HUSKYLENS- és általános programozási blokkokat kínál.
 - A kísérleti RC-vevő blokkokkal az ESP32 DevKit fogadni tudja a CyberBrick ESP-NOW távirányító jeleit.

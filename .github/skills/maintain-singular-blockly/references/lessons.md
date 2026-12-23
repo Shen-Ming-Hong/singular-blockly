@@ -126,3 +126,9 @@
 - **問題：** #351 Ray 回報板子重連、程式也在跑，工具列卻一直顯示未連線，直到打開 Wi-Fi 設定才變。Mac 日誌顯示三個原因：macOS 一次問不到某個 IP 後 20 秒內直接擋掉連線，背景慢速確認約 30 秒才真的問到一次；板子跑程式時 health 回應常超過 1.5 秒；板子回完請求就關連線卻沒說，下一次上傳重用了已關的連線而失敗。
 - **規則：** 作業系統當場擋下的失敗不算探測過，短間隔重試；health 逾時時再看 agent 連接埠有沒有接聽，有就當在線；每次連板子都開新連線。改 Wi-Fi 狀態或上傳連線時，在 Ray 的 Mac 測「跑程式中」與「斷電再上電」兩種情況，並用日誌核對。
 - **證據：** PR #351（`src/services/cyberbrickOtaUploader.ts`、`media/js/blocklyEdit.js` 與其測試），Ray 實測重連約 9 秒、跑程式時連續上傳 4 次成功。
+
+## [打包] 執行時讀的檔案要確認在 VSIX 裡
+
+- **問題：** #405 讓擴充套件從 `resources/esp32-ota/` 讀設定韌體、執行碼與序列腳本，但 `.vscodeignore` 排除整個 `resources/`。單元測試與 Ray 的開發模式視窗都直接讀 repo，全部通過；裝正式版的人會無法設定 Wi-Fi 上傳。準備 0.106.0 時對照 `vsce ls` 才發現。
+- **規則：** 程式新增用 `extensionUri`／`extensionPath` 讀的檔案時，同一個 PR 確認它在 `npx vsce ls` 的清單裡（`resources/` 底下的由 `webpack.config.js` 複製到 `dist/`），並加進 `scripts/managed-runtime/smoke-vsix.js` 的必要檔案，讓 CI 擋下缺檔。開發模式實測通過不代表安裝版可用。
+- **證據：** 0.106.0 發布 PR（`webpack.config.js`、`src/webview/messageHandler.ts`、`smoke-vsix.js`、`esp32Ota.test.ts` 的 packaging contract）；同類前例 #203（VSIX 缺 `safer-buffer`／`tweetnacl`，TXT SSH 失效）。

@@ -53,6 +53,7 @@ const extensionConfig = {
 			patterns: [
 				{ from: 'resources/project-skills/singular-blockly', to: 'project-skills/singular-blockly' },
 				{ from: 'resources/managed-runtime', to: 'managed-runtime' },
+				{ from: 'resources/esp32-ota', to: 'esp32-ota' },
 			],
 		}),
 	],

@@ -113,8 +113,8 @@ Animace ukazuje vestavěné okno složek ve VS Code; ve Windows se místo něj o
 | Arduino Uno                   | `src/main.cpp`   | `uno`        | PlatformIO                                                |
 | Arduino Nano                  | `src/main.cpp`   | `nano`       | PlatformIO                                                |
 | Arduino Mega                  | `src/main.cpp`   | `mega`       | PlatformIO                                                |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO                                                |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO                                                |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO (USB nebo Wi-Fi)                               |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO (USB nebo Wi-Fi)                               |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick` | USB `mpremote` nebo OTA ve spárované LAN → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`        | SSH + `python3` → `/tmp/singular_blockly/main.py`         |
 
@@ -126,6 +126,7 @@ Projekty Arduino ponechávají `platformio.ini`; projekty CyberBrick a TXT použ
 
 - Generuje C++ pro Arduino a automaticky synchronizuje `platformio.ini`.
 - Kompiluje a nahrává přes PlatformIO s detekcí portu podle desky a chybovými hlášeními, která říkají, co dělat.
+- Nahrává do ESP32 a ESP32-C3 Super Mini také přes Wi-Fi: desku jednou nastavíte přes USB kliknutím na stav připojení na panelu nástrojů. Každá deska si pamatuje až 5 sítí Wi-Fi a zobrazuje jejich seznam.
 - Zobrazuje sériový výstup v terminálu VS Code; u projektů ESP32 se automaticky zapíná dekódování výjimek.
 - Nabízí bloky pro vstupy a výstupy, PWM, servo, motor s enkodérem, Wi-Fi/MQTT, Pixetto, HUSKYLENS a standardní programování.
 - Experimentální bloky přijímače RC umožní desce ESP32 DevKit přijímat vstupy z dálkového ovladače CyberBrick přes ESP-NOW.

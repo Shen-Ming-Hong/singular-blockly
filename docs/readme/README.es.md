@@ -113,8 +113,8 @@ La animación muestra la ventana de carpetas integrada de VS Code; en Windows se
 | Arduino Uno                   | `src/main.cpp`   | `uno`           | PlatformIO                                                 |
 | Arduino Nano                  | `src/main.cpp`   | `nano`          | PlatformIO                                                 |
 | Arduino Mega                  | `src/main.cpp`   | `mega`          | PlatformIO                                                 |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`         | PlatformIO                                                 |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`     | PlatformIO                                                 |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`         | PlatformIO (USB o Wi-Fi)                                   |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`     | PlatformIO (USB o Wi-Fi)                                   |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick`    | USB `mpremote` u OTA por LAN emparejada → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`           | SSH + `python3` → `/tmp/singular_blockly/main.py`          |
 
@@ -126,6 +126,7 @@ Los proyectos de Arduino conservan `platformio.ini`; los de CyberBrick y TXT usa
 
 - Genera C++ para Arduino y sincroniza `platformio.ini` automáticamente.
 - Compila y carga con PlatformIO, con detección de puertos según la placa y mensajes de error que indican qué hacer.
+- Carga también por Wi-Fi en ESP32 y ESP32-C3 Super Mini: configura la placa una vez por USB haciendo clic en el estado de conexión de la barra de herramientas. Cada placa recuerda hasta 5 redes Wi-Fi y muestra cuáles son.
 - Supervisa la salida serie en una terminal de VS Code; en los proyectos ESP32 la decodificación de excepciones se activa automáticamente.
 - Incluye bloques de E/S, PWM, servo, motor con encoder, Wi-Fi/MQTT, Pixetto, HUSKYLENS y programación estándar.
 - Recibe en un ESP32 DevKit la entrada del control remoto CyberBrick por ESP-NOW con los bloques experimentales de receptor RC.
