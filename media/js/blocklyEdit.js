@@ -374,6 +374,11 @@ const toast = {
 		toastEl.setAttribute('role', 'status');
 		toastEl.setAttribute('aria-live', 'polite');
 		document.body.appendChild(toastEl);
+		// 對話框開著時，一般元素會被壓在下面；手動 popover 進到最上層才看得到
+		if (document.querySelector('dialog[open]')) {
+			toastEl.popover = 'manual';
+			toastEl.showPopover();
+		}
 
 		this.currentToast = toastEl;
 
@@ -7781,6 +7786,33 @@ function requestCyberBrickOtaProvisioning() {
 		return;
 	}
 
+	cyberBrickLastProvisionRequest = { friendlyName: addWifiDevice ? '' : friendlyName, ssid, addWifiDeviceId: addWifiDevice?.deviceId || '' };
+	sendCyberBrickProvisionRequest({
+		usbPort,
+		friendlyName: addWifiDevice ? '' : friendlyName,
+		ssid,
+		wifiPassword,
+		...(addWifiDevice ? { expectedDeviceId: addWifiDevice.deviceId } : {}),
+		...(addWifiDevice && cyberBrickReplaceSsid ? { replaceSsid: cyberBrickReplaceSsid } : {}),
+	});
+}
+
+/** 接著 USB 時改連板子已記住的 Wi-Fi：和新增走同一條流程，密碼用板子上存的（spec 087 FR-013）。 */
+function switchCyberBrickWifi(deviceId, ssid) {
+	const usbPort = cyberBrickUploadSettingsState.autoDetectedUsbPort || cyberBrickUploadSettingsState.usbPorts?.[0]?.path || '';
+	if (
+		!usbPort ||
+		cyberBrickUploadSettingsState.otaProvisioningState.status === 'running' ||
+		cyberBrickUploadSettingsState.cleanupProgressStatus === 'running'
+	) {
+		return;
+	}
+	cyberBrickLastProvisionRequest = { friendlyName: '', ssid, addWifiDeviceId: deviceId, switching: true };
+	sendCyberBrickProvisionRequest({ usbPort, friendlyName: '', ssid, wifiPassword: '', expectedDeviceId: deviceId, useRemembered: true });
+	renderCyberBrickPairedDevices();
+}
+
+function sendCyberBrickProvisionRequest(payload) {
 	const requestId = createCyberBrickUploadRequestId('cyberbrick-provision');
 	cyberBrickUploadSettingsState.activeProgressOperation = 'provisioning';
 	cyberBrickUploadSettingsState.cleanupProgressStatus = 'idle';
@@ -7791,21 +7823,9 @@ function requestCyberBrickOtaProvisioning() {
 		{ type: 'start', requestId }
 	);
 	renderCyberBrickProvisioningProgress();
-	cyberBrickLastProvisionRequest = { friendlyName: addWifiDevice ? '' : friendlyName, ssid, addWifiDeviceId: addWifiDevice?.deviceId || '' };
-	cyberBrickUsbWifiReadPort = usbPort;
-	markCyberBrickUsbTouched(usbPort);
-	vscode.postMessage({
-		command: 'cyberbrickOtaProvisionRequest',
-		requestId,
-		payload: {
-			usbPort,
-			friendlyName: addWifiDevice ? '' : friendlyName,
-			ssid,
-			wifiPassword,
-			...(addWifiDevice ? { expectedDeviceId: addWifiDevice.deviceId } : {}),
-			...(addWifiDevice && cyberBrickReplaceSsid ? { replaceSsid: cyberBrickReplaceSsid } : {}),
-		},
-	});
+	cyberBrickUsbWifiReadPort = payload.usbPort;
+	markCyberBrickUsbTouched(payload.usbPort);
+	vscode.postMessage({ command: 'cyberbrickOtaProvisionRequest', requestId, payload });
 }
 
 function applyCyberBrickUploadPanelState(panelState) {
@@ -8684,6 +8704,7 @@ const esp32OtaState = {
 	// 專注畫面（spec 087）：null＝清單；'new'＝新增板子；deviceId＝幫這塊板子新增 Wi-Fi
 	addTarget: null,
 	replaceSsid: '', // 存滿 5 個時選要取代的網路
+	switchTo: null, // 正在改連哪個已記住的 Wi-Fi：{ deviceId, ssid }
 	// 這台電腦還沒列出的板子回報「已存滿」時，板子上的網路名稱（只有名稱），讓人選要取代哪一個
 	fullBoardNets: null,
 	advancedOpen: false,
@@ -8723,6 +8744,7 @@ function getEsp32OtaErrorText(code) {
 		timeout: ['ESP32_OTA_ERROR_TIMEOUT', 'The new program did not start, so the board went back to the old one. Check the program, or upload over USB to see its messages.'],
 		'usb-device-mismatch': ['ESP32_OTA_ERROR_USB_DEVICE', 'The board on USB is not the one set up here, so nothing was changed.'],
 		'wifi-full': ['KNOWN_WIFI_ERROR_FULL', 'The board already remembers 5 Wi-Fi networks. Choose one to replace, then try again.'],
+		'wifi-not-remembered': ['KNOWN_WIFI_ERROR_NOT_REMEMBERED', 'The board no longer remembers this Wi-Fi. Use Add Wi-Fi to add it again.'],
 		wifi: ['ESP32_OTA_ERROR_WIFI', 'Check the Wi-Fi name and password. The password needs 8 to 63 characters, or leave it empty for an open network.'],
 		serial: ['ESP32_OTA_ERROR_SERIAL', 'Could not talk to the board over USB. Check the cable and port, close the serial monitor, and try again.'],
 	};
@@ -8991,6 +9013,9 @@ function createEsp32OtaDeviceCard(device, isPrimary = true) {
 		live: Boolean(liveWifi),
 		checkedAt: device.knownNetworks?.checkedAt,
 		onAdd: () => startEsp32OtaAddWifi(device.deviceId),
+		onUse: name => switchEsp32OtaWifi(device.deviceId, name),
+		useReady: (boardUsbState.ports || []).length > 0,
+		deviceName: device.friendlyName,
 		addDisabled: Boolean(esp32OtaState.busy),
 	});
 	if (!isPrimary) {
@@ -9223,7 +9248,9 @@ function renderEsp32OtaProgress() {
 			? getCyberBrickMessage('ESP32_OTA_CLEARING', 'Removing Wi-Fi upload')
 			: kind === 'scan'
 				? getCyberBrickMessage('ESP32_OTA_SCANNING', 'Scanning Wi-Fi from the board')
-				: getCyberBrickMessage('ESP32_OTA_SETTING_UP', 'Setting up Wi-Fi upload');
+				: esp32OtaState.switchTo
+					? getCyberBrickMessage('KNOWN_WIFI_SWITCHING', 'Switching to "{0}"').replace('{0}', esp32OtaState.switchTo.ssid)
+					: getCyberBrickMessage('ESP32_OTA_SETTING_UP', 'Setting up Wi-Fi upload');
 	const stepIndex = activeIndex < 0 ? allSteps.length - 1 : activeIndex;
 	document.getElementById('esp32OtaProgressStepCount').textContent = succeeded
 		? ''
@@ -9427,6 +9454,42 @@ function submitEsp32OtaSetup() {
 	document.getElementById('esp32OtaPasswordInput').value = '';
 }
 
+/** 接著 USB 時改連板子已記住的 Wi-Fi：和新增走同一條流程，只是密碼用板子上存的（spec 087 FR-013）。 */
+function switchEsp32OtaWifi(deviceId, ssid) {
+	const port = (boardUsbState.ports || [])[0]?.path;
+	if (esp32OtaState.busy || !port) {
+		return;
+	}
+	esp32OtaState.switchTo = { deviceId, ssid };
+	startEsp32OtaFlow('setup');
+	vscode.postMessage({
+		command: 'esp32OtaProvisionRequest',
+		requestId: `esp32-ota-${++esp32OtaState.requestSeq}`,
+		payload: { board: getCurrentBoardId(), port, ssid, password: '', useRemembered: true, deviceId, ...collectEsp32OtaProgramPayload() },
+	});
+}
+
+/** 新增的結果。板子和電腦要在同一個 Wi-Fi 才能上傳；沒連上新的也要說，不能只顯示「已新增」（WCAG 2.2 SC 3.3.3）。 */
+function getKnownWifiAddedText(name, ssid, joined) {
+	return `${getCyberBrickMessage('KNOWN_WIFI_ADDED', 'Added "{0}" to {1}. The other remembered Wi-Fi networks are kept.')
+		.replace('{0}', ssid)
+		.replace('{1}', name)} ${
+		joined
+			? getCyberBrickMessage('KNOWN_WIFI_ADDED_JOINED', 'The board uses it from now on. To upload over Wi-Fi, connect this computer to it too.')
+			: getCyberBrickMessage('KNOWN_WIFI_ADDED_NOT_JOINED', 'The board could not join it just now. Check the password, and that it is a 2.4 GHz Wi-Fi nearby.')
+	}`;
+}
+
+/** 改連的結果：說出板子接下來連哪個；連不上時說明其他已記住的仍會照常嘗試。 */
+function getKnownWifiSwitchedText(name, ssid, joined) {
+	return (joined
+		? getCyberBrickMessage('KNOWN_WIFI_SWITCHED', '{0} now uses "{1}". To upload over Wi-Fi, connect this computer to it too.')
+		: getCyberBrickMessage('KNOWN_WIFI_SWITCHED_NOT_JOINED', '{0} could not join "{1}" just now. It tries this one first, then the other remembered ones. Check that this Wi-Fi is nearby.')
+	)
+		.replace('{0}', name)
+		.replace('{1}', ssid);
+}
+
 async function confirmEsp32OtaClear(device) {
 	const port = (boardUsbState.ports || [])[0]?.path || document.getElementById('esp32OtaPortSelect').value;
 	if (!port) {
@@ -9496,7 +9559,9 @@ function handleEsp32OtaMessage(message) {
 			}
 			break;
 		}
-		case 'esp32OtaProvisionResult':
+		case 'esp32OtaProvisionResult': {
+			const switchTo = esp32OtaState.switchTo;
+			esp32OtaState.switchTo = null;
 			if (message.success || esp32OtaState.steps.includes('wifi-configured')) {
 				esp32OtaState.scan.usedSetupFirmware = false;
 			}
@@ -9506,19 +9571,20 @@ function handleEsp32OtaMessage(message) {
 				esp32OtaState.addTarget = null;
 				esp32OtaState.replaceSsid = '';
 				esp32OtaState.fullBoardNets = null;
-				if (addedTo) {
+				if (switchTo) {
+					knownWifiExpanded.add(`esp32:${switchTo.deviceId}`);
+					const name = (esp32OtaState.panel?.devices || []).find(item => item.deviceId === switchTo.deviceId)?.friendlyName || '';
+					const text = result.programRestored
+						? getKnownWifiSwitchedText(name, switchTo.ssid, result.joinedRequested)
+						: getCyberBrickMessage('ESP32_OTA_SETUP_SAVED_NO_PROGRAM', 'Wi-Fi is saved. Press Upload once over USB to put your program back.');
+					finishEsp32OtaFlow({ kind: 'success', flow: 'setup', text });
+					toast.show(text, result.programRestored && result.joinedRequested ? 'success' : 'warning', 9000);
+				} else if (addedTo) {
 					// 新增 Wi-Fi 完成：回到清單、展開這塊板子的清單讓人看到新網路，舊的都還在（spec 087）
 					knownWifiExpanded.add(`esp32:${addedTo}`);
 					const name = (esp32OtaState.panel?.devices || []).find(item => item.deviceId === addedTo)?.friendlyName || '';
 					const text = result.programRestored
-						? getCyberBrickMessage('KNOWN_WIFI_ADDED', 'Added "{0}" to {1}. The other remembered Wi-Fi networks are kept.')
-							.replace('{0}', esp32OtaState.addedSsid || '')
-							.replace('{1}', name) +
-							' ' +
-							// 板子和電腦要在同一個 Wi-Fi 才能上傳；沒連上新的也要說，不能只顯示「已新增」（WCAG 2.2 SC 3.3.3）
-							(result.joinedRequested
-								? getCyberBrickMessage('KNOWN_WIFI_ADDED_JOINED', 'The board uses it from now on. To upload over Wi-Fi, connect this computer to it too.')
-								: getCyberBrickMessage('KNOWN_WIFI_ADDED_NOT_JOINED', 'The board could not join it just now. Check the password, and that it is a 2.4 GHz Wi-Fi nearby.'))
+						? getKnownWifiAddedText(name, esp32OtaState.addedSsid || '', result.joinedRequested)
 						: getCyberBrickMessage('ESP32_OTA_SETUP_SAVED_NO_PROGRAM', 'Wi-Fi is saved. Press Upload once over USB to put your program back.');
 					finishEsp32OtaFlow({ kind: 'success', flow: 'setup', text });
 					toast.show(text, result.programRestored && result.joinedRequested ? 'success' : 'warning', 9000);
@@ -9541,9 +9607,15 @@ function handleEsp32OtaMessage(message) {
 				if (message.error?.code === 'wifi-full' && Array.isArray(message.error.nets)) {
 					esp32OtaState.fullBoardNets = message.error.nets.filter(name => typeof name === 'string' && name).slice(0, KNOWN_WIFI_MAX);
 				}
-				finishEsp32OtaFlow({ kind: 'error', flow: 'setup', text: getEsp32OtaErrorText(message.error?.code) });
+				const text = getEsp32OtaErrorText(message.error?.code);
+				finishEsp32OtaFlow({ kind: 'error', flow: 'setup', text });
+				if (switchTo) {
+					// 表單裡的錯誤訊息在清單畫面看不到
+					toast.show(text, 'error', 9000);
+				}
 			}
 			break;
+		}
 		case 'esp32OtaClearResult':
 			esp32OtaState.scan.usedSetupFirmware = false;
 			finishEsp32OtaFlow(
@@ -9785,8 +9857,10 @@ function knownWifiDomKey(key) {
 /**
  * 卡片上的清單。`ssids` 為 undefined 表示還沒讀到（舊的執行碼或還沒插過 USB），不顯示錯的數量。
  * `live` 為 true 時 currentSsid 標「連線中」，否則標「上次連線」。
+ * `onUse`：接著這塊板子的 USB 時，讓它改連清單上的某一個（密碼留在板子上，不用重打）。
+ * `useReady` 為 false 時不顯示按鈕，改在清單下方說明要接 USB。
  */
-function createKnownWifiDisclosure({ key, ssids, currentSsid, live, checkedAt, onAdd, addDisabled, addDisabledReason }) {
+function createKnownWifiDisclosure({ key, ssids, currentSsid, live, checkedAt, onAdd, addDisabled, addDisabledReason, onUse, useReady, deviceName }) {
 	const wrap = document.createElement('div');
 	wrap.className = 'known-wifi';
 	const domKey = knownWifiDomKey(key);
@@ -9890,6 +9964,23 @@ function createKnownWifiDisclosure({ key, ssids, currentSsid, live, checkedAt, o
 			}
 			item.appendChild(tag);
 		}
+		if (onUse && useReady && !(isCurrent && live)) {
+			const useButton = document.createElement('button');
+			useButton.type = 'button';
+			useButton.className = 'secondary-btn known-wifi-use';
+			useButton.dataset.knownWifiKey = key;
+			useButton.dataset.knownWifiRole = `use:${ssid}`;
+			useButton.textContent = getCyberBrickMessage('KNOWN_WIFI_USE', 'Switch to this');
+			// 每列的按鈕文字相同，名稱要說出是哪塊板子、哪個 Wi-Fi；開頭和看得到的字一致（WCAG 2.2 SC 2.4.6、2.5.3）
+			useButton.setAttribute('aria-label', `${useButton.textContent}: ${ssid} (${deviceName || ''})`);
+			useButton.disabled = Boolean(addDisabled);
+			useButton.addEventListener('click', event => {
+				event.preventDefault();
+				event.stopPropagation();
+				onUse(ssid);
+			});
+			item.appendChild(useButton);
+		}
 		list.appendChild(item);
 	}
 	if (ordered.length === 0) {
@@ -9907,6 +9998,12 @@ function createKnownWifiDisclosure({ key, ssids, currentSsid, live, checkedAt, o
 	checked.className = 'known-wifi-checked';
 	const when = formatCyberBrickRelativeTime(checkedAt);
 	checked.textContent = when ? getCyberBrickMessage('KNOWN_WIFI_CHECKED', 'Last checked {0}').replace('{0}', when) : '';
+	if (onUse && !useReady && ordered.length > 1) {
+		const hint = document.createElement('span');
+		hint.className = 'known-wifi-checked known-wifi-use-hint';
+		hint.textContent = getCyberBrickMessage('KNOWN_WIFI_USE_HINT', 'Plug in USB to choose which one the board joins.');
+		footer.appendChild(hint);
+	}
 	footer.append(checked, addButton);
 	wrap.appendChild(footer);
 	return wrap;
@@ -10089,7 +10186,12 @@ function renderCyberBrickPairedDevices() {
 
 	// 只有設定進行中或失敗（要重試）才自動停在新增表單；成功或閒置都回到清單
 	const provisioningStatus = cyberBrickUploadSettingsState.otaProvisioningState.status;
-	applyCyberBrickProvisioningAutoView(provisioningStatus === 'running' || provisioningStatus === 'failed' ? 'provisioning' : 'list');
+	if (cyberBrickLastProvisionRequest?.switching) {
+		// 改連已記住的 Wi-Fi 沒有表單要填或重試，從頭到尾都留在清單
+		applyCyberBrickProvisioningAutoView('list');
+	} else {
+		applyCyberBrickProvisioningAutoView(provisioningStatus === 'running' || provisioningStatus === 'failed' ? 'provisioning' : 'list');
+	}
 	const route = getCyberBrickUploadRoute();
 	for (const device of devices) {
 		const card = document.createElement('div');
@@ -10208,6 +10310,10 @@ function renderCyberBrickPairedDevices() {
 				live: Boolean(wifiStatus?.connected) && live !== 'not-found' && live !== 'checking',
 				checkedAt: wifiStatus?.knownNetworksSeenAt,
 				onAdd: () => startCyberBrickAddWifi(device.deviceId),
+				onUse: name => switchCyberBrickWifi(device.deviceId, name),
+				// 認得出 USB 上是哪一台時，只有那一台能選；認不出來就由設定流程核對身分
+				useReady: route.via === 'usb' && (!route.deviceId || route.deviceId === device.deviceId),
+				deviceName: device.friendlyName || getCyberBrickDefaultFriendlyName(device.deviceId),
 				addDisabled: provisioningRunning,
 			})
 		);
@@ -10507,7 +10613,11 @@ function renderCyberBrickProvisioningProgress() {
 	if (!container || !progressbar || !segments || !icon || !label || !stepCount || !stepText || !keepConnected) {
 		return;
 	}
+	const appeared = container.classList.contains('hidden') && status !== 'idle';
 	container.classList.toggle('hidden', status === 'idle');
+	if (appeared) {
+		container.scrollIntoView({ block: 'nearest' });
+	}
 	container.classList.remove('idle', 'running', 'succeeded', 'failed');
 	container.classList.add(status);
 	syncCyberBrickProvisioningElapsedTimer(status === 'running');
@@ -10563,7 +10673,9 @@ function renderCyberBrickProvisioningProgress() {
 	}
 
 	if (status === 'running') {
-		label.textContent = getCyberBrickProgressMessage('CYBERBRICK_PROVISION_RUNNING', 'Setting up wireless upload');
+		label.textContent = cyberBrickLastProvisionRequest?.switching
+			? getCyberBrickMessage('KNOWN_WIFI_SWITCHING', 'Switching to "{0}"').replace('{0}', cyberBrickLastProvisionRequest.ssid)
+			: getCyberBrickProgressMessage('CYBERBRICK_PROVISION_RUNNING', 'Setting up wireless upload');
 		keepConnected.textContent = keepConnectedText;
 	} else if (status === 'succeeded') {
 		label.textContent = getCyberBrickProgressMessage('CYBERBRICK_PROVISION_SUCCEEDED', 'Wireless upload setup completed.');
@@ -11228,15 +11340,19 @@ function handleCyberBrickOtaProvisionResult(message) {
 			// 新增 Wi-Fi 完成：不是新板子，不顯示完成畫面；回到清單並展開這台的清單（spec 087）
 			const device = (cyberBrickUploadSettingsState.settings.pairedDevices || []).find(item => item.deviceId === addedTo);
 			knownWifiExpanded.add(`cyberbrick:${addedTo}`);
+			// 設定時有拿到 IP 才算連上這個 Wi-Fi；沒連上也已存進板子，要說清楚
+			const joined = Boolean(cyberBrickUploadSettingsState.otaProvisioningState.steps.get('configure-wifi')?.ipAddress);
+			const ssid = cyberBrickLastProvisionRequest?.ssid || '';
+			const name = device?.friendlyName || '';
 			closeCyberBrickProvisioningAccordion();
 			clearFinishedCyberBrickProvisioning();
 			renderCyberBrickPairedDevices();
 			toast.show(
-				getCyberBrickMessage('KNOWN_WIFI_ADDED', 'Added "{0}" to {1}. The other remembered Wi-Fi networks are kept.')
-					.replace('{0}', cyberBrickLastProvisionRequest?.ssid || '')
-					.replace('{1}', device?.friendlyName || ''),
-				'success',
-				6000
+				cyberBrickLastProvisionRequest?.switching
+					? getKnownWifiSwitchedText(name, ssid, joined)
+					: getKnownWifiAddedText(name, ssid, joined),
+				joined ? 'success' : 'warning',
+				9000
 			);
 		} else if (dialog?.open) {
 			showCyberBrickProvisioningDone();
@@ -11254,6 +11370,7 @@ function handleCyberBrickOtaProvisionResult(message) {
 	} else {
 		// Add Wi-Fi refusals (spec 087) say what to do; the form already shows the list to replace from.
 		const addWifiErrors = {
+			'wifi-not-remembered': ['KNOWN_WIFI_ERROR_NOT_REMEMBERED', 'The board no longer remembers this Wi-Fi. Use Add Wi-Fi to add it again.'],
 			'wifi-list-full': ['KNOWN_WIFI_ERROR_FULL', 'The board already remembers 5 Wi-Fi networks. Choose one to replace, then try again.'],
 			'usb-device-mismatch': ['ESP32_OTA_ERROR_USB_DEVICE', 'The board on USB is not the one set up here, so nothing was changed.'],
 		};

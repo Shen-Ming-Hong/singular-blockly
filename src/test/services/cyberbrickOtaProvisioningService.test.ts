@@ -476,6 +476,28 @@ suite('CyberBrickOtaProvisioningService', () => {
 			assert.deepStrictEqual(replaced.panelState.wifiStatus?.[CYBERBRICK_TEST_DEVICE_ID]?.knownNetworks, ['F', 'A', 'C', 'D', 'E']);
 		});
 
+		test('switching to a remembered Wi-Fi (FR-013) keeps the password on the board', async () => {
+			const service = new CyberBrickOtaProvisioningService(settingsService, uploader);
+
+			const { result, panelState } = await service.provision({ usbPort: '/dev/cu.usbmodem1', ssid: 'School', wifiPassword: '', useRemembered: true, expectedDeviceId: CYBERBRICK_TEST_DEVICE_ID });
+
+			assert.strictEqual(result.success, true);
+			const config = uploader.configureCyberBrickOtaAgent.firstCall.args[1];
+			assert.strictEqual(config.useRemembered, true);
+			assert.strictEqual(config.wifiPassword, '');
+			assert.deepStrictEqual(panelState.wifiStatus?.[CYBERBRICK_TEST_DEVICE_ID]?.knownNetworks, ['School', 'Home']);
+		});
+
+		test('switching to a Wi-Fi the board forgot writes nothing', async () => {
+			const service = new CyberBrickOtaProvisioningService(settingsService, uploader);
+
+			const { result } = await service.provision({ usbPort: '/dev/cu.usbmodem1', ssid: 'Gone', useRemembered: true, expectedDeviceId: CYBERBRICK_TEST_DEVICE_ID });
+
+			assert.strictEqual(result.error?.code, 'wifi-not-remembered');
+			assert.strictEqual(uploader.deployCyberBrickOtaAgent.called, false);
+			assert.strictEqual(uploader.configureCyberBrickOtaAgent.called, false);
+		});
+
 		test('merges like the board: new first, same name updated in place, at most five', () => {
 			assert.deepStrictEqual(mergeKnownNetworkNames('B', ['A', 'B', 'C']), ['B', 'A', 'C']);
 			assert.deepStrictEqual(mergeKnownNetworkNames('F', ['A', 'B', 'C', 'D', 'E'], 'C'), ['F', 'A', 'B', 'D', 'E']);

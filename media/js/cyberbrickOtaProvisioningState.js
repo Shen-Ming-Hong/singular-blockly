@@ -40,7 +40,7 @@
 		'provisioning-in-progress', 'provisioning-failed', 'ota-upload-failed', 'ota-cleanup-failed', 'rc-main-patch-failed',
 		'upload-timeout', 'write-failed', 'restart-failed', 'network-error', 'unknown', 'agent-upgrade-failed',
 		// Add Wi-Fi to a listed board (spec 087)
-		'usb-device-mismatch', 'wifi-list-full',
+		'usb-device-mismatch', 'wifi-list-full', 'wifi-not-remembered',
 	]);
 	const STEP_MESSAGE_KEYS = Object.freeze({
 		'detect-usb': 'CYBERBRICK_PROVISION_STEP_DETECT_USB',

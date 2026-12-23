@@ -137,6 +137,25 @@ suite('CyberBrick OTA agent Wi-Fi networks and mDNS name (spec 081)', () => {
 		assert.strictEqual(nets.length, CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS);
 	});
 
+	test('switching to a remembered Wi-Fi reuses its stored password, and stops when the board forgot it', () => {
+		const configPath = path.join(work, 'switch-config.py');
+		fs.writeFileSync(configPath, "SSID = 'Home'\nWIFI_PASSWORD = 'pw-home'\nNETS = [('Home', 'pw-home'), ('教室', 'pw-class')]\n");
+		const run = (ssid: string) => {
+			const scriptPath = path.join(work, 'switch.py');
+			fs.writeFileSync(scriptPath, [
+				'import json',
+				`config = json.loads(${JSON.stringify(JSON.stringify({ ssid, wifiPassword: '', useRemembered: true }))})`,
+				...buildCyberBrickRememberedNetworksScript(configPath),
+				"print(json.dumps([config['wifiPassword'], _nets]))",
+			].join('\n'));
+			return spawnSync(python!, ['-I', scriptPath], { encoding: 'utf8' });
+		};
+		const switched = run('教室');
+		assert.strictEqual(switched.status, 0, switched.stderr);
+		assert.deepStrictEqual(JSON.parse(switched.stdout), ['pw-class', [['教室', 'pw-class'], ['Home', 'pw-home']]]);
+		assert.notStrictEqual(run('Gone').status, 0, 'nothing after this script runs, so the config is not written');
+	});
+
 	test('Wi-Fi setup on a board with no earlier config remembers just the new network', () => {
 		const scriptPath = path.join(work, 'merge-new.py');
 		fs.writeFileSync(scriptPath, [

@@ -97,7 +97,8 @@ describe('CyberBrick upload settings WebView contract', () => {
 			],
 			'CyberBrick running state and control lock'
 		);
-		const requestBody = extractFunctionBody(script, 'requestCyberBrickOtaProvisioning');
+		const requestBody = extractFunctionBody(script, 'sendCyberBrickProvisionRequest');
+		assert(extractFunctionBody(script, 'requestCyberBrickOtaProvisioning').includes('sendCyberBrickProvisionRequest('), 'the form goes through the shared sender');
 		assert(requestBody.indexOf("type: 'start'") < requestBody.indexOf("command: 'cyberbrickOtaProvisionRequest'"), 'empty progress must render before postMessage');
 		assertContainsAll(
 			extractFunctionBody(script, 'renderCyberBrickProvisioningProgress'),
@@ -118,6 +119,12 @@ describe('CyberBrick upload settings WebView contract', () => {
 			pairedDevicesBody,
 			["applyCyberBrickProvisioningAutoView('empty')", "provisioningStatus === 'running' || provisioningStatus === 'failed' ? 'provisioning' : 'list'"],
 			'CyberBrick terminal progress visibility'
+		);
+		assert(pairedDevicesBody.includes('if (cyberBrickLastProvisionRequest?.switching)'), 'switching to a remembered Wi-Fi stays on the list (spec 087 FR-013)');
+		assertContainsAll(
+			extractFunctionBody(script, 'switchCyberBrickWifi'),
+			["wifiPassword: ''", 'expectedDeviceId: deviceId', 'useRemembered: true'],
+			'switching sends no password and is bound to one CyberBrick'
 		);
 		assertDoesNotContainAny(
 			pairedDevicesBody,

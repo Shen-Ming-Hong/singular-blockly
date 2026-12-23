@@ -11,7 +11,7 @@ export type Esp32OtaBoard = (typeof ESP32_OTA_BOARDS)[number];
 
 export const ESP32_OTA_PROTOCOL_VERSION = 1;
 export const ESP32_OTA_RUNTIME_VERSION = '1.1.0';
-export const ESP32_OTA_SERVICE_VERSION = '1.1.1';
+export const ESP32_OTA_SERVICE_VERSION = '1.1.2';
 export const ESP32_OTA_DEFAULT_PORT = 8266;
 export const ESP32_OTA_MAX_NETWORKS = 5;
 /** File the uploader writes into the project's src/ before each build of a paired project. */
@@ -100,7 +100,9 @@ export type Esp32OtaErrorCode =
 	| 'wifi'
 	| 'usb-device-mismatch'
 	/** The board already remembers five networks and none was chosen to replace (spec 087). */
-	| 'wifi-full';
+	| 'wifi-full'
+	/** Asked to join a remembered network the board no longer has (spec 087). */
+	| 'wifi-not-remembered';
 
 export class Esp32OtaError extends Error {
 	constructor(

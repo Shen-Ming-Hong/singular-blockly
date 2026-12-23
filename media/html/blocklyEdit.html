@@ -968,12 +968,6 @@
                 <button type="button" class="modal-close" id="cyberbrickUploadSettingsClose">&times;</button>
             </div>
             <div class="modal-body">
-                <section class="cyberbrick-upload-section">
-                    <h3 id="cyberbrickPairedDevicesTitle">My CyberBricks</h3>
-                    <div id="cyberbrickPairedDevicesList" class="cyberbrick-paired-device-list" aria-live="polite">
-                    </div>
-                    <p id="cyberbrickUsbWifiReadStatus" class="cyberbrick-upload-help cyberbrick-usb-wifi-read-status hidden" role="status" aria-live="polite"></p>
-                </section>
                 <div id="cyberbrickProvisioningStatus"
                     class="cyberbrick-provisioning-progress-card idle hidden">
                     <div class="cyberbrick-provisioning-progress-heading">
@@ -1000,6 +994,12 @@
                     <p id="cyberbrickProvisioningKeepConnected"
                         class="cyberbrick-provisioning-keep-connected"></p>
                 </div>
+                <section class="cyberbrick-upload-section">
+                    <h3 id="cyberbrickPairedDevicesTitle">My CyberBricks</h3>
+                    <div id="cyberbrickPairedDevicesList" class="cyberbrick-paired-device-list" aria-live="polite">
+                    </div>
+                    <p id="cyberbrickUsbWifiReadStatus" class="cyberbrick-upload-help cyberbrick-usb-wifi-read-status hidden" role="status" aria-live="polite"></p>
+                </section>
                 <section class="cyberbrick-upload-section cyberbrick-provisioning-section cyberbrick-accordion-section">
                     <!-- 展開新增表單時改成專注畫面：只留返回連結與表單（spec 081 UI） -->
                     <button type="button" class="cyberbrick-back-link" id="cyberbrickProvisioningBack">

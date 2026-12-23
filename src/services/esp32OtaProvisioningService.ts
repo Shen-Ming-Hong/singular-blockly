@@ -25,6 +25,8 @@ export interface Esp32OtaProvisionRequest {
 	expectedDeviceId?: string;
 	/** When the board already remembers five networks: the one the new network replaces. */
 	replaceSsid?: string;
+	/** Join `network.ssid` with the password the board already remembers; `network.password` is ignored. */
+	useRemembered?: boolean;
 }
 
 /**
@@ -86,9 +88,14 @@ export class Esp32OtaProvisioningService {
 
 	/** USB-first setup (FR-002). Afterwards uploads go over Wi-Fi whenever no USB board is plugged in. */
 	async provision(request: Esp32OtaProvisionRequest, onStep?: (step: Esp32OtaSetupStep) => void): Promise<Esp32OtaProvisionResult> {
-		const invalid = validateEsp32WifiNetwork(request.network);
+		// A remembered network is joined with the password the board already has.
+		const network = request.useRemembered ? { ssid: request.network.ssid, password: '' } : request.network;
+		const invalid = validateEsp32WifiNetwork(network);
 		if (invalid) {
 			throw new Esp32OtaError('wifi', invalid === 'ssid' ? 'Wi-Fi name is empty or too long' : 'Wi-Fi password must be 8 to 63 characters, or empty for an open network');
+		}
+		if (request.useRemembered && !request.expectedDeviceId) {
+			throw new Esp32OtaError('usb-device-mismatch');
 		}
 		return this.exclusive(async () => {
 			onStep?.('usb-selected');
@@ -104,7 +111,10 @@ export class Esp32OtaProvisioningService {
 				const onBoard = normalizeEsp32NetworkNames(hello?.nets);
 				if (onBoard) {
 					await this.deps.settings.recordKnownNetworks(id, onBoard, 'usb');
-					if (esp32NetworksWouldOverflow(onBoard, request.network.ssid, request.replaceSsid)) {
+					if (request.useRemembered && !onBoard.includes(network.ssid)) {
+						throw new Esp32OtaError('wifi-not-remembered', 'The board no longer remembers this Wi-Fi.');
+					}
+					if (esp32NetworksWouldOverflow(onBoard, network.ssid, request.replaceSsid)) {
 						throw new Esp32OtaError('wifi-full', 'The board already remembers five Wi-Fi networks. Choose one to replace.', onBoard);
 					}
 				}
@@ -112,11 +122,14 @@ export class Esp32OtaProvisioningService {
 				const token = await this.deps.settings.ensureToken(id);
 				const [reply] = await this.deps.firmware.session(pio, request.port, [
 					{ cmd: 'hello' },
-					{ cmd: 'provision', nets: [request.network], token, host: esp32OtaMdnsHostname(id), ...(request.replaceSsid ? { replace: request.replaceSsid } : {}) },
+					{ cmd: 'provision', nets: [network], token, host: esp32OtaMdnsHostname(id), ...(request.replaceSsid ? { replace: request.replaceSsid } : {}), ...(request.useRemembered ? { remembered: true as const } : {}) },
 				]).then(replies => replies.slice(1));
 				if (reply?.error === 'full') {
 					await this.deps.settings.recordKnownNetworks(id, reply.nets, 'usb');
 					throw new Esp32OtaError('wifi-full', 'The board already remembers five Wi-Fi networks. Choose one to replace.', normalizeEsp32NetworkNames(reply.nets));
+				}
+				if (reply?.error === 'unknown') {
+					throw new Esp32OtaError('wifi-not-remembered', 'The board no longer remembers this Wi-Fi.');
 				}
 				if (!reply?.ok && reply?.error !== 'wifi') {
 					throw new Esp32OtaError('serial', `Board could not save the Wi-Fi settings (${reply?.error ?? 'unknown'})`);

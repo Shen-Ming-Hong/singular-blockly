@@ -8,7 +8,7 @@
 #include <Preferences.h>
 #include <esp_mac.h>
 
-#define SB_SERVICE_VERSION "1.1.1"
+#define SB_SERVICE_VERSION "1.1.2"
 #define SB_MAX_NETS 5
 #define SB_LINE_MAX 2048
 #define SB_CONNECT_WAIT_MS 15000UL
@@ -165,10 +165,23 @@ static void sbProvision(const String &json) {
   }
   String replace;
   sbReadString(json, "replace", replace);
+  // "remembered": join a network the board already has; its password never leaves the board.
+  const bool remembered = json.indexOf("\"remembered\":true") >= 0;
 
   String oldSsids[SB_MAX_NETS];
   String oldPasswords[SB_MAX_NETS];
   const int oldCount = sbLoadNets(oldSsids, oldPasswords);
+  if (remembered) {
+    int stored = -1;
+    for (int i = 0; i < oldCount; ++i) {
+      if (oldSsids[i] == ssids[0]) stored = i;
+    }
+    if (count != 1 || stored < 0) {
+      sbReply("{\"ok\":false,\"error\":\"unknown\",\"nets\":" + sbNetsJson(oldSsids, oldCount) + "}");
+      return;
+    }
+    passwords[0] = oldPasswords[stored];
+  }
   for (int i = 0; i < oldCount; ++i) {
     bool keep = oldSsids[i] != replace;
     for (int j = 0; j < count && keep; ++j) keep = oldSsids[i] != ssids[j];
@@ -187,7 +200,8 @@ static void sbProvision(const String &json) {
     sbReply("{\"ok\":false,\"error\":\"storage\"}");
     return;
   }
-  const String last = prefs.getString("last", "");
+  // Picking a remembered network makes it the preferred one even when it is out of range right now.
+  const String last = remembered ? ssids[0] : prefs.getString("last", "");
   prefs.clear();
   prefs.putString("tok", token);
   if (last.length() > 0) prefs.putString("last", last);
@@ -202,10 +216,11 @@ static void sbProvision(const String &json) {
   // is tried first; once it answers it also becomes the one the runtime joins next, even while an older
   // remembered network is still in range (like phones and laptops: the last network you joined wins).
   WiFi.mode(WIFI_STA);
-  for (int i = 0; i < count; ++i) {
+  const int tries = remembered ? 1 : count;
+  for (int i = 0; i < tries; ++i) {
     WiFi.begin(ssids[i].c_str(), passwords[i].c_str());
     const unsigned long started = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - started < SB_CONNECT_WAIT_MS / count + 3000) {
+    while (WiFi.status() != WL_CONNECTED && millis() - started < SB_CONNECT_WAIT_MS / tries + 3000) {
       delay(100);
     }
     if (WiFi.status() == WL_CONNECTED) {

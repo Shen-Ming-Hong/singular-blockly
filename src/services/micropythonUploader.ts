@@ -127,6 +127,7 @@ export const CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS = 5;
 /**
  * 設定 Wi-Fi 時保留之前設定過的網路（spec 081 第二步）：新的放第一個，依 SSID 去重，最多 5 組。
  * `config['replaceSsid']` 指定要被取代的網路（spec 087：存滿時由使用者選，擴充端先擋下沒選的情況）。
+ * `config['useRemembered']`：改連已記住的網路，密碼用板子上存的那一份（不經過電腦）；找不到就中止，不寫任何設定。
  * 需要已存在的 `config` 字典（含 `ssid`、`wifiPassword`）；執行後 `_nets` 是要寫入 `NETS` 的清單。
  */
 export function buildCyberBrickRememberedNetworksScript(configPath: string): string[] {
@@ -137,6 +138,13 @@ export function buildCyberBrickRememberedNetworksScript(configPath: string): str
 		'        exec(_f.read(), _old)',
 		'except Exception:',
 		'    _old = {}',
+		"if config.get('useRemembered'):",
+		"    for _n in [(_old.get('SSID') or '', _old.get('WIFI_PASSWORD') or '')] + list(_old.get('NETS') or []):",
+		"        if _n[0] == config['ssid']:",
+		"            config['wifiPassword'] = str(_n[1])",
+		'            break',
+		'    else:',
+		"        raise ValueError('wifi-not-remembered')",
 		"_nets = [(config['ssid'], config.get('wifiPassword') or '')]",
 		"_rp = config.get('replaceSsid') or ''",
 		"for _n in [(_old.get('SSID') or '', _old.get('WIFI_PASSWORD') or '')] + list(_old.get('NETS') or []):",
@@ -854,7 +862,7 @@ print('OK')
 
 	async configureCyberBrickOtaAgent(
 		port: string,
-		config: { deviceId: string; ssid: string; wifiPassword?: string; otaToken: string; pairingSecret: string; otaPort: number; replaceSsid?: string }
+		config: { deviceId: string; ssid: string; wifiPassword?: string; otaToken: string; pairingSecret: string; otaPort: number; replaceSsid?: string; useRemembered?: boolean }
 	): Promise<{ ipAddress?: string; agentVersion?: string; agentStarted?: boolean; agentMode?: string; agentError?: string; rcMainPatched?: boolean; rcMainError?: string }> {
 		const configJson = JSON.stringify(config);
 		const rcMainBootstrap = buildCyberBrickRcMainOtaBootstrap();

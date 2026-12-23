@@ -234,6 +234,7 @@ export class Esp32OtaMessageController {
 					friendlyName: asString(payload.friendlyName, 80) || undefined,
 					expectedDeviceId: asString(payload.deviceId, 12) || undefined,
 					replaceSsid: asString(payload.replaceSsid, 64) || undefined,
+					useRemembered: payload.useRemembered === true,
 				},
 				step => this.deps.post({ command: 'esp32OtaSetupProgress', requestId, payload: { step } })
 			);

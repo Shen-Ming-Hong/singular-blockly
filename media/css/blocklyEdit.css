@@ -4179,6 +4179,8 @@ body.theme-dark .result-preview {
 	position: fixed;
 	bottom: 20px;
 	right: 20px;
+	max-width: min(560px, calc(100vw - 40px));
+	box-sizing: border-box;
 	padding: 12px 24px;
 	border-radius: 8px;
 	font-size: 14px;
@@ -4191,6 +4193,13 @@ body.theme-dark .result-preview {
 		transform 0.3s ease;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 	pointer-events: none;
+}
+
+/* 對話框開著時的提示是手動 popover：蓋掉瀏覽器預設的置中、外距與框線 */
+.toast[popover] {
+	inset: auto 20px 20px auto;
+	margin: 0;
+	border: 0;
 }
 
 .toast.visible {
@@ -6713,6 +6722,18 @@ body.theme-dark #blockImportButton:hover {
 .known-wifi-last {
 	color: var(--ui-muted);
 	white-space: nowrap;
+}
+
+/* 接上 USB 時，每列可以選「改連這個」；高度 24px 以上（WCAG 2.2 SC 2.5.8） */
+:is(#esp32OtaModal, #cyberbrickUploadSettingsModal) .known-wifi-use {
+	flex: none;
+	min-height: 24px;
+	padding: 0 8px;
+	font-size: 0.75rem;
+}
+
+.known-wifi-use-hint {
+	flex: 1 0 100%;
 }
 
 .known-wifi-empty {

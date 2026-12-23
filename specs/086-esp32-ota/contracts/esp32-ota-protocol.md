@@ -39,11 +39,13 @@ Base URL：`http://{lastKnownIp}:8266/api/v1`。每個請求都要：
 
 | 指令 | 主機送出 | 板子回應 |
 | --- | --- | --- |
-| hello | `{"cmd":"hello"}` | `{"ok":true,"deviceId":"…","board":"esp32","service":"1.1.1","hasConfig":true,"nets":["…"]}` |
+| hello | `{"cmd":"hello"}` | `{"ok":true,"deviceId":"…","board":"esp32","service":"1.1.2","hasConfig":true,"nets":["…"]}` |
 | scan | `{"cmd":"scan"}` | `{"ok":true,"networks":[{"ssid":"…","rssi":-50,"secure":true}]}` |
 | provision | `{"cmd":"provision","nets":[{"ssid":"…","password":"…"}],"token":"…","host":"sb-esp32-d3e4f5","replace":"…"}` | 和板上原有的網路合併後寫入，連上第一個可用網路後 `{"ok":true,"ip":"…","ssid":"…","rssi":-60,"nets":["…"]}`；15 秒連不上 `{"ok":false,"error":"wifi","nets":["…"]}`（設定仍寫入）；合併後超過 5 個 `{"ok":false,"error":"full","nets":["…"]}`（什麼都不寫） |
 | clear | `{"cmd":"clear"}` | 抹除 NVS namespace `sb_ota` 後 `{"ok":true}` |
 
 `provision` 的合併規則（service 1.1.0 起，spec 087）：送來的網路排最前面；同名的網路只更新密碼、不重複；`replace` 指定的名稱會被拿掉；其他原有網路依原順序保留；「上次連上」的記錄不動。主機只送這次新增的那一個網路，所以別台電腦加的網路不會被洗掉。
+
+改連已記住的網路（service 1.1.2 起，spec 087 FR-013）：`provision` 只送一個沒有密碼的網路並帶 `"remembered":true`。板子用自己存的密碼，把它排到最前面並記成「上次連上」的網路（現在連不上也一樣），其他網路保留；板子沒有這個名稱時回 `{"ok":false,"error":"unknown","nets":["…"]}`，什麼都不寫。
 
 板子回應永遠不回傳密碼或 token；`nets` 只有名稱。主機端交接腳本從 stdin 讀指令，只把 `SBOTA-R` 行原樣輸出到 stdout。

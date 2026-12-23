@@ -468,6 +468,28 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			assert.strictEqual((await none.service.provision({ board: 'esp32', port: 'p', network })).joinedRequested, false);
 		});
 
+		test('switching to a remembered Wi-Fi (FR-013) sends no password and keeps the list', async () => {
+			const list = ['Lab', 'School', 'A', 'B', 'C'];
+			const { service, settings, sent } = deps(DEVICE, { ok: true, ip: '192.168.0.33', ssid: 'School', nets: ['School', 'Lab', 'A', 'B', 'C'] }, list);
+			const request = { board: 'esp32' as const, port: 'p', network: { ssid: 'School', password: 'ignored-secret' }, useRemembered: true, expectedDeviceId: DEVICE };
+			assert.strictEqual((await service.provision(request)).joinedRequested, true);
+			const provision = sent.find(command => command.cmd === 'provision')!;
+			assert.strictEqual(provision.remembered, true);
+			assert.ok(!JSON.stringify(sent).includes('ignored-secret'), 'the board uses its own copy of the password');
+			assert.deepStrictEqual((await settings.load()).devices[0].knownNetworks?.ssids, ['School', 'Lab', 'A', 'B', 'C']);
+		});
+
+		test('switching is refused, with nothing written, when the board forgot the network or no board was named', async () => {
+			const forgot = deps(DEVICE, undefined, ['Lab']);
+			const request = { board: 'esp32' as const, port: 'p', network: { ssid: 'School', password: '' }, useRemembered: true };
+			await assert.rejects(() => forgot.service.provision({ ...request, expectedDeviceId: DEVICE }), (error: Esp32OtaError) => error.code === 'wifi-not-remembered');
+			await assert.rejects(() => forgot.service.provision(request), (error: Esp32OtaError) => error.code === 'usb-device-mismatch');
+			assert.ok(!forgot.sent.some(command => command.cmd === 'provision'));
+			// Setup firmware that could not list its networks still answers for itself
+			const answered = deps(DEVICE, { ok: false, error: 'unknown', nets: ['Lab'] });
+			await assert.rejects(() => answered.service.provision({ ...request, expectedDeviceId: DEVICE }), (error: Esp32OtaError) => error.code === 'wifi-not-remembered');
+		});
+
 		test('a full board is not written until a network to replace is chosen', async () => {
 			const full = ['A', 'B', 'C', 'D', 'E'];
 			assert.strictEqual(esp32NetworksWouldOverflow(full, 'F'), true);
@@ -620,6 +642,13 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			assert.ok(saved < provision.indexOf('\\"ok\\":true', saved), 'saved before the reply');
 			assert.match(body(RUNTIME, 'bool sbConnectWifi'), /if \(sbNetSsid\[i\] == sbLastSsid\) first = i;/);
 			assert.ok(SERVICE.includes(`#define SB_SERVICE_VERSION "${ESP32_OTA_SERVICE_VERSION}"`), 'the cached setup firmware is keyed by this version');
+		});
+
+		test('switching uses the stored password and prefers the chosen network even when it is out of range', () => {
+			const provision = body(SERVICE, 'static void sbProvision');
+			assert.match(provision, /passwords\[0\] = oldPasswords\[stored\];/);
+			assert.ok(provision.indexOf('error\\":\\"unknown') < provision.indexOf('prefs.clear()'), 'an unknown name is answered before anything is cleared');
+			assert.match(provision, /const String last = remembered \? ssids\[0\] : prefs\.getString\("last", ""\);/);
 		});
 
 		test('runtime health reports the remembered names, never the passwords', () => {

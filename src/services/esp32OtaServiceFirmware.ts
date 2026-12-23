@@ -37,7 +37,7 @@ export function renderServicePlatformioIni(board: Esp32OtaBoard): string {
 export type Esp32ServiceCommand =
 	| { cmd: 'hello' }
 	| { cmd: 'scan' }
-	| { cmd: 'provision'; nets: Array<{ ssid: string; password: string }>; token: string; host: string; replace?: string }
+	| { cmd: 'provision'; nets: Array<{ ssid: string; password: string }>; token: string; host: string; replace?: string; remembered?: true }
 	| { cmd: 'clear' };
 
 export interface Esp32ServiceReply {
@@ -80,7 +80,7 @@ export function parseServiceSessionOutput(stdout: string): { replies: Esp32Servi
 /** Log-safe view of a command: secrets replaced, network names kept. */
 export function describeServiceCommand(command: Esp32ServiceCommand): Record<string, unknown> {
 	if (command.cmd !== 'provision') {return { cmd: command.cmd };}
-	return { cmd: 'provision', networks: command.nets.map(net => net.ssid), host: command.host, token: '<redacted>', ...(command.replace ? { replace: command.replace } : {}) };
+	return { cmd: 'provision', networks: command.nets.map(net => net.ssid), host: command.host, token: '<redacted>', ...(command.replace ? { replace: command.replace } : {}), ...(command.remembered ? { remembered: true } : {}) };
 }
 
 export interface Esp32PlatformioRunner {

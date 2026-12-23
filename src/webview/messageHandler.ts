@@ -105,7 +105,7 @@ const CYBERBRICK_UPLOAD_ERROR_CODES = new Set([
 	'ok', 'missing-primary-device', 'device-not-paired', 'missing-ota-token', 'missing-address', 'offline', 'identity-mismatch',
 	'unsupported-agent', 'agent-outdated', 'agent-health-failed', 'timeout', 'token-rejected', 'invalid-settings', 'workspace-missing',
 	'code-empty', 'device-not-found', 'multiple-devices', 'usb-port-missing', 'usb-device-not-cyberbrick', 'mpremote-unavailable',
-	'usb-device-mismatch', 'wifi-list-full', 'device-id-read-failed', 'device-id-write-failed', 'wifi-scan-timeout', 'wifi-scan-failed', 'agent-install-failed',
+	'usb-device-mismatch', 'wifi-list-full', 'wifi-not-remembered', 'device-id-read-failed', 'device-id-write-failed', 'wifi-scan-timeout', 'wifi-scan-failed', 'agent-install-failed',
 	'agent-version-unsupported', 'wifi-connect-failed', 'wifi-auth-failed', 'wifi-timeout', 'agent-unreachable', 'secret-store-failed',
 	'provisioning-in-progress', 'provisioning-failed', 'ota-upload-failed', 'ota-cleanup-failed', 'rc-main-patch-failed',
 	'upload-timeout', 'write-failed', 'restart-failed', 'network-error', 'unknown', 'agent-upgrade-failed',
@@ -190,11 +190,11 @@ function parseCyberBrickOtaProvisioningRequest(message: unknown): { requestId: s
 		typeof message.requestId !== 'string' ||
 		!message.requestId.trim() ||
 		!isPlainRecord(message.payload) ||
-		!hasOnlyKeys(message.payload, ['usbPort', 'friendlyName', 'ssid', 'wifiPassword', 'expectedDeviceId', 'replaceSsid'])
+		!hasOnlyKeys(message.payload, ['usbPort', 'friendlyName', 'ssid', 'wifiPassword', 'expectedDeviceId', 'replaceSsid', 'useRemembered'])
 	) {
 		return null;
 	}
-	const { usbPort, friendlyName, ssid, wifiPassword, expectedDeviceId, replaceSsid } = message.payload;
+	const { usbPort, friendlyName, ssid, wifiPassword, expectedDeviceId, replaceSsid, useRemembered } = message.payload;
 	if (
 		typeof usbPort !== 'string' ||
 		!usbPort.trim() ||
@@ -203,7 +203,9 @@ function parseCyberBrickOtaProvisioningRequest(message: unknown): { requestId: s
 		!ssid.trim() ||
 		typeof wifiPassword !== 'string' ||
 		(expectedDeviceId !== undefined && (typeof expectedDeviceId !== 'string' || !expectedDeviceId.trim() || expectedDeviceId.length > 64)) ||
-		(replaceSsid !== undefined && (typeof replaceSsid !== 'string' || replaceSsid.length > 64))
+		(replaceSsid !== undefined && (typeof replaceSsid !== 'string' || replaceSsid.length > 64)) ||
+		// Joining a remembered network is always bound to one listed board and never carries a password
+		(useRemembered !== undefined && (useRemembered !== true || expectedDeviceId === undefined || wifiPassword !== ''))
 	) {
 		return null;
 	}
@@ -217,6 +219,7 @@ function parseCyberBrickOtaProvisioningRequest(message: unknown): { requestId: s
 			// "Add Wi-Fi" for a CyberBrick in the list (spec 087): bound to that board, keep its name
 			...(typeof expectedDeviceId === 'string' ? { expectedDeviceId: expectedDeviceId.trim() } : {}),
 			...(typeof replaceSsid === 'string' && replaceSsid ? { replaceSsid } : {}),
+			...(useRemembered === true ? { useRemembered } : {}),
 		},
 	};
 }

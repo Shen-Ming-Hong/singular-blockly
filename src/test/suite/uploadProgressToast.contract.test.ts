@@ -101,6 +101,7 @@ function loadToast() {
 			createElement: () => new FakeElement(),
 			body,
 			querySelectorAll: (selector: string) => body.querySelectorAll(selector),
+			querySelector: () => null, // no dialog is open
 		},
 		requestAnimationFrame: (callback: () => void) => callback(),
 		setTimeout,

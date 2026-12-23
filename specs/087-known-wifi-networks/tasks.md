@@ -10,4 +10,5 @@
 - [x] T008 測試、ci:static、建置、PlatformIO 編譯、雲端截圖
 - [x] T010 「新增 Wi-Fi」畫面在寬視窗改左右兩欄（Ray 2026-12-23）
 - [x] T011 FR-007a：新增後優先連新網路、結果說明有沒有連上
+- [x] T012 FR-013：接 USB 時從清單選要改連哪一個，不用重打密碼（ESP32、Super Mini、CyberBrick）
 - [ ] T009 Ray 實機測試（ESP32、CyberBrick）

@@ -264,7 +264,7 @@ describe('CyberBrick OTA provisioning state helper', () => {
 		const parsedKnown = api.parseResultMessage(withKnown, 'active');
 		assert.deepStrictEqual(Object.keys(parsedKnown.payload.panelState.wifiStatus), ['cyberbrick-a']);
 		assert.deepStrictEqual([...parsedKnown.payload.panelState.wifiStatus['cyberbrick-a'].knownNetworks], ['Home', 'School']);
-		for (const code of ['usb-device-mismatch', 'wifi-list-full']) {
+		for (const code of ['usb-device-mismatch', 'wifi-list-full', 'wifi-not-remembered']) {
 			const refused = api.parseResultMessage({ command: 'cyberbrickOtaProvisionResult', requestId: 'active', success: false, error: { code, message: 'x', nextActions: [] } }, 'active');
 			assert.strictEqual(refused?.error.code, code, `${code} reaches the form`);
 		}

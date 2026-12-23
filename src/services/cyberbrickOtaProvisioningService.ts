@@ -217,6 +217,12 @@ export class CyberBrickOtaProvisioningService {
 				}
 				deviceId = expectedDeviceId;
 				boardNetworks = normalizeCyberBrickNetworkNames(onBoard.networks) ?? [];
+				if (request.useRemembered && !boardNetworks.includes(request.ssid)) {
+					await this.settingsService.rememberDeviceKnownNetworks(deviceId, boardNetworks, this.nowIso()).catch(() => undefined);
+					const error = createCyberBrickUploadError('wifi-not-remembered');
+					emit({ step: 'read-device-id', success: false, message: error.message, deviceId, error });
+					throw error;
+				}
 				const kept = boardNetworks.filter(name => name !== request.ssid && name !== request.replaceSsid);
 				if (kept.length + 1 > CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS) {
 					await this.settingsService
@@ -252,11 +258,12 @@ export class CyberBrickOtaProvisioningService {
 			const configureResult = await this.uploader.configureCyberBrickOtaAgent(port, {
 				deviceId,
 				ssid: request.ssid,
-				wifiPassword: request.wifiPassword,
+				wifiPassword: request.useRemembered ? '' : request.wifiPassword,
 				otaToken,
 				pairingSecret,
 				otaPort: CYBERBRICK_OTA_DEFAULT_PORT,
 				...(request.replaceSsid ? { replaceSsid: request.replaceSsid } : {}),
+				...(request.useRemembered ? { useRemembered: true } : {}),
 			});
 			emit({
 				step: 'configure-wifi',
@@ -284,7 +291,7 @@ export class CyberBrickOtaProvisioningService {
 				this.settingsService.storeDeviceSecret(deviceId, 'otaToken', otaToken),
 				this.settingsService.storeDeviceSecret(deviceId, 'pairingSecret', pairingSecret),
 			];
-			if (request.wifiPassword) {
+			if (request.wifiPassword && !request.useRemembered) {
 				secretWrites.push(this.settingsService.storeDeviceSecret(deviceId, 'wifiPassword', request.wifiPassword));
 			}
 			await Promise.all(secretWrites);
@@ -323,6 +330,11 @@ export class CyberBrickOtaProvisioningService {
 				} catch {
 					// 只影響清單上的 Wi-Fi 名稱顯示，不讓設定失敗
 				}
+			} else if (boardNetworks) {
+				// 沒連上也已經寫進板子：清單照樣要看得到新的網路
+				await this.settingsService
+					.rememberDeviceKnownNetworks(deviceId, mergeKnownNetworkNames(request.ssid, boardNetworks, request.replaceSsid), now)
+					.catch(() => undefined);
 			}
 
 			const panelState = await this.settingsService.buildPanelState();

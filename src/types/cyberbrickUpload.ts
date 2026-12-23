@@ -73,7 +73,9 @@ export type CyberBrickUploadErrorCode =
 	/** The USB CyberBrick is not the one "Add Wi-Fi" was opened for (spec 087). */
 	| 'usb-device-mismatch'
 	/** The CyberBrick already remembers five networks and none was chosen to replace (spec 087). */
-	| 'wifi-list-full';
+	| 'wifi-list-full'
+	/** Asked to join a remembered network the board no longer has (spec 087). */
+	| 'wifi-not-remembered';
 export type CyberBrickUploadProgressStage =
 	| 'preparing'
 	| 'checking_settings'
@@ -169,6 +171,8 @@ export interface OtaProvisioningRequest {
 	expectedDeviceId?: string;
 	/** When the board already remembers five networks: the one the new network replaces. */
 	replaceSsid?: string;
+	/** Join `ssid` with the password the board already remembers (needs `expectedDeviceId`). */
+	useRemembered?: boolean;
 }
 
 export interface OtaProvisioningStepResult {
