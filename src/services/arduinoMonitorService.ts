@@ -7,8 +7,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
-import { ChildProcessWithoutNullStreams, spawn } from 'child_process';
-import { StringDecoder } from 'string_decoder';
 import { log } from './logging';
 import { createExecFilePromise } from './platformioProcess';
 import {
@@ -16,7 +14,7 @@ import {
 	parsePlatformioCustomPath,
 	resolvePlatformioInvocation,
 } from './platformioInvocationResolver';
-import { MonitorStartResult, MonitorStopReason, isEsp32Board } from '../types/arduino';
+import { ArduinoMonitorStopReason, MonitorStartResult, isEsp32Board } from '../types/arduino';
 import { CoreEnvironmentManager } from './coreEnvironmentManager';
 
 /**
@@ -24,7 +22,8 @@ import { CoreEnvironmentManager } from './coreEnvironmentManager';
  * 與積木生成的 Serial.begin(9600) 保持一致
  */
 const DEFAULT_BAUD_RATE = 9600;
-const PROCESS_START_TIMEOUT_MS = 5000;
+const PROCESS_STOP_TIMEOUT_MS = 5000;
+const MONITOR_TASK_TYPE = 'singular-blockly-monitor';
 
 interface MonitorInvocation {
 	command: string;
@@ -32,89 +31,33 @@ interface MonitorInvocation {
 	env?: Readonly<NodeJS.ProcessEnv>;
 }
 
-type SpawnMonitorProcess = (
-	command: string,
-	args: readonly string[],
-	options: { cwd: string; env: NodeJS.ProcessEnv; shell: false; windowsHide: true }
-) => ChildProcessWithoutNullStreams;
+type MonitorTasksApi = Pick<typeof vscode.tasks, 'executeTask' | 'onDidEndTask' | 'onDidEndTaskProcess' | 'taskExecutions'>;
 
 export interface ArduinoMonitorServiceOptions {
 	resolvePlatformio?: () => Promise<PlatformioInvocation | null>;
 	coreEnvironmentManager?: CoreEnvironmentManager;
-	spawnProcess?: SpawnMonitorProcess;
+	tasks?: MonitorTasksApi;
 	isWorkspaceTrusted?: () => boolean;
-}
-
-class ArduinoMonitorPseudoterminal implements vscode.Pseudoterminal {
-	private readonly writeEmitter = new vscode.EventEmitter<string>();
-	private readonly closeEmitter = new vscode.EventEmitter<number>();
-	private opened = false;
-	private bufferedOutput: string[] = [];
-	private readonly stdoutDecoder = new StringDecoder('utf8');
-	private readonly stderrDecoder = new StringDecoder('utf8');
-	private decodersFlushed = false;
-	readonly onDidWrite = this.writeEmitter.event;
-	readonly onDidClose = this.closeEmitter.event;
-
-	constructor(
-		private readonly child: ChildProcessWithoutNullStreams,
-		private readonly onUserClose: () => void,
-		private readonly isExpectedClose: () => boolean
-	) {
-		child.stdout.on('data', chunk => this.write(this.stdoutDecoder.write(chunk)));
-		child.stderr.on('data', chunk => this.write(this.stderrDecoder.write(chunk)));
-		child.once('close', code => {
-			this.flushDecoders();
-			this.closeEmitter.fire(this.isExpectedClose() ? 0 : code ?? 1);
-		});
-		child.once('error', error => this.write(`${error.message}\r\n`));
-	}
-
-	open(): void {
-		this.opened = true;
-		for (const output of this.bufferedOutput) {this.writeEmitter.fire(output);}
-		this.bufferedOutput = [];
-	}
-
-	close(): void {
-		this.onUserClose();
-		if (this.child.exitCode === null && !this.child.killed) {this.child.kill();}
-	}
-
-	private write(value: string): void {
-		if (!value) {return;}
-		const output = value.replace(/\r?\n/g, '\r\n');
-		if (this.opened) {this.writeEmitter.fire(output);}
-		else {this.bufferedOutput.push(output);}
-	}
-
-	private flushDecoders(): void {
-		if (this.decodersFlushed) {return;}
-		this.decodersFlushed = true;
-		this.write(this.stdoutDecoder.end());
-		this.write(this.stderrDecoder.end());
-	}
 }
 
 /**
  * Arduino Serial Monitor 服務
- * 使用 PlatformIO CLI 的 pio device monitor 命令
+ * 使用 PlatformIO CLI 的 pio device monitor 命令。
+ *
+ * 該命令需要真正的終端機（TTY）：macOS 與 Linux 的所有版本、Windows 的 PlatformIO 6.2.0 起，
+ * 用管線啟動都會立刻結束。因此以 VS Code Task 執行；Task 直接啟動程序、不經過 shell，
+ * 而且程序異常結束後終端機會留著，使用者看得到 PlatformIO 的錯誤原文。
  */
 export class ArduinoMonitorService {
-	private terminal: vscode.Terminal | null = null;
-	private isRunningFlag = false;
+	private execution: vscode.TaskExecution | null = null;
 	private currentPort: string | null = null;
-	private currentBoard: string | null = null;
 	private wasRunningBeforeUpload = false;
-	private expectedStopReason?: MonitorStopReason;
-	private lifecycleActive = false;
-	private onStoppedCallback: ((reason: MonitorStopReason) => void) | null = null;
+	private onStoppedCallback: ((reason: ArduinoMonitorStopReason) => void) | null = null;
 	private disposables: vscode.Disposable[] = [];
 	private readonly resolvePlatformio: () => Promise<PlatformioInvocation | null>;
 	private readonly coreEnvironmentManager?: CoreEnvironmentManager;
-	private readonly spawnProcess: SpawnMonitorProcess;
+	private readonly tasks: MonitorTasksApi;
 	private readonly isWorkspaceTrusted: () => boolean;
-	private activeProcess: ChildProcessWithoutNullStreams | null = null;
 
 	/**
 	 * 建立 ArduinoMonitorService 實例
@@ -128,7 +71,7 @@ export class ArduinoMonitorService {
 			? { resolvePlatformio: optionsOrResolver }
 			: optionsOrResolver;
 		this.coreEnvironmentManager = options.coreEnvironmentManager;
-		this.spawnProcess = options.spawnProcess ?? ((command, args, processOptions) => spawn(command, args, processOptions));
+		this.tasks = options.tasks ?? vscode.tasks;
 		this.isWorkspaceTrusted = options.isWorkspaceTrusted ?? (() => vscode.workspace.isTrusted !== false);
 		this.resolvePlatformio = options.resolvePlatformio ?? (async () => {
 			const customPath = vscode.workspace.getConfiguration('platformio-ide').get<unknown>('customPATH');
@@ -140,13 +83,10 @@ export class ArduinoMonitorService {
 			return resolution.invocation;
 		});
 
-		// 監聽終端機關閉事件
 		this.disposables.push(
-			vscode.window.onDidCloseTerminal(closedTerminal => {
-				if (closedTerminal === this.terminal) {
-					this.handleTerminalClosed();
-				}
-			})
+			this.tasks.onDidEndTaskProcess(event => this.handleTaskEnded(event.execution, event.exitCode)),
+			// 執行檔無法啟動時不會有 process 結束事件，只會有 task 結束事件。
+			this.tasks.onDidEndTask(event => this.handleTaskEnded(event.execution, undefined))
 		);
 	}
 
@@ -163,7 +103,7 @@ export class ArduinoMonitorService {
 		}
 
 		// 若已在運行，返回成功
-		if (this.isRunningFlag) {
+		if (this.execution) {
 			log('[arduino-monitor] Monitor 已在運行中', 'info', { port: this.currentPort });
 			return { success: true, port: this.currentPort! };
 		}
@@ -181,11 +121,9 @@ export class ArduinoMonitorService {
 				};
 			}
 
-			// 取得 baud rate
+			const args = ['device', 'monitor', '--project-dir', projectPath];
 			const baudRate = this.getBaudRate(projectPath);
-
-			// 建構 pio device monitor 命令
-			const args = ['device', 'monitor', '--baud', String(baudRate), '--project-dir', projectPath];
+			if (baudRate !== undefined) {args.push('--baud', String(baudRate));}
 
 			// ESP32 系列自動啟用 exception decoder
 			if (isEsp32Board(board)) {
@@ -193,34 +131,11 @@ export class ArduinoMonitorService {
 				log('[arduino-monitor] ESP32 系列，啟用 exception decoder', 'info');
 			}
 
-			const child = this.spawnProcess(invocation.command, [...invocation.prefixArgs, ...args], {
-				cwd: projectPath,
-				env: { ...process.env, ...invocation.env },
-				shell: false,
-				windowsHide: true,
-			});
-			await this.waitForProcessStart(child);
-			this.beginLifecycle();
-			this.activeProcess = child;
-			child.once('close', code => this.handleProcessClosed(child, code));
-			const pty = new ArduinoMonitorPseudoterminal(
-				child,
-				() => this.markExpectedStop('user_closed'),
-				() => this.expectedStopReason !== undefined
-			);
-
-			// 以 Pseudoterminal 顯示非 shell 子程序輸出。
-			this.terminal = vscode.window.createTerminal({
-				name: 'Serial Monitor',
-				pty,
-			});
-			this.terminal.show(true);
-
-			this.isRunningFlag = true;
+			await this.terminateOrphanedTasks();
+			this.execution = await this.tasks.executeTask(this.createTask(invocation, args, projectPath));
 			this.currentPort = 'auto'; // PlatformIO 自動偵測
-			this.currentBoard = board;
 
-			log('[arduino-monitor] Serial Monitor 已啟動', 'info', { board, baudRate });
+			log('[arduino-monitor] Serial Monitor 已啟動', 'info', { board, baudRate: baudRate ?? 'monitor_speed' });
 
 			return { success: true, port: 'auto' };
 		} catch (error) {
@@ -239,17 +154,14 @@ export class ArduinoMonitorService {
 	/**
 	 * 停止 Serial Monitor
 	 */
-	async stop(reason: MonitorStopReason = 'manual_stop'): Promise<void> {
-		if (!this.terminal && !this.activeProcess) {return;}
-		this.markExpectedStop(reason);
-		const terminal = this.terminal;
-		const termination = this.terminateActiveProcess();
-		terminal?.dispose();
-		if (this.terminal === terminal) {this.terminal = null;}
-		this.isRunningFlag = false;
+	async stop(reason: ArduinoMonitorStopReason = 'manual_stop'): Promise<void> {
+		const execution = this.execution;
+		if (!execution) {return;}
+		// 先清掉狀態，之後的結束事件就不會再被當成非預期結束。
+		this.execution = null;
 		this.currentPort = null;
-		await termination;
-		this.reportStoppedOnce(reason);
+		await this.terminateAndWait(execution);
+		this.onStoppedCallback?.(reason);
 		log('[arduino-monitor] Monitor 已停止', 'info');
 	}
 
@@ -258,9 +170,9 @@ export class ArduinoMonitorService {
 	 * 會記錄當前狀態並等待 COM 埠釋放
 	 */
 	async stopForUpload(): Promise<void> {
-		this.wasRunningBeforeUpload = this.isRunningFlag;
+		this.wasRunningBeforeUpload = this.isRunning();
 
-		if (this.isRunningFlag) {
+		if (this.isRunning()) {
 			log('[arduino-monitor] 為上傳作業停止 Monitor', 'info');
 			await this.stop('upload_started');
 			// 等待 COM 埠釋放
@@ -286,7 +198,7 @@ export class ArduinoMonitorService {
 	 * @returns 是否運行中
 	 */
 	isRunning(): boolean {
-		return this.isRunningFlag;
+		return this.execution !== null;
 	}
 
 	/**
@@ -301,25 +213,50 @@ export class ArduinoMonitorService {
 	 * 註冊 Monitor 停止回調
 	 * @param callback 停止時的回調函數
 	 */
-	onStopped(callback: (reason: MonitorStopReason) => void): void {
+	onStopped(callback: (reason: ArduinoMonitorStopReason) => void): void {
 		this.onStoppedCallback = callback;
 	}
 
 	/**
-	 * 處理終端機關閉事件
+	 * 處理不是由 stop() 觸發的結束。
+	 * 使用者關閉終端機時沒有結束碼，在終端機按 Ctrl+C 時結束碼是 0，兩者都算使用者關閉。
 	 */
-	private handleTerminalClosed(): void {
-		const reason = this.expectedStopReason ?? 'user_closed';
-		this.markExpectedStop(reason);
-		const port = this.currentPort;
-		if (this.activeProcess?.exitCode === null && !this.activeProcess.killed) {this.activeProcess.kill();}
-		this.terminal = null;
-		this.isRunningFlag = false;
+	private handleTaskEnded(execution: vscode.TaskExecution, exitCode: number | undefined): void {
+		if (this.execution !== execution) {return;}
+		this.execution = null;
 		this.currentPort = null;
-		this.activeProcess = null;
+		const failed = exitCode !== undefined && exitCode !== 0;
+		if (failed) {
+			log('[arduino-monitor] Monitor 程序非預期結束，錯誤原文在 Serial Monitor 終端機', 'warn', { exitCode });
+		} else {
+			log('[arduino-monitor] Monitor 終端機已關閉', 'info');
+		}
+		this.onStoppedCallback?.(failed ? 'process_failed' : 'user_closed');
+	}
 
-		log('[arduino-monitor] Monitor 終端機已關閉', 'info', { port });
-		this.reportStoppedOnce(reason);
+	private createTask(invocation: MonitorInvocation, args: readonly string[], projectPath: string): vscode.Task {
+		const env: Record<string, string> = {};
+		for (const [key, value] of Object.entries(invocation.env ?? {})) {
+			if (value !== undefined) {env[key] = value;}
+		}
+		const task = new vscode.Task(
+			{ type: MONITOR_TASK_TYPE },
+			vscode.TaskScope.Workspace,
+			'Serial Monitor',
+			'Singular Blockly',
+			new vscode.ProcessExecution(invocation.command, [...invocation.prefixArgs, ...args], { cwd: projectPath, env }),
+			[]
+		);
+		task.presentationOptions = {
+			reveal: vscode.TaskRevealKind.Always,
+			panel: vscode.TaskPanelKind.Dedicated,
+			focus: false,
+			echo: false,
+			clear: true,
+			showReuseMessage: false,
+			close: false,
+		};
+		return task;
 	}
 
 	private async resolveInvocation(projectPath: string): Promise<MonitorInvocation | null> {
@@ -328,75 +265,25 @@ export class ArduinoMonitorService {
 		return selection.selected?.invocation ?? null;
 	}
 
-	private async waitForProcessStart(child: ChildProcessWithoutNullStreams): Promise<void> {
-		if (child.pid !== undefined) {return;}
-		await new Promise<void>((resolve, reject) => {
-			const timeout = setTimeout(() => {
-				cleanup();
-				if (!child.killed) {child.kill();}
-				reject(new Error('Serial monitor process did not start in time'));
-			}, PROCESS_START_TIMEOUT_MS);
-			const onSpawn = () => {cleanup(); resolve();};
-			const onError = (error: Error) => {cleanup(); reject(error);};
-			const cleanup = () => {
-				clearTimeout(timeout);
-				child.off('spawn', onSpawn);
-				child.off('error', onError);
-			};
-			child.once('spawn', onSpawn);
-			child.once('error', onError);
-		});
+	/** 關掉編輯器分頁時監看會繼續執行，重開後是新的服務實例；先結束舊的才能再用同一個序列埠。 */
+	private async terminateOrphanedTasks(): Promise<void> {
+		const orphaned = this.tasks.taskExecutions.filter(execution => execution.task.definition.type === MONITOR_TASK_TYPE);
+		await Promise.all(orphaned.map(execution => this.terminateAndWait(execution)));
 	}
 
-	private async terminateActiveProcess(): Promise<void> {
-		const child = this.activeProcess;
-		if (!child || child.exitCode !== null) {return;}
+	private async terminateAndWait(execution: vscode.TaskExecution): Promise<void> {
 		await new Promise<void>(resolve => {
-			let settled = false;
 			const finish = () => {
-				if (settled) {return;}
-				settled = true;
 				clearTimeout(timeout);
-				child.off('close', finish);
+				subscription.dispose();
 				resolve();
 			};
-			const timeout = setTimeout(() => {
-				if (child.exitCode === null) {child.kill('SIGKILL');}
-				finish();
-			}, PROCESS_START_TIMEOUT_MS);
-			timeout.unref();
-			child.once('close', finish);
-			if (!child.killed) {child.kill();}
+			const timeout = setTimeout(finish, PROCESS_STOP_TIMEOUT_MS);
+			const subscription = this.tasks.onDidEndTask(event => {
+				if (event.execution === execution) {finish();}
+			});
+			execution.terminate();
 		});
-		if (this.activeProcess === child) {this.activeProcess = null;}
-	}
-
-	private beginLifecycle(): void {
-		this.expectedStopReason = undefined;
-		this.lifecycleActive = true;
-	}
-
-	private markExpectedStop(reason: MonitorStopReason): void {
-		if (this.lifecycleActive && !this.expectedStopReason) {this.expectedStopReason = reason;}
-	}
-
-	private handleProcessClosed(child: ChildProcessWithoutNullStreams, code: number | null): void {
-		if (this.activeProcess !== child) {return;}
-		this.activeProcess = null;
-		this.terminal = null;
-		this.isRunningFlag = false;
-		this.currentPort = null;
-		const reason = this.expectedStopReason ?? 'device_disconnected';
-		if (reason === 'device_disconnected') {
-			log('[arduino-monitor] Monitor 程序非預期結束', 'warn', { exitCode: code ?? 1 });
-		}
-		this.reportStoppedOnce(reason);
-	}
-
-	private reportStoppedOnce(reason: MonitorStopReason): void {
-		if (!this.lifecycleActive) {return;}
-		this.lifecycleActive = false;
-		this.onStoppedCallback?.(reason);
 	}
 
 	private errorCode(error: unknown): string {
@@ -406,32 +293,27 @@ export class ArduinoMonitorService {
 	}
 
 	/**
-	 * 從 platformio.ini 讀取 baud rate
-	 * @param workspacePath 專案目錄路徑
-	 * @returns baud rate 值
+	 * 決定監看速度：platformio.ini 有 monitor_speed 時交給 PlatformIO 解析（回傳 undefined），
+	 * 否則用 src/main.cpp 裡 Serial.begin() 的數值，再沒有才用預設值。
 	 */
-	private getBaudRate(workspacePath: string): number {
-		const iniPath = path.join(workspacePath, 'platformio.ini');
+	private getBaudRate(workspacePath: string): number | undefined {
+		const ini = this.readProjectFile(path.join(workspacePath, 'platformio.ini'));
+		if (/^[ \t]*monitor_speed[ \t]*[=:]/m.test(ini)) {return undefined;}
 
+		const source = this.readProjectFile(path.join(workspacePath, 'src', 'main.cpp'))
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/\/\/.*$/gm, '');
+		const match = source.match(/\bSerial\s*\.\s*begin\s*\(\s*(\d+)/);
+		return match ? parseInt(match[1], 10) : DEFAULT_BAUD_RATE;
+	}
+
+	private readProjectFile(filePath: string): string {
 		try {
-			if (!fs.existsSync(iniPath)) {
-				log('[arduino-monitor] platformio.ini 不存在，使用預設 baud rate', 'info', { baudRate: DEFAULT_BAUD_RATE });
-				return DEFAULT_BAUD_RATE;
-			}
-
-			const content = fs.readFileSync(iniPath, 'utf-8');
-			const match = content.match(/monitor_speed\s*=\s*(\d+)/);
-
-			if (match) {
-				const baud = parseInt(match[1], 10);
-				log('[arduino-monitor] 從 platformio.ini 讀取 baud rate', 'info', { baudRate: baud });
-				return baud;
-			}
+			return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf-8') : '';
 		} catch (error) {
-			log('[arduino-monitor] 解析 platformio.ini 失敗，使用預設值', 'warn', error);
+			log('[arduino-monitor] 讀取專案檔案失敗，使用預設監看速度', 'warn', { code: this.errorCode(error) });
+			return '';
 		}
-
-		return DEFAULT_BAUD_RATE;
 	}
 
 	/**

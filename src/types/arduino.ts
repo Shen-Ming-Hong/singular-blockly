@@ -242,13 +242,19 @@ export interface SerialMonitorState {
 // ===== Arduino Serial Monitor Types =====
 
 /**
- * Arduino Monitor 停止原因
+ * Monitor 停止原因
  */
 export type MonitorStopReason =
 	| 'user_closed' // 用戶手動關閉終端機
 	| 'upload_started' // 因程式上傳而關閉
 	| 'device_disconnected' // 裝置連線中斷
 	| 'manual_stop'; // 用戶點擊 Monitor 按鈕關閉
+
+/**
+ * Arduino Monitor 停止原因
+ * pio device monitor 斷線時會自己重連，非零結束碼代表 PlatformIO 執行失敗，不是裝置斷線
+ */
+export type ArduinoMonitorStopReason = Exclude<MonitorStopReason, 'device_disconnected'> | 'process_failed';
 
 /**
  * Arduino Monitor 配置
