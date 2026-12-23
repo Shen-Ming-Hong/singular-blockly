@@ -37,6 +37,14 @@ describe('Monitor UI lifecycle contract', () => {
 		assert.ok(body.includes("toast.show(disconnectedMsg, 'warning')"), 'Unexpected disconnect should remain a warning');
 	});
 
+	it('reports an Arduino monitor failure through the existing monitorError message', () => {
+		const handler = normalizeWhitespace(readWorkspaceFile('src/webview/messageHandler.ts'));
+		assert.ok(
+			/reason === 'process_failed'\) \{ this\.panel\.webview\.postMessage\(\{ command: 'monitorError', error: \{ code: 'CONNECTION_FAILED'/.test(handler),
+			'A PlatformIO failure must not be shown as a CyberBrick disconnect'
+		);
+	});
+
 	it('uses monitor services as the sole source of monitorStopped messages', () => {
 		const source = readWorkspaceFile('src/webview/messageHandler.ts');
 		const body = normalizeWhitespace(functionBody(source, 'handleStopMonitor'));

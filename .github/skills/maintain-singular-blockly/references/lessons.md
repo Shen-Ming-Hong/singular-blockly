@@ -79,6 +79,12 @@
 - **規則：** Core 或上傳路徑的備援切換一定寫 log 並記下失敗輸出；套件準備的逾時以 Windows 實測的首次安裝時間（13–18 分鐘）設定。診斷實機問題時，用行程命令列或 log 確認那次實際啟動的是哪個執行檔，不要只信診斷面板的路由。
 - **證據：** PR #293（30 分鐘準備逾時、清除半套套件、備援 log）、`references/windows-testing.md`。
 
+## [監看] 互動式命令列工具要在真正的終端機裡驗
+
+- **問題：** 2026-08 的 43948d4 把 Arduino 監看從終端機改成管線加 Pseudoterminal，單元測試用假的 spawn 全部通過，實際上 `pio device monitor` 沒有 TTY 就結束：Mac、Linux 的所有版本，以及 PlatformIO 6.2.0 起的 Windows。直到 Ray 2026-12-23 實機測試才發現。
+- **規則：** 改變外部命令的啟動方式（終端機、管線、shell）時，用真的執行檔跑一次；沒有板子時用 Python `pty` 做模擬序列埠，並在 `platformio.ini` 設 `monitor_port`。需要 TTY 的命令用 VS Code Task 的 `ProcessExecution`，失敗時終端機會留著錯誤原文；`createTerminal` 失敗會直接關掉，看不到原因。
+- **證據：** `src/services/arduinoMonitorService.ts` 與其測試；PlatformIO 6.1.18、6.1.19、6.2.0 對照實測。
+
 ## [Windows] 路徑與命令列有兩個上限，各要用對的環境驗
 
 - **問題：** #293 原本只防單一路徑 260 字元，Ray 的 Windows（工作資料夾 52 字元）也全部通過；Windows CI 用 45 字元的帳號名稱才抓到 ESP32 編譯命令列（約 19,200 + 198 × 工作資料夾長度）超過約 32,767 字元，出現 `CreateProcess: No such file or directory`。

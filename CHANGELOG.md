@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 修復 Fixes
 
+- Uno、Nano、Mega、ESP32 與 Super Mini 的監看不再一打開就關閉。監看打不開時，終端機會留著顯示 PlatformIO 的錯誤原文；`platformio.ini` 沒有設定 `monitor_speed` 時，監看速度會跟著程式裡的 `Serial.begin()`，不再固定用 9600
+  The monitor for Uno, Nano, Mega, ESP32, and Super Mini no longer closes right after it opens. If it cannot start, the terminal stays open and shows PlatformIO's own error message; when `platformio.ini` has no `monitor_speed`, the monitor speed follows `Serial.begin()` in the program instead of always using 9600
 - 不再改壞或清空 `platformio.ini` 裡自己寫的設定：重開編輯器不會動到檔案；上傳與改積木只增減積木需要的函式庫，多行的 `lib_deps` 也能正確更新（以前 PlatformIO 會報 `VCS: Unknown repository type`），已經被改壞的清單會自動修好；換開發板只換板子的設定，只適用原晶片的設定會變成註解，換回來時恢復
   Your own settings in `platformio.ini` are no longer broken or erased: reopening the editor leaves the file alone; uploading and editing blocks only add or remove the libraries the blocks need, and multi-line `lib_deps` lists are updated correctly (PlatformIO used to fail with `VCS: Unknown repository type`), with already broken lists repaired automatically; changing the board only changes the board settings, and settings for the old chip become comments that come back when you switch back
 

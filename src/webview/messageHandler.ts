@@ -427,6 +427,13 @@ export class WebViewMessageHandler {
 				coreEnvironmentManager: this.coreEnvironmentManager,
 			});
 			this.arduinoMonitorService.onStopped(reason => {
+				if (reason === 'process_failed') {
+					this.panel.webview.postMessage({
+						command: 'monitorError',
+						error: { code: 'CONNECTION_FAILED', message: 'PlatformIO device monitor exited with an error.' },
+					});
+					return;
+				}
 				this.panel.webview.postMessage({
 					command: 'monitorStopped',
 					reason,
