@@ -1117,6 +1117,8 @@ window.languageManager.loadMessages('tr', {
 	KNOWN_WIFI_USB_READY_ESP32: "Önce USB'deki kartın {0} olduğu kontrol edilir. Ekleme yaklaşık 40 saniye sürer, sonunda programın karta geri yüklenir.",
 	KNOWN_WIFI_USB_NEEDED: "Wi-Fi eklemek için {0} kartını USB kablosuyla bağla. Parola Wi-Fi üzerinden gönderilmez.",
 	KNOWN_WIFI_ADDED: "\"{0}\", {1} kartına eklendi. Hatırlanan diğer Wi-Fi ağları korunuyor.",
+	KNOWN_WIFI_ADDED_JOINED: "Kart artık bu ağı kullanacak. Wi-Fi ile yüklemek için bu bilgisayarı da aynı ağa bağlayın.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "Kart şu anda bu ağa bağlanamadı. Parolayı ve ağın yakında, 2,4 GHz bir Wi-Fi olduğunu kontrol edin.",
 	KNOWN_WIFI_ERROR_FULL: "Kart zaten 5 Wi-Fi ağı hatırlıyor. Değiştirmek için birini seç ve yeniden dene.",
 	ESP32_OTA_ADD_BOARD: "Başka bir kart kur",
 	ESP32_OTA_ADD_BOARD_TITLE: "Başka bir kartı USB ile kur",

@@ -9197,10 +9197,13 @@ function renderEsp32OtaProgress() {
 	}
 	const kind = esp32OtaState.busy || esp32OtaState.lastResult?.flow;
 	const showCard = Boolean(esp32OtaState.busy) || esp32OtaState.lastResult?.kind === 'success';
+	const wasHidden = cardEl.classList.contains('hidden');
+	const wasRunning = cardEl.classList.contains('running');
 	cardEl.classList.toggle('hidden', !showCard);
 	if (!showCard) {
 		return;
 	}
+	const appeared = wasHidden || (wasRunning && !esp32OtaState.busy);
 	const allSteps = kind === 'clear' ? ESP32_OTA_CLEAR_STEPS : kind === 'scan' ? ESP32_OTA_SCAN_STEPS : ESP32_OTA_SETUP_STEPS;
 	const done = esp32OtaState.steps;
 	const succeeded = !esp32OtaState.busy && esp32OtaState.lastResult?.kind === 'success';
@@ -9241,6 +9244,10 @@ function renderEsp32OtaProgress() {
 		: '';
 	document.getElementById('esp32OtaProgressElapsed').textContent =
 		esp32OtaState.busy && esp32OtaState.startedAt ? formatProgressElapsed(Date.now() - esp32OtaState.startedAt) : '';
+	// 卡片剛出現或剛有結果時捲到看得到的地方（清單很長、從下方的進階設定觸發時）
+	if (appeared) {
+		cardEl.scrollIntoView({ block: 'nearest' });
+	}
 }
 
 function collectEsp32OtaProgramPayload() {
@@ -9506,10 +9513,15 @@ function handleEsp32OtaMessage(message) {
 					const text = result.programRestored
 						? getCyberBrickMessage('KNOWN_WIFI_ADDED', 'Added "{0}" to {1}. The other remembered Wi-Fi networks are kept.')
 							.replace('{0}', esp32OtaState.addedSsid || '')
-							.replace('{1}', name)
+							.replace('{1}', name) +
+							' ' +
+							// 板子和電腦要在同一個 Wi-Fi 才能上傳；沒連上新的也要說，不能只顯示「已新增」（WCAG 2.2 SC 3.3.3）
+							(result.joinedRequested
+								? getCyberBrickMessage('KNOWN_WIFI_ADDED_JOINED', 'The board uses it from now on. To upload over Wi-Fi, connect this computer to it too.')
+								: getCyberBrickMessage('KNOWN_WIFI_ADDED_NOT_JOINED', 'The board could not join it just now. Check the password, and that it is a 2.4 GHz Wi-Fi nearby.'))
 						: getCyberBrickMessage('ESP32_OTA_SETUP_SAVED_NO_PROGRAM', 'Wi-Fi is saved. Press Upload once over USB to put your program back.');
 					finishEsp32OtaFlow({ kind: 'success', flow: 'setup', text });
-					toast.show(text, result.programRestored ? 'success' : 'warning', 6000);
+					toast.show(text, result.programRestored && result.joinedRequested ? 'success' : 'warning', 9000);
 				} else {
 					if (result.wifiConnected) {
 						// 連上 Wi-Fi 才顯示完成畫面；沒連上或沒燒回程式時留在進度卡說明要做什麼

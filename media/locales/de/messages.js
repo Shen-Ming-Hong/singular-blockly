@@ -1117,6 +1117,8 @@ window.languageManager.loadMessages('de', {
 	KNOWN_WIFI_USB_READY_ESP32: "Zuerst wird geprüft, ob das Board am USB {0} ist. Das Hinzufügen dauert etwa 40 Sekunden, danach kommt dein Programm wieder aufs Board.",
 	KNOWN_WIFI_USB_NEEDED: "Schließe {0} mit einem USB-Kabel an, um ein WLAN hinzuzufügen. Das Passwort wird nicht über WLAN gesendet.",
 	KNOWN_WIFI_ADDED: "„{0}“ wurde zu {1} hinzugefügt. Die anderen gespeicherten WLANs bleiben erhalten.",
+	KNOWN_WIFI_ADDED_JOINED: "Das Board nutzt ab jetzt dieses WLAN. Verbinde auch diesen Computer damit, um über WLAN hochzuladen.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "Das Board konnte sich gerade nicht damit verbinden. Prüfe das Passwort und ob es ein 2,4-GHz-WLAN in der Nähe ist.",
 	KNOWN_WIFI_ERROR_FULL: "Das Board hat schon 5 WLANs gespeichert. Wähle eines zum Ersetzen und versuche es noch einmal.",
 	ESP32_OTA_ADD_BOARD: "Weiteres Board einrichten",
 	ESP32_OTA_ADD_BOARD_TITLE: "Weiteres Board per USB einrichten",

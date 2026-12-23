@@ -853,15 +853,7 @@
             </div>
             <div class="modal-body">
                 <p id="esp32OtaIntro" class="cyberbrick-upload-help"></p>
-                <section class="cyberbrick-upload-section hidden" id="esp32OtaPairedSection">
-                    <h3 id="esp32OtaPairedTitle">Board on Wi-Fi</h3>
-                    <div class="cyberbrick-paired-device-list" id="esp32OtaPairedCard"></div>
-                    <!-- 新板子另外一個入口，和「幫這塊板子新增 Wi-Fi」分開（spec 087 FR-009） -->
-                    <button type="button" class="secondary-btn known-wifi-add-board" id="esp32OtaAddBoardButton">
-                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-                        <span id="esp32OtaAddBoardLabel">Set up another board</span>
-                    </button>
-                </section>
+                <!-- 進度與結果放最上面：新增 Wi-Fi 後回到清單，「有沒有連上」不用捲動就看得到 -->
                 <div id="esp32OtaProgress" class="cyberbrick-provisioning-progress-card idle hidden">
                     <div class="cyberbrick-provisioning-progress-heading">
                         <span id="esp32OtaProgressIcon" class="cyberbrick-provisioning-icon" aria-hidden="true"></span>
@@ -880,6 +872,15 @@
                     </div>
                     <p id="esp32OtaKeepConnected" class="cyberbrick-provisioning-keep-connected"></p>
                 </div>
+                <section class="cyberbrick-upload-section hidden" id="esp32OtaPairedSection">
+                    <h3 id="esp32OtaPairedTitle">Board on Wi-Fi</h3>
+                    <div class="cyberbrick-paired-device-list" id="esp32OtaPairedCard"></div>
+                    <!-- 新板子另外一個入口，和「幫這塊板子新增 Wi-Fi」分開（spec 087 FR-009） -->
+                    <button type="button" class="secondary-btn known-wifi-add-board" id="esp32OtaAddBoardButton">
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                        <span id="esp32OtaAddBoardLabel">Set up another board</span>
+                    </button>
+                </section>
                 <!-- 設定完成畫面：沿用 CyberBrick 的完成畫面（拔 USB、按上傳、換地方再設定一次） -->
                 <section class="cyberbrick-upload-section cyberbrick-provisioning-done" id="esp32OtaDone" aria-labelledby="esp32OtaDoneTitle">
                     <div class="cyberbrick-provisioning-done-hero">

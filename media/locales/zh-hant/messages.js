@@ -1109,6 +1109,8 @@ window.languageManager.loadMessages('zh-hant', {
 	KNOWN_WIFI_USB_READY_ESP32: "會先確認 USB 上的板子是 {0}。新增大約要 40 秒，最後會把你的程式放回板子上。",
 	KNOWN_WIFI_USB_NEEDED: "用 USB 線把 {0} 接上電腦才能新增 Wi-Fi。密碼不會透過 Wi-Fi 傳送。",
 	KNOWN_WIFI_ADDED: "已幫 {1} 新增「{0}」，其他已記住的 Wi-Fi 都保留著。",
+	KNOWN_WIFI_ADDED_JOINED: "板子接下來會連這個 Wi-Fi；電腦也要連上它，才能用 Wi-Fi 上傳。",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "但板子現在連不上它。請檢查密碼，並確認它是附近的 2.4 GHz Wi-Fi。",
 	KNOWN_WIFI_ERROR_FULL: "板子已經記住 5 個 Wi-Fi。請選一個要取代的，再試一次。",
 	ESP32_OTA_ADD_BOARD: "設定另一塊板子",
 	ESP32_OTA_ADD_BOARD_TITLE: "用 USB 設定另一塊板子",

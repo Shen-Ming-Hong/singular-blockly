@@ -1120,6 +1120,8 @@ window.languageManager.loadMessages('hu', {
 	KNOWN_WIFI_USB_READY_ESP32: "Először ellenőrizzük, hogy az USB-n lévő panel a(z) {0}. A hozzáadás kb. 40 másodperc, a végén a programod visszakerül a panelre.",
 	KNOWN_WIFI_USB_NEEDED: "Wi-Fi hozzáadásához csatlakoztasd a(z) {0} panelt USB-kábellel. A jelszót nem küldjük Wi-Fin.",
 	KNOWN_WIFI_ADDED: "A(z) „{0}” hálózat hozzáadva ehhez: {1}. A többi megjegyzett Wi-Fi-hálózat megmaradt.",
+	KNOWN_WIFI_ADDED_JOINED: "A lap mostantól ezt használja. Wi-Fi-s feltöltéshez csatlakoztasd ezt a számítógépet is ehhez a hálózathoz.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "A lap most nem tudott csatlakozni hozzá. Ellenőrizd a jelszót, és hogy közeli, 2,4 GHz-es Wi-Fi-e.",
 	KNOWN_WIFI_ERROR_FULL: "A panel már 5 Wi-Fi-hálózatot jegyzett meg. Válassz egyet cserére, majd próbáld újra.",
 	ESP32_OTA_ADD_BOARD: "Másik panel beállítása",
 	ESP32_OTA_ADD_BOARD_TITLE: "Másik panel beállítása USB-n",

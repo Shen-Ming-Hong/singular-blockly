@@ -1115,6 +1115,8 @@ window.languageManager.loadMessages('es', {
 	KNOWN_WIFI_USB_READY_ESP32: "Primero se comprueba que la placa del USB sea {0}. Agregar tarda unos 40 segundos y al final tu programa vuelve a la placa.",
 	KNOWN_WIFI_USB_NEEDED: "Conecta {0} con un cable USB para agregar Wi-Fi. La contraseña no se envía por Wi-Fi.",
 	KNOWN_WIFI_ADDED: "Se agregó «{0}» a {1}. Las demás redes Wi-Fi guardadas se conservan.",
+	KNOWN_WIFI_ADDED_JOINED: "La placa la usará a partir de ahora. Para subir por Wi-Fi, conecta también esta computadora a esa red.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "La placa no pudo conectarse a ella en este momento. Revisa la contraseña y que sea una red Wi-Fi de 2,4 GHz cercana.",
 	KNOWN_WIFI_ERROR_FULL: "La placa ya guarda 5 redes Wi-Fi. Elige una para reemplazar y vuelve a intentarlo.",
 	ESP32_OTA_ADD_BOARD: "Configurar otra placa",
 	ESP32_OTA_ADD_BOARD_TITLE: "Configurar otra placa por USB",

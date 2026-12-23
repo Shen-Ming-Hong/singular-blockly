@@ -85,7 +85,7 @@ export class Esp32OtaMessageController {
 			restoreProgram: () => this.restoreProgram(this.pending.program, this.pending.requestId),
 			verifyOverWifi: async deviceId => {
 				if (!this.pending.verify) {return undefined;}
-				const health = await this.uploader.waitForBoard(30_000, deviceId);
+				const health = await this.uploader.waitForBoard(30_000, deviceId, { sameNetworkOnly: true });
 				return health ? { ipAddress: health.ipAddress, ssid: health.ssid } : undefined;
 			},
 		});

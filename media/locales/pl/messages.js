@@ -1118,6 +1118,8 @@ window.languageManager.loadMessages('pl', {
 	KNOWN_WIFI_USB_READY_ESP32: "Najpierw sprawdzimy, czy płytka na USB to {0}. Dodawanie trwa około 40 sekund, a na końcu twój program wróci na płytkę.",
 	KNOWN_WIFI_USB_NEEDED: "Podłącz {0} kablem USB, aby dodać Wi-Fi. Hasło nie jest wysyłane przez Wi-Fi.",
 	KNOWN_WIFI_ADDED: "Dodano „{0}” do {1}. Pozostałe zapamiętane sieci Wi-Fi zostały zachowane.",
+	KNOWN_WIFI_ADDED_JOINED: "Od teraz płytka będzie używać tej sieci. Aby przesyłać przez Wi-Fi, połącz z nią także ten komputer.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "Płytka nie mogła się teraz z nią połączyć. Sprawdź hasło i czy jest to sieć Wi-Fi 2,4 GHz w pobliżu.",
 	KNOWN_WIFI_ERROR_FULL: "Płytka zapamiętała już 5 sieci Wi-Fi. Wybierz jedną do zastąpienia i spróbuj ponownie.",
 	ESP32_OTA_ADD_BOARD: "Skonfiguruj kolejną płytkę",
 	ESP32_OTA_ADD_BOARD_TITLE: "Skonfiguruj kolejną płytkę przez USB",

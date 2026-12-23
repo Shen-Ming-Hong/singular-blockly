@@ -24,7 +24,7 @@ import {
 	renderServicePlatformioIni,
 } from '../../services/esp32OtaServiceFirmware';
 import { Esp32OtaProvisioningService, esp32NetworksWouldOverflow, summarizeEsp32Scan } from '../../services/esp32OtaProvisioningService';
-import { ESP32_OTA_RUNTIME_MARKER, Esp32OtaError } from '../../types/esp32Ota';
+import { ESP32_OTA_RUNTIME_MARKER, ESP32_OTA_SERVICE_VERSION, Esp32OtaError } from '../../types/esp32Ota';
 import type { CyberBrickOtaAddressFinder } from '../../services/cyberbrickOtaLanDiscovery';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -301,6 +301,8 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			const moved = new Esp32OtaUploader(settings, { transport: counting, finder: otherNetwork, readFile: async () => firmware });
 			assert.strictEqual((await moved.checkOnline())?.reachable, false);
 			assert.strictEqual(asked, 0, 'an address outside every local network is not asked');
+			assert.strictEqual(await moved.waitForBoard(30_000, DEVICE, { sameNetworkOnly: true }), undefined);
+			assert.strictEqual(asked, 0, 'after adding a network this computer is not on, setup does not wait for the board');
 		});
 
 		test('refuses another board and reports not-paired without a pairing', async () => {
@@ -456,6 +458,16 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			assert.ok(!JSON.stringify([...stores.stateMap.values()]).includes('supersecret1'));
 		});
 
+		test('adding Wi-Fi reports whether the board joined the new network or only an older one', async () => {
+			const network = { ssid: '教室 Wi-Fi', password: 'supersecret1' };
+			const joined = deps(DEVICE, { ok: true, ip: '192.168.0.33', ssid: '教室 Wi-Fi', nets: ['教室 Wi-Fi', 'School'] }, ['School']);
+			assert.strictEqual((await joined.service.provision({ board: 'esp32', port: 'p', network })).joinedRequested, true);
+			const older = deps(DEVICE, { ok: true, ip: '192.168.0.33', ssid: 'School', nets: ['教室 Wi-Fi', 'School'] }, ['School']);
+			assert.strictEqual((await older.service.provision({ board: 'esp32', port: 'p', network })).joinedRequested, false);
+			const none = deps(DEVICE, { ok: false, error: 'wifi', nets: ['教室 Wi-Fi', 'School'] }, ['School']);
+			assert.strictEqual((await none.service.provision({ board: 'esp32', port: 'p', network })).joinedRequested, false);
+		});
+
 		test('a full board is not written until a network to replace is chosen', async () => {
 			const full = ['A', 'B', 'C', 'D', 'E'];
 			assert.strictEqual(esp32NetworksWouldOverflow(full, 'F'), true);
@@ -598,6 +610,16 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 			assert.ok(provision.indexOf('error\\":\\"full') < provision.indexOf('prefs.clear()'), 'full is answered before anything is cleared');
 			assert.ok(!/password/i.test(body(SERVICE, 'static String sbNetsJson')));
 			assert.match(body(SERVICE, 'static void sbHello'), /\\"nets\\":/);
+		});
+
+		test('the network that answered during setup is the one the runtime joins next', () => {
+			const provision = body(SERVICE, 'static void sbProvision');
+			const connected = provision.indexOf('WiFi.status() == WL_CONNECTED) {');
+			const saved = provision.indexOf('prefs.putString("last", ssids[i])');
+			assert.ok(connected > 0 && saved > connected, 'only a network that answered becomes the preferred one');
+			assert.ok(saved < provision.indexOf('\\"ok\\":true', saved), 'saved before the reply');
+			assert.match(body(RUNTIME, 'bool sbConnectWifi'), /if \(sbNetSsid\[i\] == sbLastSsid\) first = i;/);
+			assert.ok(SERVICE.includes(`#define SB_SERVICE_VERSION "${ESP32_OTA_SERVICE_VERSION}"`), 'the cached setup firmware is keyed by this version');
 		});
 
 		test('runtime health reports the remembered names, never the passwords', () => {

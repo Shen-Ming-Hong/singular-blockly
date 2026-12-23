@@ -1115,6 +1115,8 @@ window.languageManager.loadMessages('cs', {
 	KNOWN_WIFI_USB_READY_ESP32: "Nejdřív se ověří, že deska na USB je {0}. Přidání trvá asi 40 sekund a nakonec se tvůj program vrátí na desku.",
 	KNOWN_WIFI_USB_NEEDED: "Pro přidání Wi-Fi připoj {0} kabelem USB. Heslo se přes Wi-Fi neposílá.",
 	KNOWN_WIFI_ADDED: "Síť „{0}“ byla přidána do {1}. Ostatní zapamatované sítě Wi-Fi zůstaly zachované.",
+	KNOWN_WIFI_ADDED_JOINED: "Deska ji bude od teď používat. Chcete-li nahrávat přes Wi-Fi, připojte k ní i tento počítač.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "Desce se k ní teď nepodařilo připojit. Zkontrolujte heslo a zda jde o síť Wi-Fi 2,4 GHz v dosahu.",
 	KNOWN_WIFI_ERROR_FULL: "Deska si už pamatuje 5 sítí Wi-Fi. Vyber jednu k nahrazení a zkus to znovu.",
 	ESP32_OTA_ADD_BOARD: "Nastavit další desku",
 	ESP32_OTA_ADD_BOARD_TITLE: "Nastavit další desku přes USB",

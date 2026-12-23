@@ -6904,3 +6904,87 @@ body.theme-dark #blockImportButton:hover {
 		transition: none;
 	}
 }
+
+/*
+ * 「新增 Wi-Fi」在寬視窗改成左右兩欄（Ray 2026-12-23：左右還有空間，不該上下捲）：左邊看說明與進度，右邊填欄位，
+ * 動作鈕留在最下面。欄位本身仍是一欄；視窗窄於 820px 時維持原本的單欄。
+ * 參考 Material 3 Canonical layouts（寬視窗用並排窗格）、WCAG 2.2 SC 1.4.10 Reflow。
+ */
+@media (min-width: 820px) {
+	:is(#esp32OtaModal, #cyberbrickUploadSettingsModal)
+		.cyberbrick-upload-modal-content:has(.modal-body:not(.is-provisioning-done) :is(.known-wifi-keep, .known-wifi-replace):not([hidden])) {
+		width: min(880px, calc(100vw - 32px));
+	}
+
+	:is(#esp32OtaModal, #cyberbrickUploadSettingsModal)
+		.modal-body:not(.is-provisioning-done):has(:is(.known-wifi-keep, .known-wifi-replace):not([hidden])) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		/* 1–3 標題、4–8 左欄、9 吸收右欄多出的高度、10–11 錯誤與動作鈕 */
+		grid-template-rows: repeat(8, auto) 1fr auto auto;
+		column-gap: 24px;
+		align-items: start;
+
+		/* 進度卡和欄位分屬不同容器；攤平後才能排進同一個格線，DOM 與鍵盤順序不變 */
+		> :is(#esp32OtaFormSection, .cyberbrick-provisioning-section),
+		> :is(#esp32OtaFormSection, .cyberbrick-provisioning-section) > .cyberbrick-accordion-body {
+			display: contents;
+		}
+
+		> #esp32OtaIntro {
+			grid-area: 1 / 1 / auto / -1;
+		}
+
+		.cyberbrick-back-link {
+			grid-area: 2 / 1 / auto / -1;
+			justify-self: start;
+		}
+
+		:is(#esp32OtaFormTitle, .cyberbrick-provisioning-form-title) {
+			grid-area: 3 / 1 / auto / -1;
+			margin: 0 0 12px;
+		}
+
+		> .cyberbrick-provisioning-progress-card {
+			grid-area: 4 / 1;
+			margin: 0 0 12px;
+		}
+
+		.known-wifi-keep {
+			grid-area: 5 / 1;
+		}
+
+		.known-wifi-replace {
+			grid-area: 6 / 1;
+		}
+
+		.known-wifi-usb-note {
+			grid-area: 7 / 1;
+			margin: 0 0 8px;
+		}
+
+		:is(#esp32OtaPrivacy, #cyberbrickSecretPresenceHint) {
+			grid-area: 8 / 1;
+			margin: 0;
+		}
+
+		.cyberbrick-upload-grid {
+			grid-area: 4 / 2 / 10 / auto;
+		}
+
+		.cyberbrick-upload-grid > label:first-child {
+			margin-top: 0;
+		}
+
+		.esp32-ota-error {
+			grid-area: 10 / 1 / auto / -1;
+			margin-top: 12px;
+		}
+
+		:is(#esp32OtaSetupButton, #cyberbrickProvisionButton) {
+			grid-area: 11 / 1 / auto / -1;
+			justify-self: end;
+			margin: 16px 0 0;
+		}
+	}
+}

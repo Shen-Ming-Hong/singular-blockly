@@ -42,6 +42,8 @@ export interface Esp32OtaProvisionResult {
 	ssid?: string;
 	/** False when the board stored the network but could not join it right now. */
 	wifiConnected: boolean;
+	/** The board joined the network of this request while on USB (false: it only answered on an older one, or on none). */
+	joinedRequested: boolean;
 	programRestored: boolean;
 }
 
@@ -90,7 +92,7 @@ export class Esp32OtaProvisioningService {
 		}
 		return this.exclusive(async () => {
 			onStep?.('usb-selected');
-			const { deviceId, ip, ssid, connected, nets } = await this.deps.withPlatformio(async pio => {
+			const { deviceId, ip, ssid, connected, joinedRequested, nets } = await this.deps.withPlatformio(async pio => {
 				const id = await this.loadSetupFirmware(pio, request.board, request.port);
 				if (request.expectedDeviceId && id !== request.expectedDeviceId) {
 					throw new Esp32OtaError('usb-device-mismatch');
@@ -119,7 +121,7 @@ export class Esp32OtaProvisioningService {
 				if (!reply?.ok && reply?.error !== 'wifi') {
 					throw new Esp32OtaError('serial', `Board could not save the Wi-Fi settings (${reply?.error ?? 'unknown'})`);
 				}
-				return { deviceId: id, ip: reply.ip, ssid: reply.ssid, connected: reply.ok === true, nets: reply.nets };
+				return { deviceId: id, ip: reply.ip, ssid: reply.ssid, connected: reply.ok === true, joinedRequested: reply.ok === true && reply.ssid === request.network.ssid, nets: reply.nets };
 			});
 			this.loaded = undefined;
 			// Adding a network to a board keeps the Wi-Fi upload target as it was (spec 087).
@@ -134,7 +136,7 @@ export class Esp32OtaProvisioningService {
 			const programRestored = await this.deps.restoreProgram(request.port);
 			if (!programRestored) {
 				log('[esp32-ota] setup saved, but the program could not be uploaded back over USB', 'warn', { deviceId });
-				return { deviceId, ipAddress: ip, ssid, wifiConnected: connected, programRestored };
+				return { deviceId, ipAddress: ip, ssid, wifiConnected: connected, joinedRequested, programRestored };
 			}
 			onStep?.('program-restored');
 
@@ -143,8 +145,8 @@ export class Esp32OtaProvisioningService {
 				await this.deps.settings.updateAddress(deviceId, { ipAddress: verified.ipAddress, ssid: verified.ssid });
 				onStep?.('wifi-verified');
 			}
-			log('[esp32-ota] Wi-Fi upload set up', 'info', { deviceId, wifiConnected: Boolean(verified) });
-			return { deviceId, ipAddress: verified?.ipAddress ?? ip, ssid: verified?.ssid ?? ssid, wifiConnected: Boolean(verified), programRestored };
+			log('[esp32-ota] Wi-Fi upload set up', 'info', { deviceId, wifiConnected: Boolean(verified), joinedRequested });
+			return { deviceId, ipAddress: verified?.ipAddress ?? ip, ssid: verified?.ssid ?? ssid, wifiConnected: Boolean(verified), joinedRequested, programRestored };
 		});
 	}
 

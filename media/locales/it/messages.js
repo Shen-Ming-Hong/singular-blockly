@@ -1114,6 +1114,8 @@ window.languageManager.loadMessages('it', {
 	KNOWN_WIFI_USB_READY_ESP32: "Prima si controlla che la scheda sull’USB sia {0}. L’aggiunta richiede circa 40 secondi, poi il tuo programma torna sulla scheda.",
 	KNOWN_WIFI_USB_NEEDED: "Collega {0} con un cavo USB per aggiungere una Wi-Fi. La password non viene inviata via Wi-Fi.",
 	KNOWN_WIFI_ADDED: "«{0}» aggiunta a {1}. Le altre reti Wi-Fi memorizzate restano salvate.",
+	KNOWN_WIFI_ADDED_JOINED: "D’ora in poi la scheda userà questa rete. Per caricare tramite Wi-Fi, collega anche questo computer alla stessa rete.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "Al momento la scheda non è riuscita a collegarsi. Controlla la password e che sia una rete Wi-Fi a 2,4 GHz nelle vicinanze.",
 	KNOWN_WIFI_ERROR_FULL: "La scheda ricorda già 5 reti Wi-Fi. Scegline una da sostituire e riprova.",
 	ESP32_OTA_ADD_BOARD: "Configura un’altra scheda",
 	ESP32_OTA_ADD_BOARD_TITLE: "Configura un’altra scheda via USB",

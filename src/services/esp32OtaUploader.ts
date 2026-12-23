@@ -259,11 +259,18 @@ export class Esp32OtaUploader {
 		return { deviceId: device.deviceId, ipAddress, bytes: firmware.length, sha256, durationMs: this.now() - startedAt };
 	}
 
-	/** After a USB upload restarts the board: wait until the paired board answers over Wi-Fi. */
-	async waitForBoard(timeoutMs = 30_000, deviceId?: string): Promise<Esp32OtaHealth | undefined> {
+	/**
+	 * After a USB upload restarts the board: wait until the paired board answers over Wi-Fi.
+	 * `sameNetworkOnly`: do not wait when the board just joined a network this computer is not on.
+	 */
+	async waitForBoard(timeoutMs = 30_000, deviceId?: string, options: { sameNetworkOnly?: boolean } = {}): Promise<Esp32OtaHealth | undefined> {
 		const device = deviceId ? (await this.settings.load()).devices.find(item => item.deviceId === deviceId) : await this.settings.primaryDevice();
 		const token = device ? await this.settings.getToken(device.deviceId) : undefined;
 		if (!device || !token) {return undefined;}
+		if (options.sameNetworkOnly && device.lastKnownIp && !this.finder.isOnLocalSubnet(device.lastKnownIp)) {
+			log('[esp32-ota] the board is on another network than this computer; not waiting for it', 'info', { deviceId: device.deviceId });
+			return undefined;
+		}
 		const deadline = this.now() + timeoutMs;
 		while (this.now() < deadline) {
 			if (device.lastKnownIp) {

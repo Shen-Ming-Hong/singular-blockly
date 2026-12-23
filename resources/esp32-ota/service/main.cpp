@@ -8,7 +8,7 @@
 #include <Preferences.h>
 #include <esp_mac.h>
 
-#define SB_SERVICE_VERSION "1.1.0"
+#define SB_SERVICE_VERSION "1.1.1"
 #define SB_MAX_NETS 5
 #define SB_LINE_MAX 2048
 #define SB_CONNECT_WAIT_MS 15000UL
@@ -198,7 +198,9 @@ static void sbProvision(const String &json) {
   prefs.end();
   const String nets = sbNetsJson(ssids, count);
 
-  // Check the first network that answers, so the extension can remember the board's IP.
+  // Check the first network that answers, so the extension can remember the board's IP. The new network
+  // is tried first; once it answers it also becomes the one the runtime joins next, even while an older
+  // remembered network is still in range (like phones and laptops: the last network you joined wins).
   WiFi.mode(WIFI_STA);
   for (int i = 0; i < count; ++i) {
     WiFi.begin(ssids[i].c_str(), passwords[i].c_str());
@@ -207,6 +209,10 @@ static void sbProvision(const String &json) {
       delay(100);
     }
     if (WiFi.status() == WL_CONNECTED) {
+      if (ssids[i] != last && prefs.begin("sb_ota", false)) {
+        prefs.putString("last", ssids[i]);
+        prefs.end();
+      }
       sbReply(String("{\"ok\":true,\"ip\":\"") + WiFi.localIP().toString() + "\",\"ssid\":\"" + sbEscape(WiFi.SSID()) + "\",\"rssi\":" + String(WiFi.RSSI()) + ",\"nets\":" + nets + "}");
       WiFi.disconnect();
       return;

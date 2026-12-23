@@ -1122,6 +1122,8 @@ window.languageManager.loadMessages('en', {
 	KNOWN_WIFI_USB_READY_ESP32: "The board on USB is checked first: it must be {0}. Adding takes about 40 seconds, then your program goes back on the board.",
 	KNOWN_WIFI_USB_NEEDED: "Plug {0} in with a USB cable to add Wi-Fi. The password is not sent over Wi-Fi.",
 	KNOWN_WIFI_ADDED: "Added \"{0}\" to {1}. The other remembered Wi-Fi networks are kept.",
+	KNOWN_WIFI_ADDED_JOINED: "The board uses it from now on. To upload over Wi-Fi, connect this computer to it too.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "The board could not join it just now. Check the password, and that it is a 2.4 GHz Wi-Fi nearby.",
 	KNOWN_WIFI_ERROR_FULL: "The board already remembers 5 Wi-Fi networks. Choose one to replace, then try again.",
 	ESP32_OTA_ADD_BOARD: "Set up another board",
 	ESP32_OTA_ADD_BOARD_TITLE: "Set up another board over USB",

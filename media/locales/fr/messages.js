@@ -1116,6 +1116,8 @@ window.languageManager.loadMessages('fr', {
 	KNOWN_WIFI_USB_READY_ESP32: "On vérifie d’abord que la carte branchée en USB est bien {0}. L’ajout prend environ 40 secondes, puis ton programme est remis sur la carte.",
 	KNOWN_WIFI_USB_NEEDED: "Branche {0} avec un câble USB pour ajouter un Wi-Fi. Le mot de passe n’est pas envoyé par Wi-Fi.",
 	KNOWN_WIFI_ADDED: "« {0} » a été ajouté à {1}. Les autres réseaux Wi-Fi mémorisés sont conservés.",
+	KNOWN_WIFI_ADDED_JOINED: "La carte l’utilise désormais. Pour téléverser par Wi-Fi, connectez aussi cet ordinateur à ce réseau.",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "La carte n’a pas pu s’y connecter pour l’instant. Vérifiez le mot de passe et qu’il s’agit d’un Wi-Fi 2,4 GHz à proximité.",
 	KNOWN_WIFI_ERROR_FULL: "La carte mémorise déjà 5 réseaux Wi-Fi. Choisis celui à remplacer, puis réessaie.",
 	ESP32_OTA_ADD_BOARD: "Configurer une autre carte",
 	ESP32_OTA_ADD_BOARD_TITLE: "Configurer une autre carte par USB",

@@ -39,7 +39,7 @@ Base URL：`http://{lastKnownIp}:8266/api/v1`。每個請求都要：
 
 | 指令 | 主機送出 | 板子回應 |
 | --- | --- | --- |
-| hello | `{"cmd":"hello"}` | `{"ok":true,"deviceId":"…","board":"esp32","service":"1.1.0","hasConfig":true,"nets":["…"]}` |
+| hello | `{"cmd":"hello"}` | `{"ok":true,"deviceId":"…","board":"esp32","service":"1.1.1","hasConfig":true,"nets":["…"]}` |
 | scan | `{"cmd":"scan"}` | `{"ok":true,"networks":[{"ssid":"…","rssi":-50,"secure":true}]}` |
 | provision | `{"cmd":"provision","nets":[{"ssid":"…","password":"…"}],"token":"…","host":"sb-esp32-d3e4f5","replace":"…"}` | 和板上原有的網路合併後寫入，連上第一個可用網路後 `{"ok":true,"ip":"…","ssid":"…","rssi":-60,"nets":["…"]}`；15 秒連不上 `{"ok":false,"error":"wifi","nets":["…"]}`（設定仍寫入）；合併後超過 5 個 `{"ok":false,"error":"full","nets":["…"]}`（什麼都不寫） |
 | clear | `{"cmd":"clear"}` | 抹除 NVS namespace `sb_ota` 後 `{"ok":true}` |

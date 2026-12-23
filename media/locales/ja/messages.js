@@ -1110,6 +1110,8 @@ window.languageManager.loadMessages('ja', {
 	KNOWN_WIFI_USB_READY_ESP32: "まず USB のボードが {0} かどうかを確認します。追加には約 40 秒かかり、最後にプログラムをボードに戻します。",
 	KNOWN_WIFI_USB_NEEDED: "Wi-Fi を追加するには、{0} を USB ケーブルでつないでください。パスワードは Wi-Fi では送られません。",
 	KNOWN_WIFI_ADDED: "{1} に「{0}」を追加しました。記憶しているほかの Wi-Fi は残っています。",
+	KNOWN_WIFI_ADDED_JOINED: "ボードは今後この Wi-Fi に接続します。Wi-Fi で書き込むには、このパソコンも同じ Wi-Fi に接続してください。",
+	KNOWN_WIFI_ADDED_NOT_JOINED: "ただし、ボードは今この Wi-Fi に接続できませんでした。パスワードと、近くにある 2.4 GHz の Wi-Fi かどうかを確認してください。",
 	KNOWN_WIFI_ERROR_FULL: "ボードはすでに 5 個の Wi-Fi を記憶しています。置き換えるものを選んで、もう一度試してください。",
 	ESP32_OTA_ADD_BOARD: "別のボードを設定",
 	ESP32_OTA_ADD_BOARD_TITLE: "USB で別のボードを設定",
