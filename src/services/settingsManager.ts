@@ -8,6 +8,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { FileService } from './fileService';
 import { log } from './logging';
+import { syncManagedSettings } from './platformioIni';
 import { SupportedLanguageCode } from '../types/language';
 
 export const VALID_LANGUAGES = [
@@ -249,102 +250,7 @@ export class SettingsManager {
 	}
 
 	/**
-	 * 同步 platformio.ini 的 lib_deps 與提供的函式庫列表
-	 * @param libDeps 當前需要的函式庫依賴列表
-	 */
-	async syncLibraryDeps(libDeps: string[]): Promise<void> {
-		try {
-			const iniPath = 'platformio.ini';
-
-			// 檢查檔案是否存在
-			if (!this.fileService.fileExists(iniPath)) {
-				log(`platformio.ini not found, cannot sync library dependencies`, 'warn');
-				return;
-			}
-
-			// 讀取現有內容
-			const content = await this.fileService.readFile(iniPath);
-			const lines = content.split(/\r?\n/);
-			let updated = false;
-			let inEnvSection = false;
-
-			// 遍歷檔案找到 lib_deps 行並更新
-			for (let i = 0; i < lines.length; i++) {
-				const line = lines[i];
-				const trimmed = line.trim();
-
-				// 檢測環境區段開始
-				if (/^\s*\[env:/.test(line)) {
-					inEnvSection = true;
-					continue;
-				}
-
-				// 當在環境區段中找到 lib_deps 行時
-				if (inEnvSection && trimmed.startsWith('lib_deps')) {
-					// 解析現有依賴
-					const equalIndex = trimmed.indexOf('=');
-					if (equalIndex < 0) {
-						continue;
-					}
-
-					const depsPrefix = trimmed.substring(0, equalIndex + 1);
-					const existingDeps = trimmed
-						.substring(equalIndex + 1)
-						.split(',')
-						.map(d => d.trim())
-						.filter(d => d.length > 0);
-
-					// 如果提供的依賴列表為空，且現有依賴不為空，則移除 lib_deps 行
-					if (libDeps.length === 0 && existingDeps.length > 0) {
-						lines.splice(i, 1);
-						updated = true;
-						log(`Removed lib_deps from platformio.ini as no libraries are needed`, 'info');
-						break;
-					}
-
-					// 如果提供的依賴列表不為空，更新現有依賴行
-					if (libDeps.length > 0) {
-						// 檢查依賴列表是否有變化
-						const sortedExisting = [...existingDeps].sort();
-						const sortedNew = [...libDeps].sort();
-
-						// 如果依賴列表沒有變化，不需要更新
-						if (JSON.stringify(sortedExisting) === JSON.stringify(sortedNew)) {
-							log(`Library dependencies are already in sync`, 'info');
-							return;
-						}
-
-						// 更新依賴行
-						lines[i] = `${depsPrefix} ${libDeps.join(', ')}`;
-						updated = true;
-						log(`Updated lib_deps in platformio.ini: ${libDeps.join(', ')}`, 'info');
-						break;
-					}
-				}
-
-				// 如果遇到新區段開始或檔案結束，且尚未找到 lib_deps 行
-				// 但我們有需要添加的依賴，就在適當位置插入新的 lib_deps 行
-				if (inEnvSection && (line.trim().startsWith('[') || i === lines.length - 1)) {
-					if (libDeps.length > 0) {
-						lines.splice(i, 0, `lib_deps = ${libDeps.join(', ')}`);
-						updated = true;
-						log(`Added lib_deps to platformio.ini: ${libDeps.join(', ')}`, 'info');
-					}
-					break;
-				}
-			}
-
-			// 如果檔案內容有更新，寫回檔案
-			if (updated) {
-				await this.fileService.writeFile(iniPath, lines.join('\n'));
-			}
-		} catch (error) {
-			log(`Failed to sync library dependencies in platformio.ini: ${error}`, 'error', error);
-		}
-	}
-
-	/**
-	 * 同步 platformio.ini 的所有設定（lib_deps、build_flags、lib_ldf_mode）
+	 * 把積木需要的函式庫與編譯設定寫進 platformio.ini；使用者自己加的設定保留（spec 089）
 	 * @param libDeps 當前需要的函式庫依賴列表
 	 * @param buildFlags 當前需要的編譯標誌列表
 	 * @param libLdfMode 庫連結模式
@@ -352,191 +258,16 @@ export class SettingsManager {
 	async syncPlatformIOSettings(libDeps: string[], buildFlags: string[], libLdfMode: string | null): Promise<void> {
 		try {
 			const iniPath = 'platformio.ini';
-
-			// 檢查檔案是否存在
 			if (!this.fileService.fileExists(iniPath)) {
 				log(`platformio.ini not found, cannot sync platformio settings`, 'warn');
 				return;
 			}
 
-			// 讀取現有內容
 			const content = await this.fileService.readFile(iniPath);
-			const lines = content.split(/\r?\n/);
-			let updated = false;
-			let inEnvSection = false;
-			let libDepsFound = false;
-			let buildFlagsFound = false;
-			let libLdfModeFound = false;
-
-			// 遍歷檔案找到各個設定並更新
-			for (let i = 0; i < lines.length; i++) {
-				const line = lines[i];
-				const trimmed = line.trim();
-
-				// 檢測環境區段開始
-				if (/^\s*\[env:/.test(line)) {
-					inEnvSection = true;
-					continue;
-				}
-
-				// 檢測新區段開始
-				if (inEnvSection && trimmed.startsWith('[') && !trimmed.startsWith('[env:')) {
-					// 在離開 env 區段前，檢查是否需要添加缺少的設定
-					if (libDeps.length > 0 && !libDepsFound) {
-						lines.splice(i, 0, `lib_deps = ${libDeps.join(', ')}`);
-						updated = true;
-						i++; // 調整索引
-						log(`Added lib_deps to platformio.ini: ${libDeps.join(', ')}`, 'info');
-					}
-					if (buildFlags.length > 0 && !buildFlagsFound) {
-						lines.splice(i, 0, `build_flags = `);
-						for (const flag of buildFlags) {
-							lines.splice(i + 1, 0, `    ${flag}`);
-							i++; // 調整索引
-						}
-						updated = true;
-						i++; // 調整索引
-						log(`Added build_flags to platformio.ini: ${buildFlags.join(', ')}`, 'info');
-					}
-					if (libLdfMode && !libLdfModeFound) {
-						lines.splice(i, 0, `lib_ldf_mode = ${libLdfMode}`);
-						updated = true;
-						i++; // 調整索引
-						log(`Added lib_ldf_mode to platformio.ini: ${libLdfMode}`, 'info');
-					}
-					break;
-				}
-
-				if (inEnvSection) {
-					// 處理 lib_deps
-					if (trimmed.startsWith('lib_deps')) {
-						libDepsFound = true;
-						const equalIndex = trimmed.indexOf('=');
-						if (equalIndex >= 0) {
-							const depsPrefix = trimmed.substring(0, equalIndex + 1);
-							// 取得現有的 lib_deps 值進行比較
-							const existingDeps = trimmed.substring(equalIndex + 1).trim();
-							const newDepsStr = libDeps.join(', ');
-
-							if (libDeps.length === 0) {
-								if (existingDeps) {
-									// 只有當現有值非空時才需要移除
-									lines.splice(i, 1);
-									updated = true;
-									i--; // 調整索引
-									log(`Removed lib_deps from platformio.ini as no libraries are needed`, 'info');
-								}
-							} else if (existingDeps !== newDepsStr) {
-								// 只有當值實際變更時才更新
-								lines[i] = `${depsPrefix} ${newDepsStr}`;
-								updated = true;
-								log(`Updated lib_deps in platformio.ini: ${newDepsStr}`, 'info');
-							}
-						}
-					}
-					// 處理 build_flags
-					else if (trimmed.startsWith('build_flags')) {
-						buildFlagsFound = true;
-						// 收集現有的 build_flags（包括延續行）
-						const existingFlags: string[] = [];
-						let j = i + 1;
-						while (j < lines.length && lines[j].startsWith('    ') && !lines[j].trim().includes('=')) {
-							existingFlags.push(lines[j].trim());
-							j++;
-						}
-						// 比較新舊 build_flags 是否相同
-						const flagsEqual =
-							buildFlags.length === existingFlags.length && buildFlags.every((flag, idx) => flag === existingFlags[idx]);
-
-						if (buildFlags.length === 0) {
-							if (existingFlags.length > 0) {
-								// 只有當現有標誌非空時才需要移除
-								lines.splice(i, 1);
-								// 移除後續的縮排行
-								let removeIdx = i;
-								while (
-									removeIdx < lines.length &&
-									lines[removeIdx].startsWith('    ') &&
-									!lines[removeIdx].trim().includes('=')
-								) {
-									lines.splice(removeIdx, 1);
-								}
-								updated = true;
-								i--; // 調整索引
-								log(`Removed build_flags from platformio.ini as no flags are needed`, 'info');
-							}
-						} else if (!flagsEqual) {
-							// 只有當值實際變更時才更新
-							lines[i] = 'build_flags = ';
-							// 移除現有的縮排行
-							let removeIdx = i + 1;
-							while (
-								removeIdx < lines.length &&
-								lines[removeIdx].startsWith('    ') &&
-								!lines[removeIdx].trim().includes('=')
-							) {
-								lines.splice(removeIdx, 1);
-							}
-							// 添加新的標誌
-							for (let k = 0; k < buildFlags.length; k++) {
-								lines.splice(i + 1 + k, 0, `    ${buildFlags[k]}`);
-							}
-							updated = true;
-							i += buildFlags.length; // 調整索引
-							log(`Updated build_flags in platformio.ini: ${buildFlags.join(', ')}`, 'info');
-						}
-					}
-					// 處理 lib_ldf_mode
-					else if (trimmed.startsWith('lib_ldf_mode')) {
-						libLdfModeFound = true;
-						const equalIndex = trimmed.indexOf('=');
-						if (equalIndex >= 0) {
-							const existingMode = trimmed.substring(equalIndex + 1).trim();
-							if (!libLdfMode) {
-								if (existingMode) {
-									// 只有當現有值非空時才需要移除
-									lines.splice(i, 1);
-									updated = true;
-									i--; // 調整索引
-									log(`Removed lib_ldf_mode from platformio.ini`, 'info');
-								}
-							} else if (existingMode !== libLdfMode) {
-								// 只有當值實際變更時才更新
-								const prefix = trimmed.substring(0, equalIndex + 1);
-								lines[i] = `${prefix} ${libLdfMode}`;
-								updated = true;
-								log(`Updated lib_ldf_mode in platformio.ini: ${libLdfMode}`, 'info');
-							}
-						}
-					}
-				}
-			}
-
-			// 如果到了檔案末尾還在 env 區段內，且有需要添加的設定
-			if (inEnvSection) {
-				if (libDeps.length > 0 && !libDepsFound) {
-					lines.push(`lib_deps = ${libDeps.join(', ')}`);
-					updated = true;
-					log(`Added lib_deps to platformio.ini: ${libDeps.join(', ')}`, 'info');
-				}
-				if (buildFlags.length > 0 && !buildFlagsFound) {
-					lines.push('build_flags = ');
-					for (const flag of buildFlags) {
-						lines.push(`    ${flag}`);
-					}
-					updated = true;
-					log(`Added build_flags to platformio.ini: ${buildFlags.join(', ')}`, 'info');
-				}
-				if (libLdfMode && !libLdfModeFound) {
-					lines.push(`lib_ldf_mode = ${libLdfMode}`);
-					updated = true;
-					log(`Added lib_ldf_mode to platformio.ini: ${libLdfMode}`, 'info');
-				}
-			}
-
-			// 如果檔案內容有更新，寫回檔案
-			if (updated) {
-				await this.fileService.writeFile(iniPath, lines.join('\n'));
+			const updated = syncManagedSettings(content, { libDeps, buildFlags, libLdfMode });
+			if (updated !== content) {
+				await this.fileService.writeFile(iniPath, updated);
+				log('Updated managed settings in platformio.ini', 'info', { libDeps, buildFlags, libLdfMode });
 			}
 		} catch (error) {
 			log(`Error syncing platformio.ini settings: ${error}`, 'error');
