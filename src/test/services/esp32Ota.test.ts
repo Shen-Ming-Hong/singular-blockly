@@ -676,6 +676,20 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 		});
 	});
 
+	suite('packaging contract', () => {
+		test('the installed extension reads the board programs from dist, where webpack copies them', () => {
+			const handler = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'messageHandler.ts'), 'utf8');
+			assert.match(handler, /resourceRoot: vscodeApi\.Uri\.joinPath\(this\.context\.extensionUri, 'dist', 'esp32-ota'\)/);
+			const webpackConfig = fs.readFileSync(path.join(ROOT, 'webpack.config.js'), 'utf8');
+			assert.match(webpackConfig, /from: 'resources\/esp32-ota', to: 'esp32-ota'/);
+			const vsixSmoke = fs.readFileSync(path.join(ROOT, 'scripts', 'managed-runtime', 'smoke-vsix.js'), 'utf8');
+			for (const file of ['runtime/singular_blockly_ota.cpp', 'service/main.cpp', 'serial_session.py']) {
+				assert.ok(fs.existsSync(path.join(ROOT, 'resources', 'esp32-ota', file)), file);
+				assert.ok(vsixSmoke.includes(`extension/dist/esp32-ota/${file}`), file);
+			}
+		});
+	});
+
 	suite('runtime and generator contracts', () => {
 		test('runtime starts before setup(), defers rollback, checks the token, and never drops Wi-Fi', () => {
 			assert.ok(RUNTIME.startsWith(ESP32_OTA_RUNTIME_MARKER));

@@ -63,7 +63,7 @@ Feedback uses an anonymous secret stored in VS Code SecretStorage and a dedicate
 ## Why Singular Blockly?
 
 - **One visual editor, three programming workflows**: Arduino C++, CyberBrick MicroPython, and TXT Controller Python.
-- **Hardware-ready uploads**: PlatformIO for Arduino, USB or paired LAN OTA for CyberBrick, and SSH for TXT Controller.
+- **Hardware-ready uploads**: PlatformIO for Arduino, USB or Wi-Fi for ESP32, USB or paired LAN OTA for CyberBrick, and SSH for TXT Controller.
 - **Classroom-friendly tools**: first-run guide cards, localized samples, virtual TXT controls, I/O testing, backups, and clear hardware diagnostics.
 - **Modern Blockly experience**: Blockly 13.5.1 with `@blockly/theme-modern`, light and dark themes, block search, touch support, keyboard navigation, and semantic control labels—all packaged for offline use.
 - **Safe project files**: automatic persistence, backup recovery, orphan-block guards, and runtime validation of external workspace edits.
@@ -123,8 +123,8 @@ The animation shows VS Code's built-in folder window; on Windows, File Explorer 
 | Arduino Uno                    | `src/main.cpp`      | `uno`        | PlatformIO                                           |
 | Arduino Nano                   | `src/main.cpp`      | `nano`       | PlatformIO                                           |
 | Arduino Mega                   | `src/main.cpp`      | `mega`       | PlatformIO                                           |
-| ESP32 Dev Module               | `src/main.cpp`      | `esp32`      | PlatformIO                                           |
-| ESP32-C3 Super Mini            | `src/main.cpp`      | `supermini`  | PlatformIO                                           |
+| ESP32 Dev Module               | `src/main.cpp`      | `esp32`      | PlatformIO (USB or Wi-Fi)                            |
+| ESP32-C3 Super Mini            | `src/main.cpp`      | `supermini`  | PlatformIO (USB or Wi-Fi)                            |
 | CyberBrick                     | `src/rc_main.py`    | `cyberbrick` | USB `mpremote` or paired LAN OTA → `/app/rc_main.py` |
 | fischertechnik TXT Controller  | `src/main.py`       | `txt`        | SSH + `python3` → `/tmp/singular_blockly/main.py`    |
 
@@ -136,6 +136,7 @@ Arduino projects keep `platformio.ini`; CyberBrick and TXT projects use Python w
 
 - Generate Arduino C++ and synchronize `platformio.ini` automatically.
 - Compile and upload through PlatformIO with board-aware port detection and actionable error messages.
+- Upload to ESP32 and ESP32-C3 Super Mini over Wi-Fi as well: click the connection status in the toolbar and set the board up once over USB. While a USB cable is plugged in, uploads use USB. Each board remembers up to 5 Wi-Fi networks and lists them; add one over USB without erasing the others.
 - Monitor serial output in a VS Code terminal; ESP32 projects enable exception decoding automatically.
 - Build with I/O, PWM, servo, encoder motor, Wi-Fi/MQTT, Pixetto, HUSKYLENS, and standard programming blocks.
 - Receive CyberBrick ESP-NOW remote-control input on an ESP32 DevKit with the experimental RC receiver blocks.
@@ -148,6 +149,7 @@ Arduino projects keep `platformio.ini`; CyberBrick and TXT projects use Python w
 - Keep compatible OTA agents current during network uploads; an agent-update warning does not discard the main program upload.
 - Monitor MicroPython `print()` output through `mpremote` from a VS Code terminal.
 - Browse localized CyberBrick samples with a packaged offline fallback.
+- See which Wi-Fi networks each CyberBrick remembers (up to 5), add one without erasing the others, or switch to a remembered one over USB without typing its password again.
 - Rename a paired CyberBrick from **My CyberBricks** in the upload settings without reconnecting USB. The name is stored only in this computer's settings.
 - Keep Wi-Fi passwords, OTA tokens, and pairing secrets in VS Code SecretStorage. OTA setup does not modify firmware, `/boot.py`, WebREPL, or unrelated device files.
 

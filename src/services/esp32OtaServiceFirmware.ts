@@ -116,7 +116,7 @@ export const nodeStdinSpawner: Esp32StdinSpawner = (command, args, stdin, timeou
 export interface Esp32OtaServiceFirmwareOptions {
 	/** Folder (in global storage) where the setup firmware projects are built. */
 	workRoot: string;
-	/** Folder holding resources/esp32-ota from the installed extension. */
+	/** Folder holding the setup firmware, runtime, and serial script (dist/esp32-ota in the installed extension). */
 	resourceRoot: string;
 	fileSystem: {
 		mkdir(dirPath: string, options: { recursive: true }): Promise<unknown>;

@@ -113,8 +113,8 @@ Windows 對路徑長度有限制，所以 Singular Core 最好放在路徑很短
 | Arduino Uno                   | `src/main.cpp`   | `uno`        | PlatformIO                                           |
 | Arduino Nano                  | `src/main.cpp`   | `nano`       | PlatformIO                                           |
 | Arduino Mega                  | `src/main.cpp`   | `mega`       | PlatformIO                                           |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO                                           |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO                                           |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO（USB 或 Wi-Fi）                           |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO（USB 或 Wi-Fi）                           |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick` | USB `mpremote` 或已配對的區域網路 OTA → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`        | SSH + `python3` → `/tmp/singular_blockly/main.py`    |
 
@@ -126,6 +126,7 @@ Arduino 專案會保留 `platformio.ini`；CyberBrick 與 TXT 專案使用 Pytho
 
 - 產生 Arduino C++，並自動同步 `platformio.ini`。
 - 透過 PlatformIO 編譯與上傳，依開發板偵測連接埠，並提供可據以處理的錯誤訊息。
+- ESP32 與 ESP32-C3 Super Mini 也能用 Wi-Fi 上傳：按工具列的連線狀態，先用 USB 設定一次。每塊板子最多記住 5 個 Wi-Fi，並列出是哪些。
 - 在 VS Code 終端機監看序列埠輸出；ESP32 專案會自動啟用例外解碼。
 - 提供 I/O、PWM、伺服馬達、編碼馬達、Wi-Fi/MQTT、Pixetto、HUSKYLENS 與一般程式積木。
 - 使用實驗性的 RC 接收積木，讓 ESP32 DevKit 接收 CyberBrick ESP-NOW 遙控器的輸入。

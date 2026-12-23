@@ -37,6 +37,9 @@ async function main() {
     'extension/dist/managed-runtime/runtime-manifest.json',
     'extension/dist/managed-runtime/THIRD_PARTY_NOTICES.md',
     'extension/dist/THIRD_PARTY_NOTICES.md',
+    'extension/dist/esp32-ota/runtime/singular_blockly_ota.cpp',
+    'extension/dist/esp32-ota/service/main.cpp',
+    'extension/dist/esp32-ota/serial_session.py',
     'extension/NOTICE',
     'extension/LICENSE.txt',
   ];

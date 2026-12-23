@@ -481,7 +481,8 @@ export class WebViewMessageHandler {
 			workspaceUriText: workspaceUri.toString(),
 			workspaceState: this.context.workspaceState,
 			secrets: this.context.secrets,
-			resourceRoot: vscodeApi.Uri.joinPath(this.context.extensionUri, 'resources', 'esp32-ota').fsPath,
+			// The VSIX leaves out resources/; webpack copies this folder into dist/.
+			resourceRoot: vscodeApi.Uri.joinPath(this.context.extensionUri, 'dist', 'esp32-ota').fsPath,
 			workRoot: vscodeApi.Uri.joinPath(this.context.globalStorageUri, 'esp32-ota').fsPath,
 			post: message => {
 				void this.panel.webview.postMessage(message);

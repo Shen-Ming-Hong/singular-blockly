@@ -113,8 +113,8 @@ Animasyonda VS Code'un yerleşik klasör penceresi görünür; Windows'ta bunun 
 | Arduino Uno                   | `src/main.cpp`   | `uno`          | PlatformIO                                                 |
 | Arduino Nano                  | `src/main.cpp`   | `nano`         | PlatformIO                                                 |
 | Arduino Mega                  | `src/main.cpp`   | `mega`         | PlatformIO                                                 |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`        | PlatformIO                                                 |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`    | PlatformIO                                                 |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`        | PlatformIO (USB veya Wi-Fi)                                |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`    | PlatformIO (USB veya Wi-Fi)                                |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick`   | USB `mpremote` veya eşleştirilmiş LAN OTA → `/app/rc_main.py` |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`          | SSH + `python3` → `/tmp/singular_blockly/main.py`          |
 
@@ -126,6 +126,7 @@ Arduino projeleri `platformio.ini` dosyasını korur; CyberBrick ve TXT projeler
 
 - Arduino C++ üretir ve `platformio.ini` dosyasını otomatik olarak eşitler.
 - Karta göre port algılama ve ne yapılacağını söyleyen hata mesajlarıyla PlatformIO üzerinden derler ve yükler.
+- ESP32 ve ESP32-C3 Super Mini’ye Wi-Fi üzerinden de yükler: araç çubuğundaki bağlantı durumuna tıklayıp kartı USB ile bir kez ayarlayın. Her kart en fazla 5 Wi-Fi ağını hatırlar ve bunları listeler.
 - Seri çıkışı bir VS Code terminalinde izler; ESP32 projelerinde istisna çözümleme otomatik olarak açılır.
 - G/Ç, PWM, servo, enkoderli motor, Wi-Fi/MQTT, Pixetto, HUSKYLENS ve standart programlama blokları sunar.
 - Deneysel RC alıcı bloklarıyla ESP32 DevKit üzerinde CyberBrick ESP-NOW uzaktan kumanda girdisini alır.

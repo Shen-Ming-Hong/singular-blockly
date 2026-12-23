@@ -113,8 +113,8 @@ A animação mostra a janela de pastas integrada do VS Code; no Windows, o Explo
 | Arduino Uno                   | `src/main.cpp`   | `uno`         | PlatformIO                                                |
 | Arduino Nano                  | `src/main.cpp`   | `nano`        | PlatformIO                                                |
 | Arduino Mega                  | `src/main.cpp`   | `mega`        | PlatformIO                                                |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`       | PlatformIO                                                |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`   | PlatformIO                                                |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`       | PlatformIO (USB ou Wi-Fi)                                 |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`   | PlatformIO (USB ou Wi-Fi)                                 |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick`  | USB `mpremote` ou OTA em LAN pareada → `/app/rc_main.py`  |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`         | SSH + `python3` → `/tmp/singular_blockly/main.py`         |
 
@@ -126,6 +126,7 @@ Projetos Arduino mantêm o `platformio.ini`; projetos CyberBrick e TXT usam flux
 
 - Gera C++ para Arduino e sincroniza o `platformio.ini` automaticamente.
 - Compila e envia pelo PlatformIO, com detecção de porta de acordo com a placa e mensagens de erro que indicam o que fazer.
+- Envia também por Wi-Fi para o ESP32 e o ESP32-C3 Super Mini: configure a placa uma vez por USB clicando no estado da conexão na barra de ferramentas. Cada placa lembra até 5 redes Wi-Fi e mostra quais são.
 - Monitora a saída serial em um terminal do VS Code; nos projetos ESP32 a decodificação de exceções é ativada automaticamente.
 - Oferece blocos de E/S, PWM, servo, motor com encoder, Wi-Fi/MQTT, Pixetto, HUSKYLENS e programação padrão.
 - Recebe em um ESP32 DevKit os comandos do controle remoto CyberBrick via ESP-NOW com os blocos experimentais de receptor RC.

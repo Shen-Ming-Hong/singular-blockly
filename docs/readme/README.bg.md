@@ -113,8 +113,8 @@ Windows ограничава дължината на пътищата, зато�
 | Arduino Uno                   | `src/main.cpp`   | `uno`        | PlatformIO                                                 |
 | Arduino Nano                  | `src/main.cpp`   | `nano`       | PlatformIO                                                 |
 | Arduino Mega                  | `src/main.cpp`   | `mega`       | PlatformIO                                                 |
-| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO                                                 |
-| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO                                                 |
+| ESP32 Dev Module              | `src/main.cpp`   | `esp32`      | PlatformIO (USB или Wi-Fi)                                 |
+| ESP32-C3 Super Mini           | `src/main.cpp`   | `supermini`  | PlatformIO (USB или Wi-Fi)                                 |
 | CyberBrick                    | `src/rc_main.py` | `cyberbrick` | USB `mpremote` или OTA в сдвоена LAN → `/app/rc_main.py`   |
 | fischertechnik TXT Controller | `src/main.py`    | `txt`        | SSH + `python3` → `/tmp/singular_blockly/main.py`          |
 
@@ -126,6 +126,7 @@ Windows ограничава дължината на пътищата, зато�
 
 - Генерира C++ за Arduino и автоматично синхронизира `platformio.ini`.
 - Компилира и качва чрез PlatformIO с откриване на порта според платката и съобщения за грешки, които казват какво да направите.
+- Качва на ESP32 и ESP32-C3 Super Mini и през Wi-Fi: настройте платката веднъж през USB, като щракнете върху състоянието на връзката в лентата с инструменти. Всяка платка помни до 5 Wi-Fi мрежи и показва кои са.
 - Показва серийния изход в терминал на VS Code; при проекти за ESP32 декодирането на изключения се включва автоматично.
 - Предлага блокове за входове и изходи, PWM, серво, мотор с енкодер, Wi-Fi/MQTT, Pixetto, HUSKYLENS и стандартно програмиране.
 - С експерименталните блокове за RC приемник ESP32 DevKit приема сигнали от дистанционното на CyberBrick чрез ESP-NOW.
