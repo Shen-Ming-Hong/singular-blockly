@@ -102,7 +102,7 @@ suite('platformio.ini edits keep user settings (spec 089)', () => {
 
 		test('one-line lists stay on one line', () => {
 			const first = sync(`${ESP32}\n`, [SERVO]);
-			assert.match(first, new RegExp(`^lib_deps = ${SERVO.replace(/[.^]/g, '\\$&')}$`, 'm'));
+			assert.ok(first.split('\n').includes(`lib_deps = ${SERVO}`));
 			const user = first.replace(`lib_deps = ${SERVO}`, `lib_deps = ${SERVO}, me/Mine@^1`);
 			assert.deepStrictEqual(readList(sync(user, [MQTT]), 'lib_deps'), ['me/Mine@^1', MQTT]);
 			assert.ok(!sync(first).includes('lib_deps ='));
