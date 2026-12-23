@@ -148,7 +148,8 @@ suite('CyberBrick OTA agent Wi-Fi networks and mDNS name (spec 081)', () => {
 				...buildCyberBrickRememberedNetworksScript(configPath),
 				"print(json.dumps([config['wifiPassword'], _nets]))",
 			].join('\n'));
-			return spawnSync(python!, ['-I', scriptPath], { encoding: 'utf8' });
+			// MicroPython always reads files as UTF-8; CPython on Windows would use the system code page
+			return spawnSync(python!, ['-I', '-X', 'utf8', scriptPath], { encoding: 'utf8' });
 		};
 		const switched = run('教室');
 		assert.strictEqual(switched.status, 0, switched.stderr);
