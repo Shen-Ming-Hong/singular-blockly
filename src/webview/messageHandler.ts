@@ -1995,20 +1995,12 @@ export class WebViewMessageHandler {
 					let date: Date | string | number | null = null;
 					let size: number | undefined;
 
-					try {
-						const data = await this.fileService.readJsonFile<any>(backupPath, null);
-						if (data && data.date) {
-							date = data.date;
-						}
-					} catch (error) {
-						log('Failed to read backup metadata:', 'warn', error);
-					}
-
+					// 只看檔案資訊，不讀內容：沒有任何發布過的版本把日期寫進備份檔，讀內容只會在備份多時變慢。
 					try {
 						const stats = await this.fileService.getFileStats(backupPath);
 						// 取代同名備份後要顯示取代的時間，所以先用修改時間；建立時間只當備援。
 						const fileDate = stats?.mtime ?? stats?.birthtime;
-						if (!date && fileDate) {
+						if (fileDate) {
 							date = fileDate;
 						}
 						if (stats?.size !== undefined) {
