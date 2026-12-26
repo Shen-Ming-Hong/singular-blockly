@@ -57,11 +57,3 @@ export function createCyberBrickMockContext(secrets = new MockSecretStorage(), w
 		subscriptions: [],
 	} as unknown as vscode.ExtensionContext;
 }
-
-export function createWorkspaceFolder(fsPath = '/mock/workspace'): vscode.WorkspaceFolder {
-	return {
-		uri: vscode.Uri.file(fsPath),
-		name: 'workspace',
-		index: 0,
-	};
-}

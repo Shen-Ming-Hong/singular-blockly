@@ -21,11 +21,6 @@ export type SerializedTxtWorkspace = {
 	};
 };
 
-export type TxtWorkspaceFile = {
-	workspace: SerializedTxtWorkspace;
-	board: 'txt';
-};
-
 export function numberShadow(value: number, id = `math-${value}`): SerializedTxtBlock {
 	return {
 		type: 'math_number',
@@ -96,17 +91,6 @@ export function txtMOutputBlock(options: {
 	};
 }
 
-export function legacyTxtMOutputBlock(options: {
-	id?: string;
-	port?: 1 | 2 | 3 | 4 | '1' | '2' | '3' | '4' | 'M1' | 'M2' | 'M3' | 'M4';
-	direction?: 'FORWARD' | 'BACKWARD';
-	value?: number;
-} = {}): SerializedTxtBlock {
-	const block = txtMOutputBlock({ ...options, component: 'MOTOR' });
-	delete block.fields?.COMPONENT;
-	return block;
-}
-
 export function txtMStopBlock(options: {
 	id?: string;
 	port?: 1 | 2 | 3 | 4 | '1' | '2' | '3' | '4' | 'M1' | 'M2' | 'M3' | 'M4';
@@ -141,12 +125,5 @@ export function txtWorkspace(topBlocks: SerializedTxtBlock[]): SerializedTxtWork
 			languageVersion: 0,
 			blocks: topBlocks,
 		},
-	};
-}
-
-export function txtWorkspaceFile(topBlocks: SerializedTxtBlock[]): TxtWorkspaceFile {
-	return {
-		workspace: txtWorkspace(topBlocks),
-		board: 'txt',
 	};
 }

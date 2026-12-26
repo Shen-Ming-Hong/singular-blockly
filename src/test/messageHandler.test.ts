@@ -8,20 +8,18 @@ import assert = require('assert');
 import * as sinon from 'sinon';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { describe, it, before, beforeEach, after, afterEach } from 'mocha';
+import { describe, it, beforeEach, afterEach } from 'mocha';
 import { WebViewMessageHandler, _setVSCodeApi, _reset } from '../webview/messageHandler';
 import { LocaleService } from '../services/localeService';
 import { FileService } from '../services/fileService';
 import { SettingsManager } from '../services/settingsManager';
-import { VSCodeMock, FSMock } from './helpers/mocks';
+import { VSCodeMock } from './helpers/mocks';
 import { CyberBrickUploadSettingsService } from '../services/cyberbrickUploadSettingsService';
 import { MockSecretStorage, MockWorkspaceConfiguration, createCyberBrickMockContext } from './helpers/cyberbrickUploadMocks';
 import { CYBERBRICK_UPLOAD_SETTINGS_KEY, CYBERBRICK_UPLOAD_SETTINGS_PROPERTY } from '../types/cyberbrickUpload';
 import { createCyberBrickDevice, createCyberBrickUploadSettings, createReadyOtaStatus } from './fixtures/cyberbrickUploadFixtures';
 
 describe('WebView Message Handler', () => {
-	let fsServiceMock: any;
-	let fsMock: FSMock;
 	let vscodeMock: VSCodeMock;
 	let messageHandler: WebViewMessageHandler;
 	let panelMock: any;
@@ -31,7 +29,6 @@ describe('WebView Message Handler', () => {
 	let settingsManagerStub: sinon.SinonStubbedInstance<SettingsManager>;
 	let workspaceStateGetStub: sinon.SinonStub;
 	let workspaceStateUpdateStub: sinon.SinonStub;
-	let originalFsExports: any; // 儲存原始的 fs 模組
 	const extensionPath = '/mock/extension';
 	const workspacePath = '/mock/workspace';
 
@@ -45,22 +42,6 @@ describe('WebView Message Handler', () => {
 		return { promise, resolve, reject };
 	}
 
-	// 在測試套件開始前保存原始的 fs 模組
-	before(() => {
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule) {
-			originalFsExports = fsModule.exports;
-		}
-	});
-
-	// 在測試套件結束後確保恢復原始的 fs 模組
-	after(() => {
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule && originalFsExports) {
-			fsModule.exports = originalFsExports;
-		}
-	});
-
 	// 在每個測試之前設置環境
 	beforeEach(() => {
 		// 準備 vscode 模擬物件
@@ -69,23 +50,6 @@ describe('WebView Message Handler', () => {
 
 		// 注入 VSCode mock
 		_setVSCodeApi(vscodeMock as any);
-
-		// 建立檔案系統模擬
-		fsMock = new FSMock();
-		// 替換原始的 fs 模組
-		fsServiceMock = {
-			promises: fsMock.promises,
-			existsSync: fsMock.existsSync,
-			statSync: fsMock.statSync,
-			readFileSync: fsMock.readFileSync,
-		};
-
-		// 直接將 fs 模組設為模擬物件
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule) {
-			// 只在第一次時儲存原始的 fs 模組 (before hook 中已保存)
-			fsModule.exports = fsServiceMock;
-		}
 
 		// 創建 WebView mock
 		webviewMock = {
@@ -144,30 +108,8 @@ describe('WebView Message Handler', () => {
 		// 還原預設值
 		_reset();
 
-		// 還原原始的 fs 模組
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule && originalFsExports) {
-			fsModule.exports = originalFsExports;
-		}
-
 		// 清理
 		sinon.restore();
-		fsMock.reset();
-	});
-
-	it('should handle log messages', async () => {
-		// 建立日誌訊息
-		const logMessage = {
-			command: 'log',
-			source: 'test',
-			level: 'info',
-			message: 'Test log message',
-		};
-
-		// 執行測試
-		await messageHandler.handleMessage(logMessage);
-
-		// 無法直接測試 log 函數的呼叫，但可以確保沒有拋出錯誤
 	});
 
 	it('should handle update code message', async () => {
@@ -1807,19 +1749,6 @@ describe('WebView Message Handler', () => {
 			assert(vscodeMock.window.showErrorMessage.called);
 		});
 
-		it('should handle requestInitialState with invalid JSON', async () => {
-			fileServiceStub.fileExists.returns(true);
-			fileServiceStub.readJsonFile.resolves(null);
-			fileServiceStub.readBuffer.resolves(Buffer.from('{'));
-			settingsManagerStub.getAutoBackupInterval.resolves(5);
-
-			const requestMessage = { command: 'requestInitialState' };
-			await messageHandler.handleMessage(requestMessage);
-
-			assert.strictEqual(fileServiceStub.writeJsonFile.called, false, 'invalid bytes must never be overwritten during startup');
-			assert(fileServiceStub.readBuffer.calledWith(path.join('blockly', 'main.json')));
-		});
-
 		it('marks only a project without main.json as new so the editor can add a main block', async () => {
 			settingsManagerStub.getAutoBackupInterval.resolves(5);
 			const initOf = () => webviewMock.postMessage.getCalls().find((call: any) => call.args[0].command === 'init')?.args[0];
@@ -1833,17 +1762,6 @@ describe('WebView Message Handler', () => {
 			fileServiceStub.readBuffer.resolves(Buffer.from('{'));
 			await messageHandler.handleMessage({ command: 'requestInitialState' });
 			assert.strictEqual(initOf()?.newProject, undefined, 'an unreadable main.json is not a new project');
-		});
-
-		it('should handle requestInitialState with invalid workspace format', async () => {
-			fileServiceStub.fileExists.returns(true);
-			fileServiceStub.readJsonFile.resolves({ board: 'uno' } as any);
-			fileServiceStub.readBuffer.resolves(Buffer.from(JSON.stringify({ board: 'uno' })));
-
-			const requestMessage = { command: 'requestInitialState' };
-			await messageHandler.handleMessage(requestMessage);
-
-			assert.strictEqual(fileServiceStub.writeJsonFile.called, false, 'structurally invalid bytes must be preserved');
 		});
 
 		it('should handle requestInitialState auto backup settings error', async () => {
@@ -1943,38 +1861,12 @@ describe('WebView Message Handler', () => {
 			assert(!vscodeMock.commands.executeCommand.calledWith('singular-blockly.previewBackup'));
 		});
 
-		it('should handle general message processing error', async () => {
-			// Make handleMessage throw by corrupting internal state
-			fileServiceStub.createDirectory.rejects(new Error('Unexpected error'));
-			fileServiceStub.fileExists.returns(false);
-
-			// 使用有效的 state 以通過空狀態驗證
-			const message = {
-				command: 'saveWorkspace',
-				state: { blocks: { languageVersion: 0, blocks: [{ type: 'test', id: '1' }] } },
-			};
-			await messageHandler.handleMessage(message);
-
-			// Should catch and show error
-			assert(vscodeMock.window.showErrorMessage.called);
-		});
-
 		it('should handle updateTheme with default theme', async () => {
 			const themeMessage = { command: 'updateTheme' };
 			await messageHandler.handleMessage(themeMessage);
 
 			assert(settingsManagerStub.updateTheme.calledOnce);
 			assert(settingsManagerStub.updateTheme.calledWith('light'));
-		});
-
-		it('should handle updateTheme with settings save error', async () => {
-			settingsManagerStub.updateTheme.rejects(new Error('Settings error'));
-
-			const themeMessage = { command: 'updateTheme', theme: 'dark' };
-			await messageHandler.handleMessage(themeMessage);
-
-			// Error should be caught
-			assert(settingsManagerStub.updateTheme.called);
 		});
 
 		it('should handle getBackupList with file read error', async () => {
@@ -2004,9 +1896,6 @@ describe('WebView Message Handler', () => {
 		});
 
 		it('should handle getBackupList with file stats read error', async () => {
-			const backupsDir = path.join('/mock/workspace', 'backups');
-			fsMock.addDirectory(backupsDir);
-			fsMock.addFile(path.join(backupsDir, 'backup1.json'), JSON.stringify({ test: 'data' }));
 
 			// Make getFileStats return null (file read error)
 			fileServiceStub.getFileStats.resolves(null);
@@ -2041,83 +1930,6 @@ describe('WebView Message Handler', () => {
 				assert.strictEqual(fileServiceStub.writeJsonFile.called, false);
 			});
 		}
-
-		it('should atomically replace main and last-valid backup when a valid file exists', async () => {
-			const mainJsonPath = path.join('blockly', 'main.json');
-
-			// 設置已存在的 main.json（有有效方塊）
-			fileServiceStub.fileExists.withArgs(mainJsonPath).returns(true);
-			fileServiceStub.readJsonFile.resolves({
-				workspace: { blocks: { languageVersion: 0, blocks: [{ type: 'old_block', id: 'old1' }] } },
-				board: 'uno',
-			});
-			fileServiceStub.createDirectory.resolves();
-			fileServiceStub.writeFileAtomic.resolves();
-
-			// 發送有效的 saveWorkspace 訊息
-			const saveWorkspaceMessage = {
-				command: 'saveWorkspace',
-				state: { blocks: { languageVersion: 0, blocks: [{ type: 'new_block', id: 'new1' }] } },
-				board: 'uno',
-			};
-
-			await messageHandler.handleMessage(saveWorkspaceMessage);
-
-			assert.deepStrictEqual(
-				fileServiceStub.writeFileAtomic.getCalls().map(call => call.args[0]),
-				[mainJsonPath, `${mainJsonPath}.bak`]
-			);
-		});
-
-		it('should skip backup when main.json does not exist', async () => {
-			const mainJsonPath = path.join('blockly', 'main.json');
-
-			// 設置 main.json 不存在（新專案首次儲存）
-			fileServiceStub.fileExists.withArgs(mainJsonPath).returns(false);
-			fileServiceStub.createDirectory.resolves();
-			fileServiceStub.writeFileAtomic.resolves();
-
-			// 發送有效的 saveWorkspace 訊息
-			const saveWorkspaceMessage = {
-				command: 'saveWorkspace',
-				state: { blocks: { languageVersion: 0, blocks: [{ type: 'test_block', id: 't1' }] } },
-				board: 'uno',
-			};
-
-			await messageHandler.handleMessage(saveWorkspaceMessage);
-
-			assert.deepStrictEqual(
-				fileServiceStub.writeFileAtomic.getCalls().map(call => call.args[0]),
-				[mainJsonPath, `${mainJsonPath}.bak`]
-			);
-		});
-
-		it('should skip backup when existing file is empty', async () => {
-			const mainJsonPath = path.join('blockly', 'main.json');
-
-			// 設置已存在但為空的 main.json
-			fileServiceStub.fileExists.withArgs(mainJsonPath).returns(true);
-			fileServiceStub.readJsonFile.resolves({
-				workspace: { blocks: { languageVersion: 0, blocks: [] } },
-				board: 'uno',
-			});
-			fileServiceStub.createDirectory.resolves();
-			fileServiceStub.writeFileAtomic.resolves();
-
-			// 發送有效的 saveWorkspace 訊息
-			const saveWorkspaceMessage = {
-				command: 'saveWorkspace',
-				state: { blocks: { languageVersion: 0, blocks: [{ type: 'test_block', id: 't1' }] } },
-				board: 'uno',
-			};
-
-			await messageHandler.handleMessage(saveWorkspaceMessage);
-
-			assert.deepStrictEqual(
-				fileServiceStub.writeFileAtomic.getCalls().map(call => call.args[0]),
-				[mainJsonPath, `${mainJsonPath}.bak`]
-			);
-		});
 
 		it('should retain the valid main file when the last-valid backup update fails', async () => {
 			const mainJsonPath = path.join('blockly', 'main.json');

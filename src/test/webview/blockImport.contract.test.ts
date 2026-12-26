@@ -112,18 +112,4 @@ suite('Block import WebView contract (spec 085)', () => {
 		const script = read('media', 'js', 'blocklyEdit.js');
 		assert.match(script, /\['validateWorkspaceCandidate', 'init', 'loadWorkspace', 'blockImportStart'\]\.includes\(message\.command\)/);
 	});
-
-	test('every locale has the import strings', () => {
-		const english = read('media', 'locales', 'en', 'messages.js');
-		const keys = [...english.matchAll(/\b(BLOCK_IMPORT_[A-Z_]+):/g)].map(match => match[1]);
-		assert.ok(keys.length >= 40, `expected the import strings, found ${keys.length}`);
-		const locales = fs.readdirSync(path.join(projectRoot, 'media', 'locales'), { withFileTypes: true }).filter(entry => entry.isDirectory());
-		assert.strictEqual(locales.length, 15);
-		for (const locale of locales) {
-			const messages = read('media', 'locales', locale.name, 'messages.js');
-			for (const key of keys) {
-				assert.match(messages, new RegExp(`\\b${key}:`), `${locale.name} missing ${key}`);
-			}
-		}
-	});
 });

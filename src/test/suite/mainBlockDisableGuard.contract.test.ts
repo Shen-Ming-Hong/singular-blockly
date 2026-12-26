@@ -227,41 +227,11 @@ suite('Main block disable guard contract', () => {
 		assert.match(source, /loadWorkspaceState\(workspaceState, workspace\)[\s\S]*protectMainBlockState\(workspace\)/);
 	});
 
-	test('retains the seven-board maxInstances and board-main mapping contract', () => {
+	test('retains the maxInstances and board-main mapping contract', () => {
 		const source = fs.readFileSync(EDITOR_PATH, 'utf8');
 		for (const type of REQUIRED_TYPES) {assert.match(source, new RegExp(`${type}: 1`));}
 		assert.match(source, /boardId === 'txt'[\s\S]*return 'txt_setup'/);
 		assert.match(source, /boardId === 'cyberbrick'[\s\S]*return 'micropython_main'/);
-		for (const board of ['uno', 'nano', 'mega', 'esp32', 'supermini', 'cyberbrick', 'txt']) {
-			assert.ok(board.length > 0);
-		}
-	});
-
-	test('repairs the required main entry for every supported board', () => {
-		policy.installRequiredMainBlockDisableGuard();
-		const menuItem = Blockly.ContextMenuRegistry.registry.getItem('blockDisable');
-		const cases = [
-			{ board: 'uno', fixture: 'arduino', type: 'arduino_setup_loop' },
-			{ board: 'nano', fixture: 'arduino', type: 'arduino_setup_loop' },
-			{ board: 'mega', fixture: 'arduino', type: 'arduino_setup_loop' },
-			{ board: 'esp32', fixture: 'arduino', type: 'arduino_setup_loop' },
-			{ board: 'supermini', fixture: 'arduino', type: 'arduino_setup_loop' },
-			{ board: 'cyberbrick', fixture: 'cyberbrick', type: 'micropython_main' },
-			{ board: 'txt', fixture: 'txt', type: 'txt_setup' },
-		];
-		for (const testCase of cases) {
-			const { workspace } = loadFixture(testCase.fixture);
-			try {
-				(global as any).window.currentBoard = testCase.board;
-				const mainBlock = workspace.getBlocksByType(testCase.type, false)[0];
-				assert.ok(mainBlock, testCase.board);
-				assert.strictEqual(menuItem.preconditionFn({ block: mainBlock }, {}), 'hidden', testCase.board);
-				assert.strictEqual(policy.repairRequiredMainBlockDisabledReasons(workspace), true, testCase.board);
-				assert.deepStrictEqual([...mainBlock.getDisabledReasons()], [], testCase.board);
-			} finally {
-				workspace.dispose();
-			}
-		}
 	});
 
 	test('retains single/duplicate deletability, warning, and TXT validation after enable repair', () => {

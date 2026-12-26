@@ -6,7 +6,7 @@
 
 | 階段 | 觸發方式 | 驗證內容 | 是否阻擋合併／發布 |
 |------|----------|----------|--------------------|
-| 一般 PR | 每次開 PR、推送新 commit | Windows／macOS／Linux fake artifact、路徑、checksum、rollback、unit、lint、i18n | 是，作為一般 CI gate |
+| 一般 PR | 每次開 PR、推送新 commit | Windows／macOS／Linux 單元測試（含 manifest、路徑、checksum、rollback）、lint、i18n | 是，作為一般 CI gate |
 | Runtime PR | 維護者加上 `runtime-e2e-approved` | 三 OS x64 真實 Python、PlatformIO、mpremote 安裝與離線重啟 | Runtime 變更應設為 required check |
 | 發布候選 PR | 維護者加上 `release-candidate` | x64 加上 manifest 宣告的 Linux／Windows／macOS ARM64 | 是，不完整不得合併成發布候選 |
 | 正式 tag | `publish.yml` 呼叫 reusable runtime workflow | 重新執行完整 release matrix；CI 重新封裝並實際安裝 VSIX | 是，所有發布 job 都依賴 quality |
@@ -18,9 +18,7 @@
 不連網的日常驗證：
 
 ```bash
-npm run check:managed-runtime
 npm run test:managed-runtime:evidence
-npm run test:managed-runtime:paths
 npm run test:managed-runtime
 ```
 
@@ -71,7 +69,7 @@ Arduino 預設先用 PlatformIO IDE 的 Core，而 PlatformIO IDE 被移除或 `
 
 實際資源量級：
 
-- fake path matrix：每 OS 通常數分鐘，不下載 runtime；
+- 一般 CI 的單元測試：每 OS 通常數分鐘，不下載 runtime；
 - x64 真實矩陣：3 個 runner，各下載約 26–47 MiB Python artifact，再安裝 PlatformIO／mpremote，預估每 runner 10–20 分鐘；
 - release ARM64：再增加 3 個 runner，資源量級相同；
 - artifact 保存 14 天，evidence 很小，共用候選 VSIX 只上傳一次。

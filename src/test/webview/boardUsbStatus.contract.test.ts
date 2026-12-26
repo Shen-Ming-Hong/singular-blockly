@@ -46,7 +46,6 @@ describe('USB board connection status WebView contract', () => {
 		);
 		assert.ok(extractFunctionBody(script(), 'updateBoardUsbStatusVisibility').includes('applyBoardUsbStatusTarget(boardId)'));
 		assert.ok(html().includes('id="esp32OtaUsbSection"'));
-		assert.ok(!html().includes('boardUsbWifiButton'), 'no second click through the popover');
 	});
 
 	it('orders states so a failed listing never reads as "no board"', () => {

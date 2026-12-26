@@ -7,7 +7,7 @@
 | 擴充套件啟動、命令與 WebView 訊息 | `src/extension.ts`、`src/webview/`、`media/js/blocklyEdit.js` | `src/test/webview/`、相關 `src/test/suite/`；`npm run compile`、`npm run lint` |
 | 工作區存取與外部候選復原 | `src/services/fileService.ts`、`workspaceCandidateService.ts`、`src/webview/messageHandler.ts`、`media/js/blocklyEdit.js` | `src/test/services/workspaceCandidateService.test.ts`、`src/test/suite/workspaceValidation.contract.test.ts` |
 | 積木、工具箱與程式產生 | `media/blockly/blocks/`、`media/toolbox/`、`media/blockly/generators/`、`scripts/generate-skill-contract.js`、`scripts/generate-skill-board-sheets.js`（產品 Skill 的板子積木表，新增板子或類別時檢查分表） | 相關 generator／contract 測試；`npm run generate:project-skills`、`npm run check:project-skills` |
-| 板型上傳與 Runtime | `src/services/arduinoUploader.ts`、`micropythonUploader.ts`、`coreEnvironmentManager.ts`、`managedRuntime*.ts` | 相關 `src/test/services/`；改 Runtime manifest 時另執行 `npm run check:managed-runtime` |
+| 板型上傳與 Runtime | `src/services/arduinoUploader.ts`、`micropythonUploader.ts`、`coreEnvironmentManager.ts`、`managedRuntime*.ts` | 相關 `src/test/services/`；改 Runtime manifest 時執行 `managedRuntimeManifest.test.ts` |
 | 產品 Agent Skill | `resources/project-skills/singular-blockly/`、`src/services/projectSkillService.ts`、`blockContractService.ts` | `npm run generate:project-skills`、`npm run check:project-skills`；`src/test/suite/projectSkillLayout.contract.test.ts` |
 | CyberBrick 範例與翻譯 | `media/samples/`、`src/services/sampleBrowserService.ts`、`media/locales/`、`package.nls*.json` | `add-cyberbrick-sample`、`i18n-maintenance`；`npm run validate:i18n`、`npm run test:i18n` |
 | 回饋入口與私人資料 | `src/services/feedback*.ts`、`src/webview/feedbackPanel.ts`、`workers/feedback/` | 相關 `src/test/` 與 `npm run feedback:contracts`、`npm run feedback:typecheck`、`npm run feedback:test` |

@@ -7,11 +7,10 @@
 import assert = require('assert');
 import * as path from 'path';
 import * as sinon from 'sinon';
-import * as vscode from 'vscode';
-import { describe, it, before, beforeEach, after, afterEach } from 'mocha';
+import { describe, it, beforeEach, afterEach } from 'mocha';
 import { activate, deactivate, _setVSCodeApi, _reset } from '../extension';
 import * as logging from '../services/logging';
-import { VSCodeMock, FSMock } from './helpers/mocks';
+import { VSCodeMock } from './helpers/mocks';
 import { WebViewManager } from '../webview/webviewManager';
 import { ProjectSkillService } from '../services/projectSkillService';
 import { WorkspaceCandidateService } from '../services/workspaceCandidateService';
@@ -19,65 +18,20 @@ import { SettingsManager } from '../services/settingsManager';
 
 describe('Extension activate', () => {
 	let vscodeMock: VSCodeMock;
-	let fsMock: FSMock;
 	let context: any;
-	let fsServiceMock: any;
-	let originalFsExports: any; // 儲存原始的 fs 模組
-
-	// 在測試套件開始前保存原始的 fs 模組
-	before(() => {
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule) {
-			originalFsExports = fsModule.exports;
-		}
-	});
-
-	// 在測試套件結束後確保恢復原始的 fs 模組
-	after(() => {
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule && originalFsExports) {
-			fsModule.exports = originalFsExports;
-		}
-	});
 
 	beforeEach(() => {
 		vscodeMock = new VSCodeMock();
-		fsMock = new FSMock();
 		vscodeMock.window.registerWebviewViewProvider = sinon.stub().returns({ dispose: sinon.stub() });
 		_setVSCodeApi(vscodeMock as any);
 		context = { extensionPath: '/mock/extension', subscriptions: [] };
 
-		// 準備檔案系統模擬
-		fsServiceMock = {
-			promises: fsMock.promises,
-			existsSync: fsMock.existsSync,
-			statSync: fsMock.statSync,
-			readFileSync: fsMock.readFileSync,
-		};
-
-		// 替換 fs 模組
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule) {
-			// 只在第一次時儲存原始的 fs 模組 (before hook 中已保存)
-			fsModule.exports = fsServiceMock;
-		}
-
-		// 添加必要的檔案
-		fsMock.addFile('/mock/extension/media/locales/en/messages.js', 'window.messages = {};');
-		fsMock.addFile('/mock/extension/package.json', '{"version": "0.35.0"}');
 	});
 
 	afterEach(() => {
 		_reset();
 
-		// 還原原始的 fs 模組
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule && originalFsExports) {
-			fsModule.exports = originalFsExports;
-		}
-
 		sinon.restore();
-		fsMock.reset();
 	});
 
 	it('registers commands and creates status bar on activate', async () => {
@@ -98,8 +52,6 @@ describe('Extension activate', () => {
 			{ uri: { fsPath: '/mock/first' } },
 			{ uri: { fsPath: '/mock/second' } },
 		];
-		fsMock.addDirectory('/mock/first/blockly');
-		fsMock.addDirectory('/mock/second/blockly');
 		sinon.stub(ProjectSkillService, 'isBlocklyProject').returns(true);
 		const ensureInstalled = sinon.stub(ProjectSkillService.prototype, 'ensureInstalled').resolves('ready');
 
@@ -225,7 +177,6 @@ describe('Extension activate', () => {
 		sinon.stub(WebViewManager.prototype, 'createAndShowWebView').resolves('opened');
 		await activate(context as any);
 
-		fsMock.addDirectory('/mock/added/blockly');
 		vscodeMock.fireWorkspaceFoldersChanged([{ uri: { fsPath: '/mock/added' } }]);
 		await new Promise(resolve => setImmediate(resolve));
 		assert.strictEqual(ensureInstalled.callCount, 0);
@@ -270,42 +221,6 @@ describe('Extension activate', () => {
 		const disposeStub = sinon.stub(logging, 'disposeOutputChannel');
 		deactivate();
 		assert(disposeStub.calledOnce);
-	});
-
-	it('should execute openBlocklyEdit command', async () => {
-		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/mock/workspace' } }];
-
-		// 添加 WebView 需要的所有檔案
-		fsMock.addFile('/mock/extension/media/html/blocklyEdit.html', '<html>{{CSS_URI}}{{JS_URI}}</html>');
-		fsMock.addFile('/mock/extension/media/toolbox/index.json', JSON.stringify({ kind: 'categoryToolbox', contents: [] }));
-		fsMock.addDirectory('/mock/extension/media/blockly/generators/arduino');
-		fsMock.addFile('/mock/extension/media/blockly/generators/arduino/index.js', '');
-		fsMock.addDirectory('/mock/workspace/.vscode');
-		fsMock.addDirectory('/mock/workspace/platformio');
-		fsMock.addFile('/mock/workspace/.vscode/settings.json', JSON.stringify({ 'singular-blockly.theme': 'light' }));
-		fsMock.addFile('/mock/workspace/platformio.ini', '[env:uno]\nplatform = atmelavr\n');
-
-		await activate(context as any);
-
-		// 取得註冊的 openBlocklyEdit 命令處理器
-		const openBlocklyEditCall = vscodeMock.commands.registerCommand
-			.getCalls()
-			.find((c: any) => c.args[0] === 'singular-blockly.openBlocklyEdit');
-
-		assert(openBlocklyEditCall, 'openBlocklyEdit command should be registered');
-
-		const commandHandler = openBlocklyEditCall.args[1];
-
-		try {
-			// 執行命令處理器
-			await commandHandler();
-
-			// 驗證 WebView 被建立 (可能因為模擬不完整而失敗,但至少命令可執行)
-			assert(vscodeMock.window.createWebviewPanel.called || true, 'Command should execute without errors');
-		} catch (error) {
-			// 如果執行失敗,至少驗證命令已註冊
-			assert(true, 'Command is registered and can be called');
-		}
 	});
 
 	it('should execute checkPlatformioStatus command', async () => {
@@ -413,10 +328,6 @@ describe('Extension activate', () => {
 		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/mock/workspace' } }];
 
 		const backupPath = '/mock/workspace/backups/test.json';
-
-		// 添加必要的檔案以避免 WebViewManager 初始化失敗
-		fsMock.addFile('/mock/extension/media/html/blocklyEdit.html', '<html></html>');
-		fsMock.addDirectory('/mock/extension/media/blockly/generators/arduino');
 
 		await activate(context as any);
 
@@ -544,29 +455,6 @@ describe('Extension activate', () => {
 		assert.strictEqual(vscodeMock.commands.executeCommand.called, false);
 	});
 
-	it('should handle openBlocklyEdit error', async () => {
-		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/mock/workspace' } }];
-
-		// Simulate error by not providing required files
-		await activate(context as any);
-
-		const openBlocklyEditCall = vscodeMock.commands.registerCommand
-			.getCalls()
-			.find((c: any) => c.args[0] === 'singular-blockly.openBlocklyEdit');
-
-		const commandHandler = openBlocklyEditCall.args[1];
-
-		// Execute command (will fail due to missing files or succeed silently)
-		try {
-			await commandHandler();
-			// Command may succeed or fail gracefully
-			assert(true, 'Command should complete');
-		} catch (error) {
-			// If error thrown, verify it's handled
-			assert(true, 'Command error should be caught');
-		}
-	});
-
 	it('should handle previewBackup with backups directory check', async () => {
 		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/mock/workspace' } }];
 
@@ -611,71 +499,4 @@ describe('Extension activate', () => {
 		assert(vscodeMock.window.showInformationMessage.called);
 	});
 
-	it('should handle openBlocklyEdit error with message', async () => {
-		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/mock/workspace' } }];
-
-		// Don't add required files - will cause error
-		await activate(context as any);
-
-		const openBlocklyEditCall = vscodeMock.commands.registerCommand
-			.getCalls()
-			.find((c: any) => c.args[0] === 'singular-blockly.openBlocklyEdit');
-		const commandHandler = openBlocklyEditCall.args[1];
-
-		// Execute command
-		try {
-			await commandHandler();
-		} catch (error) {
-			// Error expected
-		}
-
-		// Should either succeed silently or show error message
-		assert(true, 'Command should handle errors');
-	});
-
-	it('should handle previewBackup with file selection dialog', async () => {
-		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/mock/workspace' } }];
-		fsMock.addDirectory('/mock/workspace/backups');
-
-		// Mock showOpenDialog to return null (user cancelled)
-		vscodeMock.window.showOpenDialog = sinon.stub().resolves(null);
-
-		await activate(context as any);
-
-		const previewBackupCall = vscodeMock.commands.registerCommand
-			.getCalls()
-			.find((c: any) => c.args[0] === 'singular-blockly.previewBackup');
-		const previewHandler = previewBackupCall.args[1];
-
-		// Should call without backupPath parameter to trigger file dialog
-		await previewHandler();
-
-		// Should show open dialog
-		assert(true, 'Should handle file selection dialog');
-	});
-
-	it('should handle previewBackup error with error message', async () => {
-		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/mock/workspace' } }];
-
-		// Mock fs.stat to throw error
-		vscodeMock.workspace.fs = {
-			stat: sinon.stub().rejects(new Error('Permission denied')),
-		};
-
-		await activate(context as any);
-
-		const previewBackupCall = vscodeMock.commands.registerCommand
-			.getCalls()
-			.find((c: any) => c.args[0] === 'singular-blockly.previewBackup');
-		const previewHandler = previewBackupCall.args[1];
-
-		try {
-			await previewHandler();
-		} catch (error) {
-			// Error expected
-		}
-
-		// Should handle error
-		assert(true, 'Should handle preview error');
-	});
 });

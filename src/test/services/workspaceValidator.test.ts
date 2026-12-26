@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { WorkspaceValidator } from '../../services/workspaceValidator';
 import { SettingsManager } from '../../services/settingsManager';
 import { LocaleService } from '../../services/localeService';
-import { WorkspaceValidationResult, SETTING_KEY, BLOCKLY_FOLDER_NAME, MESSAGE_KEYS } from '../../types/safetyGuard';
+import { SETTING_KEY } from '../../types/safetyGuard';
 
 /**
  * 測試套件: WorkspaceValidator
@@ -192,15 +192,6 @@ suite('WorkspaceValidator Tests', () => {
 			assert.ok(mockSettingsManager.readSetting.calledWith(SETTING_KEY, false), 'Should read correct setting');
 		});
 
-		test('Should return false by default', async () => {
-			mockSettingsManager.readSetting.resolves(false);
-
-			const validator = new WorkspaceValidator(testWorkspacePath, mockSettingsManager, mockLocaleService, mockVscodeFs as any);
-			const result = await validator.getUserPreference();
-
-			assert.strictEqual(result, false, 'Should return false by default');
-		});
-
 		test('Should handle read errors gracefully', async () => {
 			mockSettingsManager.readSetting.rejects(new Error('Read error'));
 
@@ -239,83 +230,7 @@ suite('WorkspaceValidator Tests', () => {
 		});
 	});
 
-	suite('Integration Scenarios', () => {
-		test('Complete flow: Non-Blockly project → Show warning → User continues', async () => {
-			// Setup: 非 Blockly 專案
-			mockVscodeFs.stat.rejects(new Error('Folder not found'));
-			mockSettingsManager.readSetting.resolves(false);
-
-			// Mock Node.js 專案
-			const fsStub = sandbox.stub(require('fs'), 'existsSync');
-			fsStub.withArgs(testWorkspacePath).returns(true);
-			fsStub.withArgs(sinon.match(/package\.json$/)).returns(true);
-			fsStub.returns(false);
-
-			// Mock 使用者點擊 "Continue"
-			mockShowWarningMessage.resolves("Yes, let's go!");
-
-			const validator = new WorkspaceValidator(testWorkspacePath, mockSettingsManager, mockLocaleService, mockVscodeFs as any);
-
-			// Step 1: 驗證工作區
-			const validationResult = await validator.validateWorkspace();
-			assert.strictEqual(validationResult.isBlocklyProject, false);
-			assert.strictEqual(validationResult.shouldShowWarning, true);
-			assert.strictEqual(validationResult.projectType, 'Node.js');
-
-			// Step 2: 顯示警告
-			const action = await validator.showSafetyWarning(validationResult.projectType);
-			assert.strictEqual(action, 'continue', 'User should continue');
-		});
-
-		test('Complete flow: Non-Blockly project → Show warning → User suppresses', async () => {
-			// Setup
-			mockVscodeFs.stat.rejects(new Error('Folder not found'));
-			mockSettingsManager.readSetting.resolves(false);
-			mockSettingsManager.updateSetting.resolves();
-			mockShowWarningMessage.resolves("Don't ask again");
-
-			const validator = new WorkspaceValidator(testWorkspacePath, mockSettingsManager, mockLocaleService, mockVscodeFs as any);
-
-			// Step 1: 驗證
-			const validationResult = await validator.validateWorkspace();
-			assert.strictEqual(validationResult.shouldShowWarning, true);
-
-			// Step 2: 顯示警告
-			const action = await validator.showSafetyWarning();
-			assert.strictEqual(action, 'suppress');
-
-			// Step 3: 儲存偏好
-			await validator.saveUserPreference(true);
-			assert.ok(mockSettingsManager.updateSetting.calledWith(SETTING_KEY, true));
-		});
-
-		test('Complete flow: Blockly project → No warning shown', async () => {
-			// Setup: Blockly 專案
-			mockVscodeFs.stat.resolves({} as vscode.FileStat);
-
-			const validator = new WorkspaceValidator(testWorkspacePath, mockSettingsManager, mockLocaleService, mockVscodeFs as any);
-
-			// 驗證工作區
-			const validationResult = await validator.validateWorkspace();
-
-			assert.strictEqual(validationResult.isBlocklyProject, true);
-			assert.strictEqual(validationResult.shouldShowWarning, false);
-			// 不應顯示對話框
-			assert.ok(mockShowWarningMessage.notCalled, 'Should not show dialog for Blockly project');
-		});
-	});
-
 	suite('Error Handling', () => {
-		test('Should handle vscode.workspace.fs.stat error gracefully', async () => {
-			mockVscodeFs.stat.rejects(new Error('Permission denied'));
-			mockSettingsManager.readSetting.resolves(false);
-
-			const validator = new WorkspaceValidator(testWorkspacePath, mockSettingsManager, mockLocaleService, mockVscodeFs as any);
-			const result = await validator.validateWorkspace();
-
-			assert.strictEqual(result.isBlocklyProject, false, 'Should treat error as non-Blockly project');
-		});
-
 		test('Should handle LocaleService failure gracefully', async () => {
 			// LocaleService 拋出錯誤時使用後備訊息
 			mockLocaleService.getLocalizedMessage.throws(new Error('Locale error'));

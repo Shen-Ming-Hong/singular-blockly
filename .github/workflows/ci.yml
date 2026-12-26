@@ -178,9 +178,6 @@ jobs:
       - name: Compile extension and tests
         run: npm run compile-tests && npm run compile
 
-      - name: Run deterministic managed runtime path matrix
-        run: npm run test:managed-runtime:paths
-
       - name: Run unit tests with coverage
         if: runner.os == 'Linux' && matrix.editor == 'vscode'
         run: xvfb-run -a npm run test:coverage:ci

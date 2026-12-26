@@ -53,6 +53,12 @@ suite('TXT Virtual Controls Persistence Tests', () => {
 		};
 	}
 
+	test('normalizeTxtVirtualControlsDocument should turn missing data into an empty document', () => {
+		const document = normalizeTxtVirtualControlsDocument(undefined);
+		assert.strictEqual(document.schemaVersion, 1);
+		assert.deepStrictEqual(document.controls, []);
+	});
+
 	test('normalizeTxtVirtualControlsDocument should recover malformed persisted data and fallback to schema version 1', () => {
 		const normalizedDocument = normalizeTxtVirtualControlsDocument({
 			schemaVersion: 99,
@@ -181,27 +187,6 @@ suite('TXT Virtual Controls Persistence Tests', () => {
 		});
 		assert.strictEqual('obsoleteUiWarning' in normalizedDocument.controls[0], false);
 		assert.strictEqual('previewWarnings' in normalizedDocument.controls[0], false);
-	});
-
-	test('blocklyEdit should not write theme effective styles back during render', () => {
-		const source = fs.readFileSync(path.join(process.cwd(), 'media/js/blocklyEdit.js'), 'utf8');
-
-		assert.ok(
-			source.includes('function getTxtVirtualControlEffectiveStyleForControl'),
-			'edit renderer should resolve effective styles with a read-only helper'
-		);
-		assert.ok(
-			!source.includes('function syncTxtVirtualControlStyleToTheme'),
-			'edit renderer should not expose a sync helper that mutates persisted style fields'
-		);
-		assert.ok(
-			!source.includes('control.style.backgroundColor = effectiveStyle.backgroundColor'),
-			'theme rendering must not rewrite persisted backgroundColor'
-		);
-		assert.ok(
-			!source.includes('control.style.textColor = effectiveStyle.textColor'),
-			'theme rendering must not rewrite persisted textColor'
-		);
 	});
 
 	test('blocklyEdit should preserve running mode during validated external reloads', () => {

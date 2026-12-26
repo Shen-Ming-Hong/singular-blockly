@@ -75,14 +75,6 @@ suite('TXT M Output Block UI Tests', () => {
 		assert.match(source, /if \(sourceBlock\?\.workspace\?\.isFlyout\) \{\s*return normalizedComponent;\s*\}/s, 'flyout block 應直接回傳 component，不應排程 setTimeout 重建');
 	});
 
-	test('legacy txt_motor_speed 缺少 COMPONENT 時應以 MOTOR 載入', () => {
-		const fullSource = readTxtBlockSource();
-		const source = `${extractBlockDefinition(fullSource, 'txt_motor_speed')}\n${fullSource}`;
-
-		assert.match(source, /normalizeTxtMOutputComponent|normalizeComponent/, 'block load-time shape update 應透過 normalizeComponent fallback');
-		assert.match(source, /FINISHED_LOADING|BLOCK_CHANGE/, '載入或 field 變更時應更新 dynamic shape');
-	});
-
 	test('txt_motor_stop 應使用通用停止輸出文案且不得新增 COMPONENT field', () => {
 		const source = extractBlockDefinition(readTxtBlockSource(), 'txt_motor_stop');
 

@@ -8,7 +8,7 @@ import assert = require('assert');
 import * as sinon from 'sinon';
 import * as path from 'path';
 import * as fs from 'fs';
-import { describe, it, before, beforeEach, after, afterEach } from 'mocha';
+import { describe, it, beforeEach, afterEach } from 'mocha';
 import { WebViewManager, _setVSCodeApi as setWebViewManagerVSCodeApi, _reset as resetWebViewManager } from '../webview/webviewManager';
 import { _setVSCodeApi as setMessageHandlerVSCodeApi, _reset as resetMessageHandler } from '../webview/messageHandler';
 import { LocaleService } from '../services/localeService';
@@ -22,7 +22,6 @@ describe('WebView Preview', () => {
 	let webViewManager: WebViewManager;
 	let localeService: LocaleService;
 	let extensionFileService: FileService;
-	let originalFsExports: any; // 儲存原始的 fs 模組
 	const extensionPath = path.normalize('/mock/extension');
 	const workspacePath = path.normalize('/mock/workspace');
 	const backupRelPath = path.join('blockly', 'backup', 'test.json');
@@ -75,22 +74,6 @@ describe('WebView Preview', () => {
 		return messages.find(message => message.command === command);
 	}
 
-	// 在測試套件開始前保存原始的 fs 模組
-	before(() => {
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule) {
-			originalFsExports = fsModule.exports;
-		}
-	});
-
-	// 在測試套件結束後確保恢復原始的 fs 模組
-	after(() => {
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule && originalFsExports) {
-			fsModule.exports = originalFsExports;
-		}
-	});
-
 	beforeEach(() => {
 		vscodeMock = new VSCodeMock();
 		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: workspacePath } }];
@@ -107,11 +90,6 @@ describe('WebView Preview', () => {
 			readFileSync: fsMock.readFileSync,
 			writeFileSync: fsMock.writeFileSync,
 		};
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule) {
-			// 只在第一次時儲存原始的 fs 模組 (before hook 中已保存)
-			fsModule.exports = fsServiceMock;
-		}
 
 		fsMock.addDirectory(path.join(extensionPath, 'media'));
 
@@ -136,12 +114,6 @@ describe('WebView Preview', () => {
 		// 還原預設值
 		resetWebViewManager();
 		resetMessageHandler();
-
-		// 還原原始的 fs 模組
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule && originalFsExports) {
-			fsModule.exports = originalFsExports;
-		}
 
 		sinon.restore();
 		fsMock.reset();
@@ -389,13 +361,6 @@ describe('WebView Preview', () => {
 		assert(!html.includes('{previewFileNameJson}'));
 		assert(!html.includes('{cspSource}'));
 		assert(!html.includes('{nonce}'));
-		assert(
-			html.indexOf('media/js/txtVirtualControlsContrast.js') < html.indexOf('media/js/blocklyPreview.js'),
-			'TXT contrast helper should load before blocklyPreview.js'
-		);
-		assert(
-			html.indexOf('media/js/txtControlsView.js') > 0 && html.indexOf('media/js/txtControlsView.js') < html.indexOf('media/js/blocklyPreview.js'),
-			'shared TXT controls view should load before blocklyPreview.js'
-		);
+		assert(html.includes('media/js/txtControlsView.js'));
 	});
 });

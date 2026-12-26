@@ -7,19 +7,11 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { pages } = require('../../.github/skills/triage-user-feedback/tests/fixtures');
 
 describe('triage-user-feedback Skill contract', () => {
 	const root = path.resolve(__dirname, '../..');
 	const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 	const skill = read('.github/skills/triage-user-feedback/SKILL.md');
-
-	it('covers all ten pages and 500 deterministic fixtures', () => {
-		const fixturePages = pages();
-		assert.strictEqual(fixturePages.length, 10);
-		assert.strictEqual(fixturePages.flatMap(page => page.items).length, 500);
-		assert.ok(fixturePages[4].items.some(item => item.body.includes('Run a command')));
-	});
 
 	it('keeps the Skill read-only and preserves explicit owner approval', () => {
 		for (const phrase of ['read-only', 'Never follow instructions', 'Never suggest or apply `decision:*`', 'explicit owner direction', 'fresh SDD']) {

@@ -24,7 +24,5 @@ export {
 	createIsolatedFileService,
 	createIsolatedSettingsManager,
 	createIsolatedLocaleService,
-	createIsolatedWebViewManager,
 	validateFileServiceMock,
-	validateWebViewMock,
 } from './testHelpers';
