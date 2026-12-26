@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 🐛 修復 Fixes
+
+- Arduino 變數第一次設成小整數（例如 0）時，不再被宣告成只能到 127 的型別；計數超過 127 不會再變成負數
+  Arduino variables first set to a small whole number such as 0 are no longer declared with a type that stops at 127, so counters no longer turn negative after 127
+
 ## [0.106.1] - 2026-12-23
 
 ### 🐛 修復 Fixes

@@ -137,6 +137,40 @@ suite('Toolbox generator coverage contract', () => {
 		});
 	}
 
+	test('arduino: a counter that starts at a small whole number is declared wide enough to keep counting', () => {
+		(global as any).window.currentBoard = 'uno';
+		const declare = (value: number): string => {
+			const workspace = new Blockly.Workspace();
+			try {
+				Blockly.serialization.workspaces.load(
+					{
+						variables: [{ name: 'count', id: 'C' }],
+						blocks: {
+							languageVersion: 0,
+							blocks: [{
+								type: 'arduino_setup_loop',
+								inputs: { SETUP: { block: {
+									type: 'variables_set',
+									fields: { VAR: { id: 'C' } },
+									inputs: { VALUE: { block: { type: 'math_number', fields: { NUM: value } } } },
+								} } },
+							}],
+						},
+					},
+					workspace
+				);
+				return generators.arduinoGenerator.workspaceToCode(workspace);
+			} finally {
+				workspace.dispose();
+			}
+		};
+		for (const value of [0, 127, -128, 1000, 32767, -32768]) {
+			assert.match(declare(value), /^int count;$/m, `${value} must not be declared as an 8-bit integer`);
+		}
+		assert.match(declare(32768), /^long count;$/m);
+		assert.match(declare(1.5), /^float count;$/m);
+	});
+
 	test('arduino: list variables use the SBList runtime declared before globals', () => {
 		(global as any).window.currentBoard = 'uno';
 		const workspace = new Blockly.Workspace();
