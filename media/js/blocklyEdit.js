@@ -6612,10 +6612,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 				// 清空、選染卡片
 				if (sampleCardContainer) {
-					sampleCardContainer.replaceChildren();
 					const samples = message.samples || [];
 					const categories = message.categories || [];
 					const lang = message.language || 'en';
+					// 先顯示內建清單，雲端清單晚一點才到；內容相同就不重畫，捲動位置、焦點與收合狀態都不變
+					const listKey = JSON.stringify([samples, categories, lang]);
+					if (sampleCardContainer.childElementCount > 0 && sampleCardContainer.dataset.listKey === listKey) break;
+					sampleCardContainer.dataset.listKey = listKey;
+					const focusedFilename = sampleCardContainer.contains(document.activeElement) ? document.activeElement.dataset.filename : undefined;
+					sampleCardContainer.replaceChildren();
 					const loadBtnText = window.languageManager
 						? window.languageManager.getMessage('SAMPLE_BROWSER_LOAD_BUTTON', 'Load')
 						: 'Load';
@@ -6748,6 +6753,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 								uncategorised.forEach(entry => appendSampleCard(entry, grid));
 								sampleCardContainer.appendChild(grid);
 							}
+						}
+						if (focusedFilename) {
+							[...sampleCardContainer.querySelectorAll('.sample-card-load-btn')].find(btn => btn.dataset.filename === focusedFilename)?.focus();
 						}
 					}
 				}

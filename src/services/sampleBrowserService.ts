@@ -167,6 +167,19 @@ export async function fetchSampleIndex(
 	}
 }
 
+/** 讀取擴充套件內建的範例索引；讀不到時回傳 undefined，由雲端清單補上。 */
+export function readBundledSampleIndex(
+	extensionPath: string,
+	readFileSyncFn: typeof fs.readFileSync = fs.readFileSync
+): SampleIndex | undefined {
+	try {
+		return JSON.parse(readFileSyncFn(path.join(extensionPath, 'media', 'samples', 'index.json'), 'utf-8') as string) as SampleIndex;
+	} catch (error) {
+		log(`Bundled sample index is not readable: ${String(error)}`, 'warn');
+		return undefined;
+	}
+}
+
 // ─── Sample Workspace ────────────────────────────────────────────────────────
 
 /**
