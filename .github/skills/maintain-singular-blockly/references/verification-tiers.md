@@ -25,6 +25,11 @@ Ray 2026-11-23 定的規則：每個 PR 的驗證在幾分鐘內完成，合併�
   - Extension Host：WebView 送來的訊息驗證（檔名、路徑、板子名稱、工作區 JSON 的 load/save/load 閘門）、`FileService` 的寫入規則、上傳流程的參數組裝，用 Mocha + Sinon 直接呼叫 handler 或服務，注入 `FileSystem` 假物件。
 - 每支測試幾秒內跑完。等待用假時鐘（Sinon fake timers）或注入的延遲，不寫真的 `setTimeout` 等候。
 - **新增規則時先故意改壞一次：** 暫時把守門條件拿掉或反轉，只跑那個測試檔，確認它失敗、而且失敗訊息指向這條規則；還原後再跑一次確認通過。PR 描述寫「已確認改壞時會失敗」與用的測試檔。
+- **測試要真的會失敗**（2026-12-26 全 repo 稽核在 `61ce01d` 找到 66 組不會失敗的測試，約 3,000 行）：
+  - 斷言的對象必須來自正式程式：載入真的產生器、服務或 handler。不要把邏輯抄進測試檔再測那份副本，也不要用正規表示式比對測試自己寫的字串（例：`orphan-block-guard.test.ts`、`pwm-validation.test.ts`，後者的副本已和正式程式不同仍全數通過）。
+  - 用 `indexOf` 比順序時，先確認兩邊都找得到。字串不見時是 `-1`，`-1 < n` 永遠成立（例：`feedbackMarketplaceCompliance.test.ts` 的揭露順序檢查）。
+  - 假物件要回傳正式程式真的會產生的結果，包含失敗時是拋錯還是回傳錯誤碼（例：`arduinoUploader.test.ts` 讓執行器回傳 `{ code: 1 }`，實際會拋錯，蓋住了兩個錯誤處理的 bug）。
+  - 單元測試的 suite 或 test 標題不要含 `Integration`：`.vscode-test.mjs` 的 `grep` 會略過，測試從不執行也不報錯。
 - 不適用：本專案沒有對外的使用者登入或多租戶權限，擴充套件端的「權限」指工作區信任、檔案路徑邊界與 WebView 訊息來源。
 
 ## 3. 畫面驗證只看受影響的畫面
