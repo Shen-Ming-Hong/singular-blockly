@@ -384,4 +384,57 @@ suite('Initial workspace load boundary', () => {
 			candidate.dispose();
 		}
 	});
+
+	for (const { name, backup, expectedLoads } of [
+		{ name: 'no backup', backup: undefined, expectedLoads: 1 },
+		{ name: 'a backup that also fails', backup: 'broken_backup_block', expectedLoads: 2 },
+	]) {
+		test(`a broken project with ${name} is not reloaded forever`, async () => {
+			const bytesFor = (type: string) => Buffer.from(JSON.stringify({
+				board: 'uno',
+				workspace: { blocks: { languageVersion: 0, blocks: [{ type, id: 'root' }] } },
+			}));
+			const mainPath = path.join(workspace, 'blockly', 'main.json');
+			fs.writeFileSync(mainPath, bytesFor('missing_external_block'));
+			if (backup) {fs.writeFileSync(`${mainPath}.bak`, bytesFor(backup));}
+
+			const vscodeMock = new VSCodeMock();
+			vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: workspace } }];
+			_setVSCodeApi(vscodeMock as any);
+			setHandlerVSCodeApi(vscodeMock as any);
+			const candidate = new WorkspaceCandidateService(workspace).start(vscodeMock.workspace);
+			const manager = new WebViewManager(
+				{ extensionPath: ROOT, subscriptions: [] } as any,
+				new LocaleService(ROOT, undefined, vscodeMock as any),
+				new FileService(ROOT),
+				new FileService(workspace)
+			);
+
+			try {
+				await manager.createAndShowWebView();
+				const panel: any = manager.getPanel();
+				const getLoads = () => panel.webview.postMessage.getCalls()
+					.map((call: any) => call.args[0])
+					.filter((message: any) => message.command === 'init');
+				await panel.webview.dispatchMessage({ command: 'requestInitialState' });
+				// 每次載入都回報失敗；修正前這裡會一直多出新的載入
+				for (let answered = 0; answered < getLoads().length && answered < 5; answered++) {
+					await panel.webview.dispatchMessage({
+						command: 'workspaceInitialLoadResult',
+						requestId: getLoads()[answered].initialLoadRequestId,
+						success: false,
+						issue: { code: 'UNKNOWN_BLOCK_TYPE' },
+					});
+				}
+
+				assert.strictEqual(getLoads().length, expectedLoads);
+				assert.deepStrictEqual(fs.readFileSync(mainPath), bytesFor(backup ?? 'missing_external_block'));
+				const history = fs.readdirSync(path.dirname(mainPath)).filter(file => /^main\.invalid\..+\.json$/.test(file));
+				assert.strictEqual(history.length, expectedLoads);
+			} finally {
+				manager.closePanel();
+				candidate.dispose();
+			}
+		});
+	}
 });
