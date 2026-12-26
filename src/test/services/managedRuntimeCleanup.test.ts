@@ -8,6 +8,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { FileService, FileSystem } from '../../services/fileService';
 import { ManagedRuntimeService } from '../../services/managedRuntimeService';
 import { ManagedRuntimeStorage } from '../../services/managedRuntimeStorage';
 import { RuntimeManifest } from '../../types/managedRuntime';
@@ -126,6 +127,29 @@ suite('ManagedRuntime cleanup ownership', () => {
 		await storage.files.writeFileAtomic('downloads/usage.py', '12345');
 
 		assert.strictEqual(await service.getStorageUsageBytes(), (baseline ?? 0) + 5);
+	});
+
+	test('counts nested files once per entry and never follows symbolic links', async function () {
+		if (process.platform === 'win32') {this.skip();}
+		const outside = path.join(parent, 'outside');
+		fs.mkdirSync(outside);
+		fs.writeFileSync(path.join(outside, 'big.bin'), Buffer.alloc(1000));
+		const deep = path.join(storage.layout.root, 'versions', 'a', 'b', 'c', 'd');
+		fs.mkdirSync(deep, { recursive: true });
+		for (let index = 0; index < 50; index++) {fs.writeFileSync(path.join(deep, `${index}.h`), '12');}
+		let inspected = 0;
+		const files = new FileService(storage.layout.root, {
+			...fs,
+			promises: { ...fs.promises, lstat: async (target: string) => {inspected++; return fs.promises.lstat(target);} },
+		} as unknown as FileSystem);
+		const baseline = await files.calculateStorageUsage('versions');
+		assert.strictEqual(baseline, 100);
+		// 1 start folder + 4 folders + 50 files; checking every parent of every file took hundreds.
+		assert.ok(inspected <= 60, `inspected ${inspected} entries`);
+
+		fs.symlinkSync(outside, path.join(deep, 'link'));
+		fs.symlinkSync(path.join(outside, 'big.bin'), path.join(deep, 'file-link'));
+		assert.strictEqual(await files.calculateStorageUsage('versions'), 100);
 	});
 
 	test('on Windows removes old PlatformIO folders under the active version and stale work-root projects (spec 074)', async () => {
