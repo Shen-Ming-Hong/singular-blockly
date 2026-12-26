@@ -264,97 +264,51 @@
 
 	const SLICE_MS = 8;
 	const isShown = () => Boolean(document.getElementById('backupModal')?.open);
-	let current = null; // 這一輪拿來比較的目前程式；程式一變就作廢
-	let sumsKey = null; // S.sums 是和哪一份目前程式比出來的
-	let sumRun = 0;
-	let sumRunning = false;
-
-	/** 程式變了或對話框關掉：停下還沒算完的 */
-	function stopSums() {
-		sumRun++;
-		sumRunning = false;
-		current = null;
-	}
-
-	/** 目前的程式和上次不同時，舊的差異數全部作廢 */
-	function takeCurrent() {
-		current = currentState();
-		const key = current && JSON.stringify(current);
-		if (key !== sumsKey) {
-			sumsKey = key;
-			S.sums.clear();
-		}
-	}
-
-	/** 對話框關著時程式變了：只丟掉過期的差異數，等打開再算 */
-	function dropSums() {
-		stopSums();
-		sumsKey = null;
-		if (S.sums.size) {
-			S.sums.clear();
-			updateSums();
-		}
-	}
+	let sumsFor = null; // S.sums 是和哪一份目前程式比出來的
+	let sliceTimer = null;
 
 	/** 還沒算的備份，照 S.counted 的順序（畫面上看得到的在前面） */
 	function nextUncounted() {
-		for (const name of S.counted || []) {
-			if (S.states.get(name)?.state && !S.sums.has(name)) {
-				return name;
-			}
-		}
-		for (const [name, entry] of S.states) {
-			if (entry.state && !S.sums.has(name)) {
-				return name;
-			}
-		}
-		return undefined;
+		return [...(S.counted || []), ...S.states.keys()].find(name => S.states.get(name)?.state && !S.sums.has(name));
 	}
 
-	/** 差異數分批算，每批約 SLICE_MS 就讓出主執行緒；對話框關著時不算 */
-	async function runSums() {
-		if (sumRunning || !isShown()) {
+	/**
+	 * 和目前的程式比較，補上還沒算的差異數；程式變了就全部重算。
+	 * 每批約 SLICE_MS 就讓出主執行緒；對話框關著時不比較，下次打開更新清單時再繼續。
+	 */
+	function countSums() {
+		clearTimeout(sliceTimer);
+		if (!isShown() || !S.states.size) {
 			return;
 		}
-		if (!current) {
-			takeCurrent();
+		const cur = currentState();
+		const key = JSON.stringify(cur);
+		if (key !== sumsFor) {
+			sumsFor = key;
+			S.sums.clear();
 		}
-		if (!current) {
-			return;
-		}
-		const run = ++sumRun;
-		sumRunning = true;
-		for (;;) {
+		const slice = () => {
+			if (!isShown()) {
+				return;
+			}
 			const until = performance.now() + SLICE_MS;
-			const done = new Set();
-			let name = nextUncounted();
+			let name = cur ? nextUncounted() : undefined;
 			while (name !== undefined) {
 				try {
-					S.sums.set(name, core.summarize(core.groupItems(core.diff(S.states.get(name).state, current))));
+					S.sums.set(name, core.summarize(core.groupItems(core.diff(S.states.get(name).state, cur))));
 				} catch {
 					// 讀不懂的備份不顯示差異數
 					S.sums.set(name, { error: true });
 				}
-				done.add(name);
 				if (performance.now() >= until) {
+					sliceTimer = setTimeout(slice, 0);
 					break;
 				}
 				name = nextUncounted();
 			}
-			updateSums(done);
-			if (name === undefined) {
-				sumRunning = false;
-				return;
-			}
-			await new Promise(resolve => setTimeout(resolve, 0));
-			if (run !== sumRun) {
-				return;
-			}
-			if (!isShown()) {
-				stopSums();
-				return;
-			}
-		}
+			updateSums();
+		};
+		slice();
 	}
 
 	function requestStates() {
@@ -390,25 +344,24 @@
 			return;
 		}
 		const states = message.states || {};
-		const names = new Set(S.pendingStates.keys());
 		for (const [name, stamp] of S.pendingStates) {
 			const state = states[name]?.state;
 			S.states.set(name, state ? { state, stamp } : { error: true, stamp });
 			S.sums.delete(name);
 		}
 		S.pendingStates.clear();
-		updateSums(names);
-		void runSums();
+		updateSums();
+		countSums();
 		requestNextStates();
 	}
 
 	/** 只更新每列的差異數，不重畫整個清單（重畫會打斷滑鼠提示與鍵盤焦點） */
-	function updateSums(names) {
+	function updateSums() {
 		if (!root || !S.active) {
 			return;
 		}
 		for (const row of root.querySelectorAll('.bm-row[data-name]')) {
-			const cell = (!names || names.has(row.dataset.name)) && row.querySelector('.bm-sum');
+			const cell = row.querySelector('.bm-sum');
 			if (cell) {
 				const html = sumHtml(row.dataset.name);
 				if (cell.innerHTML !== html) {
@@ -1062,13 +1015,9 @@
 				S.sums.delete(name);
 			}
 		}
-		stopSums();
-		if (isShown()) {
-			takeCurrent();
-		}
 		requestStates();
 		render();
-		void runSums();
+		countSums();
 		// 第一次打開新版備份管理時自動顯示說明卡片（清單畫好、對話框開著才開始）
 		setTimeout(() => window.guidedTour?.maybeStartBackupTour?.(), 300);
 		if (S.fresh) {
@@ -1115,23 +1064,20 @@
 	// 程式一變（自己改、整份還原、重新載入），每列的差異數就重算；連續變動時等停下來再算。
 	// 對話框關著時每次編輯都會走到這裡，不能做任何比較。
 	let sumTimer = null;
+	function dropSums() {
+		if (S.sums.size) {
+			S.sums.clear();
+			updateSums();
+		}
+	}
 	function workspaceChanged() {
 		clearTimeout(sumTimer);
+		clearTimeout(sliceTimer);
 		if (!isShown()) {
 			dropSums();
 			return;
 		}
-		stopSums();
-		sumTimer = setTimeout(() => {
-			if (!isShown()) {
-				dropSums();
-			} else if (S.states.size) {
-				stopSums();
-				takeCurrent();
-				updateSums();
-				void runSums();
-			}
-		}, 300);
+		sumTimer = setTimeout(() => (isShown() ? countSums() : dropSums()), 300);
 	}
 	const watched = new WeakSet();
 	function watch(ws) {
@@ -1144,11 +1090,7 @@
 			});
 		}
 	}
-	window.addEventListener('blocklyWorkspaceCreated', e => {
-		watch(e.detail && e.detail.workspace);
-		// 重建時內容是關掉事件載入的，要自己通知
-		workspaceChanged();
-	});
+	window.addEventListener('blocklyWorkspaceCreated', e => watch(e.detail && e.detail.workspace));
 	watch(typeof window.getBlocklyWorkspace === 'function' ? window.getBlocklyWorkspace() : null);
 
 	window.backupManagerV2 = Object.freeze({ handleList, setAuto, workspaceChanged, isActive: () => S.active });

@@ -45,7 +45,13 @@ function fakeElement(): any {
 	};
 }
 
-function createHarness() {
+/** 只取畫面上看得到的文字：略過給螢幕閱讀器的那段，再取標籤之間的內容 */
+function visibleText(row: any): string {
+	const visible = row.querySelector('.bm-sum').innerHTML.split(/<span class="bm-sr">[^<]*<\/span>/).join('');
+	return [...visible.matchAll(/(?:^|>)([^<]*)/g)].map(match => match[1]).join('');
+}
+
+function createHarness(script = source) {
 	let now = 0;
 	let timers: { id: number; at: number; fn: () => void }[] = [];
 	let nextTimer = 1;
@@ -93,7 +99,7 @@ function createHarness() {
 		getBlocklyWorkspace: () => workspace,
 		addEventListener: (type: string, fn: (event: any) => void) => (listeners[type] ||= []).push(fn),
 	};
-	vm.runInNewContext(source, {
+	vm.runInNewContext(script, {
 		window,
 		document: { activeElement: null, getElementById: (id: string) => (id === 'backupModal' ? modal : null), createElement: () => (root = createRoot()) },
 		vscode: { postMessage: (message: any) => posted.push(JSON.parse(JSON.stringify(message))) },
@@ -164,6 +170,8 @@ function createHarness() {
 				});
 			}
 		},
+		/** 每一列看得到的文字 */
+		rows: () => Object.fromEntries(root.querySelectorAll('.bm-row[data-name]').map((row: any) => [row.dataset.name, visibleText(row)])) as Record<string, string>,
 		changeSilently(next: any) {
 			live = next;
 		},
@@ -171,12 +179,7 @@ function createHarness() {
 			live = next;
 			workspaceListeners.forEach(fn => fn({ isUiEvent: false }));
 		},
-		sum: (name: string) => {
-			const row = root.querySelectorAll('.bm-row[data-name]').find((item: any) => item.dataset.name === name);
-			// 只取畫面上看得到的文字：略過給螢幕閱讀器的那段，再取標籤之間的內容
-			const visible = row.querySelector('.bm-sum').innerHTML.split(/<span class="bm-sr">[^<]*<\/span>/).join('');
-			return [...visible.matchAll(/(?:^|>)([^<]*)/g)].map(match => match[1]).join('');
-		},
+		sum: (name: string) => visibleText(root.querySelectorAll('.bm-row[data-name]').find((item: any) => item.dataset.name === name)),
 	};
 }
 
@@ -344,5 +347,90 @@ suite('Backup manager change counts', () => {
 		h.send({ command: 'backupRenamed', success: true, name: 'lesson 1', newName: 'kept' });
 		h.list([{ name: 'kept', date: at(1) }, ...manual]);
 		assert.strictEqual(h.sum('lesson 1'), '');
+	});
+
+	test('after random edits, renames, deletes and open/close, every row shows what comparing everything at once gives', async function () {
+		this.timeout(60000);
+		/** 原本的算法：每一份都直接和目前的程式比 */
+		const compareNow = (saved: any, live: any) => {
+			if (!saved) {return '—';}
+			const c = core.summarize(core.groupItems(core.diff(saved, live)));
+			const parts = [['add', '+'], ['mod', '~'], ['del', '−'], ['move', '↔']].filter(([key]) => c[key]).map(([key, sign]) => `${sign}${c[key]}`);
+			return parts.join('') || 'Same as now';
+		};
+		const seen = { checks: 0, dashes: 0, same: 0, partial: 0 };
+		for (let seed = 1; seed <= 25; seed++) {
+			let value = seed * 7919;
+			const random = (max: number) => {
+				value = (value * 1103515245 + 12345) % 2147483648;
+				return Math.floor((value / 2147483648) * max);
+			};
+			const h = createHarness();
+			const randomProgram = () => {
+				const next = program(...Array.from({ length: 1 + random(5) }, () => random(3)));
+				next.blocks.blocks.forEach(block => {block.x = random(4) ? 0 : 200;});
+				return next;
+			};
+			let live: any = program(1, 1, 1);
+			let clock = 5000;
+			let nextId = 0;
+			/** 磁碟上的備份；state 為 undefined 表示檔案壞掉 */
+			const files = new Map<string, { date: string; state: any }>();
+			const create = () => files.set(random(3) ? `auto_${nextId++}` : `lesson ${nextId++}`, { date: at(clock -= 1 + random(90)), state: random(8) ? randomProgram() : undefined });
+			for (let i = 0; i < 10 + random(40); i++) {create();}
+			const pick = () => [...files.keys()][random(files.size)];
+			const sendList = () => h.list([...files].map(([name, file]) => ({ name, date: file.date })));
+			const answer = (locked?: string) => h.answer(Object.fromEntries([...files].map(([name, file]) => [name, name === locked ? undefined : file.state])));
+			sendList();
+			for (let round = 0; round < 40; round++) {
+				for (let i = 0; i < 1 + random(4); i++) {
+					const action = random(9);
+					if (action < 3) {
+						live = random(4) ? randomProgram() : files.get(pick())?.state ?? live;
+						h.edit(live);
+					} else if (action < 4) {
+						create();
+						sendList();
+					} else if (action < 5 && files.size > 3) {
+						files.delete(pick());
+						sendList();
+					} else if (action < 6) {
+						const name = pick();
+						const newName = random(3) ? `kept ${nextId++}` : name;
+						const file = files.get(name)!;
+						files.delete(name);
+						files.set(newName, file);
+						h.send({ command: 'backupRenamed', success: true, name, newName });
+						sendList();
+					} else if (action < 7) {
+						// 取代同名備份，或把壞掉的檔案修好
+						files.set(pick(), { date: at(clock -= 1 + random(5)), state: random(6) ? randomProgram() : undefined });
+						sendList();
+					} else if (action < 8) {
+						h.modal.open = !h.modal.open;
+						if (h.modal.open) {sendList();}
+					} else {
+						h.posted.length = 0; // 這一批讀取的回覆不見了，下一次清單要能重來
+						sendList();
+					}
+					if (random(2)) {answer(pick());}
+					for (let steps = random(4); steps > 0; steps--) {await h.step();}
+				}
+				if (!h.modal.open) {continue;}
+				if (Object.values(h.rows()).includes('')) {seen.partial++;}
+				sendList(); // 剛才暫時讀不到的，更新清單後要能恢復
+				do {
+					answer();
+					await h.runAll();
+				} while (h.posted.length);
+				for (const [name, text] of Object.entries(h.rows())) {
+					assert.strictEqual(text, compareNow(files.get(name)!.state, live), `seed ${seed}, round ${round}, ${name}`);
+					seen.checks++;
+					seen.dashes += Number(text === '—');
+					seen.same += Number(text === 'Same as now');
+				}
+			}
+		}
+		for (const [name, count] of Object.entries(seen)) {assert.ok(count > 50, `the scenario must cover ${name} (${count})`);}
 	});
 });
