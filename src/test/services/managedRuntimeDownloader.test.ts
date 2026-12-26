@@ -15,6 +15,7 @@ import {
 } from '../../services/managedRuntimeDownloader';
 import { RuntimeDownload } from '../../types/managedRuntime';
 import { sha256 } from '../../services/managedRuntimeManifest';
+import { classifyCoreFailure } from '../../services/coreFailureClassifier';
 
 suite('ManagedRuntime Downloader', () => {
 	let root: string;
@@ -166,5 +167,68 @@ suite('ManagedRuntime Downloader', () => {
 			(error: unknown) => error instanceof ManagedRuntimeDownloadError && error.code === 'cancelled'
 		);
 		assert.strictEqual(called, false);
+	});
+
+	suite('slow connections', () => {
+		/** Sends the chunks with a pause before each one; after the last chunk the connection stays open but silent. */
+		function serve(chunks: Buffer[], pauseMs: number, close = true): typeof fetch {
+			return async (_input, init) => {
+				const signal = init!.signal!;
+				const body = new ReadableStream<Uint8Array>({
+					async start(controller) {
+						signal.addEventListener('abort', () => controller.error(new DOMException('This operation was aborted', 'AbortError')));
+						for (const chunk of chunks) {
+							await new Promise(resolve => setTimeout(resolve, pauseMs));
+							if (signal.aborted) {return;}
+							controller.enqueue(chunk);
+						}
+						if (close) {controller.close();}
+					},
+				});
+				const response = new Response(body);
+				Object.defineProperty(response, 'url', { value: download.url });
+				return response;
+			};
+		}
+		const byteByByte = [...bytes].map(value => Buffer.from([value]));
+		const run = (fetcher: typeof fetch, options = {}) => new ManagedRuntimeDownloader(new FileService(root), { fetcher })
+			.download(download, 'runtime', { noProgressTimeoutMs: 400, ...options });
+		const hasCode = (code: string) => (error: unknown) => error instanceof ManagedRuntimeDownloadError && error.code === code;
+
+		test('finishes a slow download that keeps moving past the no-progress limit', async () => {
+			const received: number[] = [];
+			const startedAt = Date.now();
+			await run(serve(byteByByte, 30), { onProgress: (count: number) => received.push(count) });
+			assert.ok(Date.now() - startedAt > 400, 'the download must take longer than the limit');
+			assert.deepStrictEqual(fs.readFileSync(path.join(root, 'runtime')), bytes);
+			assert.deepStrictEqual(received, byteByByte.map((_, index) => index + 1));
+		});
+
+		test('stops a download that goes silent, as a timeout and not a cancellation', async () => {
+			await assert.rejects(run(serve([bytes.subarray(0, 7)], 1, false), { noProgressTimeoutMs: 50 }), (error: unknown) => {
+				assert.ok(hasCode('timeout')(error));
+				// A cancellation would also stop the fallback to an installed PlatformIO Core.
+				assert.notStrictEqual(classifyCoreFailure(error, 'probe'), 'cancelled');
+				return true;
+			});
+			assert.ok(!fs.existsSync(path.join(root, 'runtime')));
+		});
+
+		test('stops at the total limit even when bytes keep arriving', async () => {
+			await assert.rejects(run(serve(byteByByte, 30), { totalTimeoutMs: 200 }), hasCode('timeout'));
+		});
+
+		test('reports a cancellation in the middle of the download', async () => {
+			const controller = new AbortController();
+			await assert.rejects(
+				run(serve(byteByByte, 30), { signal: controller.signal, onProgress: () => controller.abort() }),
+				hasCode('cancelled')
+			);
+		});
+
+		test('rejects extra bytes as soon as they arrive', async () => {
+			await assert.rejects(run(serve([bytes, Buffer.from('x')], 1, false)), hasCode('unexpected-size'));
+			assert.ok(!fs.existsSync(path.join(root, 'runtime')));
+		});
 	});
 });

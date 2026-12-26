@@ -124,6 +124,24 @@ suite('ManagedRuntime Installer', () => {
 		};
 	}
 
+	test('reports download progress while the Python archive arrives', async () => {
+		const options = createOptions();
+		const download = options.downloader!.download;
+		options.downloader = {
+			download: async (item, destination, downloadOptions) => {
+				for (const received of [0, item.size / 2, item.size / 2, item.size]) {
+					downloadOptions?.onProgress?.(received, item.size);
+				}
+				return download(item, destination, downloadOptions);
+			},
+		};
+		const percents: number[] = [];
+		await new ManagedRuntimeInstaller(options).install(artifact, {
+			onProgress: progress => {if (progress.stage === 'downloading-python') {percents.push(progress.percent);}},
+		});
+		assert.deepStrictEqual(percents, [5, 14, 24]);
+	});
+
 	test('commits a healthy immutable version and writes current.json last', async () => {
 		const record = await new ManagedRuntimeInstaller(createOptions()).install(artifact);
 

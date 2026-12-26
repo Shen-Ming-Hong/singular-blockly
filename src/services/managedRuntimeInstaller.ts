@@ -241,7 +241,14 @@ export class ManagedRuntimeInstaller {
 			}));
 
 			reportProgress('downloading-python', 5);
-			const archiveRelative = await this.ensureDownload(artifact, 'tar.gz', options.signal);
+			let downloadPercent = 5;
+			const archiveRelative = await this.ensureDownload(artifact, 'tar.gz', options.signal, (received, total) => {
+				const percent = 5 + Math.floor((received / total) * 19);
+				if (percent > downloadPercent) {
+					downloadPercent = percent;
+					reportProgress('downloading-python', percent);
+				}
+			});
 			const installerRelative = await this.ensureDownload(this.manifest.installer, 'py', options.signal);
 
 			reportProgress('extracting-python', 25);
@@ -393,7 +400,12 @@ export class ManagedRuntimeInstaller {
 		return `[truncated]\n${redacted.slice(-MAX_DIAGNOSTIC_OUTPUT_LENGTH)}`;
 	}
 
-	private async ensureDownload(download: RuntimeDownload, extension: string, signal?: AbortSignal): Promise<string> {
+	private async ensureDownload(
+		download: RuntimeDownload,
+		extension: string,
+		signal?: AbortSignal,
+		onProgress?: (received: number, total: number) => void
+	): Promise<string> {
 		const relativePath = path.join('downloads', `${download.sha256}.${extension}`);
 		if (this.storage.files.fileExists(relativePath)) {
 			const bytes = await this.storage.files.readBuffer(relativePath);
@@ -402,7 +414,7 @@ export class ManagedRuntimeInstaller {
 			}
 			await this.storage.files.deleteFile(relativePath);
 		}
-		await this.downloader.download(download, relativePath, { signal });
+		await this.downloader.download(download, relativePath, { signal, onProgress });
 		return relativePath;
 	}
 
