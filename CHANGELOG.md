@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The editor no longer reloads over and over when `blockly/main.json` is already broken on opening and there is no backup to restore
 - 離線或網路擋住下載時，打開 CyberBrick 專案不再於背景每隔幾十秒重裝一次工具、讓電腦變慢；找不到 PlatformIO 時，其他開發板的 USB 偵測也不再每秒重試。插上板子（macOS 與 Linux）、按重新整理或上傳會立刻重試
   When the computer is offline or downloads are blocked, an open CyberBrick project no longer reinstalls its tools in the background every half minute and slows the computer down, and USB detection for other boards no longer retries every second when PlatformIO is missing. Plugging in a board (macOS and Linux), refreshing, or uploading retries at once
+- TXT 用到一半斷線或沒電時，測試面板與虛擬控制按鈕最多 5 秒就會顯示失敗，不再等 5 分鐘。程式一直印出文字時，也不再越用越多記憶體
+  When a TXT loses its connection or power while in use, the test panel and the virtual controls report the failure within 5 seconds instead of 5 minutes. A program that keeps printing no longer uses more and more memory
 
 ## [0.106.1] - 2026-12-23
 

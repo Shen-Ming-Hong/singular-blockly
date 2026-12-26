@@ -5,7 +5,7 @@
  */
 
 import * as vscode from 'vscode';
-import { TxtConnectionService } from './txtConnectionService';
+import { TxtConnectionService, TXT_HTTP_TIMEOUT_MS } from './txtConnectionService';
 import { log } from './logging';
 import {
 	buildTxtVirtualControlSessionControls,
@@ -304,6 +304,7 @@ export class TxtVirtualControlRuntimeService {
 
 	private async requestJson<T>(endpoint: string, init: RequestInit): Promise<T> {
 		const response = await this.fetchImpl(this.getRuntimeUrl(endpoint), {
+			signal: AbortSignal.timeout(TXT_HTTP_TIMEOUT_MS),
 			...init,
 			headers: {
 				'Content-Type': 'application/json',
