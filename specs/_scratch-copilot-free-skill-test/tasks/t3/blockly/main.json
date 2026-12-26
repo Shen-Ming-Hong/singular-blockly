@@ -1,0 +1,17 @@
+{
+  "board": "uno",
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "arduino_setup_loop",
+          "id": "main-1",
+          "x": 40,
+          "y": 40,
+          "deletable": false
+        }
+      ]
+    }
+  }
+}
