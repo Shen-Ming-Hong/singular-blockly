@@ -148,6 +148,14 @@
 		return rebuildDepth > 0;
 	}
 
+	// maxInstances makes Blockly re-check the flyout after every create and delete, even while it is closed.
+	// Each flyout block then counts the whole workspace, although an unlimited total always leaves Infinity.
+	function skipUnlimitedCapacityCount(workspace) {
+		if (workspace?.options?.maxBlocks === Infinity) {
+			workspace.remainingCapacity = () => Infinity;
+		}
+	}
+
 	function createWorkspace(container, options) {
 		ensureBlockly();
 		if (canonicalWorkspace) {
@@ -165,6 +173,7 @@
 				...options,
 				readOnly: config.mode === 'preview' ? true : Boolean(options && options.readOnly),
 			});
+			skipUnlimitedCapacityCount(canonicalWorkspace);
 			lifecycleStatus = isRebuilding() ? 'rebuilding' : 'ready';
 			window.dispatchEvent(new CustomEvent('blocklyWorkspaceCreated', { detail: { workspace: canonicalWorkspace } }));
 			return canonicalWorkspace;
