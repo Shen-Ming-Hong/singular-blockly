@@ -20,8 +20,7 @@ CONSTANTS
     MaxFailures,    \* failed disk writes
     Coalesce,       \* a waiting save takes the newer content instead of queueing again
     Barrier,        \* ... unless another transaction was queued after it
-    RememberOwn,    \* the watcher recognises older own content
-    RecheckInQueue  \* ... and compares again once pending writes finished
+    RetryMerged     \* a merged save that fails is written once more
 
 Saves == 1..MaxSaves
 Opened == 0             \* content main.json had when the editor opened
@@ -41,16 +40,15 @@ VARIABLES
     committed,  \* newest save that reached the disk completely
     finished,   \* newest save whose turn is over
     timer,      \* a watcher event waits for its debounce
-    rev,        \* observationRevision
     detected,   \* the last external write was handed to validation
     spurious,   \* own content was handed to validation
     ordered,    \* every transaction ran after exactly the saves sent before it
     externals, txns, failures
 
 vars == <<disk, queue, mergeAt, pc, cur, before, expected, own, sent, outcome, committed,
-          finished, timer, rev, detected, spurious, ordered, externals, txns, failures>>
+          finished, timer, detected, spurious, ordered, externals, txns, failures>>
 
-NoSave == [n |-> 0, callers |-> {}]
+NoSave == [n |-> 0, callers |-> {}, again |-> FALSE]
 Contents == 0..Outside
 Disks == [c : Contents, ext : BOOLEAN]
 
@@ -60,7 +58,7 @@ TypeOK ==
     /\ pc \in {"idle", "main", "bak"}
     /\ expected \in Contents /\ own \subseteq Contents
     /\ outcome \in [Saves -> {"waiting", "ok", "failed"}]
-    /\ \A i \in 1..Len(queue) : queue[i].op \in {"save", "txn", "check"}
+    /\ \A i \in 1..Len(queue) : queue[i].op \in {"save", "txn"}
 
 Init ==
     /\ disk = [c |-> Opened, ext |-> FALSE] /\ before = disk
@@ -68,7 +66,7 @@ Init ==
     /\ expected = Opened /\ own = {Opened}
     /\ sent = 0 /\ outcome = [n \in Saves |-> "waiting"]
     /\ committed = 0 /\ finished = 0
-    /\ timer = FALSE /\ rev = 0 /\ detected = TRUE /\ spurious = FALSE /\ ordered = TRUE
+    /\ timer = FALSE /\ detected = TRUE /\ spurious = FALSE /\ ordered = TRUE
     /\ externals = 0 /\ txns = 0 /\ failures = 0
 
 Op(op, n, callers) == [op |-> op, n |-> n, callers |-> callers]
@@ -85,7 +83,7 @@ Save ==
               /\ UNCHANGED mergeAt
          ELSE /\ queue' = Append(queue, Op("save", sent', {sent'}))
               /\ mergeAt' = Len(queue')
-    /\ UNCHANGED <<disk, pc, cur, before, expected, own, outcome, committed, finished, timer, rev,
+    /\ UNCHANGED <<disk, pc, cur, before, expected, own, outcome, committed, finished, timer,
                    detected, spurious, ordered, externals, txns, failures>>
 
 \* runExclusiveWorkspaceTransaction by anything that is not an editor save
@@ -94,7 +92,7 @@ QueueTxn ==
     /\ txns' = txns + 1
     /\ queue' = Append(queue, Op("txn", sent, {}))
     /\ mergeAt' = IF Barrier THEN 0 ELSE mergeAt
-    /\ UNCHANGED <<disk, pc, cur, before, expected, own, sent, outcome, committed, finished, timer, rev,
+    /\ UNCHANGED <<disk, pc, cur, before, expected, own, sent, outcome, committed, finished, timer,
                    detected, spurious, ordered, externals, failures>>
 
 Pop == /\ queue' = Tail(queue)
@@ -104,7 +102,7 @@ RunTxn ==
     /\ pc = "idle" /\ queue # <<>> /\ Head(queue).op = "txn"
     /\ Pop
     /\ ordered' = (ordered /\ finished = Head(queue).n)
-    /\ UNCHANGED <<disk, pc, cur, before, expected, own, sent, outcome, committed, finished, timer, rev,
+    /\ UNCHANGED <<disk, pc, cur, before, expected, own, sent, outcome, committed, finished, timer,
                    detected, spurious, externals, txns, failures>>
 
 (***************************************************************************)
@@ -113,16 +111,16 @@ RunTxn ==
 StartSave ==
     /\ pc = "idle" /\ queue # <<>> /\ Head(queue).op = "save"
     /\ Pop
-    /\ cur' = [n |-> Head(queue).n, callers |-> Head(queue).callers]
+    /\ cur' = [n |-> Head(queue).n, callers |-> Head(queue).callers, again |-> FALSE]
     /\ before' = disk /\ pc' = "main"
     /\ expected' = Head(queue).n /\ own' = own \cup {Head(queue).n}
-    /\ UNCHANGED <<disk, sent, outcome, committed, finished, timer, rev, detected, spurious, ordered,
+    /\ UNCHANGED <<disk, sent, outcome, committed, finished, timer, detected, spurious, ordered,
                    externals, txns, failures>>
 
 RenameMain ==
     /\ pc = "main" /\ pc' = "bak"
     /\ disk' = [c |-> cur.n, ext |-> FALSE]
-    /\ timer' = TRUE /\ rev' = rev + 1
+    /\ timer' = TRUE
     /\ UNCHANGED <<queue, mergeAt, cur, before, expected, own, sent, outcome, committed, finished,
                    detected, spurious, ordered, externals, txns, failures>>
 
@@ -132,17 +130,20 @@ FinishSave ==
     /\ pc = "bak" /\ pc' = "idle"
     /\ committed' = cur.n /\ finished' = cur.n
     /\ Tell("ok") /\ cur' = NoSave
-    /\ UNCHANGED <<disk, queue, mergeAt, before, expected, own, sent, timer, rev, detected, spurious,
+    /\ UNCHANGED <<disk, queue, mergeAt, before, expected, own, sent, timer, detected, spurious,
                    ordered, externals, txns, failures>>
 
-\* either write fails: put the previous files back and reject
+\* either write fails: put the previous files back, then reject or (merged saves, once) write again
 FailSave ==
     /\ pc \in {"main", "bak"} /\ failures < MaxFailures
-    /\ failures' = failures + 1 /\ pc' = "idle"
-    /\ disk' = before /\ expected' = before.c /\ own' = own \cup {before.c}
-    /\ timer' = TRUE /\ rev' = rev + 1
-    /\ finished' = cur.n
-    /\ Tell("failed") /\ cur' = NoSave
+    /\ failures' = failures + 1
+    /\ disk' = before /\ timer' = TRUE
+    /\ IF RetryMerged /\ Cardinality(cur.callers) > 1 /\ ~cur.again
+         THEN /\ pc' = "main" /\ cur' = [cur EXCEPT !.again = TRUE]
+              /\ UNCHANGED <<expected, own, finished, outcome>>
+         ELSE /\ pc' = "idle" /\ cur' = NoSave
+              /\ expected' = before.c /\ own' = own \cup {before.c}
+              /\ finished' = cur.n /\ Tell("failed")
     /\ UNCHANGED <<queue, mergeAt, before, sent, committed, detected, spurious, ordered, externals, txns>>
 
 (***************************************************************************)
@@ -154,7 +155,7 @@ ExternalWrite ==
     /\ externals' = externals + 1
     /\ \E c \in (own \cup {Outside}) \ {disk.c} : disk' = [c |-> c, ext |-> TRUE]
     /\ detected' = FALSE
-    /\ timer' = TRUE /\ rev' = rev + 1
+    /\ timer' = TRUE
     /\ UNCHANGED <<queue, mergeAt, pc, cur, before, expected, own, sent, outcome, committed, finished,
                    spurious, ordered, txns, failures>>
 
@@ -164,23 +165,11 @@ Validate == IF disk.ext THEN detected' = TRUE /\ UNCHANGED spurious
 \* processObservedCandidate, 500 ms after the last event
 Observe ==
     /\ timer /\ timer' = FALSE
-    /\ CASE disk.c = expected -> UNCHANGED <<queue, detected, spurious>>
-         [] disk.c # expected /\ RememberOwn /\ disk.c \in own ->
-              /\ queue' = IF RecheckInQueue THEN Append(queue, Op("check", rev, {})) ELSE queue
-              /\ UNCHANGED <<detected, spurious>>
-         [] OTHER -> Validate /\ UNCHANGED queue
-    /\ UNCHANGED <<disk, mergeAt, pc, cur, before, expected, own, sent, outcome, committed, finished, rev,
+    /\ IF disk.c = expected THEN UNCHANGED <<detected, spurious>> ELSE Validate
+    /\ UNCHANGED <<disk, queue, mergeAt, pc, cur, before, expected, own, sent, outcome, committed, finished,
                    ordered, externals, txns, failures>>
 
-\* isExpectedMainAfterPendingWrites; an outdated observation leaves it to the newer one
-RunCheck ==
-    /\ pc = "idle" /\ queue # <<>> /\ Head(queue).op = "check"
-    /\ Pop
-    /\ IF disk.c # expected /\ Head(queue).n = rev THEN Validate ELSE UNCHANGED <<detected, spurious>>
-    /\ UNCHANGED <<disk, pc, cur, before, expected, own, sent, outcome, committed, finished, timer, rev,
-                   ordered, externals, txns, failures>>
-
-Progress == RunTxn \/ StartSave \/ RenameMain \/ FinishSave \/ Observe \/ RunCheck
+Progress == RunTxn \/ StartSave \/ RenameMain \/ FinishSave \/ Observe
 Next == Save \/ QueueTxn \/ FailSave \/ ExternalWrite \/ Progress
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Progress)
@@ -210,6 +199,10 @@ ExternalEditNoticed == (Quiet /\ disk.ext /\ disk.c # expected) => detected
 BacklogBounded ==
     LET Waiting(op) == Cardinality({i \in 1..Len(queue) : queue[i].op = op})
     IN Waiting("save") <= 1 + Waiting("txn")
+
+\* One failed write never costs the newest content when several saves share it.
+MergedSurvivesOneFailure ==
+    (failures <= 1 /\ outcome[MaxSaves] = "failed") => committed >= MaxSaves - 1
 
 \* Every save is answered.
 EverySaveAnswered == \A n \in Saves : (sent >= n) ~> (outcome[n] # "waiting")

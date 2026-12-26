@@ -2021,8 +2021,9 @@ describe('WebView Message Handler', () => {
 		it('shows the save error for a replaced save too', async () => {
 			const saves = [save(blocks('a'))];
 			await untilFirstWrite();
-			// 第 3 次寫入是合併後那筆的 main.json
-			fileServiceStub.writeFileAtomic.onThirdCall().rejects(new Error('disk full'));
+			// 第 3 次寫入是合併後那筆的 main.json，第 4 次是補寫
+			fileServiceStub.writeFileAtomic.onCall(2).rejects(new Error('disk full'));
+			fileServiceStub.writeFileAtomic.onCall(3).rejects(new Error('disk full'));
 			saves.push(save(blocks('b')), save(blocks('c')));
 			firstWrite.resolve();
 			await Promise.all(saves);

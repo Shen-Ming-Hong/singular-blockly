@@ -61,11 +61,9 @@ type ExpectedMainState =
 /** 還沒開始寫入的編輯器存檔；之後的存檔直接換掉內容，共用同一個結果 */
 interface QueuedSave {
 	document: WorkspaceDocument;
+	merged: boolean;
 	completion: Promise<boolean>;
 }
-
-/** 記住最近幾次自己寫入的內容；超過時最多多驗證一次，不會漏掉外部修改 */
-const MAX_RECENT_OWN_MAIN_HASHES = 8;
 
 const services = new Map<string, WorkspaceCandidateService>();
 
@@ -87,7 +85,6 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	private observationRevision = 0;
 	private lastValidMemory?: Buffer;
 	private expectedInternalMainState?: ExpectedMainState;
-	private recentOwnMainHashes: string[] = [];
 	private queuedSave?: QueuedSave;
 	private workspaceTransactionTail: Promise<void> = Promise.resolve();
 	private disposed = false;
@@ -178,14 +175,21 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		}
 		if (this.queuedSave) {
 			this.queuedSave.document = document;
+			this.queuedSave.merged = true;
 			return await this.queuedSave.completion;
 		}
-		const completion = this.runExclusiveWorkspaceTransaction(() => {
+		const completion = this.runExclusiveWorkspaceTransaction(async () => {
 			// 開始寫入後就不能再換內容
 			if (this.queuedSave === save) {this.queuedSave = undefined;}
-			return this.commitValidDocument(save.document);
+			try {
+				return await this.commitValidDocument(save.document);
+			} catch (error) {
+				if (!save.merged) {throw error;}
+				// 不合併的話這幾筆會各寫一次；補寫一次，檔案暫時被鎖住時才不會整批都沒存到
+				return await this.commitValidDocument(save.document);
+			}
 		});
-		const save: QueuedSave = { document, completion };
+		const save: QueuedSave = { document, merged: false, completion };
 		this.queuedSave = save;
 		return await completion;
 	}
@@ -530,10 +534,6 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	private runExclusiveWorkspaceTransaction<T>(operation: () => Promise<T>): Promise<T> {
 		// 後面的存檔不能越過這筆交易去取代更早的存檔
 		this.queuedSave = undefined;
-		return this.enqueueWorkspaceOperation(operation);
-	}
-
-	private enqueueWorkspaceOperation<T>(operation: () => Promise<T>): Promise<T> {
 		const current = this.workspaceTransactionTail.then(operation);
 		this.workspaceTransactionTail = current.then(() => undefined, () => undefined);
 		return current;
@@ -567,24 +567,11 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			try {
 				const currentHash = WorkspaceCandidateService.sha256(await this.fileService.readBuffer(MAIN_PATH));
 				if (currentHash === expected.hash) {return;}
-				// 內容是自己較早寫的：可能是下一筆存檔還沒寫好，也可能是外部改回舊內容。
-				// 等進行中的寫入結束再比對一次，才分得出來。
-				if (this.recentOwnMainHashes.includes(currentHash) && await this.isExpectedMainAfterPendingWrites()) {return;}
 			} catch {
 				// Process the event through the normal recovery path.
 			}
-			if (observationRevision !== this.observationRevision) {return;}
 		}
 		await this.processCandidate(deleted, observationRevision);
-	}
-
-	/** 只讀不寫，所以不擋後面的存檔取代等待中的存檔 */
-	private async isExpectedMainAfterPendingWrites(): Promise<boolean> {
-		return await this.enqueueWorkspaceOperation(async () => {
-			const currentHash = WorkspaceCandidateService.sha256(await this.fileService.readBuffer(MAIN_PATH));
-			const expected = this.expectedInternalMainState;
-			return expected?.kind === 'present' && currentHash === expected.hash;
-		});
 	}
 
 	private async quarantineAndRecover({
@@ -806,9 +793,9 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	}
 
 	private expectMainBytes(bytes: Uint8Array): void {
-		const hash = WorkspaceCandidateService.sha256(bytes);
-		this.expectedInternalMainState = { kind: 'present', hash };
-		this.recentOwnMainHashes = [hash, ...this.recentOwnMainHashes.filter(own => own !== hash)]
-			.slice(0, MAX_RECENT_OWN_MAIN_HASHES);
+		this.expectedInternalMainState = {
+			kind: 'present',
+			hash: WorkspaceCandidateService.sha256(bytes),
+		};
 	}
 }

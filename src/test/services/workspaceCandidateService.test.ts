@@ -1314,8 +1314,10 @@ suite('WorkspaceCandidateService Tests', () => {
 			results.push(service.recordValidDocument(revision(2)), service.recordValidDocument(revision(3)));
 			const outcomes = Promise.allSettled(results);
 			await disk.next('blockly/main.json.bak');
-			await disk.next('blockly/main.json', new Error('disk full'));
-			await disk.save(); // 還原成上一筆
+			for (let attempt = 0; attempt < 2; attempt++) { // 合併過的存檔會補寫一次
+				await disk.next('blockly/main.json', new Error('disk full'));
+				await disk.save(); // 還原成上一筆
+			}
 
 			assert.deepStrictEqual((await outcomes).map(outcome => outcome.status), ['fulfilled', 'rejected', 'rejected']);
 			assert.strictEqual(readRevision(), 1);
@@ -1330,6 +1332,20 @@ suite('WorkspaceCandidateService Tests', () => {
 			await disk.save();
 			assert.deepStrictEqual((await later).map(outcome => outcome.status), ['rejected', 'fulfilled']);
 			assert.strictEqual(readRevision(), 5);
+		});
+
+		test('writes a merged save once more when the file was only locked for a moment', async () => {
+			const disk = slowDisk();
+			const service = new WorkspaceCandidateService(workspace, disk.fileService);
+			const saves = [service.recordValidDocument(revision(1))];
+			await disk.next('blockly/main.json');
+			saves.push(service.recordValidDocument(revision(2)), service.recordValidDocument(revision(3)));
+			await disk.next('blockly/main.json.bak');
+			await disk.next('blockly/main.json', new Error('EBUSY'));
+			await disk.save();
+			await disk.save();
+			assert.deepStrictEqual(await Promise.all(saves), [true, true, true]);
+			assert.deepStrictEqual([readRevision(), readRevision(workspace, 'main.json.bak')], [3, 3]);
 		});
 
 		test('does not move a save across another workspace transaction', async () => {
@@ -1369,29 +1385,6 @@ suite('WorkspaceCandidateService Tests', () => {
 			}
 		});
 
-		test('does not mistake its own previous save for an external edit while the next one is being written', async () => {
-			const disk = slowDisk();
-			const service = new WorkspaceCandidateService(workspace, disk.fileService);
-			const process = sinon.spy(service, 'processCandidate');
-			const first = service.recordValidDocument(revision(1));
-			await disk.save();
-			await first;
-
-			const second = service.recordValidDocument(revision(2));
-			await disk.untilWrite();
-			const third = service.recordValidDocument(revision(3));
-			const observed = (service as any).processObservedCandidate(false);
-			await settle();
-			// 排隊中的比對不擋後面的存檔取代第 3 筆
-			const fourth = service.recordValidDocument(revision(4));
-			await disk.save();
-			await disk.save();
-			await Promise.all([second, third, fourth, observed]);
-
-			assert.strictEqual(process.callCount, 0);
-			assert.deepStrictEqual(disk.mainWrites, [1, 2, 4]);
-		});
-
 		test('still detects an external edit that restores an older save', async () => {
 			const disk = slowDisk();
 			const service = new WorkspaceCandidateService(workspace, disk.fileService);
@@ -1415,26 +1408,6 @@ suite('WorkspaceCandidateService Tests', () => {
 			// 沒有存檔在進行時也一樣
 			await (service as any).processObservedCandidate(false);
 			assert.strictEqual(process.callCount, 2);
-		});
-
-		test('drops an outdated observation instead of cancelling the newer one', async () => {
-			const disk = slowDisk();
-			const service = new WorkspaceCandidateService(workspace, disk.fileService);
-			const process = sinon.stub(service, 'processCandidate').resolves();
-			const first = service.recordValidDocument(revision(1));
-			await disk.save();
-			await first;
-			const olderSave = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
-			const second = service.recordValidDocument(revision(2));
-			await disk.next('blockly/main.json');
-			await disk.untilWrite();
-			fs.writeFileSync(path.join(workspace, 'blockly', 'main.json'), olderSave);
-			const observed = (service as any).processObservedCandidate(false);
-			await settle();
-			(service as any).observationRevision++;
-			await disk.next('blockly/main.json.bak');
-			await Promise.all([second, observed]);
-			assert.strictEqual(process.callCount, 0);
 		});
 	});
 
