@@ -7,9 +7,10 @@
 import assert = require('assert');
 import * as sinon from 'sinon';
 import * as path from 'path';
-import { describe, it, before, beforeEach, after, afterEach } from 'mocha';
+import * as fs from 'fs';
+import { describe, it, beforeEach, afterEach } from 'mocha';
 import { WebViewManager, _setVSCodeApi as setWebViewManagerVSCodeApi, _reset as resetWebViewManager } from '../webview/webviewManager';
-import { WebViewMessageHandler, _setVSCodeApi as setMessageHandlerVSCodeApi, _reset as resetMessageHandler } from '../webview/messageHandler';
+import { _setVSCodeApi as setMessageHandlerVSCodeApi, _reset as resetMessageHandler } from '../webview/messageHandler';
 import { LocaleService } from '../services/localeService';
 import { FileService } from '../services/fileService';
 import { SettingsManager } from '../services/settingsManager';
@@ -23,24 +24,8 @@ describe('WebView Manager', () => {
 	let webViewManager: WebViewManager;
 	let localeService: LocaleService;
 	let extensionFileService: FileService;
-	let originalFsExports: any; // 儲存原始的 fs 模組
 	const extensionPath = '/mock/extension';
 
-	// 在測試套件開始前保存原始的 fs 模組
-	before(() => {
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule) {
-			originalFsExports = fsModule.exports;
-		}
-	});
-
-	// 在測試套件結束後確保恢復原始的 fs 模組
-	after(() => {
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule && originalFsExports) {
-			fsModule.exports = originalFsExports;
-		}
-	});
 	const mockHtmlContent = `
         <!DOCTYPE html>
         <html>
@@ -111,14 +96,6 @@ describe('WebView Manager', () => {
 			writeFileSync: fsMock.writeFileSync,
 		};
 
-		// 直接將 fs 模組設為模擬物件
-		// 在測試期間,fs 模組已經被引入,所以我們直接替換 Node.js 的 Module._cache 中的模組
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule) {
-			// 只在第一次時儲存原始的 fs 模組 (before hook 中已保存)
-			fsModule.exports = fsServiceMock;
-		}
-
 		// 添加測試檔案
 		const htmlPath = path.join(extensionPath, 'media/html/blocklyEdit.html');
 		const toolboxPath = path.join(extensionPath, 'media/toolbox/index.json');
@@ -161,12 +138,6 @@ describe('WebView Manager', () => {
 		// 還原 WebViewManager 和 MessageHandler 的預設值
 		resetWebViewManager();
 		resetMessageHandler();
-
-		// 還原原始的 fs 模組
-		const fsModule = require.cache[require.resolve('fs')];
-		if (fsModule && originalFsExports) {
-			fsModule.exports = originalFsExports;
-		}
 
 		// 清理
 		sinon.restore();
@@ -273,6 +244,29 @@ describe('WebView Manager', () => {
 		// 因為 reveal 是真實方法，我們只能驗證它被調用了，而不能直接使用 calledOnce
 		assert(panel !== undefined);
 		// 注意：我們不能驗證 reveal 的 calledOnce 屬性，因為它是真實方法而非 stub
+	});
+
+	it('should not install a PlatformIO provider when one is already installed', async () => {
+		const executeCommand = sinon.stub().resolves();
+		(webViewManager as any).ensurePenvProviderSetup({
+			getExtension: sinon.stub().returns({ id: 'platformio.platformio-ide' }),
+			executeCommand,
+			showInformationMessage: sinon.stub().resolves(undefined),
+		});
+		assert.strictEqual(executeCommand.called, false);
+	});
+
+	it('blocklyEdit.html loads shared helpers before the scripts that use them', () => {
+		const html = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'html', 'blocklyEdit.html'), 'utf8');
+		const position = (placeholder: string) => {
+			const index = html.indexOf(`<script src="{${placeholder}}">`);
+			assert.ok(index >= 0, `${placeholder} is not loaded`);
+			return index;
+		};
+		assert.ok(position('cyberbrickNameValidationUri') < position('functionBlocksUri'));
+		for (const helper of ['txtVirtualControlsContrastUri', 'cyberbrickOtaProvisioningStateUri']) {
+			assert.ok(position(helper) < position('jsUri'), helper);
+		}
 	});
 
 	it('should coalesce concurrent provider setup attempts and allow retry after completion', async () => {
@@ -410,20 +404,8 @@ describe('WebView Manager', () => {
 			htmlContent.includes('https://mock-webview//mock/extension/media/js/txtVirtualControlsContrast.js'),
 			'TXT contrast helper script should be injected before the main editor script'
 		);
-		assert(
-			htmlContent.indexOf('txtVirtualControlsContrast.js') < htmlContent.indexOf('blocklyEdit.js'),
-			'TXT contrast helper should load before blocklyEdit.js'
-		);
 		assert(htmlContent.includes('https://mock-webview//mock/extension/media/js/cyberbrickNameValidation.js'));
 		assert(htmlContent.includes('https://mock-webview//mock/extension/media/js/cyberbrickOtaProvisioningState.js'));
-		assert(
-			htmlContent.indexOf('cyberbrickNameValidation.js') < htmlContent.indexOf('functions.js'),
-			'CyberBrick naming helper should load before function blocks'
-		);
-		assert(
-			htmlContent.indexOf('cyberbrickOtaProvisioningState.js') < htmlContent.indexOf('blocklyEdit.js'),
-			'CyberBrick OTA state helper should load before blocklyEdit.js'
-		);
 		const convertedPaths = webviewMock.asWebviewUri
 			.getCalls()
 			.map((call: sinon.SinonSpyCall) => call.args[0].fsPath.replace(/\\/g, '/'));

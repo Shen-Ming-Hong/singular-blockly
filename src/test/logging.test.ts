@@ -26,8 +26,6 @@ describe('Logging Service', () => {
 		// 注入 mock 到 logging service
 		_setVSCodeApi(vscodeMock);
 
-		// 確保每次測試開始時 output channel 是乾淨的
-		vscodeMock.resetOutputChannel();
 	});
 
 	// 在每個測試之後還原環境

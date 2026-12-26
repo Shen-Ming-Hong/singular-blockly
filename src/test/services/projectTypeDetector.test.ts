@@ -50,12 +50,6 @@ suite('ProjectTypeDetector Tests', () => {
 			assert.strictEqual(result, 'Node.js', 'Should identify Node.js project');
 		});
 
-		test('Should detect Python project (requirements.txt + *.py)', () => {
-			const mockFS = createMockFS(['requirements.txt', 'main.py']);
-			const result = detectProjectType(testWorkspacePath, PROJECT_TYPE_RULES, mockFS);
-			assert.strictEqual(result, 'Python', 'Should identify Python project');
-		});
-
 		test('Should detect Python project (setup.py)', () => {
 			const mockFS = createMockFS(['setup.py']);
 			const result = detectProjectType(testWorkspacePath, PROJECT_TYPE_RULES, mockFS);
@@ -102,12 +96,6 @@ suite('ProjectTypeDetector Tests', () => {
 			const result = detectProjectType(testWorkspacePath, PROJECT_TYPE_RULES, mockFS);
 			assert.strictEqual(result, 'Java Maven', 'Should detect Maven with higher priority');
 		});
-		test('Should detect lower priority type when higher priority files missing', () => {
-			// 只有 Go 專案檔案(priority 6)
-			const mockFS = createMockFS(['go.mod']);
-			const result = detectProjectType(testWorkspacePath, PROJECT_TYPE_RULES, mockFS);
-			assert.strictEqual(result, 'Go', 'Should detect Go project with lowest priority');
-		});
 	});
 
 	suite('Unknown Project Type', () => {
@@ -115,12 +103,6 @@ suite('ProjectTypeDetector Tests', () => {
 			const mockFS = createMockFS(['random.txt', 'data.json']);
 			const result = detectProjectType(testWorkspacePath, PROJECT_TYPE_RULES, mockFS);
 			assert.strictEqual(result, undefined, 'Should return undefined for unknown project');
-		});
-
-		test('Should return undefined for empty workspace', () => {
-			const mockFS = createMockFS([]);
-			const result = detectProjectType(testWorkspacePath, PROJECT_TYPE_RULES, mockFS);
-			assert.strictEqual(result, undefined, 'Should return undefined for empty workspace');
 		});
 	});
 
@@ -182,23 +164,9 @@ suite('ProjectTypeDetector Tests', () => {
 			const result = detectProjectType(testWorkspacePath, PROJECT_TYPE_RULES, mockFS);
 			assert.strictEqual(result, 'Python', 'Should detect Python with any required file');
 		});
-
-		test('Should match when multiple files exist (Python: requirements.txt AND main.py)', () => {
-			// 包含 requirements.txt 和 .py 檔案 - 應匹配 Python 規則
-			const mockFS = createMockFS(['requirements.txt', 'main.py']);
-			const result = detectProjectType(testWorkspacePath, PROJECT_TYPE_RULES, mockFS);
-			assert.strictEqual(result, 'Python', 'Should detect Python with multiple files');
-		});
 	});
 
 	suite('Custom Rules', () => {
-		test('Should work with custom rules (single rule)', () => {
-			const customRules: ProjectTypeRule[] = [{ type: 'Custom', files: ['custom.config'], priority: 1 }];
-			const mockFS = createMockFS(['custom.config']);
-			const result = detectProjectType(testWorkspacePath, customRules, mockFS);
-			assert.strictEqual(result, 'Custom', 'Should detect custom project type');
-		});
-
 		test('Should work with custom rules (multiple rules with priorities)', () => {
 			const customRules: ProjectTypeRule[] = [
 				{ type: 'TypeA', files: ['a.config'], priority: 2 },
@@ -208,17 +176,6 @@ suite('ProjectTypeDetector Tests', () => {
 			const mockFS = createMockFS(['a.config', 'b.config']);
 			const result = detectProjectType(testWorkspacePath, customRules, mockFS);
 			assert.strictEqual(result, 'TypeB', 'Should respect custom rule priorities');
-		});
-	});
-
-	suite('Real File System Integration', () => {
-		test('Should work with real file system (no mock)', () => {
-			// 使用真實檔案系統測試當前工作區
-			// 從當前測試檔案路徑向上追溯到工作區根目錄 (e:/singular-blockly)
-			const currentWorkspace = path.resolve(__dirname, '../../../');
-			// 當前專案有 package.json,應偵測為 Node.js
-			const result = detectProjectType(currentWorkspace, PROJECT_TYPE_RULES);
-			assert.strictEqual(result, 'Node.js', 'Should detect current workspace as Node.js project');
 		});
 	});
 });

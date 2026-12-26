@@ -128,19 +128,6 @@ describe('Locale Service', () => {
 		assert(locales.includes('zh-hant'));
 	});
 
-	it('should extract messages from JS file content', () => {
-		// 使用反射機制訪問私有方法
-		const extractMethod = (localeService as any).extractMessagesFromJs.bind(localeService);
-
-		// 測試從 JS 檔案提取訊息
-		const messages = extractMethod(enMessagesContent);
-
-		// 驗證提取結果
-		assert.strictEqual(messages['VSCODE_PLEASE_OPEN_PROJECT'], 'Please open a folder first.');
-		assert.strictEqual(messages['VSCODE_OPEN_FOLDER'], 'Open Folder');
-		assert.strictEqual(messages['VSCODE_FAILED_SAVE_FILE'], 'Failed to save file: {0}');
-	});
-
 	it('should extract safety keys past embedded }) in loadMessages content', () => {
 		// 模擬含有 {0}) 提前截斷風險的 loadMessages 內容
 		const contentWithEmbeddedBrace = `

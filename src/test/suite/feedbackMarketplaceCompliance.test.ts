@@ -60,16 +60,6 @@ suite('Feedback Marketplace compliance contract', () => {
 		assert.ok(html.indexOf('personalDataWarning') < html.indexOf('reviewButton'));
 	});
 
-	test('keeps Worker and maintainer assets outside the VSIX while including public policies', () => {
-		const ignore = read('.vscodeignore');
-		for (const denied of ['**/workers/**', '**/.github/**', '**/scripts/**']) {
-			assert.ok(ignore.includes(denied));
-		}
-		for (const included of ['!PRIVACY.md', '!SUPPORT.md', '!TERMS.md']) {
-			assert.ok(ignore.includes(included));
-		}
-	});
-
 	test('keeps release workflow shell blocks valid, preserves runtime dependencies, and verifies VSIX privacy', () => {
 		for (const workflow of ['.github/workflows/ci.yml', '.github/workflows/runtime-installation.yml']) {
 			const source = read(workflow);

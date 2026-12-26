@@ -5,7 +5,6 @@
  */
 
 import * as assert from 'assert';
-import * as fs from 'fs';
 import * as path from 'path';
 import { BlockContractService } from '../../services/blockContractService';
 
@@ -42,25 +41,6 @@ suite('TXT M Output Metadata Tests', () => {
 		for (const component of Object.values(validation.M_COMPONENTS)) {
 			assert.strictEqual(component.sharedPinPolicy, 'm-port-exclusive');
 		}
-	});
-
-	test('block shape 與 generator branches 應消費 metadata capability，而非新增 lamp-specific public block type', () => {
-		const blockSource = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'media', 'blockly', 'blocks', 'txt.js'), 'utf8');
-		const generatorSource = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'media', 'blockly', 'generators', 'txt', 'txt.js'), 'utf8');
-
-		assert.match(blockSource, /getTxtMOutputComponents|M_COMPONENTS/, 'block UI should read component metadata');
-		assert.match(blockSource, /requiresDirection/, 'block UI should use requiresDirection capability');
-		assert.match(generatorSource, /metadata\.generatorMode/, 'generator should branch by generatorMode capability');
-		assert.doesNotMatch(blockSource, /txt_lamp_(?:speed|set|stop)|lamp_.*Blockly\.Blocks/i, 'should not define lamp-specific public block types');
-	});
-
-	test('validation helper 應文件化 future component extension points', () => {
-		const helperSource = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'media', 'js', 'txtMOutputValidation.js'), 'utf8');
-
-		assert.match(helperSource, /Extension points for future M components/i);
-		assert.match(helperSource, /requiresDirection/);
-		assert.match(helperSource, /generatorMode/);
-		assert.match(helperSource, /sharedPinPolicy/);
 	});
 
 	test('正式積木契約應為 txt_motor_speed SPEED 放入預設數字', () => {

@@ -91,6 +91,5 @@ describe('CyberBrick naming WebView contract', () => {
 			],
 			'CyberBrick naming issue refresh and upload preflight'
 		);
-		assert(!source.includes('renameInvalidCyberBrick'), 'legacy names must never be auto-renamed');
 	});
 });

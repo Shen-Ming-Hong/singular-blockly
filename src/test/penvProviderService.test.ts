@@ -6,7 +6,7 @@
 
 import assert = require('assert');
 import * as sinon from 'sinon';
-import { describe, it, beforeEach, afterEach } from 'mocha';
+import { describe, it, afterEach } from 'mocha';
 import {
 	PenvProviderServiceDeps,
 	isProviderInstalled,
@@ -213,77 +213,6 @@ describe('PenvProviderService', () => {
 				'failed installation must not offer or trigger reload'
 			);
 			assert.strictEqual(showInformationMessage.callCount, 1, 'only the manual-install message should be shown');
-		});
-	});
-
-	// ─── T013 (US1/US2): 編輯器開啟觸發測試 ──────────────────────────────
-
-	describe('editor-open provider check (US1/US2)', () => {
-		it('[US1] should auto-install when no provider is installed', async () => {
-			const executeCommand = sinon.stub().resolves();
-			const showInformationMessage = sinon.stub().resolves(undefined);
-			const deps = createMockDeps({
-				getExtension: sinon.stub().returns(undefined),
-				executeCommand,
-				showInformationMessage,
-			});
-			// 不論板子類型，只要無 provider 就觸發安裝
-			if (!isProviderInstalled(deps)) {
-				await showInstallNotification(deps);
-			}
-			assert.ok(
-				executeCommand.calledWith('workbench.extensions.installExtension', 'platformio.platformio-ide'),
-				'should call installExtension directly'
-			);
-		});
-
-		it('[US1/US4] should NOT install when PlatformIO is already installed', async () => {
-			const executeCommand = sinon.stub().resolves();
-			const deps = createMockDeps({
-				getExtension: sinon.stub().returns({ id: 'platformio.platformio-ide' }),
-				executeCommand,
-			});
-			if (!isProviderInstalled(deps)) {
-				await showInstallNotification(deps);
-			}
-			assert.ok(executeCommand.notCalled, 'no install when provider present');
-			assert.ok(
-				executeCommand.neverCalledWith('platformio-ide.showHome'),
-				'no automatic Home opening when provider was already present'
-			);
-		});
-
-		it('[US2] should fallback to pioarduino when platformio install fails', async () => {
-			const executeCommand = sinon.stub();
-			executeCommand
-				.withArgs('workbench.extensions.installExtension', 'platformio.platformio-ide')
-				.rejects(new Error('Not available on Open VSX'));
-			executeCommand.resolves();
-			const showInformationMessage = sinon.stub().resolves(undefined);
-			const deps = createMockDeps({ executeCommand, showInformationMessage });
-			await showInstallNotification(deps);
-			assert.ok(
-				executeCommand.calledWith('workbench.extensions.installExtension', 'pioarduino.pioarduino-ide'),
-				'should auto-fallback to pioarduino'
-			);
-		});
-	});
-
-	// ─── T017 (US4): 迴歸測試 ─────────────────────────────────────────
-
-	describe('regression: existing users unaffected', () => {
-		it('[US4] PlatformIO installed: provider is detected', () => {
-			const deps = createMockDeps({
-				getExtension: sinon.stub().returns({ id: 'platformio.platformio-ide' }),
-			});
-			assert.strictEqual(isProviderInstalled(deps), true);
-		});
-
-		it('[US4] pioarduino installed: provider is detected', () => {
-			const deps = createMockDeps({
-				getExtension: sinon.stub().returns({ id: 'pioarduino.pioarduino-ide' }),
-			});
-			assert.strictEqual(isProviderInstalled(deps), true);
 		});
 	});
 });

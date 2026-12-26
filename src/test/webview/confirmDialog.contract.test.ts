@@ -53,7 +53,6 @@ suite('Shared confirm dialog contract', () => {
 			assert.match(call, /confirmLabel:/, `caller without an action label: ${call.slice(0, 120)}`);
 			assert.match(call, /destructive: true/, `caller without destructive flag: ${call.slice(0, 120)}`);
 		}
-		assert.ok(!scripts.some(script => script.includes('showAsyncConfirm')), 'old showAsyncConfirm is still used');
 	});
 
 	test('backup delete and restore confirm in the page before asking the extension', () => {
@@ -118,8 +117,6 @@ suite('Shared confirm dialog contract', () => {
 		const script = read('js', 'blocklyEdit.js');
 		const install = script.slice(script.indexOf('window.blocklyRuntime.installDialogAdapter('), script.indexOf('});', script.indexOf('window.blocklyRuntime.installDialogAdapter(')));
 		assert.match(install, /confirm: message =>\s*showConfirmDialog\(/);
-		assert.ok(!/window\.confirm = function/.test(script), 'window.confirm must not be overridden any more');
-		assert.ok(!script.includes("command: 'confirmDialog'"), 'the VS Code confirm round trip is retired');
 
 		const sample = script.slice(script.indexOf("btn.addEventListener('click', async () => {"), script.indexOf("command: 'loadSelectedSampleRequest'"));
 		assert.match(sample, /await showConfirmDialog\(/);

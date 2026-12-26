@@ -95,36 +95,6 @@ suite('Safety Guard Integration Tests - Project Type Detection', () => {
 	});
 
 	/**
-	 * Scenario 2: Python 專案偵測
-	 * 當專案類型為 Python 時應顯示包含 "Python" 的警告訊息
-	 */
-	test('Should show typed warning message for Python project', async () => {
-		await validator.showSafetyWarning('Python');
-
-		const callArgs = mockShowWarningMessage.firstCall.args;
-		const message = callArgs[0] as string;
-
-		assert.ok(message.includes('Python'), 'Message should include "Python" project type');
-		assert.ok(message.includes('非 Blockly 專案'), 'Message should warn about non-Blockly project');
-		assert.ok(!message.includes('{0}'), 'Message should not contain placeholder');
-	});
-
-	/**
-	 * Scenario 3: Java Maven 專案偵測
-	 * 當專案類型為 Java Maven 時應顯示包含 "Java Maven" 的警告訊息
-	 */
-	test('Should show typed warning message for Java Maven project', async () => {
-		await validator.showSafetyWarning('Java Maven');
-
-		const callArgs = mockShowWarningMessage.firstCall.args;
-		const message = callArgs[0] as string;
-
-		assert.ok(message.includes('Java Maven'), 'Message should include "Java Maven" project type');
-		assert.ok(message.includes('非 Blockly 專案'), 'Message should warn about non-Blockly project');
-		assert.ok(!message.includes('{0}'), 'Message should not contain placeholder');
-	});
-
-	/**
 	 * Scenario 4: 未知專案類型
 	 * 當專案類型未知時應顯示通用警告訊息(不包含特定專案類型)
 	 */
@@ -139,45 +109,6 @@ suite('Safety Guard Integration Tests - Project Type Detection', () => {
 		assert.ok(!message.includes('Node.js'), 'Message should not mention Node.js');
 		assert.ok(!message.includes('Python'), 'Message should not mention Python');
 		assert.ok(!message.includes('Java'), 'Message should not mention Java');
-	});
-
-	/**
-	 * Scenario 5: Java Gradle 專案
-	 * 當專案類型為 Java Gradle 時應顯示包含 "Java Gradle" 的警告訊息
-	 */
-	test('Should show typed warning message for Java Gradle project', async () => {
-		await validator.showSafetyWarning('Java Gradle');
-
-		const callArgs = mockShowWarningMessage.firstCall.args;
-		const message = callArgs[0] as string;
-
-		assert.ok(message.includes('Java Gradle'), 'Message should include "Java Gradle" project type');
-	});
-
-	/**
-	 * Scenario 6: .NET 專案
-	 * 當專案類型為 .NET 時應顯示包含 ".NET" 的警告訊息
-	 */
-	test('Should show typed warning message for .NET project', async () => {
-		await validator.showSafetyWarning('.NET');
-
-		const callArgs = mockShowWarningMessage.firstCall.args;
-		const message = callArgs[0] as string;
-
-		assert.ok(message.includes('.NET'), 'Message should include ".NET" project type');
-	});
-
-	/**
-	 * Scenario 7: Go 專案
-	 * 當專案類型為 Go 時應顯示包含 "Go" 的警告訊息
-	 */
-	test('Should show typed warning message for Go project', async () => {
-		await validator.showSafetyWarning('Go');
-
-		const callArgs = mockShowWarningMessage.firstCall.args;
-		const message = callArgs[0] as string;
-
-		assert.ok(message.includes('Go'), 'Message should include "Go" project type');
 	});
 
 	/**

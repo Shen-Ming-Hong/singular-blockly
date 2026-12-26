@@ -31,6 +31,14 @@ suite('ManagedRuntime Manifest', () => {
 		);
 	});
 
+	test('every supported system has a stable x64 runtime', () => {
+		const manifest = parseRuntimeManifest(manifestText);
+		for (const platform of ['win32', 'darwin', 'linux'] as const) {
+			const artifact = selectRuntimeArtifact(manifest, platform, 'x64', platform === 'linux' ? { libc: 'glibc' } : {});
+			assert.strictEqual(artifact?.support, 'stable', platform);
+		}
+	});
+
 	test('rejects Linux targets when the runtime is not glibc', () => {
 		const manifest = parseRuntimeManifest(manifestText);
 		assert.strictEqual(selectRuntimeArtifact(manifest, 'linux', 'x64', { libc: 'musl' }), null);

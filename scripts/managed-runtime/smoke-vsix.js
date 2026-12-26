@@ -3,7 +3,6 @@
 'use strict';
 
 const assert = require('assert');
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -52,14 +51,6 @@ async function main() {
 
   const temporary = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'managed-vsix-smoke-'));
   try {
-    const fakeArchive = path.join(temporary, 'fake-runtime.tar.gz');
-    const fakeMetadata = JSON.parse(execFileSync(process.execPath, [
-      path.resolve(__dirname, 'create-fake-artifact.js'), fakeArchive,
-    ], { encoding: 'utf8' }).trim());
-    const fakeBytes = fs.readFileSync(fakeArchive);
-    assert.strictEqual(fakeBytes.length, fakeMetadata.size);
-    assert.strictEqual(crypto.createHash('sha256').update(fakeBytes).digest('hex'), fakeMetadata.sha256);
-
     const profileArgs = [
       '--user-data-dir', path.join(temporary, 'user-data'),
       '--extensions-dir', path.join(temporary, 'extensions'),

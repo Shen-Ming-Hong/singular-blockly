@@ -4,12 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import * as assert from 'assert';
 import * as sinon from 'sinon';
-import * as vscode from 'vscode';
-import * as fs from 'fs';
-import * as path from 'path';
-import { afterEach, beforeEach } from 'mocha';
 
 /**
  * 模擬 vscode API 的輔助函數
@@ -195,35 +190,6 @@ export class VSCodeMock {
 	public ProgressLocation = {
 		Notification: 15,
 	};
-
-	/**
-	 * 獲取當前的 output channel mock（用於測試驗證）
-	 */
-	public getOutputChannel(): any {
-		return this._outputChannel;
-	}
-
-	/**
-	 * 重置 output channel（用於測試清理）
-	 */
-	public resetOutputChannel(): void {
-		this._outputChannel = null;
-	}
-
-	/**
-	 * 獲取 mock 狀態（用於測試斷言） - T007
-	 */
-	public getState() {
-		return {
-			outputChannelsCreated: this._outputChannel ? 1 : 0,
-			webviewPanelsCreated: this.window.createWebviewPanel.callCount,
-			messagesShown: [
-				...this.window.showErrorMessage.getCalls().map((c: any) => ({ type: 'error', message: c.args[0] })),
-				...this.window.showInformationMessage.getCalls().map((c: any) => ({ type: 'info', message: c.args[0] })),
-				...this.window.showWarningMessage.getCalls().map((c: any) => ({ type: 'warning', message: c.args[0] })),
-			],
-		};
-	}
 }
 
 /**
@@ -479,22 +445,5 @@ export class FSMock {
 		this.files.clear();
 		this._fileMetadata.clear();
 		this.directories.clear();
-	}
-
-	/**
-	 * 獲取 mock 狀態（用於測試斷言）
-	 */
-	public getState() {
-		return {
-			filesRead: Array.from(this.files.keys()).filter(path => this.readFileSync.getCalls().some(call => call.args[0] === path)),
-			filesWritten: Array.from(this.files.keys()).filter(path => this.writeFileSync.getCalls().some(call => call.args[0] === path)),
-			directoriesCreated: Array.from(this.directories),
-			callCount: {
-				readFile: this.readFileSync.callCount,
-				writeFile: this.writeFileSync.callCount,
-				exists: this.existsSync.callCount,
-				readdir: this.readdirSync.callCount,
-			},
-		};
 	}
 }

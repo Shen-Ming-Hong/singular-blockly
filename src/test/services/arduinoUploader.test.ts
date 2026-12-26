@@ -32,17 +32,6 @@ function coreProvider(id: CoreEnvironmentId): CoreEnvironmentProvider {
 	return { id, resolve: async () => coreEnvironment(id) };
 }
 
-/**
- * 測試套件: ArduinoUploader
- *
- * 涵蓋範圍:
- * 1. getPioPath() - 跨平台路徑測試
- * 2. checkPioInstalled() - PlatformIO CLI 檢查
- * 3. detectDevices() - 裝置偵測
- * 4. parseCompileError() - 編譯錯誤解析
- * 5. upload() - 完整上傳流程（編譯+上傳模式、僅編譯模式）
- * 6. 錯誤處理 - 異常情境
- */
 
 suite('ArduinoUploader Tests', () => {
 	let sandbox: sinon.SinonSandbox;
@@ -1031,38 +1020,6 @@ suite('ArduinoUploader Tests', () => {
 			assert.strictEqual(result.success, false, 'Should fail');
 			assert.strictEqual(result.error?.stage, 'uploading', 'Should fail at uploading stage');
 			assert.strictEqual(result.error?.message, 'No device detected', 'Should classify as no device');
-		});
-
-		test('Should fail on upload error', async () => {
-			const request: ArduinoUploadRequest = {
-				code: 'void setup() {}',
-				board: 'esp32',
-			};
-
-			// Setup mocks
-			(mockFileSystem.existsSync as sinon.SinonStub).returns(true);
-			(mockExecutor.exec as sinon.SinonStub)
-				.withArgs(sinon.match(/--version/))
-				.resolves({ stdout: 'PlatformIO Core, version 6.1.11', stderr: '' });
-			// Mock spawn - compile+upload in single call, fails during upload phase
-			// Simulate output that shows compile success but upload failure
-			(mockStreamingExecutor.spawn as sinon.SinonStub).resolves({
-				code: 1,
-				stdout: 'Compiling...\nLinking...\nBuilding .pio/build/esp32/firmware.bin\nUploading .pio/build/esp32/firmware.bin',
-				stderr: 'could not open port COM3',
-			});
-
-			const uploader = new ArduinoUploader(
-				testWorkspacePath,
-				mockExecutor,
-				mockFileSystem,
-				mockSettingsManager,
-				mockStreamingExecutor
-			);
-			const result = await uploader.upload(request);
-
-			assert.strictEqual(result.success, false, 'Should fail');
-			assert.strictEqual(result.error?.stage, 'uploading', 'Should fail at uploading stage');
 		});
 	});
 

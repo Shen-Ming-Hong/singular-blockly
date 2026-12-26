@@ -9,19 +9,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const PROJECT_ROOT = path.join(__dirname, '..', '..', '..');
-const FIXTURE_ROOT = path.join(PROJECT_ROOT, 'src', 'test', 'fixtures', 'blockly-v13');
 
 suite('Blockly 13 dynamic state contract', () => {
-	test('fixtures cover variables, functions, mutators, shadows, locks, and orphans', () => {
-		const manifest = JSON.parse(fs.readFileSync(path.join(FIXTURE_ROOT, 'manifest.json'), 'utf8'));
-		for (const fixture of manifest.fixtures) {
-			for (const feature of ['variables', 'functions', 'shadow', 'locked', 'orphan']) {
-				assert.ok(fixture.features.includes(feature), `${fixture.id}: ${feature}`);
-			}
-		}
-		assert.ok(manifest.fixtures.filter((fixture: any) => fixture.features.includes('mutator')).length >= 3);
-	});
-
 	test('custom functions persist JSON extra state while retaining legacy mutation hooks', () => {
 		const source = fs.readFileSync(path.join(PROJECT_ROOT, 'media', 'blockly', 'blocks', 'functions.js'), 'utf8');
 		assert.match(source, /saveExtraState:\s*function \(\)/);

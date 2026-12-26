@@ -22,11 +22,6 @@ export const HIGH_CONTRAST_SELECTOR_PATTERN = /body\.vscode-high-contrast(?:-lig
 
 export const HOST_THEMED_STANDALONE_FILES = new Set(['media/css/platformioDiagnostic.css']);
 
-export const EDITOR_SURFACE_FORBIDDEN_HOST_BASE_TOKENS: RegExp[] = [
-	/var\(--vscode-(?:editor|sideBar|panel|input|list|badge)-[^)]+\)/i,
-	/var\(--vscode-inputValidation-(?:warning|error)(?:Background|Foreground|Border)[^)]*\)/i,
-];
-
 export function readWorkspaceFile(relativePath: string): string {
 	return fs.readFileSync(path.join(REPOSITORY_ROOT, relativePath), 'utf8');
 }

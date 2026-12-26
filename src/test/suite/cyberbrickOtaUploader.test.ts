@@ -299,30 +299,6 @@ suite('CyberBrick OTA Uploader - upload() pipeline', () => {
 		sandbox.restore();
 	});
 
-	function makeUploadFetch(agentVersion: string): CyberBrickFetch {
-		return async (url, init) => {
-			if (url.includes('/health')) {
-				return { ok: true, status: 200, json: async () => ({ deviceId: 'test-device-01', agentVersion, protocolVersion: 2, appPath: '/app/rc_main.py' }), text: async () => '' };
-			}
-			if (url.includes('/reset')) {
-				return { ok: true, status: 200, json: async () => ({ restarting: true }), text: async () => '' };
-			}
-			if (url.includes('/upload-agent')) {
-				// Return success for agent upgrade
-				return { ok: true, status: 200, json: async () => ({}), text: async () => '{}' };
-			}
-			// /upload endpoint — echo back operationId and contentSha256 from request headers
-			const headers = (init as { headers?: Record<string, string> })?.headers ?? {};
-			const operationId = headers['X-Singular-Operation-Id'] ?? '';
-			const contentSha256 = headers['X-Singular-Content-Sha256'] ?? '';
-			return {
-				ok: true, status: 200,
-				json: async () => ({ operationId, deviceId: 'test-device-01', remotePath: '/app/rc_main.py', bytesWritten: 100, contentSha256, restarted: true }),
-				text: async () => '',
-			};
-		};
-	}
-
 	test('agentVersion < MIN → still attempts agent upgrade first and succeeds when upgrade recovers', async () => {
 		const device = makeDevice({ agentVersion: '1.0.0' });
 		const settingsSvc = makeSettingsService(sandbox, device);

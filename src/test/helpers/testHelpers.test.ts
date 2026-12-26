@@ -10,9 +10,7 @@ import {
 	createIsolatedFileService,
 	createIsolatedSettingsManager,
 	createIsolatedLocaleService,
-	createIsolatedWebViewManager,
 	validateFileServiceMock,
-	validateWebViewMock,
 } from './testHelpers';
 
 suite('Test Helpers', () => {
@@ -122,55 +120,6 @@ suite('Test Helpers', () => {
 		});
 	});
 
-	suite('T016: createIsolatedWebViewManager', () => {
-		test('should create WebViewManager with injected mocks', () => {
-			const vscodeMock = new VSCodeMock();
-			vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/workspace' }, name: 'test', index: 0 }];
-
-			const fsMock = new FSMock();
-			fsMock.addFile('/extension/media/html/blocklyEdit.html', '<html></html>');
-
-			const fileService = createIsolatedFileService(fsMock, '/workspace');
-			const localeService = createIsolatedLocaleService(vscodeMock, fsMock, '/extension');
-
-			const manager = createIsolatedWebViewManager(vscodeMock, localeService, fileService, '/extension');
-
-			assert.ok(manager, 'WebViewManager should be created');
-			assert.strictEqual(typeof manager.createAndShowWebView, 'function', 'Should have createAndShowWebView method');
-		});
-
-		test('should validate WebView mock before creation', () => {
-			const vscodeMock = new VSCodeMock();
-			// Intentionally not setting workspaceFolders - set to empty array
-			vscodeMock.workspace.workspaceFolders = [];
-
-			const fsMock = new FSMock();
-			const fileService = createIsolatedFileService(fsMock);
-			const localeService = createIsolatedLocaleService(vscodeMock, fsMock);
-
-			try {
-				createIsolatedWebViewManager(vscodeMock, localeService, fileService, '/extension');
-				assert.fail('Should have thrown validation error');
-			} catch (error: any) {
-				assert.ok(error.message.includes('workspaceFolders is empty'), 'Should throw validation error about workspaceFolders');
-			}
-		});
-
-		test('should throw error if LocaleService is null', () => {
-			const vscodeMock = new VSCodeMock();
-			vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/workspace' }, name: 'test', index: 0 }];
-
-			const fsMock = new FSMock();
-			const fileService = createIsolatedFileService(fsMock);
-
-			assert.throws(
-				() => createIsolatedWebViewManager(vscodeMock, null as any, fileService, '/extension'),
-				/LocaleService is null or undefined/,
-				'Should throw descriptive error'
-			);
-		});
-	});
-
 	suite('T017: validateFileServiceMock', () => {
 		test('should pass validation for valid FileService', () => {
 			const fsMock = new FSMock();
@@ -211,41 +160,4 @@ suite('Test Helpers', () => {
 		});
 	});
 
-	suite('T018: validateWebViewMock', () => {
-		test('should pass validation for valid VSCodeMock', () => {
-			const vscodeMock = new VSCodeMock();
-			vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/workspace' }, name: 'test', index: 0 }];
-
-			assert.doesNotThrow(() => validateWebViewMock(vscodeMock), 'Should not throw for valid mock');
-		});
-
-		test('should throw error if VSCodeMock is null', () => {
-			assert.throws(() => validateWebViewMock(null as any), /VSCodeMock is null or undefined/, 'Should throw descriptive error');
-		});
-
-		test('should throw error if workspaceFolders is empty', () => {
-			const vscodeMock = new VSCodeMock();
-			vscodeMock.workspace.workspaceFolders = [];
-
-			assert.throws(() => validateWebViewMock(vscodeMock), /workspaceFolders is empty/, 'Should throw descriptive error');
-		});
-
-		test('should throw error if createWebviewPanel is missing', () => {
-			const vscodeMock = new VSCodeMock();
-			vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/workspace' }, name: 'test', index: 0 }];
-			vscodeMock.window.createWebviewPanel = undefined as any;
-
-			assert.throws(() => validateWebViewMock(vscodeMock), /createWebviewPanel is not a function/, 'Should throw descriptive error');
-		});
-
-		test('error message should include remediation steps', () => {
-			try {
-				validateWebViewMock(null as any);
-				assert.fail('Should have thrown error');
-			} catch (error: any) {
-				assert.ok(error.message.includes('Remediation:'), 'Error should include remediation section');
-				assert.ok(error.message.includes('VSCodeMock'), 'Should reference VSCodeMock');
-			}
-		});
-	});
 });

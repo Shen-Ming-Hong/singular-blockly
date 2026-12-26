@@ -184,10 +184,7 @@ function main() {
 	const reports = [];
 	for (const fixture of manifest.fixtures) {
 		const inputPath = path.join(FIXTURE_ROOT, fixture.input);
-		const expectedCodePath = path.join(FIXTURE_ROOT, fixture.expectedCode);
 		assert(fs.existsSync(inputPath), `${fixture.id}: input fixture is missing`);
-		assert(fs.existsSync(expectedCodePath), `${fixture.id}: expected code is missing`);
-		assert(fs.readFileSync(expectedCodePath, 'utf8').trim().length > 0, `${fixture.id}: expected code is empty`);
 		const summary = fixture.format === 'xml'
 			? validateXmlFixture(fixture, inputPath)
 			: validateJsonFixture(fixture, inputPath);

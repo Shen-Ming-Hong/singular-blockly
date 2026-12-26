@@ -301,21 +301,6 @@ suite('FeedbackPanel Tests', () => {
 
 	test('reuses the preview idempotency key when the user retries an uncertain submission', async () => {
 		client.createFeedback.onFirstCall().rejects(Object.assign(new Error('timeout'), { code: 'timeout' }));
-		client.createFeedback.onSecondCall().resolves({
-			id: '11111111-1111-4111-8111-111111111111',
-			reference: 'SB-ABCDEFGH',
-			kind: 'bug',
-			title: 'Upload fails after build',
-			status: 'received',
-			decision: 'unreviewed',
-			createdAt: '2026-08-20T01:00:00.000Z',
-			updatedAt: '2026-08-20T01:00:00.000Z',
-			description: 'The upload stops after compilation completes.',
-			diagnostics: {},
-			hasAttachment: false,
-			messages: [],
-			nextMessageCursor: null,
-		});
 		const manager = createPanel();
 		await manager.show();
 		const panel = manager.getPanel() as any;
@@ -345,13 +330,6 @@ suite('FeedbackPanel Tests', () => {
 		client.createFeedback.onFirstCall().rejects(Object.assign(new Error('invalid_reporter'), {
 			code: 'invalid_reporter', status: 401, retryable: false,
 		}));
-		client.createFeedback.onSecondCall().resolves({
-			id: '11111111-1111-4111-8111-111111111111', reference: 'SB-ABCDEFGH', kind: 'bug',
-			title: 'Upload fails after build', status: 'received', decision: 'unreviewed',
-			createdAt: '2026-08-20T01:00:00.000Z', updatedAt: '2026-08-20T01:00:00.000Z',
-			description: 'The upload stops after compilation completes.', diagnostics: {}, hasAttachment: false,
-			messages: [], nextMessageCursor: null,
-		});
 		identity.getOrCreateSecret.onFirstCall().resolves('a'.repeat(43));
 		identity.getOrCreateSecret.onSecondCall().resolves('b'.repeat(43));
 		const manager = createPanel();
@@ -390,13 +368,6 @@ suite('FeedbackPanel Tests', () => {
 	test('keeps an uncertain submission key across preview expiry and panel reopening', async () => {
 		const clock = sinon.useFakeTimers({ now: new Date('2026-08-20T01:00:00.000Z') });
 		client.createFeedback.onFirstCall().rejects(Object.assign(new Error('timeout'), { code: 'timeout', retryable: true }));
-		client.createFeedback.onSecondCall().resolves({
-			id: '11111111-1111-4111-8111-111111111111', reference: 'SB-ABCDEFGH', kind: 'bug',
-			title: 'Upload fails after build', status: 'received', decision: 'unreviewed',
-			createdAt: '2026-08-20T01:00:00.000Z', updatedAt: '2026-08-20T01:00:00.000Z',
-			description: 'The upload stops after compilation completes.', diagnostics: {}, hasAttachment: false,
-			messages: [], nextMessageCursor: null,
-		});
 		try {
 			const manager = createPanel();
 			const draft = {

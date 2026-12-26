@@ -120,13 +120,4 @@ function loadMessagesFile(locale, root = PROJECT_ROOT) {
 	return loadMessagesPath(messageFile(locale, root), locale);
 }
 
-function readAllTranslations(languages) {
-	const result = {};
-	languages.forEach(lang => {
-		const obj = loadMessagesFile(lang);
-		result[lang] = obj || {};
-	});
-	return result;
-}
-
-module.exports = { loadMessagesFile, loadMessagesPath, parseMessages, readAllTranslations };
+module.exports = { loadMessagesFile, loadMessagesPath, parseMessages };

@@ -4,12 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/**
- * T021 – messageHandler OTA upload routing tests
- *
- * Tests generic requestUpload OTA fallback panel refresh.
- */
-
 import * as assert from 'assert';
 import * as sinon from 'sinon';
 import { WebViewMessageHandler, _setVSCodeApi, _reset } from '../../webview/messageHandler';
@@ -24,7 +18,7 @@ import {
 	CyberBrickUploadSettings,
 	CyberBrickUploadPanelState,
 } from '../../types/cyberbrickUpload';
-import { CYBERBRICK_OTA_AGENT_TARGET_VERSION, CYBERBRICK_OTA_UPLOAD_AGENT_MIN_VERSION } from '../../services/cyberbrickOtaUploader';
+import { CYBERBRICK_OTA_AGENT_TARGET_VERSION } from '../../services/cyberbrickOtaUploader';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -50,19 +44,6 @@ function makeSettings(overrides: Partial<CyberBrickUploadSettings> = {}): CyberB
 		primaryDeviceId: undefined,
 		pairedDevices: [],
 		...overrides,
-	};
-}
-
-function makeSerialMonitor(
-	sandbox: sinon.SinonSandbox,
-	startResult: { success: boolean; port: string; error?: { code: string; message: string } }
-) {
-	return {
-		start: sandbox.stub().resolves(startResult),
-		stop: sandbox.stub().resolves(),
-		stopForUpload: sandbox.stub().resolves(),
-		isRunning: sandbox.stub().returns(false),
-		onStopped: sandbox.stub(),
 	};
 }
 

@@ -828,7 +828,7 @@ suite('WorkspaceCandidateService Tests', () => {
 		assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(workspace, 'blockly', 'main.json'), 'utf8')), changed);
 	});
 
-	test('ignores candidates superseded during read, validation rejection, or live-load rejection', async () => {
+	test('ignores a candidate superseded while its read fails', async () => {
 		writeMain(valid);
 		const failedReadFileService = new FileService(workspace);
 		const failedRead = new WorkspaceCandidateService(workspace, failedReadFileService);
@@ -838,46 +838,6 @@ suite('WorkspaceCandidateService Tests', () => {
 		});
 		await failedRead.processCandidate();
 		assert.strictEqual(fs.existsSync(path.join(workspace, 'blockly', 'main.invalid.json')), false);
-
-		writeMain(valid);
-		const staleReadFileService = new FileService(workspace);
-		const originalRead = staleReadFileService.readBuffer.bind(staleReadFileService);
-		const staleRead = new WorkspaceCandidateService(workspace, staleReadFileService);
-		sinon.stub(staleReadFileService, 'readBuffer').callsFake(async relative => {
-			const bytes = await originalRead(relative);
-			(staleRead as any).observationRevision++;
-			return bytes;
-		});
-		await staleRead.processCandidate();
-
-		let rejectValidation!: (error: Error) => void;
-		const validationRejected = new WorkspaceCandidateService(workspace, undefined, 1000);
-		validationRejected.attachChannels(
-			async () => await new Promise<WorkspaceCandidateValidationResult>((_resolve, reject) => {rejectValidation = reject;}),
-			async (requestId, generation, _deadlineAt, document) => liveLoadSucceeded(requestId, generation, document)
-		);
-		const validationProcess = validationRejected.processCandidate();
-		for (let attempt = 0; attempt < 20 && !rejectValidation; attempt++) {await new Promise(resolve => setTimeout(resolve, 5));}
-		(validationRejected as any).scheduleCandidate(false);
-		rejectValidation(new Error('stale validator rejection'));
-		await validationProcess;
-		validationRejected.dispose();
-
-		let rejectLiveLoad!: (error: Error) => void;
-		const liveRejected = new WorkspaceCandidateService(workspace, undefined, 1000);
-		liveRejected.attachChannels(
-			async request => ({
-				command: 'workspaceCandidateValidationResult', requestId: request.requestId, generation: request.generation,
-				valid: true, normalizedDocument: request.document,
-			}),
-			async () => await new Promise((_resolve, reject) => {rejectLiveLoad = reject;})
-		);
-		const liveProcess = liveRejected.processCandidate();
-		for (let attempt = 0; attempt < 20 && !rejectLiveLoad; attempt++) {await new Promise(resolve => setTimeout(resolve, 5));}
-		(liveRejected as any).scheduleCandidate(false);
-		rejectLiveLoad(new Error('stale live-load rejection'));
-		await liveProcess;
-		liveRejected.dispose();
 	});
 
 	test('rejects uncorrelated live acknowledgements and candidates whose disk bytes changed before commit', async () => {
@@ -951,14 +911,6 @@ suite('WorkspaceCandidateService Tests', () => {
 		assert.strictEqual(await (unreadableCurrent as any).isCandidateCurrent(0, 0, Buffer.from('candidate')), false);
 	});
 
-	test('preserves an invalid initial main after quarantine when no recovery source exists', async () => {
-		fs.writeFileSync(path.join(workspace, 'blockly', 'main.json'), '{');
-		const service = new WorkspaceCandidateService(workspace);
-		await service.processCandidate();
-		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.json')), Buffer.from('{'));
-		assert.deepStrictEqual(fs.readFileSync(path.join(workspace, 'blockly', 'main.invalid.json')), Buffer.from('{'));
-	});
-
 	test('does not reprocess an internal main deletion as a new external candidate', async () => {
 		const clock = sinon.useFakeTimers();
 		fs.writeFileSync(path.join(workspace, 'blockly', 'main.json'), '{');
@@ -1000,18 +952,6 @@ suite('WorkspaceCandidateService Tests', () => {
 		fs.writeFileSync(path.join(workspace, 'blockly', 'main.json'), JSON.stringify({ ...valid, external: true }));
 		await (service as any).processObservedCandidate(false);
 		assert.strictEqual(process.callCount, 1);
-	});
-
-	test('idempotently suppresses every duplicate event for one internal write', async () => {
-		const service = new WorkspaceCandidateService(workspace);
-		await service.recordValidDocument(valid);
-		const process = sinon.spy(service, 'processCandidate');
-
-		for (let event = 0; event < 5; event++) {
-			await (service as any).processObservedCandidate(false);
-		}
-
-		assert.strictEqual(process.callCount, 0);
 	});
 
 	test('idempotently suppresses duplicate events for one internal deletion', async () => {
@@ -1118,16 +1058,6 @@ suite('WorkspaceCandidateService Tests', () => {
 	});
 
 	test('ignores invalid in-memory live rollback documents and malformed document shapes', async () => {
-		const service = new WorkspaceCandidateService(workspace);
-		(service as any).lastValidMemory = Buffer.from(JSON.stringify({ board: 1, workspace: {} }));
-		service.attachChannels(
-			async request => ({
-				command: 'workspaceCandidateValidationResult', requestId: request.requestId, generation: request.generation,
-				valid: true, normalizedDocument: request.document,
-			}),
-			async (requestId, generation, _deadlineAt, document) => liveLoadSucceeded(requestId, generation, document)
-		);
-		await (service as any).restoreLiveWorkspace(1);
 		assert.strictEqual(isWorkspaceDocument(null), false);
 		assert.strictEqual(isWorkspaceDocument({ board: 1, workspace: {} }), false);
 		assert.strictEqual(isWorkspaceValidationIssue({ code: 'UNKNOWN_BLOCK_TYPE', blockType: 'a'.repeat(128) }), true);

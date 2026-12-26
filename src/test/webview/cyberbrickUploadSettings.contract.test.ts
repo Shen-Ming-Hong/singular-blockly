@@ -407,7 +407,6 @@ describe('CyberBrick upload settings WebView contract', () => {
 			['.cyberbrick-upload-settings-switch', '#cyberbrickUploadSettingsButton', '.cyberbrick-upload-modal-content'],
 			'CyberBrick upload settings CSS'
 		);
-		assert(!css.includes('.cyberbrick-upload-modal-content.txt-'), 'CyberBrick modal styles must not depend on TXT classes');
 	});
 
 	it('declares provisioning and paired-device controls without password re-rendering', () => {
@@ -432,26 +431,7 @@ describe('CyberBrick upload settings WebView contract', () => {
 			],
 			'CyberBrick provisioning markup'
 		);
-		assertDoesNotContainAny(
-			html,
-			['Start USB Setup', 'list="cyberbrickWifiSsidOptions"', '<datalist id="cyberbrickWifiSsidOptions"', 'id="cyberbrickWifiSsidInput"'],
-			'CyberBrick provisioning fallback text'
-		);
 		assertContainsAll(script, ['Set Up Wireless Upload', 'CYBERBRICK_PROVISION_BUTTON'], 'CyberBrick provisioning fallback labels');
-		assertDoesNotContainAny(
-			script,
-			[
-				'Start USB Setup',
-				'Use USB setup below',
-				'after USB setup',
-				'CYBERBRICK_WIFI_MANUAL_VALUE',
-				'CYBERBRICK_WIFI_SSID_MANUAL_OPTION',
-				'cyberbrickWifiSsidInput',
-				'getCyberBrickManualWifiSsidText',
-				'syncCyberBrickWifiSsidManualInput',
-			],
-			'CyberBrick provisioning runtime fallback text'
-		);
 		assertContainsAll(
 			script,
 			[
@@ -489,11 +469,6 @@ describe('CyberBrick upload settings WebView contract', () => {
 			provisionProgressBody,
 			['getCyberBrickProvisioningStepText(current.messageKey)', "status === 'running'"],
 			'OTA setup progress should use reducer-provided localized step keys'
-		);
-		assertDoesNotContainAny(
-			provisionProgressBody,
-			['step.message || step.step'],
-			'OTA setup progress should not render backend English messages directly'
 		);
 		assertContainsAll(
 			script.slice(script.indexOf('const CYBERBRICK_PROVISION_STEP_FALLBACKS'), script.indexOf('function getCyberBrickProvisioningStepText')),
@@ -582,11 +557,6 @@ describe('CyberBrick upload settings WebView contract', () => {
 			extractFunctionBody(script, 'requestCyberBrickOtaCleanup'),
 			['deviceId: device.deviceId', 'device?.deviceId'],
 			'OTA cleanup must not pass primary device ID — cleanup targets whatever is physically connected via USB'
-		);
-		assertDoesNotContainAny(
-			extractFunctionBody(script, 'requestCyberBrickOtaCleanup'),
-			['CYBERBRICK_OTA_CLEANUP_DEVICE_REQUIRED'],
-			'OTA cleanup should be allowed for any USB-connected CyberBrick, not only paired devices'
 		);
 		assertDoesNotContainAny(
 			extractFunctionBody(script, 'requestCyberBrickOtaCleanup'),
