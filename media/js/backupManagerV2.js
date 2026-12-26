@@ -802,7 +802,7 @@
 			input.focus();
 			input.select();
 		});
-		form.addEventListener('submit', e => {
+		form.addEventListener('submit', async e => {
 			e.preventDefault();
 			const value = $('#bmName', el).value.trim();
 			const err = $('#bmErr', el);
@@ -823,12 +823,17 @@
 			}
 			try {
 				const boardSelect = document.getElementById('boardSelect');
-				vscode.postMessage(
+				const result = await workspaceBackup.request(
 					appendTxtVirtualControlsPayload(
 						{ command: 'createBackup', name: value, state: currentState(), board: boardSelect.value, theme: currentTheme },
 						boardSelect.value
 					)
 				);
+				if (!result.success) {
+					err.textContent = result.error;
+					err.hidden = false;
+					return;
+				}
 				S.fresh = value;
 				if (S.filter === 'auto') {
 					S.filter = 'all';

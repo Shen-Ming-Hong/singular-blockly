@@ -49,9 +49,9 @@ suite('WebView sandbox modal contract', () => {
 		assert.match(html, /<p id="backupNameError"[^>]*role="alert"[^>]*hidden/);
 
 		const script = fs.readFileSync(path.join(mediaRoot, 'js', 'blocklyEdit.js'), 'utf8');
-		const createBackup = script.slice(script.indexOf('createBackup: function'), script.indexOf('isValidFilename: function'));
+		const createBackup = script.slice(script.indexOf('createBackup: async function'), script.indexOf('isValidFilename: function'));
 		assert.ok(createBackup.length > 0, 'createBackup not found');
-		assert.strictEqual((createBackup.match(/this\.showBackupError\(/g) || []).length, 3);
+		assert.strictEqual((createBackup.match(/this\.showBackupError\(/g) || []).length, 4);
 	});
 
 	test('a duplicate backup name asks to replace inside the dialog before overwriting', () => {
@@ -61,7 +61,7 @@ suite('WebView sandbox modal contract', () => {
 		assert.match(html, /id="backupOverwriteCancelBtn"/);
 
 		const script = fs.readFileSync(path.join(mediaRoot, 'js', 'blocklyEdit.js'), 'utf8');
-		const createBackup = script.slice(script.indexOf('createBackup: function'), script.indexOf('isValidFilename: function'));
+		const createBackup = script.slice(script.indexOf('createBackup: async function'), script.indexOf('isValidFilename: function'));
 		const confirmIndex = createBackup.indexOf('if (existingBackup && !allowOverwrite) {');
 		const postIndex = createBackup.indexOf("command: 'createBackup'");
 		assert.ok(confirmIndex >= 0 && postIndex > confirmIndex, 'duplicate check must run before the backup is sent');

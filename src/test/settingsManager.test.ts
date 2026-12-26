@@ -82,6 +82,43 @@ describe('Settings Manager', () => {
 		assert.strictEqual(updatedSettings['test.setting'], 'new-value');
 	});
 
+	// VS Code 允許 settings.json 有註解與結尾逗號
+	const commentedSettings = '{\n\t// 老師加的說明\n\t"editor.fontSize": 18, /* 投影用 */\n\t"files.autoSave": "off",\n}\n';
+
+	it('should keep comments and other settings when settings.json uses comments and trailing commas', async () => {
+		settingsManager.platformIOProviderDetector = () => true;
+		fsMock.addFile(settingsPath, commentedSettings);
+
+		await settingsManager.configurePlatformIOSettings();
+		await settingsManager.updateTheme('dark');
+
+		const updated = fsMock.files.get(settingsPath) ?? '';
+		assert.ok(updated.includes('// 老師加的說明'));
+		assert.ok(updated.includes('"editor.fontSize": 18, /* 投影用 */'));
+		assert.ok(updated.includes('"files.autoSave": "off"'));
+		assert.strictEqual(await settingsManager.getTheme(), 'dark');
+		assert.strictEqual(await settingsManager.readSetting('platformio-ide.disablePIOHomeStartup', false), true);
+	});
+
+	it('should leave settings.json unchanged when it cannot be parsed', async () => {
+		const broken = '{ "editor.fontSize": 18, "files.autoSave": ';
+		fsMock.addFile(settingsPath, broken);
+
+		await settingsManager.configurePlatformIOSettings();
+		await assert.rejects(settingsManager.updateTheme('dark'));
+
+		assert.strictEqual(fsMock.files.get(settingsPath), broken);
+	});
+
+	it('should create settings when settings.json is missing or empty', async () => {
+		await settingsManager.updateTheme('dark');
+		assert.deepStrictEqual(JSON.parse(fsMock.files.get(settingsPath) ?? ''), { 'singular-blockly.theme': 'dark' });
+
+		fsMock.addFile(settingsPath, '');
+		await settingsManager.updateTheme('light');
+		assert.deepStrictEqual(JSON.parse(fsMock.files.get(settingsPath) ?? ''), { 'singular-blockly.theme': 'light' });
+	});
+
 	it('should configure PlatformIO settings when a provider is installed', async () => {
 		// 設定一個現有的設定檔
 		const existingSettings = { 'existing.setting': 'value' };
