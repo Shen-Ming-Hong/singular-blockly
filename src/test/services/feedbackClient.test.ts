@@ -7,7 +7,7 @@
 import * as assert from 'assert';
 import * as sinon from 'sinon';
 import { FeedbackClient, FeedbackClientError } from '../../services/feedbackClient';
-import type { CreateFeedbackInput } from '../../types/feedback';
+import type { CreateFeedbackInput, SanitizedFeedbackScreenshot } from '../../types/feedback';
 
 const input: CreateFeedbackInput = {
 	schemaVersion: 1,
@@ -189,6 +189,36 @@ suite('FeedbackClient Tests', () => {
 				&& !error.message.includes('private transport detail')
 		);
 		assert.strictEqual(fetchStub.callCount, 2);
+	});
+
+	test('gives a screenshot upload time that matches its size', async () => {
+		const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			const abortedAt = async (screenshot?: SanitizedFeedbackScreenshot) => {
+				let signal: AbortSignal | undefined;
+				const fetchStub = ((_url: string, options: RequestInit) => {
+					// 逾時後會自動重試一次；第二次直接結束，只量第一次等多久
+					if (signal) {return Promise.resolve(new Response('{}', { status: 400 }));}
+					const current = options.signal as AbortSignal;
+					signal = current;
+					return new Promise((_resolve, reject) => current.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+				}) as unknown as typeof fetch;
+				const client = new FeedbackClient(fetchStub, 'https://support.example.test');
+				const start = clock.now;
+				const failed = assert.rejects(client.createFeedback('reporter-secret', input, screenshot, 'slow-key'));
+				await Promise.resolve();
+				while (!signal?.aborted) {clock.tick(1000);}
+				const waited = (clock.now - start) / 1000;
+				await clock.tickAsync(1000);
+				await failed;
+				return waited;
+			};
+			const bytesBase64 = Buffer.alloc(1024 * 1024).toString('base64');
+			assert.strictEqual(await abortedAt(), 15);
+			assert.strictEqual(await abortedAt({ mediaType: 'image/png', bytesBase64, width: 10, height: 10 }), 47);
+		} finally {
+			clock.restore();
+		}
 	});
 
 	test('keeps the timeout active while reading response content', async () => {

@@ -7,6 +7,7 @@
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as vm from 'vm';
 
 suite('Feedback screenshot Webview contract', () => {
 	const source = fs.readFileSync(path.resolve(__dirname, '../../../media/js/feedback.js'), 'utf8');
@@ -21,6 +22,42 @@ suite('Feedback screenshot Webview contract', () => {
 		assert.ok(source.includes('canvas.toBlob'));
 		assert.ok(source.includes('1920'));
 		assert.ok(source.includes('3 * 1024 * 1024'));
+	});
+
+	/** 執行正式的 sanitizeScreenshot；畫布換成只回報指定大小的假畫布 */
+	async function encode(sizes: { png: number; jpeg: number[] }) {
+		const code = source.slice(source.indexOf('function canvasBlob'), source.indexOf('function clearScreenshotState'));
+		const requested: string[] = [];
+		const jpeg = [...sizes.jpeg];
+		const canvas = {
+			getContext: () => ({ drawImage() {} }),
+			toBlob: (done: (blob: Blob) => void, type: string, quality?: number) => {
+				requested.push(quality ? `${type}@${quality}` : type);
+				done(new Blob([new Uint8Array(type === 'image/png' ? sizes.png : jpeg.shift() ?? 0)], { type }));
+			},
+		};
+		const context = vm.createContext({
+			document: { createElement: () => canvas },
+			createImageBitmap: async () => ({ width: 1280, height: 960, close() {} }),
+			btoa,
+			Uint8Array,
+		});
+		vm.runInContext(`${code}\nsourceImageDimensions = async () => {}; this.sanitize = sanitizeScreenshot;`, context);
+		const { blob } = await (context as any).sanitize({ type: 'image/png' });
+		return { type: blob.type, size: blob.size, requested };
+	}
+
+	test('keeps small screenshots as PNG and sends large ones as the smaller JPEG', async () => {
+		const MB = 1024 * 1024;
+		assert.deepStrictEqual(await encode({ png: MB, jpeg: [] }), { type: 'image/png', size: MB, requested: ['image/png'] });
+		assert.deepStrictEqual(await encode({ png: 2 * MB, jpeg: [MB / 4] }), {
+			type: 'image/jpeg',
+			size: MB / 4,
+			requested: ['image/png', 'image/jpeg@0.9'],
+		});
+		assert.strictEqual((await encode({ png: 1.5 * MB, jpeg: [2 * MB] })).type, 'image/png', 'JPEG 沒有比較小時留用 PNG');
+		assert.deepStrictEqual((await encode({ png: 5 * MB, jpeg: [4 * MB, 2 * MB] })).requested, ['image/png', 'image/jpeg@0.9', 'image/jpeg@0.8']);
+		await assert.rejects(encode({ png: 9 * MB, jpeg: [6 * MB, 5 * MB, 4 * MB] }), /too-large/);
 	});
 
 	test('discards screenshot work superseded by a new selection or removal', () => {

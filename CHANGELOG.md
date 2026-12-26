@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Arduino 變數第一次設成小整數（例如 0）時，不再被宣告成只能到 127 的型別；計數超過 127 不會再變成負數
   Arduino variables first set to a small whole number such as 0 are no longer declared with a type that stops at 127, so counters no longer turn negative after 127
+- 網路上傳很慢時，附截圖或照片的回饋也送得出去：照片會先縮小檔案，等待時間也依檔案大小延長
+  Feedback with a screenshot or photo can now be sent on slow connections: photos are compressed first, and the wait time grows with the file size
 - `blockly/main.json` 的積木接錯位置或接口名稱寫錯而被退回時，`blockly/.singular-blockly/workspace-validation-status.json` 會寫出是哪個積木的哪個接口，手動編輯或用 AI 修改時比較容易修正
   When `blockly/main.json` is rejected because a block is connected wrongly or an input name does not exist, `blockly/.singular-blockly/workspace-validation-status.json` now names the block and the input, which makes hand edits and AI edits easier to fix
 - 打開編輯器時 `blockly/main.json` 已經損壞、又沒有備份可以還原時，編輯器不再不斷重新載入
