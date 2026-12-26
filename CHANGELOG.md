@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚡ 改進 Improvements
+
+- 專案裡給 AI 用的技能改寫，讓免費版 GitHub Copilot 這類能力較弱的模型也容易照做：每塊板子有一份精簡的積木表，寫出用途、數值範圍與可以直接複製的寫法，另附範例、固定步驟與檢查清單。下次打開積木編輯器時會自動更新到專案裡
+  The AI skill installed in your project is rewritten so that smaller models such as the ones in GitHub Copilot Free can follow it: each board has a compact block sheet with purposes, value ranges, and JSON to copy, plus worked examples, fixed steps, and a checklist. It updates in your project the next time you open the block editor
+
 ### 🐛 修復 Fixes
 
 - Arduino 變數第一次設成小整數（例如 0）時，不再被宣告成只能到 127 的型別；計數超過 127 不會再變成負數

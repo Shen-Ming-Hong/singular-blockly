@@ -14,6 +14,8 @@ Singular Blockly 對已成立的 Blockly 專案靜默建立及更新專案內 Ag
 ├── managed-manifest.json            # 已安裝版本與受管理雜湊
 ├── project-notes.md                 # 只在缺少時建立，之後由使用者管理
 └── references/
+    ├── boards/<board>*.md           # 每塊板子的精簡積木表，AI 主要讀這一份
+    ├── examples.md                  # 可以載入的完整範例
     ├── block-contract.json          # category 分片索引
     ├── block-contract/*.json        # runtime 衍生的公開積木 category 分片
     ├── workspace-format.md          # 完整文件修改與復原規則
@@ -44,7 +46,11 @@ Singular Blockly 對已成立的 Blockly 專案靜默建立及更新專案內 Ag
 - minimal state 與必要 extra state；
 - Blockly 版本與支援 board 清單。
 
-使用 `npm run generate:project-skills` 重建契約及 manifest，使用 `npm run check:project-skills` 在 CI 驗證 tracked 資產沒有過時。
+### 每塊板子的積木表
+
+`scripts/generate-skill-board-sheets.js` 從同一份契約產生 `boards/<board>.md`（常用積木）、`<board>-more.md` 與 `<board>-vision.md`，每個積木寫出用途、欄位選項、數值範圍與可以直接複製的 JSON。單檔上限 18,000 bytes：免費版 Copilot 的讀檔工具超過 20,480 bytes 就不直接回傳內容，分片契約因此讀不到，要靠搜尋或另寫程式擷取。積木契約分片仍保留給執行期驗證與積木表答不了的細節。
+
+使用 `npm run generate:project-skills` 重建契約、積木表及 manifest，使用 `npm run check:project-skills` 在 CI 驗證 tracked 資產沒有過時。
 
 ## 外部工作區驗證
 
@@ -58,6 +64,8 @@ Singular Blockly 對已成立的 Blockly 專案靜默建立及更新專案內 Ag
 ```
 
 未知積木、板型不符、非法 field、遺失序列化連線、缺少必要 extra state、新增孤立積木、空白資料、通道中斷與逾時都不會進入正式畫面。動態 dropdown 由候選 runtime 實際選項驗證；舊版板卡 ID 與函式引用則在成功提交前正規化。原始候選保存為 `blockly/main.invalid.json` 及最近五份 UTC 歷史，`main.json` 由磁碟 `.bak` 或記憶體快照恢復；沒有恢復來源時保留原主檔，不以空白資料取代。
+
+退回時的 AI 狀態檔除了穩定的 `code`，連接錯誤也會以 `blockType` 與 `field` 指出是哪個積木的哪個接口。
 
 候選隔離／恢復與一般編輯器儲存共用單一交易佇列。多根工作區只綁定 primary workspace folder；切換 primary root 時關閉舊專案面板並重建監看服務，避免跨專案寫入。
 

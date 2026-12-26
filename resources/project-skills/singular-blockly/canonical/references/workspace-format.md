@@ -4,7 +4,7 @@
 
 `blockly/main.json` is the complete editable workspace document. Read it before every change and replace it only with another complete document. Do not write a block fragment or generated source code into this file.
 
-Use `workspace.schema.json` for the outer document. Use `block-contract.json` as the index for legal runtime metadata, then read only the category shard files it identifies for the block types you need. JSON Schema catches basic document errors; only Singular Blockly's real Blockly runtime decides whether the workspace is valid.
+Use `workspace.schema.json` for the outer document. Use the board's block sheet in `boards/` for legal blocks. `block-contract.json` is the index of the complete runtime metadata; read only the category shard files it identifies when a block sheet does not answer the question. JSON Schema catches basic document errors; only Singular Blockly's real Blockly runtime decides whether the workspace is valid.
 
 ## Required document properties
 
@@ -31,7 +31,7 @@ Preserve unknown top-level properties. They may belong to a newer extension vers
 
 The extension loads candidates into disposable Blockly workspaces, saves a normalized result, and loads it a second time. Invalid candidates are placed at `blockly/main.invalid.json` with limited history, while the last valid `blockly/main.json.bak` is restored when available.
 
-Use the stable issue code in `blockly/.singular-blockly/workspace-validation-status.json` to correct a rejected candidate. Never expose or copy candidate content into diagnostics, and never delete recovery files to force acceptance.
+Use the issue in `blockly/.singular-blockly/workspace-validation-status.json` to correct a rejected candidate: `code` is stable, `blockType` names the block, and `field` names the field or input (`next`, `previous`, or `output` for a chain or value connection). Never expose or copy candidate content into diagnostics, and never delete recovery files to force acceptance.
 
 ## Generated program locations
 

@@ -1,6 +1,6 @@
 ---
 name: singular-blockly
-description: Understand existing Singular Blockly workspaces and create or modify legal Blockly JSON. Use when inspecting, explaining, adding, changing, or removing blocks in blockly/main.json for Arduino, CyberBrick, or TXT projects.
+description: Write, change, or explain Blockly blocks in a Singular Blockly project. Use for any request to make an Arduino, ESP32, CyberBrick, or TXT program with blocks, and when reading, adding, changing, or removing blocks in blockly/main.json.
 ---
 
 # Singular Blockly compatibility entry
