@@ -1869,18 +1869,24 @@ describe('WebView Message Handler', () => {
 			assert(settingsManagerStub.updateTheme.calledWith('light'));
 		});
 
-		it('should handle getBackupList with file read error', async () => {
+		it('lists backups without opening the files, dating them by modification time', async () => {
+			// 備份多時，為了清單把每一份都讀出來解析會很慢；發布過的版本都沒有把日期寫進備份檔。
 			fileServiceStub.listFiles.resolves(['backup1.json', 'backup2.json']);
-			fileServiceStub.readJsonFile.onFirstCall().resolves({ date: '2025-01-01' }).onSecondCall().rejects(new Error('Read error'));
+			fileServiceStub.readJsonFile.rejects(new Error('Read error'));
+			fileServiceStub.getFileStats.resolves({ mtime: new Date('2025-01-01T00:00:00Z'), size: 10 } as any);
 
-			const getListMessage = { command: 'getBackupList' };
-			await messageHandler.handleMessage(getListMessage);
+			await messageHandler.handleMessage({ command: 'getBackupList' });
 
-			// Should handle error and return available backups with fallback date
-			assert(webviewMock.postMessage.called);
 			const response = webviewMock.postMessage.firstCall.args[0];
 			assert.strictEqual(response.command, 'backupListResponse');
-			assert.strictEqual(response.backups.length, 2);
+			assert.deepStrictEqual(
+				response.backups.map((backup: any) => [backup.name, new Date(backup.date).toISOString(), backup.size]),
+				[
+					['backup1', '2025-01-01T00:00:00.000Z', 10],
+					['backup2', '2025-01-01T00:00:00.000Z', 10],
+				]
+			);
+			assert.strictEqual(fileServiceStub.readJsonFile.called, false);
 		});
 
 		it('should handle requestInitialState workspace read error', async () => {
