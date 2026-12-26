@@ -6,7 +6,7 @@
 
 import * as vscode from 'vscode';
 import { log } from './logging';
-import { TxtConnectionService } from './txtConnectionService';
+import { TxtConnectionService, TXT_HTTP_TIMEOUT_MS } from './txtConnectionService';
 import { TxtIoSnapshot } from '../types/txt';
 
 const RUNTIME_REMOTE_DIR = '/tmp/singular_blockly';
@@ -85,7 +85,7 @@ export class TxtTestService {
 
 	private static async defaultFetch(url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }): Promise<JsonResponse> {
 		// Node.js 18+ 內建 fetch
-		const response = await (globalThis as { fetch?: typeof fetch }).fetch!(url, init);
+		const response = await (globalThis as { fetch?: typeof fetch }).fetch!(url, { ...init, signal: AbortSignal.timeout(TXT_HTTP_TIMEOUT_MS) });
 		return {
 			ok: response.ok,
 			status: response.status,

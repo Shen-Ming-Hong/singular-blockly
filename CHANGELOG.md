@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   When `blockly/main.json` is rejected because a block is connected wrongly or an input name does not exist, `blockly/.singular-blockly/workspace-validation-status.json` now names the block and the input, which makes hand edits and AI edits easier to fix
 - 打開編輯器時 `blockly/main.json` 已經損壞、又沒有備份可以還原時，編輯器不再不斷重新載入
   The editor no longer reloads over and over when `blockly/main.json` is already broken on opening and there is no backup to restore
+- TXT 用到一半斷線或沒電時，測試面板與虛擬控制按鈕最多 5 秒就會顯示失敗，不再等 5 分鐘。程式一直印出文字時，也不再越用越多記憶體
+  When a TXT loses its connection or power while in use, the test panel and the virtual controls report the failure within 5 seconds instead of 5 minutes. A program that keeps printing no longer uses more and more memory
 
 ## [0.106.1] - 2026-12-23
 

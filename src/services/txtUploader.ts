@@ -48,7 +48,7 @@ export interface SshUploaderClient {
 	putFile(localPath: string, remotePath: string): Promise<void>;
 	execCommand(
 		command: string,
-		options?: { onStdout?: (chunk: Buffer) => void; onStderr?: (chunk: Buffer) => void }
+		options?: { onStdout?: (chunk: Buffer) => void; onStderr?: (chunk: Buffer) => void; noBuffer?: boolean }
 	): Promise<SshExecResult>;
 	dispose(): void;
 }
@@ -199,6 +199,8 @@ export class TxtUploader {
 
 			try {
 				const result = await ssh.execCommand(`python3 ${quoteShellArg(config.remotePath)}`, {
+					// 輸出已經即時顯示；不留整份在記憶體（程式可能一直印到使用者按停止）
+					noBuffer: true,
 					onStdout: (chunk: Buffer) => {
 						this.outputChannel.append(chunk.toString());
 					},
