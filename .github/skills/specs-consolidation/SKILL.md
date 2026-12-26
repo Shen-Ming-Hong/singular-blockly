@@ -212,6 +212,7 @@ YYYY-MM ─┼─ {NNN} {功能摘要}
 - 草稿性文字（"Draft", "TODO"）
 - 使用者故事的完整描述（保留 Acceptance Criteria 的精要）
 - 重複的背景說明
+- 實作程式碼與可直接執行的 API 範例：改成指向檔案與函式名稱；複製進文件的程式碼會悄悄過時（#411–#413 清出不存在的積木名稱、錯誤的生成碼與已改掉的檔案結構）。寫進去的名稱與行為先對照目前的程式，不照抄舊 spec
 
 ### 2. 新舊衝突處理
 
@@ -239,3 +240,7 @@ YYYY-MM ─┼─ {NNN} {功能摘要}
 - `docs/specifications/README.md` — 當前整合狀態的索引
 - `docs/specifications/EVOLUTION.md` — 開發歷程時間軸
 - `specs/{NNN}-{name}/spec.md` — 每筆規格的主文件
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。

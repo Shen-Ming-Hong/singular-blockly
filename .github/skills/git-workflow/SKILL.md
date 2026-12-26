@@ -52,3 +52,7 @@ PR 描述與發布說明以同樣模式另外檢查一次。逐一看命中的�
 - 建立 PR 時，從實際 diff、測試與相關 spec 撰寫描述，段落照 `.github/pull_request_template.md`（或 `.github/PULL_REQUEST_TEMPLATE/` 的對應模板），包含 SDD 判斷、發布門檻類別與技能回顧，用 `gh pr create --body-file`（雲端工作階段用 `gh api repos/Shen-Ming-Hong/singular-blockly/pulls -f title=... -f head=... -f base=master -F body=@<檔案>`）。開 PR 前依並行開發文件檢查與其他開啟中 PR 的重疊。合併順序與條件依整合佇列文件；tag 與 Actions 發布條件以 `pr-review-release` 為準。
 - PR 依 session 規定加 Ray 為 assignee 並請 Ray review。PR 是以 Ray 的帳號建立時，GitHub 不允許作者審自己的 PR，請求會失敗；設好 assignee 即可，不重試、也不用回報這個失敗。
 - CI 或 review 出現新 finding 時，在本任務範圍內修正；超出範圍或需要產品決策時，依該技能的評估流程問使用者，不自行擴大修正。
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。

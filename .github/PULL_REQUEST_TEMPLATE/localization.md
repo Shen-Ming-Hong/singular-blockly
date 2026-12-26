@@ -52,7 +52,7 @@
 
 ## Skill Retrospective
 
-<!-- Per maintain-singular-blockly "任務收尾：技能回顧": corrections from Ray, existing skill rules that were missed, and new lessons worth writing back (with evidence). Write "None" if nothing. -->
+<!-- Required before merge. After the check in maintain-singular-blockly references/experience-check.md, write "已登記：<file, change, evidence>" or "檢查過，無新增" (checked, nothing to add). -->
 
 ## Residual Risk
 

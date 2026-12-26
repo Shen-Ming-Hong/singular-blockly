@@ -25,3 +25,7 @@ Produce reviewable suggestions from the complete requested feedback set while pr
 6. End with totals, pages reviewed, unresolved ambiguities, and a reminder that a maintainer must approve every mutation. If approved work requires a feature or cross-area change, recommend a fresh SDD flow based on an owner-written anonymized summary—not the raw feedback.
 
 Do not include raw feedback text in the output unless a maintainer explicitly requests a minimal quote and confirms it contains no private data.
+
+## Closing: experience check (required gate)
+
+Before reporting completion, follow the [experience check](../maintain-singular-blockly/references/experience-check.md): decide whether this run taught something reusable about how to triage. This skill stays read-only, so propose the exact skill change and its evidence to the maintainer instead of editing files, and never include private feedback content. End the report with either the proposed change or `檢查過，無新增` (checked, nothing to add). A report without that line is not complete.

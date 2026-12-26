@@ -86,3 +86,7 @@ Ray 2026-11-23 決定：改到 `workers/feedback/` 的 PR 合併後，Worker 自
 ## 回報
 
 列出改了哪些路由、資料表或流程、跑過的驗證與結果、部署的 version id 與核對結果（有回復也要寫），以及需要 Ray 決定的事項（例如待套用的 migration）。
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。

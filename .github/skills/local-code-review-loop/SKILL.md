@@ -89,3 +89,7 @@ finding 持續減少只代表可在剩餘預算內繼續，不得覆蓋硬性停
 - `CLEAR`、`CLEAR_WITH_REJECTIONS`、`NEEDS_USER_DECISION`、`BLOCKED` 或 `BUDGET_STOP`。
 - 殘餘風險及未執行的外部動作。
 - 外部 reviewer 使用輪數、是否傳送至雲端、是否因時間／輸出／差異大小停止，以及哪些既有驗證證據被沿用而未重跑。
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。
