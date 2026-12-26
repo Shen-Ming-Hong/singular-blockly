@@ -67,7 +67,7 @@ interface RecordedRequest {
 	body: string;
 }
 
-type MockReply = { status: number; body?: unknown; headers?: Record<string, string> };
+type MockReply = { status: number; body?: unknown; headers?: Record<string, string>; stall?: boolean };
 
 /** Local stand-in for the not-yet-deployed Singular Academy endpoints. */
 class MockAcademy {
@@ -87,6 +87,10 @@ class MockAcademy {
 				const key = `${req.method} ${req.url}`;
 				const reply: MockReply = Object.hasOwn(this.replies, key) ? this.replies[key] : { status: 404 };
 				res.writeHead(reply.status, { 'Content-Type': 'application/json', ...(reply.headers ?? {}) });
+				if (reply.stall) {
+					res.write('{');
+					return;
+				}
 				res.end(reply.body === undefined ? '' : JSON.stringify(reply.body));
 			});
 		});
@@ -95,6 +99,7 @@ class MockAcademy {
 	}
 
 	stop(): Promise<void> {
+		this.server?.closeAllConnections();
 		return new Promise(resolve => (this.server ? this.server.close(() => resolve()) : resolve()));
 	}
 }
@@ -324,6 +329,29 @@ suite('Academy AI client against a mock platform', () => {
 			assert.ok(!error.message.includes('tok'));
 			return true;
 		});
+	});
+
+	test('the time limit and cancelling also cover an answer that stalls halfway', async () => {
+		mock.replies['POST /api/vscode/python-suggest'] = { status: 200, stall: true };
+		const client = new AcademyAiClient(mock.origin, '1.0.0');
+		const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			const timedOut = assert.rejects(client.suggest('tok', 'a', 'b'), (error: unknown) => error instanceof AcademyAiError && error.info.code === 'TIMEOUT');
+			// Real time for the headers to arrive, then the limit passes while the body is still open.
+			while (mock.requests.length < 1) {await new Promise(resolve => setImmediate(resolve));}
+			for (let i = 0; i < 50; i++) {await new Promise(resolve => setImmediate(resolve));}
+			await clock.tickAsync(60_000);
+			await timedOut;
+		} finally {
+			clock.restore();
+		}
+
+		const controller = new AbortController();
+		const cancelled = assert.rejects(client.suggest('tok', 'a', 'b', controller.signal), { name: 'AbortError' });
+		while (mock.requests.length < 2) {await new Promise(resolve => setImmediate(resolve));}
+		await new Promise(resolve => setTimeout(resolve, 50));
+		controller.abort();
+		await cancelled;
 	});
 
 	test('an aborted suggestion rejects with AbortError', async () => {
