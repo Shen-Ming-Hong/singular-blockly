@@ -117,7 +117,7 @@ suite('ArduinoBuildCache (spec 077)', () => {
 		assert.strictEqual(await cache.markBuilt(inputs, core), false, 'no firmware yet');
 		writeFirmware();
 		assert.strictEqual(await cache.markBuilt(inputs, core), true);
-		assert.ok(fs.existsSync(path.join(workspace, '.pio', 'build', BUILD_CACHE_FILE)));
+		assert.ok(fs.existsSync(path.join(workspace, '.pio', BUILD_CACHE_FILE)));
 		assert.strictEqual(await cache.canReuseBuild((await cache.computeInputs(core))!, core), true);
 
 		fs.writeFileSync(path.join(workspace, 'src', 'main.cpp'), 'void setup() { }\nvoid loop() {}\n');
@@ -168,7 +168,7 @@ suite('ArduinoBuildCache (spec 077)', () => {
 		const cache = new ArduinoBuildCache(workspace);
 		writeFirmware();
 		const inputs = (await cache.computeInputs(core))!;
-		fs.writeFileSync(path.join(workspace, '.pio', 'build', BUILD_CACHE_FILE), '{not json');
+		fs.writeFileSync(path.join(workspace, '.pio', BUILD_CACHE_FILE), '{not json');
 		assert.strictEqual(await cache.canReuseBuild(inputs, core), false);
 		assert.strictEqual(await cache.markBuilt(inputs, core), true);
 		assert.strictEqual(await cache.canReuseBuild(inputs, core), true);

@@ -1,0 +1,163 @@
+{
+  "board": "cyberbrick",
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "micropython_main",
+          "deletable": false,
+          "inputs": {
+            "MAIN": {
+              "block": {
+                "type": "controls_whileUntil",
+                "fields": {
+                  "MODE": "WHILE"
+                },
+                "inputs": {
+                  "BOOL": {
+                    "block": {
+                      "type": "logic_boolean",
+                      "fields": {
+                        "BOOL": "TRUE"
+                      },
+                      "id": "hw3"
+                    }
+                  },
+                  "DO": {
+                    "block": {
+                      "type": "cyberbrick_led_set_color",
+                      "inputs": {
+                        "RED": {
+                          "block": {
+                            "type": "math_number",
+                            "fields": {
+                              "NUM": 0
+                            },
+                            "id": "hw5"
+                          }
+                        },
+                        "GREEN": {
+                          "block": {
+                            "type": "math_number",
+                            "fields": {
+                              "NUM": 30
+                            },
+                            "id": "hw6"
+                          }
+                        },
+                        "BLUE": {
+                          "block": {
+                            "type": "math_number",
+                            "fields": {
+                              "NUM": 0
+                            },
+                            "id": "hw7"
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "cyberbrick_delay_ms",
+                          "inputs": {
+                            "TIME": {
+                              "block": {
+                                "type": "math_number",
+                                "fields": {
+                                  "NUM": 500
+                                },
+                                "id": "hw9"
+                              }
+                            }
+                          },
+                          "next": {
+                            "block": {
+                              "type": "cyberbrick_led_set_color",
+                              "inputs": {
+                                "RED": {
+                                  "block": {
+                                    "type": "math_number",
+                                    "fields": {
+                                      "NUM": 0
+                                    },
+                                    "id": "hw11"
+                                  }
+                                },
+                                "GREEN": {
+                                  "block": {
+                                    "type": "math_number",
+                                    "fields": {
+                                      "NUM": 0
+                                    },
+                                    "id": "hw12"
+                                  }
+                                },
+                                "BLUE": {
+                                  "block": {
+                                    "type": "math_number",
+                                    "fields": {
+                                      "NUM": 0
+                                    },
+                                    "id": "hw13"
+                                  }
+                                }
+                              },
+                              "next": {
+                                "block": {
+                                  "type": "cyberbrick_delay_ms",
+                                  "inputs": {
+                                    "TIME": {
+                                      "block": {
+                                        "type": "math_number",
+                                        "fields": {
+                                          "NUM": 500
+                                        },
+                                        "id": "hw15"
+                                      }
+                                    }
+                                  },
+                                  "next": {
+                                    "block": {
+                                      "type": "text_print",
+                                      "fields": {
+                                        "NEW_LINE": "TRUE"
+                                      },
+                                      "inputs": {
+                                        "TEXT": {
+                                          "block": {
+                                            "type": "text",
+                                            "fields": {
+                                              "TEXT": "CyberBrick OK"
+                                            },
+                                            "id": "hw17"
+                                          }
+                                        }
+                                      },
+                                      "id": "hw16"
+                                    }
+                                  },
+                                  "id": "hw14"
+                                }
+                              },
+                              "id": "hw10"
+                            }
+                          },
+                          "id": "hw8"
+                        }
+                      },
+                      "id": "hw4"
+                    }
+                  }
+                },
+                "id": "hw2"
+              }
+            }
+          },
+          "x": 40,
+          "y": 40,
+          "id": "hw1"
+        }
+      ]
+    }
+  }
+}

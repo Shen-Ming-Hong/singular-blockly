@@ -1,0 +1,589 @@
+{
+  "board": "txt",
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "txt_setup",
+          "x": 40,
+          "y": 40,
+          "id": "hw1"
+        },
+        {
+          "type": "txt_process",
+          "fields": {
+            "NAME": "count_taps"
+          },
+          "inputs": {
+            "DO": {
+              "block": {
+                "type": "controls_whileUntil",
+                "fields": {
+                  "MODE": "WHILE"
+                },
+                "inputs": {
+                  "BOOL": {
+                    "block": {
+                      "type": "logic_boolean",
+                      "fields": {
+                        "BOOL": "TRUE"
+                      },
+                      "id": "hw4"
+                    }
+                  },
+                  "DO": {
+                    "block": {
+                      "type": "controls_if",
+                      "extraState": {
+                        "hasElse": true
+                      },
+                      "inputs": {
+                        "IF0": {
+                          "block": {
+                            "type": "logic_compare",
+                            "fields": {
+                              "OP": "EQ"
+                            },
+                            "inputs": {
+                              "A": {
+                                "block": {
+                                  "type": "txt_input_sensor",
+                                  "fields": {
+                                    "SENSOR_TYPE": "BUTTON",
+                                    "INPUT": "1"
+                                  },
+                                  "id": "hw7"
+                                }
+                              },
+                              "B": {
+                                "block": {
+                                  "type": "math_number",
+                                  "fields": {
+                                    "NUM": 1
+                                  },
+                                  "id": "hw8"
+                                }
+                              }
+                            },
+                            "id": "hw6"
+                          }
+                        },
+                        "DO0": {
+                          "block": {
+                            "type": "txt_output",
+                            "fields": {
+                              "OUTPUT": "5",
+                              "STATE": "ON"
+                            },
+                            "next": {
+                              "block": {
+                                "type": "controls_if",
+                                "inputs": {
+                                  "IF0": {
+                                    "block": {
+                                      "type": "logic_compare",
+                                      "fields": {
+                                        "OP": "EQ"
+                                      },
+                                      "inputs": {
+                                        "A": {
+                                          "block": {
+                                            "type": "variables_get",
+                                            "fields": {
+                                              "VAR": {
+                                                "id": "hwLast"
+                                              }
+                                            },
+                                            "id": "hw12"
+                                          }
+                                        },
+                                        "B": {
+                                          "block": {
+                                            "type": "math_number",
+                                            "fields": {
+                                              "NUM": 0
+                                            },
+                                            "id": "hw13"
+                                          }
+                                        }
+                                      },
+                                      "id": "hw11"
+                                    }
+                                  },
+                                  "DO0": {
+                                    "block": {
+                                      "type": "variables_set",
+                                      "fields": {
+                                        "VAR": {
+                                          "id": "hwCount"
+                                        }
+                                      },
+                                      "inputs": {
+                                        "VALUE": {
+                                          "block": {
+                                            "type": "math_arithmetic",
+                                            "fields": {
+                                              "OP": "ADD"
+                                            },
+                                            "inputs": {
+                                              "A": {
+                                                "block": {
+                                                  "type": "variables_get",
+                                                  "fields": {
+                                                    "VAR": {
+                                                      "id": "hwCount"
+                                                    }
+                                                  },
+                                                  "id": "hw16"
+                                                }
+                                              },
+                                              "B": {
+                                                "block": {
+                                                  "type": "math_number",
+                                                  "fields": {
+                                                    "NUM": 1
+                                                  },
+                                                  "id": "hw17"
+                                                }
+                                              }
+                                            },
+                                            "id": "hw15"
+                                          }
+                                        }
+                                      },
+                                      "next": {
+                                        "block": {
+                                          "type": "variables_set",
+                                          "fields": {
+                                            "VAR": {
+                                              "id": "hwLast"
+                                            }
+                                          },
+                                          "inputs": {
+                                            "VALUE": {
+                                              "block": {
+                                                "type": "math_number",
+                                                "fields": {
+                                                  "NUM": 1
+                                                },
+                                                "id": "hw19"
+                                              }
+                                            }
+                                          },
+                                          "next": {
+                                            "block": {
+                                              "type": "text_print",
+                                              "fields": {
+                                                "NEW_LINE": "TRUE"
+                                              },
+                                              "inputs": {
+                                                "TEXT": {
+                                                  "block": {
+                                                    "type": "text_join",
+                                                    "extraState": {
+                                                      "itemCount": 2
+                                                    },
+                                                    "inputs": {
+                                                      "ADD0": {
+                                                        "block": {
+                                                          "type": "text",
+                                                          "fields": {
+                                                            "TEXT": "taps = "
+                                                          },
+                                                          "id": "hw22"
+                                                        }
+                                                      },
+                                                      "ADD1": {
+                                                        "block": {
+                                                          "type": "variables_get",
+                                                          "fields": {
+                                                            "VAR": {
+                                                              "id": "hwCount"
+                                                            }
+                                                          },
+                                                          "id": "hw23"
+                                                        }
+                                                      }
+                                                    },
+                                                    "id": "hw21"
+                                                  }
+                                                }
+                                              },
+                                              "id": "hw20"
+                                            }
+                                          },
+                                          "id": "hw18"
+                                        }
+                                      },
+                                      "id": "hw14"
+                                    }
+                                  }
+                                },
+                                "id": "hw10"
+                              }
+                            },
+                            "id": "hw9"
+                          }
+                        },
+                        "ELSE": {
+                          "block": {
+                            "type": "txt_output",
+                            "fields": {
+                              "OUTPUT": "5",
+                              "STATE": "OFF"
+                            },
+                            "next": {
+                              "block": {
+                                "type": "variables_set",
+                                "fields": {
+                                  "VAR": {
+                                    "id": "hwLast"
+                                  }
+                                },
+                                "inputs": {
+                                  "VALUE": {
+                                    "block": {
+                                      "type": "math_number",
+                                      "fields": {
+                                        "NUM": 0
+                                      },
+                                      "id": "hw26"
+                                    }
+                                  }
+                                },
+                                "id": "hw25"
+                              }
+                            },
+                            "id": "hw24"
+                          }
+                        }
+                      },
+                      "id": "hw5"
+                    }
+                  }
+                },
+                "id": "hw3"
+              }
+            }
+          },
+          "x": 40,
+          "y": 560,
+          "id": "hw2"
+        },
+        {
+          "type": "txt_process",
+          "fields": {
+            "NAME": "motor"
+          },
+          "inputs": {
+            "DO": {
+              "block": {
+                "type": "controls_whileUntil",
+                "fields": {
+                  "MODE": "WHILE"
+                },
+                "inputs": {
+                  "BOOL": {
+                    "block": {
+                      "type": "logic_boolean",
+                      "fields": {
+                        "BOOL": "TRUE"
+                      },
+                      "id": "hw29"
+                    }
+                  },
+                  "DO": {
+                    "block": {
+                      "type": "controls_if",
+                      "extraState": {
+                        "hasElse": true
+                      },
+                      "inputs": {
+                        "IF0": {
+                          "block": {
+                            "type": "logic_compare",
+                            "fields": {
+                              "OP": "EQ"
+                            },
+                            "inputs": {
+                              "A": {
+                                "block": {
+                                  "type": "txt_input_sensor",
+                                  "fields": {
+                                    "SENSOR_TYPE": "BUTTON",
+                                    "INPUT": "2"
+                                  },
+                                  "id": "hw32"
+                                }
+                              },
+                              "B": {
+                                "block": {
+                                  "type": "math_number",
+                                  "fields": {
+                                    "NUM": 1
+                                  },
+                                  "id": "hw33"
+                                }
+                              }
+                            },
+                            "id": "hw31"
+                          }
+                        },
+                        "DO0": {
+                          "block": {
+                            "type": "txt_stop_all",
+                            "id": "hw34"
+                          }
+                        },
+                        "ELSE": {
+                          "block": {
+                            "type": "txt_motor_speed",
+                            "fields": {
+                              "MOTOR": "1",
+                              "COMPONENT": "MOTOR",
+                              "DIRECTION": "FORWARD"
+                            },
+                            "inputs": {
+                              "SPEED": {
+                                "block": {
+                                  "type": "math_number",
+                                  "fields": {
+                                    "NUM": 300
+                                  },
+                                  "id": "hw36"
+                                }
+                              }
+                            },
+                            "id": "hw35"
+                          }
+                        }
+                      },
+                      "id": "hw30"
+                    }
+                  }
+                },
+                "id": "hw28"
+              }
+            }
+          },
+          "x": 40,
+          "y": 1080,
+          "id": "hw27"
+        },
+        {
+          "type": "txt_process",
+          "fields": {
+            "NAME": "virtual"
+          },
+          "inputs": {
+            "DO": {
+              "block": {
+                "type": "controls_whileUntil",
+                "fields": {
+                  "MODE": "WHILE"
+                },
+                "inputs": {
+                  "BOOL": {
+                    "block": {
+                      "type": "logic_boolean",
+                      "fields": {
+                        "BOOL": "TRUE"
+                      },
+                      "id": "hw39"
+                    }
+                  },
+                  "DO": {
+                    "block": {
+                      "type": "controls_if",
+                      "extraState": {
+                        "hasElse": true
+                      },
+                      "inputs": {
+                        "IF0": {
+                          "block": {
+                            "type": "logic_compare",
+                            "fields": {
+                              "OP": "EQ"
+                            },
+                            "inputs": {
+                              "A": {
+                                "block": {
+                                  "type": "txt_virtual_button_state",
+                                  "fields": {
+                                    "BUTTON_ID": "hw-lamp"
+                                  },
+                                  "id": "hw42"
+                                }
+                              },
+                              "B": {
+                                "block": {
+                                  "type": "math_number",
+                                  "fields": {
+                                    "NUM": 1
+                                  },
+                                  "id": "hw43"
+                                }
+                              }
+                            },
+                            "id": "hw41"
+                          }
+                        },
+                        "DO0": {
+                          "block": {
+                            "type": "txt_output",
+                            "fields": {
+                              "OUTPUT": "6",
+                              "STATE": "ON"
+                            },
+                            "id": "hw44"
+                          }
+                        },
+                        "ELSE": {
+                          "block": {
+                            "type": "txt_output",
+                            "fields": {
+                              "OUTPUT": "6",
+                              "STATE": "OFF"
+                            },
+                            "id": "hw45"
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "txt_wait",
+                          "inputs": {
+                            "MS": {
+                              "block": {
+                                "type": "math_number",
+                                "fields": {
+                                  "NUM": 50
+                                },
+                                "id": "hw47"
+                              }
+                            }
+                          },
+                          "id": "hw46"
+                        }
+                      },
+                      "id": "hw40"
+                    }
+                  }
+                },
+                "id": "hw38"
+              }
+            }
+          },
+          "x": 40,
+          "y": 1600,
+          "id": "hw37"
+        },
+        {
+          "type": "txt_process",
+          "fields": {
+            "NAME": "output"
+          },
+          "inputs": {
+            "DO": {
+              "block": {
+                "type": "controls_whileUntil",
+                "fields": {
+                  "MODE": "WHILE"
+                },
+                "inputs": {
+                  "BOOL": {
+                    "block": {
+                      "type": "logic_boolean",
+                      "fields": {
+                        "BOOL": "TRUE"
+                      },
+                      "id": "hw50"
+                    }
+                  },
+                  "DO": {
+                    "block": {
+                      "type": "text_print",
+                      "fields": {
+                        "NEW_LINE": "TRUE"
+                      },
+                      "inputs": {
+                        "TEXT": {
+                          "block": {
+                            "type": "text",
+                            "fields": {
+                              "TEXT": "running"
+                            },
+                            "id": "hw52"
+                          }
+                        }
+                      },
+                      "next": {
+                        "block": {
+                          "type": "txt_wait",
+                          "inputs": {
+                            "MS": {
+                              "block": {
+                                "type": "math_number",
+                                "fields": {
+                                  "NUM": 1000
+                                },
+                                "id": "hw54"
+                              }
+                            }
+                          },
+                          "id": "hw53"
+                        }
+                      },
+                      "id": "hw51"
+                    }
+                  }
+                },
+                "id": "hw49"
+              }
+            }
+          },
+          "x": 40,
+          "y": 2120,
+          "id": "hw48"
+        }
+      ]
+    },
+    "variables": [
+      {
+        "name": "taps",
+        "id": "hwCount"
+      },
+      {
+        "name": "pressed",
+        "id": "hwLast"
+      }
+    ]
+  },
+  "txtVirtualControls": {
+    "schemaVersion": 1,
+    "canvas": {
+      "mode": "editing"
+    },
+    "controls": [
+      {
+        "stableId": "hw-lamp",
+        "displayName": "O6",
+        "identifier": "btn_lamp",
+        "kind": "button",
+        "position": {
+          "x": 80,
+          "y": 80
+        },
+        "size": {
+          "width": 160,
+          "height": 80
+        },
+        "style": {
+          "textColor": "#ffffff",
+          "backgroundColor": "#0067c0"
+        }
+      }
+    ]
+  }
+}

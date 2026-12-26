@@ -1,0 +1,105 @@
+{
+  "board": "esp32",
+  "workspace": {
+    "blocks": {
+      "languageVersion": 0,
+      "blocks": [
+        {
+          "type": "arduino_setup_loop",
+          "deletable": false,
+          "inputs": {
+            "SETUP": {
+              "block": {
+                "type": "ultrasonic_sensor",
+                "fields": {
+                  "TRIG_PIN": "18",
+                  "ECHO_PIN": "19",
+                  "USE_INTERRUPT": "FALSE"
+                },
+                "id": "hw2"
+              }
+            },
+            "LOOP": {
+              "block": {
+                "type": "text_print",
+                "fields": {
+                  "NEW_LINE": "TRUE"
+                },
+                "inputs": {
+                  "TEXT": {
+                    "block": {
+                      "type": "ultrasonic_read",
+                      "id": "hw4"
+                    }
+                  }
+                },
+                "next": {
+                  "block": {
+                    "type": "arduino_digital_write",
+                    "fields": {
+                      "PIN": "2"
+                    },
+                    "inputs": {
+                      "VALUE": {
+                        "block": {
+                          "type": "arduino_level",
+                          "fields": {
+                            "LEVEL": "HIGH"
+                          },
+                          "id": "hw6"
+                        }
+                      }
+                    },
+                    "next": {
+                      "block": {
+                        "type": "arduino_delay",
+                        "fields": {
+                          "TIME": 100
+                        },
+                        "next": {
+                          "block": {
+                            "type": "arduino_digital_write",
+                            "fields": {
+                              "PIN": "2"
+                            },
+                            "inputs": {
+                              "VALUE": {
+                                "block": {
+                                  "type": "arduino_level",
+                                  "fields": {
+                                    "LEVEL": "LOW"
+                                  },
+                                  "id": "hw9"
+                                }
+                              }
+                            },
+                            "next": {
+                              "block": {
+                                "type": "arduino_delay",
+                                "fields": {
+                                  "TIME": 100
+                                },
+                                "id": "hw10"
+                              }
+                            },
+                            "id": "hw8"
+                          }
+                        },
+                        "id": "hw7"
+                      }
+                    },
+                    "id": "hw5"
+                  }
+                },
+                "id": "hw3"
+              }
+            }
+          },
+          "x": 40,
+          "y": 40,
+          "id": "hw1"
+        }
+      ]
+    }
+  }
+}

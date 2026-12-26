@@ -91,9 +91,10 @@ float ultrasonicMeasureDistance() {
   
   // Measure echo time. A connected sensor raises Echo within about 1 ms, so give up after 10 ms
   // instead of blocking the whole program for pulseIn()'s 1 second when it is unplugged.
+  // Some sensors hold Echo high for about 200 ms when nothing is in range.
   unsigned long waitStart = micros();
   while (digitalRead(ultrasonic_echoPin) == HIGH) {
-    if (micros() - waitStart > 1000000UL) return 0;
+    if (micros() - waitStart > 250000UL) return 0;
   }
   waitStart = micros();
   while (digitalRead(ultrasonic_echoPin) == LOW) {
@@ -101,7 +102,7 @@ float ultrasonicMeasureDistance() {
   }
   unsigned long echoStart = micros();
   while (digitalRead(ultrasonic_echoPin) == HIGH) {
-    if (micros() - echoStart > 1000000UL) return 0;
+    if (micros() - echoStart > 250000UL) return 0;
   }
   unsigned long duration = micros() - echoStart;
   
