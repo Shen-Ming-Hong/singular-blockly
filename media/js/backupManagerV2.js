@@ -702,6 +702,7 @@
 			if (old) {
 				S.states.set(message.newName, old);
 				S.states.delete(message.name);
+				S.sums.delete(message.name);
 				S.sums.delete(message.newName);
 			}
 			if (S.sel.delete(message.name)) {
@@ -1015,6 +1016,8 @@
 		const modal = document.getElementById('backupModal');
 		const oldBody = modal && modal.querySelector('.modal-body');
 		const enabled = Boolean(message && message.blockDiffEnabled) && Boolean(core) && Boolean(window.blockDiff);
+		// 每次更新清單都重新讀：設定關閉時擴充套件不會回覆，留著等回覆會擋住之後的讀取
+		S.pendingStates.clear();
 		if (!enabled) {
 			if (root) {
 				root.hidden = true;
@@ -1023,7 +1026,6 @@
 				oldBody.style.display = '';
 			}
 			S.active = false;
-			S.pendingStates.clear(); // 設定關閉時擴充套件不會回覆，留著會擋住下次開啟後的讀取
 			return false;
 		}
 		root = root || build();

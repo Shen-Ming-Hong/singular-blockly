@@ -108,6 +108,8 @@ function createHarness() {
 			},
 		},
 		performance: { now: () => now },
+		toast: { show() {} },
+		backupManager: { refreshBackupList() {} },
 		setTimeout: (fn: () => void, ms = 0) => {
 			timers.push({ id: nextTimer, at: now + ms, fn });
 			return nextTimer++;
@@ -171,7 +173,9 @@ function createHarness() {
 		},
 		sum: (name: string) => {
 			const row = root.querySelectorAll('.bm-row[data-name]').find((item: any) => item.dataset.name === name);
-			return row.querySelector('.bm-sum').innerHTML.replace(/<span class="bm-sr">.*?<\/span>/g, '').replace(/<[^>]*>/g, '');
+			// 只取畫面上看得到的文字：略過給螢幕閱讀器的那段，再取標籤之間的內容
+			const visible = row.querySelector('.bm-sum').innerHTML.split(/<span class="bm-sr">[^<]*<\/span>/).join('');
+			return [...visible.matchAll(/(?:^|>)([^<]*)/g)].map(match => match[1]).join('');
 		},
 	};
 }
@@ -317,5 +321,28 @@ suite('Backup manager change counts', () => {
 		h.answer({ 'lesson 5': program(1, 1, 1) });
 		await h.runAll();
 		assert.strictEqual(h.sum('lesson 5'), 'Same as now');
+	});
+
+	test('a read that never gets an answer does not block reading after the list refreshes', async () => {
+		const h = createHarness();
+		h.modal.open = true;
+		h.list(manual);
+		h.posted.splice(0); // 送出時設定剛好關閉，擴充套件不回覆
+		h.list(manual);
+		h.answer(states);
+		await h.runAll();
+		assert.ok(manual.every(item => h.sum(item.name) !== ''));
+	});
+
+	test('a new backup reusing the old name of a renamed one starts without the old count', async () => {
+		const h = createHarness();
+		h.modal.open = true;
+		h.list(manual);
+		h.answer(states);
+		await h.runAll();
+		assert.strictEqual(h.sum('lesson 1'), '~1');
+		h.send({ command: 'backupRenamed', success: true, name: 'lesson 1', newName: 'kept' });
+		h.list([{ name: 'kept', date: at(1) }, ...manual]);
+		assert.strictEqual(h.sum('lesson 1'), '');
 	});
 });
