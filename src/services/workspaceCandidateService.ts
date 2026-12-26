@@ -58,6 +58,15 @@ type ExpectedMainState =
 	| { kind: 'present'; hash: string }
 	| { kind: 'absent' };
 
+/** 還沒開始寫入的編輯器存檔；之後的存檔直接換掉內容，共用同一個結果 */
+interface QueuedSave {
+	document: WorkspaceDocument;
+	completion: Promise<boolean>;
+}
+
+/** 記住最近幾次自己寫入的內容；超過時最多多驗證一次，不會漏掉外部修改 */
+const MAX_RECENT_OWN_MAIN_HASHES = 8;
+
 const services = new Map<string, WorkspaceCandidateService>();
 
 export function getWorkspaceCandidateService(workspaceRoot: string): WorkspaceCandidateService | undefined {
@@ -78,6 +87,8 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	private observationRevision = 0;
 	private lastValidMemory?: Buffer;
 	private expectedInternalMainState?: ExpectedMainState;
+	private recentOwnMainHashes: string[] = [];
+	private queuedSave?: QueuedSave;
 	private workspaceTransactionTail: Promise<void> = Promise.resolve();
 	private disposed = false;
 
@@ -149,14 +160,34 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		return error instanceof Error && error.message === 'CHANNEL_UNAVAILABLE';
 	}
 
-	/** Record a document already produced by the live editor runtime. */
+	/**
+	 * Record a document already produced by the live editor runtime.
+	 *
+	 * 前一筆存檔還在寫入時，只保留最新一筆等待中的存檔：每一筆都是整份文件，寫最新的就夠。
+	 * 被取代的呼叫者和最新一筆共用同一個 Promise，所以要等更新的內容寫好才完成，失敗也一起收到。
+	 * 只有排在最後的存檔能被取代；中間排進其他交易後就另外排隊，和那筆交易的先後順序不變。
+	 */
 	async recordValidDocument(
 		document: WorkspaceDocument,
 		precondition?: CandidateCommitPrecondition
 	): Promise<boolean> {
-		return await this.runExclusiveWorkspaceTransaction(
-			() => this.commitValidDocument(document, precondition)
-		);
+		if (precondition) {
+			return await this.runExclusiveWorkspaceTransaction(
+				() => this.commitValidDocument(document, precondition)
+			);
+		}
+		if (this.queuedSave) {
+			this.queuedSave.document = document;
+			return await this.queuedSave.completion;
+		}
+		const completion = this.runExclusiveWorkspaceTransaction(() => {
+			// 開始寫入後就不能再換內容
+			if (this.queuedSave === save) {this.queuedSave = undefined;}
+			return this.commitValidDocument(save.document);
+		});
+		const save: QueuedSave = { document, completion };
+		this.queuedSave = save;
+		return await completion;
 	}
 
 	private async commitValidDocument(
@@ -497,6 +528,12 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	}
 
 	private runExclusiveWorkspaceTransaction<T>(operation: () => Promise<T>): Promise<T> {
+		// 後面的存檔不能越過這筆交易去取代更早的存檔
+		this.queuedSave = undefined;
+		return this.enqueueWorkspaceOperation(operation);
+	}
+
+	private enqueueWorkspaceOperation<T>(operation: () => Promise<T>): Promise<T> {
 		const current = this.workspaceTransactionTail.then(operation);
 		this.workspaceTransactionTail = current.then(() => undefined, () => undefined);
 		return current;
@@ -530,11 +567,24 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			try {
 				const currentHash = WorkspaceCandidateService.sha256(await this.fileService.readBuffer(MAIN_PATH));
 				if (currentHash === expected.hash) {return;}
+				// 內容是自己較早寫的：可能是下一筆存檔還沒寫好，也可能是外部改回舊內容。
+				// 等進行中的寫入結束再比對一次，才分得出來。
+				if (this.recentOwnMainHashes.includes(currentHash) && await this.isExpectedMainAfterPendingWrites()) {return;}
 			} catch {
 				// Process the event through the normal recovery path.
 			}
+			if (observationRevision !== this.observationRevision) {return;}
 		}
 		await this.processCandidate(deleted, observationRevision);
+	}
+
+	/** 只讀不寫，所以不擋後面的存檔取代等待中的存檔 */
+	private async isExpectedMainAfterPendingWrites(): Promise<boolean> {
+		return await this.enqueueWorkspaceOperation(async () => {
+			const currentHash = WorkspaceCandidateService.sha256(await this.fileService.readBuffer(MAIN_PATH));
+			const expected = this.expectedInternalMainState;
+			return expected?.kind === 'present' && currentHash === expected.hash;
+		});
 	}
 
 	private async quarantineAndRecover({
@@ -756,9 +806,9 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	}
 
 	private expectMainBytes(bytes: Uint8Array): void {
-		this.expectedInternalMainState = {
-			kind: 'present',
-			hash: WorkspaceCandidateService.sha256(bytes),
-		};
+		const hash = WorkspaceCandidateService.sha256(bytes);
+		this.expectedInternalMainState = { kind: 'present', hash };
+		this.recentOwnMainHashes = [hash, ...this.recentOwnMainHashes.filter(own => own !== hash)]
+			.slice(0, MAX_RECENT_OWN_MAIN_HASHES);
 	}
 }

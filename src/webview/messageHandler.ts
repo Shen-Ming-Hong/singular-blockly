@@ -1244,9 +1244,6 @@ export class WebViewMessageHandler {
 			const blocklyDir = 'blockly';
 			const mainJsonPath = path.join(blocklyDir, 'main.json');
 
-			// 建立 blockly 目錄
-			await this.fileService.createDirectory(blocklyDir);
-
 			// 驗證並清理資料
 			const cleanState = message.state ? JSON.parse(JSON.stringify(message.state)) : {};
 			const saveData = {
@@ -1260,11 +1257,13 @@ export class WebViewMessageHandler {
 			JSON.parse(JSON.stringify(saveData));
 
 			// The live Blockly runtime produced this document, so commit main and .bak together.
+			// 交給 candidateService 之前不能有 await：存檔要照訊息順序排隊，較舊的內容才不會蓋掉較新的。
 			const workspaceRoot = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
 			const candidateService = workspaceRoot ? getWorkspaceCandidateService(workspaceRoot) : undefined;
 			if (candidateService) {
 				await candidateService.recordValidDocument(saveData);
 			} else {
+				await this.fileService.createDirectory(blocklyDir);
 				const contents = `${JSON.stringify(saveData, null, 2)}\n`;
 				await this.fileService.writeFileAtomic(mainJsonPath, contents);
 				try {

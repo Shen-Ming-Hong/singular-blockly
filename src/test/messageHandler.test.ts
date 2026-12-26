@@ -13,7 +13,8 @@ import { WebViewMessageHandler, _setVSCodeApi, _reset } from '../webview/message
 import { LocaleService } from '../services/localeService';
 import { FileService } from '../services/fileService';
 import { SettingsManager } from '../services/settingsManager';
-import { VSCodeMock } from './helpers/mocks';
+import { WorkspaceCandidateService } from '../services/workspaceCandidateService';
+import { VSCodeMock, FSMock } from './helpers/mocks';
 import { CyberBrickUploadSettingsService } from '../services/cyberbrickUploadSettingsService';
 import { MockSecretStorage, MockWorkspaceConfiguration, createCyberBrickMockContext } from './helpers/cyberbrickUploadMocks';
 import { CYBERBRICK_UPLOAD_SETTINGS_KEY, CYBERBRICK_UPLOAD_SETTINGS_PROPERTY } from '../types/cyberbrickUpload';
@@ -1960,6 +1961,87 @@ describe('WebView Message Handler', () => {
 			assert.strictEqual(vscodeMock.window.showErrorMessage.called, false);
 		});
 	});
+	describe('saves that arrive while another save is being written', () => {
+		const mainJsonPath = 'blockly/main.json';
+		const blocks = (id: string) => ({ blocks: { languageVersion: 0, blocks: [{ type: 'controls_if', id }] } });
+		const empty = { blocks: { languageVersion: 0, blocks: [] } };
+		let candidateService: WorkspaceCandidateService;
+		let firstWrite: ReturnType<typeof createDeferred<void>>;
+
+		const save = (state: unknown, extra: object = {}) =>
+			messageHandler.handleMessage({ command: 'saveWorkspace', state, board: 'uno', ...extra });
+		/** 依序寫進 main.json 的積木 id；空工作區記為 empty */
+		const written = () => fileServiceStub.writeFileAtomic.getCalls()
+			.filter(call => call.args[0] === mainJsonPath)
+			.map(call => JSON.parse(call.args[1].toString()).workspace.blocks.blocks[0]?.id ?? 'empty');
+		const untilFirstWrite = async () => {
+			for (let attempt = 0; attempt < 200 && !fileServiceStub.writeFileAtomic.called; attempt++) {
+				await new Promise(resolve => setTimeout(resolve, 5));
+			}
+		};
+
+		beforeEach(() => {
+			firstWrite = createDeferred<void>();
+			fileServiceStub.fileExists.returns(false);
+			fileServiceStub.createDirectory.resolves();
+			fileServiceStub.writeFileAtomic.resolves();
+			fileServiceStub.writeFileAtomic.onFirstCall().returns(firstWrite.promise);
+			candidateService = new WorkspaceCandidateService(workspacePath, fileServiceStub as any).start(vscodeMock.workspace as any);
+		});
+
+		afterEach(() => candidateService.dispose());
+
+		it('lets a normal save replace a forced empty save that is still waiting', async () => {
+			const saves = [save(blocks('a'))];
+			await untilFirstWrite();
+			saves.push(save(empty, { forceSave: true }), save(blocks('b')));
+			firstWrite.resolve();
+			await Promise.all(saves);
+			assert.deepStrictEqual(written(), ['a', 'b']);
+		});
+
+		it('writes a forced empty save that arrives after a waiting normal save', async () => {
+			const saves = [save(blocks('a'))];
+			await untilFirstWrite();
+			saves.push(save(blocks('b')), save(empty, { forceSave: true }));
+			firstWrite.resolve();
+			await Promise.all(saves);
+			assert.deepStrictEqual(written(), ['a', 'empty']);
+		});
+
+		it('keeps the waiting save when an empty save is rejected', async () => {
+			const saves = [save(blocks('a'))];
+			await untilFirstWrite();
+			saves.push(save(blocks('b')), save(empty), save(null));
+			firstWrite.resolve();
+			await Promise.all(saves);
+			assert.deepStrictEqual(written(), ['a', 'b']);
+		});
+
+		it('shows the save error for a replaced save too', async () => {
+			const saves = [save(blocks('a'))];
+			await untilFirstWrite();
+			// 第 3 次寫入是合併後那筆的 main.json
+			fileServiceStub.writeFileAtomic.onThirdCall().rejects(new Error('disk full'));
+			saves.push(save(blocks('b')), save(blocks('c')));
+			firstWrite.resolve();
+			await Promise.all(saves);
+			const errors = vscodeMock.window.showErrorMessage.getCalls().map((call: any) => call.args[0]);
+			assert.deepStrictEqual(errors, Array(2).fill('Unable to save workspace state: disk full'));
+		});
+
+		it('writes saves in message order even when an earlier folder check is slower', async () => {
+			firstWrite.resolve();
+			const folderCheck = createDeferred<void>();
+			fileServiceStub.createDirectory.onFirstCall().returns(folderCheck.promise);
+			const older = save(blocks('older'));
+			await save(blocks('newer'));
+			folderCheck.resolve();
+			await older;
+			assert.strictEqual(written().at(-1), 'newer');
+		});
+	});
+
 	describe('block diff backup manager messages', () => {
 		const backup = (name: string) => path.join('blockly', 'backup', `${name}.json`);
 		const reply = (command: string) => webviewMock.postMessage.getCalls().map((c: any) => c.args[0]).find((m: any) => m.command === command);

@@ -1,0 +1,8 @@
+# 等待中的存檔合併成最新一筆 + 自己的舊內容排隊再比對
+invariant SavedMeansOnDisk holds
+invariant LastSaveWins holds
+invariant OrderKept holds
+invariant NoSelfValidation holds
+invariant ExternalEditNoticed holds
+invariant BacklogBounded holds
+property EverySaveAnswered holds

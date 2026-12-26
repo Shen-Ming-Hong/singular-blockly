@@ -1225,6 +1225,219 @@ suite('WorkspaceCandidateService Tests', () => {
 		assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(workspace, 'blockly', 'main.json.bak'), 'utf8')), secondDocument);
 	});
 
+	suite('saves on a slow disk', function () {
+		// 順序不對時寫入會一直等不到，盡快判定失敗
+		this.timeout(10_000);
+
+		/** 慢速磁碟：main.json 與 .bak 的每次寫入都停住，等測試放行；main 記錄依序寫入的 revision。 */
+		function slowDisk(root = workspace) {
+			const fileService = new FileService(root);
+			const original = fileService.writeFileAtomic.bind(fileService);
+			const waiting: Array<{ relative: string; go: (error?: Error) => void }> = [];
+			const mainWrites: unknown[] = [];
+			sinon.stub(fileService, 'writeFileAtomic').callsFake(async (relative, content) => {
+				if (relative === 'blockly/main.json' || relative === 'blockly/main.json.bak') {
+					const error = await new Promise<Error | undefined>(resolve => {waiting.push({ relative, go: resolve });});
+					if (error) {throw error;}
+					if (relative === 'blockly/main.json') {mainWrites.push(JSON.parse(content.toString()).revision);}
+				}
+				await original(relative, content);
+			});
+			const untilWrite = async () => {
+				for (let attempt = 0; attempt < 200 && waiting.length === 0; attempt++) {await new Promise(resolve => setTimeout(resolve, 5));}
+			};
+			/** 等到下一個寫入開始，再放行（或讓它失敗）。 */
+			const next = async (relative: string, error?: Error) => {
+				await untilWrite();
+				const write = waiting.shift();
+				assert.strictEqual(write?.relative, relative);
+				write!.go(error);
+			};
+			const save = async () => {
+				await next('blockly/main.json');
+				await next('blockly/main.json.bak');
+			};
+			return { fileService, mainWrites, untilWrite, next, save };
+		}
+
+		const revision = (value: number): WorkspaceDocument => ({ ...valid, revision: value });
+		const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+		const readRevision = (root = workspace, name = 'main.json') =>
+			JSON.parse(fs.readFileSync(path.join(root, 'blockly', name), 'utf8')).revision;
+
+		test('keeps only the newest save while another save is in flight', async () => {
+			const disk = slowDisk();
+			const service = new WorkspaceCandidateService(workspace, disk.fileService);
+			const settled: number[] = [];
+			const record = (value: number) => service.recordValidDocument(revision(value)).then(saved => {
+				assert.strictEqual(saved, true);
+				settled.push(value);
+			});
+
+			const saves = [record(1)];
+			await disk.next('blockly/main.json');
+			saves.push(record(2), record(3), record(4));
+			await disk.next('blockly/main.json.bak');
+			await saves[0];
+			await disk.next('blockly/main.json');
+			await settle();
+			assert.deepStrictEqual(settled, [1], 'a replaced save must wait for the newer content');
+			await disk.next('blockly/main.json.bak');
+			await Promise.all(saves);
+
+			assert.deepStrictEqual(disk.mainWrites, [1, 4]);
+			assert.deepStrictEqual(settled, [1, 2, 3, 4]);
+			assert.strictEqual(readRevision(), 4);
+			assert.strictEqual(readRevision(workspace, 'main.json.bak'), 4);
+		});
+
+		test('a save that has started writing is never replaced', async () => {
+			const disk = slowDisk();
+			const service = new WorkspaceCandidateService(workspace, disk.fileService);
+			const saves = [service.recordValidDocument(revision(1))];
+			await disk.next('blockly/main.json');
+			saves.push(service.recordValidDocument(revision(2)));
+			await disk.next('blockly/main.json.bak');
+			await disk.next('blockly/main.json');
+			saves.push(service.recordValidDocument(revision(3)));
+			await disk.next('blockly/main.json.bak');
+			await disk.save();
+			await Promise.all(saves);
+			assert.deepStrictEqual(disk.mainWrites, [1, 2, 3]);
+		});
+
+		test('reports a failed save to every save it replaced, and only to those', async () => {
+			const disk = slowDisk();
+			const service = new WorkspaceCandidateService(workspace, disk.fileService);
+			const results = [service.recordValidDocument(revision(1))];
+			await disk.next('blockly/main.json');
+			results.push(service.recordValidDocument(revision(2)), service.recordValidDocument(revision(3)));
+			const outcomes = Promise.allSettled(results);
+			await disk.next('blockly/main.json.bak');
+			await disk.next('blockly/main.json', new Error('disk full'));
+			await disk.save(); // 還原成上一筆
+
+			assert.deepStrictEqual((await outcomes).map(outcome => outcome.status), ['fulfilled', 'rejected', 'rejected']);
+			assert.strictEqual(readRevision(), 1);
+
+			// 正在寫的那筆失敗，不影響之後的存檔
+			const failing = [service.recordValidDocument(revision(4))];
+			await disk.untilWrite();
+			failing.push(service.recordValidDocument(revision(5)));
+			const later = Promise.allSettled(failing);
+			await disk.next('blockly/main.json', new Error('disk full'));
+			await disk.save();
+			await disk.save();
+			assert.deepStrictEqual((await later).map(outcome => outcome.status), ['rejected', 'fulfilled']);
+			assert.strictEqual(readRevision(), 5);
+		});
+
+		test('does not move a save across another workspace transaction', async () => {
+			const disk = slowDisk();
+			const service = new WorkspaceCandidateService(workspace, disk.fileService);
+			const saves: Promise<unknown>[] = [service.recordValidDocument(revision(1))];
+			await disk.next('blockly/main.json');
+			saves.push(service.recordValidDocument(revision(2)));
+			let mainDuringTransaction: unknown;
+			saves.push((service as any).runExclusiveWorkspaceTransaction(async () => {mainDuringTransaction = readRevision();}));
+			saves.push(service.recordValidDocument(revision(3)), service.recordValidDocument(revision(4)));
+			await disk.next('blockly/main.json.bak');
+			await disk.save();
+			await disk.save();
+			await Promise.all(saves);
+
+			assert.strictEqual(mainDuringTransaction, 2);
+			assert.deepStrictEqual(disk.mainWrites, [1, 2, 4]);
+		});
+
+		test('never merges saves of different projects', async () => {
+			const other = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-candidate-other-'));
+			try {
+				const disks = [slowDisk(), slowDisk(other)];
+				const services = [workspace, other].map((root, index) => new WorkspaceCandidateService(root, disks[index].fileService));
+				const saves = services.map((service, index) => service.recordValidDocument(revision(index)));
+				await Promise.all(disks.map(disk => disk.next('blockly/main.json')));
+				saves.push(...services.map((service, index) => service.recordValidDocument(revision(10 + index))));
+				await Promise.all(disks.map(async disk => {
+					await disk.next('blockly/main.json.bak');
+					await disk.save();
+				}));
+				await Promise.all(saves);
+				assert.deepStrictEqual([readRevision(workspace), readRevision(other)], [10, 11]);
+			} finally {
+				fs.rmSync(other, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+			}
+		});
+
+		test('does not mistake its own previous save for an external edit while the next one is being written', async () => {
+			const disk = slowDisk();
+			const service = new WorkspaceCandidateService(workspace, disk.fileService);
+			const process = sinon.spy(service, 'processCandidate');
+			const first = service.recordValidDocument(revision(1));
+			await disk.save();
+			await first;
+
+			const second = service.recordValidDocument(revision(2));
+			await disk.untilWrite();
+			const third = service.recordValidDocument(revision(3));
+			const observed = (service as any).processObservedCandidate(false);
+			await settle();
+			// 排隊中的比對不擋後面的存檔取代第 3 筆
+			const fourth = service.recordValidDocument(revision(4));
+			await disk.save();
+			await disk.save();
+			await Promise.all([second, third, fourth, observed]);
+
+			assert.strictEqual(process.callCount, 0);
+			assert.deepStrictEqual(disk.mainWrites, [1, 2, 4]);
+		});
+
+		test('still detects an external edit that restores an older save', async () => {
+			const disk = slowDisk();
+			const service = new WorkspaceCandidateService(workspace, disk.fileService);
+			const mainPath = path.join(workspace, 'blockly', 'main.json');
+			const process = sinon.stub(service, 'processCandidate').resolves();
+			const first = service.recordValidDocument(revision(1));
+			await disk.save();
+			await first;
+			const olderSave = fs.readFileSync(mainPath);
+
+			// 存檔已換掉 main.json、還在寫 .bak 時，外部改回舊內容
+			const second = service.recordValidDocument(revision(2));
+			await disk.next('blockly/main.json');
+			await disk.untilWrite();
+			fs.writeFileSync(mainPath, olderSave);
+			const observed = (service as any).processObservedCandidate(false);
+			await disk.next('blockly/main.json.bak');
+			await Promise.all([second, observed]);
+			assert.strictEqual(process.callCount, 1);
+
+			// 沒有存檔在進行時也一樣
+			await (service as any).processObservedCandidate(false);
+			assert.strictEqual(process.callCount, 2);
+		});
+
+		test('drops an outdated observation instead of cancelling the newer one', async () => {
+			const disk = slowDisk();
+			const service = new WorkspaceCandidateService(workspace, disk.fileService);
+			const process = sinon.stub(service, 'processCandidate').resolves();
+			const first = service.recordValidDocument(revision(1));
+			await disk.save();
+			await first;
+			const olderSave = fs.readFileSync(path.join(workspace, 'blockly', 'main.json'));
+			const second = service.recordValidDocument(revision(2));
+			await disk.next('blockly/main.json');
+			await disk.untilWrite();
+			fs.writeFileSync(path.join(workspace, 'blockly', 'main.json'), olderSave);
+			const observed = (service as any).processObservedCandidate(false);
+			await settle();
+			(service as any).observationRevision++;
+			await disk.next('blockly/main.json.bak');
+			await Promise.all([second, observed]);
+			assert.strictEqual(process.callCount, 0);
+		});
+	});
+
 	test('restores the live and disk workspace after every formal live-load failure', async () => {
 		const modes = ['throw', 'timeout', 'malformed', 'rejected'] as const;
 		for (const mode of modes) {
