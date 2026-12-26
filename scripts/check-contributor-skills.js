@@ -10,6 +10,7 @@
  * - SKILL.md frontmatter 的 name 等於資料夾名，description 非空且不超過 1024 字元
  * - 技能 Markdown 內的相對連結都存在
  * - description 寫出觸發時機（「…時使用」「Use when …」這類句子），代理才知道何時載入
+ * - 每個 SKILL.md 都有「經驗檢查」必過段落，並連到共用的 experience-check.md（Ray，2026-12-26）
  * - 每個貢獻者技能都列在 AGENTS.md 的「Skill Routing」表，新技能不會沒有入口
  * - SKILL.md 與 references/lessons.md 不超過大小上限，lessons.md 沒有重複標題、每條都有證據
  *
@@ -31,6 +32,10 @@ const ROUTING_FILE = 'AGENTS.md';
 const ROUTING_HEADING = '## Skill Routing';
 // description 要說明什麼情況載入技能；只描述內容、沒寫觸發時機的技能常被略過。
 const TRIGGER_PATTERN = /時使用|時啟用|時自動啟用|之前|\bUse (?:when|for|before)\b/i;
+
+// 使用任何技能收尾時都要做經驗檢查；段落要連到共用規則，不能只留標題。
+const EXPERIENCE_HEADING = /^## .*(?:經驗檢查|experience check)/i;
+const EXPERIENCE_FILE = `${SOURCE_DIR}/maintain-singular-blockly/references/experience-check.md`;
 
 function git(args) {
 	return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
@@ -110,6 +115,14 @@ function findRelativeLinks(text) {
 	return links;
 }
 
+function hasExperienceCheck(text, skillDir) {
+	const expected = path.join(ROOT, EXPERIENCE_FILE);
+	return text
+		.split(/^(?=## )/m)
+		.filter(section => EXPERIENCE_HEADING.test(section))
+		.some(section => findRelativeLinks(section).some(link => path.resolve(skillDir, link) === expected));
+}
+
 function listMarkdownFiles(dir) {
 	const files = [];
 	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -176,6 +189,9 @@ function checkSkills() {
 			} else if (!TRIGGER_PATTERN.test(description)) {
 				errors.push(`${SOURCE_DIR}/${skill}/SKILL.md: description 要寫出觸發時機（例如「…時使用」或「Use when …」）`);
 			}
+		}
+		if (!hasExperienceCheck(text, skillDir)) {
+			errors.push(`${SOURCE_DIR}/${skill}/SKILL.md: 缺少「## 收尾：經驗檢查（必過）」段落，或段落沒有連到 ${EXPERIENCE_FILE}`);
 		}
 		if (Buffer.byteLength(text) > MAX_SKILL_BYTES) {
 			errors.push(`${SOURCE_DIR}/${skill}/SKILL.md: ${Buffer.byteLength(text)} bytes，超過 ${MAX_SKILL_BYTES}；把細節移到 references/`);

@@ -12,12 +12,6 @@
 - **規則：** 保留 `WorkspaceCandidateService` 與 WebView disposable workspace 的 load/save 驗證及復原流程；不要只靠 JSON schema 就提交到正式工作區，也不要以空白狀態覆蓋有效備份。驗證通道還沒就緒（`CHANNEL_UNAVAILABLE`）是「現在不能驗」，延後到編輯器載入後再驗，不能當成檔案壞掉而隔離（#342：開專案時把正常的 `main.json` 另存成 `main.invalid.json`）。
 - **證據：** `src/services/workspaceCandidateService.ts`、`src/test/services/workspaceCandidateService.test.ts`、`src/test/suite/workspaceValidation.contract.test.ts`。
 
-## [專案 Skill] 修改來源後重建契約與 manifest
-
-- **問題：** 已安裝 Skill、runtime 積木分片與封裝 manifest 各有產生或複製流程，直接改輸出會造成下一次更新時漂移。
-- **規則：** 修改 `resources/project-skills/singular-blockly/` 的封裝來源；積木、工具箱或 schema 變更也重建 runtime 契約。核對生成差異及 `check:project-skills`。
-- **證據：** `scripts/generate-skill-contract.js`、`scripts/generate-project-skill-manifest.js`、`src/test/suite/projectSkillLayout.contract.test.ts`。
-
 ## [邊界] 一般資料夾須先取得編輯器開啟授權
 
 - **問題：** Extension 啟動或管理 Runtime 預熱時，工作區不一定已是 Singular Blockly 專案。
@@ -49,12 +43,6 @@
 - **規則：** 板型、孤立及其他獨立警告的設定與清除都帶各自的 ID；新積木仍保留產生器與 onchange 的三層孤立 guard。
 - **證據：** `media/js/blocklyEdit.js`、`media/blockly/blocks/esp32-rc.js`、`src/test/suite/esp32Rc.contract.test.ts`。
 
-## [PR / 並行] base 紅燈會讓所有開啟中的 PR 同時失敗
-
-- **問題：** 2026-10-20 時 #195–#198 與 #179 全部紅燈，看起來像各自的問題；實際上 `master` 的 `npm audit --audit-level=high` 有 11 個 high（sharp、braces、source-map-js），每個 PR 的 Static and security checks 都因此失敗。#198 另外還有 Blockly 版本寫入 Skill contract、`@types/node` 型別變更兩個真正的失敗。
-- **規則：** 多個 PR 同一個 check 失敗時，先在 `master` 重現；base 的問題以獨立 PR 修並排在合併佇列最前面，再逐一同步其他 PR，依 `references/merge-queue.md` 的「base 紅燈先修 base」處理。不要把 base 修補混進各 PR 的主要變更。
-- **證據：** PR #199（audit 修補）、#200（取代 #198 並疊在 #199 上）、#179 與 #201 以 merge 併入 #199 後轉綠。
-
 ## [發布] 雲端工作階段不推 tag，改由 Actions 建立
 
 - **問題：** 2026-10-20 發布 0.90.0 時，發布 PR 已合併，但雲端工作階段推 annotated tag 被安全檢查擋下，發布卡在最後一步，只能請 Ray 回本機推。
@@ -66,12 +54,6 @@
 - **問題：** Chromium 121+ 只要元素的 `scrollbar-color`／`scrollbar-width` 不是 `auto` 就忽略 `::-webkit-scrollbar`；macOS 預設的浮動捲軸又不套用 `scrollbar-color`，亮色主題的右鍵選單因此出現系統的黑色粗滑桿。VS Code 也會在 webview 的 `html` 設定會繼承的 `scrollbar-color`。
 - **規則：** 需要在 Mac 上維持自訂外觀的捲軸，沿用共用捲軸規則（支援 `::-webkit-scrollbar` 時把標準屬性重設為 `auto`，以 `@supports not selector(::-webkit-scrollbar)` 保留標準屬性的後備），不要在個別元件另寫 `scrollbar-color`；新增或改到捲動區域時依 `cloud-local-verification`「Mac 捲軸」用 `--overlay-scrollbars` 檢查。
 - **證據：** `media/css/blocklyEdit.css` 的共用捲軸規則、`src/test/suite/editorThemeBlocklyToolboxScrollbarContract.test.ts`；#255 只修了右鍵選單，#266 的語言選單與備份清單在 Ray 的 Mac 上再犯，才改成共用規則並把檢查寫進驗證步驟。
-
-## [SDD] 改到上傳流程等契約的修正也要先走 Spec Kit
-
-- **問題：** 2026-11-13 的 CyberBrick OTA 修正（PR #257）改變了開發板上傳流程的行為，依 `AGENTS.md` 屬於完整 SDD 範圍，卻被當成一般 bug 修正直接實作，沒有 spec、plan 與 tasks。
-- **規則：** 寫程式前先做技能主文件「動手前」第 1 步的 SDD 判斷，並把結果寫進 PR 描述；「只是修 bug」不是跳過 SDD 的理由，判斷依據是改到哪個契約或流程。
-- **證據：** PR #257、`AGENTS.md`「Spec-Driven Development」的觸發清單，以及 Ray 2026-11-13 指示「不用補，但是要修改專案維護技能避免再次發生」；2026-11-26 回饋遮蔽 #295 又是先實作才補 SDD（改到安全邊界），因此把 SDD 判斷固定為任務 checklist 的第一項。
 
 ## [上傳 / Windows] 備援切換要留紀錄，診斷時確認實際用了哪一套工具
 
@@ -94,14 +76,14 @@
 ## [自動化] 改了排程 workflow 要手動跑一次
 
 - **問題：** #290 把 Notify Claude 改回每日掃描安全警示，合併後手動觸發一次，才發現 `GITHUB_TOKEN` 讀不到 Dependabot alerts 時，錯誤 JSON 被當成一筆新警示。
-- **規則：** 新增或修改排程、只在特定事件觸發的 workflow，合併後用 `workflow_dispatch` 實跑一次並看輸出，確認沒有誤觸發也沒有漏接，再當成完成。
-- **證據：** PR #290、修正 PR #291、`.github/workflows/notify-claude.yml`。
+- **規則：** 新增或修改排程、只在特定事件觸發的 workflow，合併後用 `workflow_dispatch` 實跑一次並看輸出，確認沒有誤觸發也沒有漏接，再當成完成。必要的 secret 讀不到時讓 job 失敗，不能只留 notice 就顯示成功；Dependabot 觸發的 job 只讀得到 Dependabot secrets，和 Actions secrets 是兩份，要用真的 Dependabot 事件驗一次。
+- **證據：** PR #290、修正 PR #291、`.github/workflows/notify-claude.yml`；#364 改觸發事件後權杖是空的卻一直綠燈，2026-12-07 到 12-18 都沒有送出通知，由 #394 改成失敗。
 
 ## [WebView] 訊息加欄位要一起改接收端的白名單
 
 - **問題：** #319 在 `panelState` 加了 `wifiStatus`，但 webview 的 `sanitizePanelState` 只放行既有欄位，整包被丟掉；0.95.0 的 CyberBrick 設定畫面因此卡在第 6 步，單元測試用的是手寫假資料所以沒抓到。
-- **規則：** Extension Host 送出的訊息新增或改名欄位時，同一個 PR 更新 webview 端的 sanitizer／白名單，並加一個用真實產生端輸出餵給接收端的契約測試。
-- **證據：** 修正 PR #325、`media/js/cyberbrickOtaProvisioningState.js`。
+- **規則：** Extension Host 送出的訊息新增或改名欄位時，同一個 PR 更新 webview 端的 sanitizer／白名單，並加一個用真實產生端輸出餵給接收端的契約測試。和其他專案共用的格式也一樣：拿對方實際產生的檔案驗一次，不能只用照約定手寫的固件（#387 照約定寫的測試全過，學院網站用 Blockly 序列化器輸出的變數帶 `id`、欄位只有 `{id}`，到發布前才發現匯入被擋）。
+- **證據：** 修正 PR #325、`media/js/cyberbrickOtaProvisioningState.js`；跨專案格式的修正在 PR #390。
 
 ## [WebView] 輪詢重繪不能重設使用者正在操作的畫面
 
@@ -144,3 +126,9 @@
 - **問題：** 兩處 `updateCode` 訊息沒帶（或寫錯欄位名稱）函式庫清單，擴充功能用 `|| []` 補成空清單，重開編輯器就把積木要用的函式庫從 `platformio.ini` 移除。單元測試都手動帶齊欄位，全部通過；用真實 VS Code 重開、比對檔案才看到。
 - **規則：** 會刪東西的同步，收到缺欄位的訊息時跳過，不當成空清單；送同一種訊息的地方共用一個組裝函式。改到使用者專案檔案的流程，用冒煙腳本放入自訂過的檔案，重開後逐位元組比對。
 - **證據：** spec 089（`getGeneratedBuildSettings()`、`platformioIniMessages.contract.test.ts`、`--platformio-ini`）。
+
+## [板子] 覆寫設定或程式要整份寫好才替換
+
+- **問題：** CyberBrick 設定 Wi-Fi 時直接覆寫板子上的設定檔與 `rc_main.py`，中途拔線或出錯會弄丟已記住的 Wi-Fi 與學生的程式；功能測試都走成功路徑，合併前專門檢查失敗路徑才發現。
+- **規則：** 改寫板子或使用者電腦上既有的資料時，先寫暫存檔、確認完整再替換；讀不回舊資料就中止，不當成空的。測試要涵蓋中途失敗後舊資料還在，並在 PR 寫明剩下的風險。
+- **證據：** PR #409（板端設定腳本用 CPython 實跑）。

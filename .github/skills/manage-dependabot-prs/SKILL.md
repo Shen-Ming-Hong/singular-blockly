@@ -157,7 +157,7 @@ Recommendation 只能是：
 4. 若需程式碼、設定、測試或多 PR 合併：建立 human-owned branch，重做最小版本更新並加入必要修正；保留原 PR URL 作為追蹤依據。
    - 升級 `blockly` 時，產品 Skill contract 記錄的 `blocklyVersion` 會過期，Dependabot PR 的 `Static and security checks` 與單元測試 `tracked contract matches the runtime…` 必定紅燈。從 bot commit 開 replacement PR，加跑 `npm run generate:project-skills`；差異只有 `blocklyVersion` 字串與 manifest 雜湊時，視同生成檔同步，仍屬自主合併範圍（#385 → #392，2026-12-18）。
    - 若使用者已核准建立／更新 replacement PR 且內容已可驗證，預設直接建立 ready PR；不要只因保守而先建 draft。刻意未完成或使用者要求 draft 時才使用 draft。
-5. npm 更新至少驗證：`npm ci`、`npm audit`、`npm ls {PACKAGE}`、`npm run ci:static`、`npm run test:unit:ci`。工具鏈／發布相關更新再執行 `npm run test:release` 與 `npm run release:prepare`。
+5. npm 更新至少驗證：`npm ci`、`npm audit`、`npm ls {PACKAGE}`、`npm run ci:static`、`npm run test:unit:ci`（新 worktree 先跑 `npm run compile-tests`，否則沒有測試輸出可跑，#406）。工具鏈／發布相關更新再執行 `npm run test:release` 與 `npm run release:prepare`。
 6. GitHub Actions 更新必須保留完整 commit SHA pin，核對 upstream tag／SHA，並執行 workflow YAML、release contract 與受影響 CI 驗證。
 7. 使用本地 code review 比較 `origin/master...HEAD`，檢查 regression、breaking changes、lockfile 異常、engine／peer mismatch 與供應鏈風險。
 8. 例行 Version Update 不自動 bump extension 版本或發布。若使用者要求正式發布，再完整使用 [git-workflow](../git-workflow/SKILL.md) 與 [pr-review-release](../pr-review-release/SKILL.md)。
@@ -181,3 +181,7 @@ Recommendation 只能是：
 - [PR Review 與發布技能](../pr-review-release/SKILL.md)
 - [CI/CD 操作手冊](../../../docs/ci-cd.md)
 - [Dependabot 設定](../../dependabot.yml)
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。

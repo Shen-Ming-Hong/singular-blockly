@@ -106,3 +106,7 @@ npm run validate:i18n
 - `BLOCKED`：硬檢查未通過、三輪未收斂、執行錯誤，或有已證實 Blocker。
 
 回報 scope、validator exit code、修復輪數、finding ID、全量審計狀態與殘餘風險。不得只回報「翻譯看起來很好」。
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。

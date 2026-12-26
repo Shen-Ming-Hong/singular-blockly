@@ -1,6 +1,6 @@
 ---
 name: maintain-singular-blockly
-description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 bug、新功能、UI/UX、文件、技能或 CI 開工前，以及開 PR、合併與任務收尾時。先隔離任務 worktree 與分支、檢查與其他開啟中 PR 的重疊，把階段檢查點放進任務 checklist，再依變更範圍定位正式來源並選擇驗證；多個 PR 並行時依整合佇列一次合併一個，符合前置條件的非發布 PR 可自主 squash 合併；收尾做技能回顧，把經驗寫回技能。翻譯、資安、Git、發布與完整 SDD 另依其專用技能處理。
+description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 bug、新功能、UI/UX、文件、技能或 CI 開工前，以及開 PR、合併與任務收尾時。先隔離任務 worktree 與分支、檢查與其他開啟中 PR 的重疊，把階段檢查點放進任務 checklist，再依變更範圍定位正式來源並選擇驗證；多個 PR 並行時依整合佇列一次合併一個，符合前置條件的非發布 PR 可自主 squash 合併；收尾必做經驗檢查，把經驗寫回技能。翻譯、資安、Git、發布與完整 SDD 另依其專用技能處理。
 ---
 
 # 維護 Singular Blockly
@@ -11,16 +11,17 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
 
 下面的規則都寫在本技能或其他技能裡，但它們生效的時間點在開工之後，只在開工讀一次時最常被漏（SDD 判斷 #257、#295 兩次先實作才補；README GIF 2026-11-16 寫成規則，0.98.0 仍要 Ray 提醒才補）。開工時把四段裡適用的項目抄進進度 checklist，到該階段逐項打勾；細節看連過去的段落，不在這裡重寫。
 
-- **開工：** SDD 判斷與發布門檻類別（「動手前」第 1 步）；與開啟中 PR 的檔案重疊（[並行開發工作目錄](references/parallel-worktrees.md)）；「為什麼會這樣」先查原本的 PR 與討論串（[維護經驗](references/lessons.md)）；提案或 UI/UX 先查業界標準、新介面先給 Ray 看（「動手前」第 5 步）；改 WebView 先用 `modern-web-guidance`。
-- **開 PR 前：** 依 [驗證分層](references/verification-tiers.md) 驗證並逐項寫成通過／失敗／沒驗到；PR 描述照 `.github/pull_request_template.md` 寫齊 SDD 判斷、發布門檻類別、業界參考（UI/UX 時）、`Closes #N` 或 `Part of #N`（`git-workflow`）與技能回顧；需要 Ray 實測或看外觀的，照「Mac 測試與使用者工作並行」。Extension Host 送往 WebView 的訊息多了欄位或錯誤碼時，確認接收端的白名單也改了（[維護經驗](references/lessons.md)「訊息加欄位要一起改接收端的白名單」；spec 087 新增 `knownNetworks` 與兩個錯誤碼時又差點漏掉，CyberBrick 設定結果會整包被丟掉）。
-- **合併後：** 背景監看 `master` CI（「驗證與交付」）；改到畫面時檢查 README GIF 與第一次使用的說明卡片是否還符合；issue 已關閉；有發布正在準備時通知發布的討論串（`pr-review-release`）。
-- **收尾：** 做「任務收尾：技能回顧」，結果寫進 PR 描述或最後的回報。
+- **開工：** SDD 判斷與發布門檻類別（「動手前」第 1 步）；與開啟中 PR 的檔案重疊（[並行開發工作目錄](references/parallel-worktrees.md)）；「為什麼會這樣」先查原本的 PR 與討論串（[維護經驗](references/lessons.md)）；提案或 UI/UX 先查業界標準、新介面先給 Ray 看（「動手前」第 5 步）；做既有功能的同類版本時先列對照表（「動手前」第 2 步）；要寫新 spec 時先占編號（[SDD 分級](references/sdd-gate.md)「占用規格編號」）；改 WebView 先用 `modern-web-guidance`。
+- **開 PR 前：** 依 [驗證分層](references/verification-tiers.md) 驗證並逐項寫成通過／失敗／沒驗到；PR 描述照 `.github/pull_request_template.md` 寫齊 SDD 判斷、發布門檻類別、業界參考（UI/UX 時）、`Closes #N` 或 `Part of #N`（`git-workflow`）與技能回顧；需要 Ray 實測或看外觀的，照「Mac 測試與使用者工作並行」。**新的使用者可見功能在同一個 PR 補齊引導**：第一次使用的說明卡片（已看過導覽的人另給一次性卡片）、README 文字與操作 GIF；做不了的寫明原因與由誰補（#387、#389 都漏，到發布 #390 才發現，Ray：「這是新功能可以補卡片」）。送往外部服務的欄位或數量有變時，同一個 PR 更新 `PRIVACY.md` 與 README（`security-checker`）。Extension Host 送往 WebView 的訊息多了欄位或錯誤碼時，確認接收端的白名單也改了（[維護經驗](references/lessons.md)「訊息加欄位要一起改接收端的白名單」；spec 087 新增 `knownNetworks` 與兩個錯誤碼時又差點漏掉，CyberBrick 設定結果會整包被丟掉）。
+- **合併後：** 背景監看 `master` CI（「驗證與交付」）；改到既有畫面時檢查 README GIF 與說明卡片是否還符合；issue 已關閉；有發布正在準備時通知發布的討論串（`pr-review-release`）。
+- **收尾（必過）：** 做「收尾：經驗檢查」，把「已登記…」或「檢查過，無新增」寫進 PR 描述或最後的回報；沒寫不能合併、回報完成或結案。
 
 ## 動手前
 
 1. **SDD 判斷（必做，寫程式前）。** 對照 `AGENTS.md`「Spec-Driven Development」的觸發清單，逐項判斷本次變更是否碰到：Extension Host 與 WebView 的訊息約定、Blockly 積木與產生器的約定、持久化的工作區格式、開發板上傳流程、managed runtime、安全邊界、重大相容性變動（重大依賴升級依實際影響判斷）。符合任何一項，先依 `AGENTS.md` 的順序跑完 Spec Kit 流程（`speckit-specify` 起）再寫程式；修 bug 也一樣，只要改到上述流程的行為。都不符合才走一般維護。這一步放在任務 checklist 的第一項，做完才開始改檔（2026-11-26 回饋遮蔽 #295 先實作、開了草稿 PR 才發現碰到安全邊界而補 SDD）。判斷結果（符合哪一項、或逐項說明為何不符合）寫進 PR 描述的「SDD 判斷」段落；無法確定時視為符合，或先問 Ray。依 [SDD 分級與版本門檻](references/sdd-gate.md) 再依規模分成 No SDD、Lightweight plan、Full SDD 三級；走 Full SDD 或接續既有 SDD 前，先通過該文件的 Spec Kit 版本門檻。
    - 同一步依 `pr-review-release`「發布門檻」判斷類別（一般／新介面／硬體），寫進 PR 描述；改到上傳流程的任何一段（快取、檔案寫入或存檔時機）都算硬體。#307 改上傳快取被當成純軟體合併，到 0.95.0 準備發布才發現沒有實測，臨時請 Ray 用 ESP32 補測。
 2. 從入口追到寫入、產生程式碼或硬體操作的終點，查找所有共用函式的呼叫者；在共同根因處修正。
+   - **做既有功能的同類版本時（新板子的上傳、另一種匯入），先逐項對照既有做法再設計。** 開工列一張差異表：清單與掃描、版面與元件、狀態偵測與更新時機、完成條件與進度文字、斷線或換位址後的復原、錯誤訊息；能共用的元件直接共用，刻意不同的寫出理由。#405 做 ESP32 Wi-Fi 上傳時沒有先對照 CyberBrick，Ray 分四次指出掃描清單、介面、連線狀態、上傳流程不一致，最後又要求整體重對一次；#409 又補了「點一下就進設定」。
 3. 分清楚貢獻者技能與產品技能：前者以 `.github/skills/` 為來源、由 `.agents/skills/` 連結；後者由 `resources/project-skills/singular-blockly/` 封裝並安裝到使用者專案。不要直接改生成或已安裝副本。
 4. 沿用 `AGENTS.md` 的架構與安全規則。處理程式碼安全時使用 `security-checker`；有翻譯變更時使用 `i18n-maintenance`；範例、依賴、回饋或硬體問題使用相應專用技能。
 5. **任何提案與任何 UI/UX 修改都要先查業界現代主流標準（強制）。** 提案（新功能、新畫面、互動流程、開發流程或工具鏈的方向）與修改元件的 UI/UX（WebView 面板、對話框、選單、工具箱、捲軸、按鈕、主題配色、通知與錯誤畫面等）之前，先查現代主流標準與同類產品怎麼做，再回來評估本站最合適的做法。依 [業界標準參考與回報](references/industry-standards.md) 選參考並套用回報模板：交給 Ray 的每則提案或 UI/UX 回報、PR 描述都要有 (1) 業界參考（名稱與連結）、(2) 現況與標準的差距、(3) 建議的下一步與理由取捨，少一段就是還沒完成。
@@ -41,7 +42,7 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
   - 衝突由該任務自行解決，並確認沒有吃掉其他任務已併入的改動；解決不了就停止、還原這次 merge（`git merge --abort`），回報 Ray。
   - 併入後依需要跑 `npm install`（依賴有變時）與 `npm run compile`，確認開發模式視窗會載入新版本。雲端工作階段透過 Remote Control 在該資料夾執行這些命令；桌面工作階段可直接在該資料夾操作。
   - **Remote Control 的起始目錄不一定是要求的資料夾**（2026-11-15、11-16 幾次都開在 Ray 另一個已核准的資料夾）。給它的指令第一步一律 `cd /Users/user/Documents/singular-blockly`，並確認 `package.json` 的 `name` 是 `singular-blockly` 才往下做；不要寫「在這個資料夾」。
-  - **Mac 上會改 repo 的步驟，要 Ray 在討論串親手打字同意**（2026-12-05 #351）：Ray Mac 上 Claude Code 的自動權限只接受 Ray 在討論串打的文字，決策卡的選擇不算；同意只涵蓋文字裡點名的分支與動作，別的討論串的分支要另外取得。需要時直接給 Ray 一句可照打的同意文字，寫明分支與動作，例如「同意在 Mac 上把 origin/master 和 origin/claude/xxx merge 進 local/integration 並 npm run compile」，不要先發決策卡。唯讀的查日誌、`git status`、`pgrep` 不需要。
+  - **Mac 上會改 repo 的步驟，要 Ray 在討論串親手打字同意**（2026-12-05 #351）：Ray Mac 上 Claude Code 的自動權限只接受 Ray 在討論串打的文字，決策卡的選擇不算；同意只涵蓋文字裡點名的分支與動作，別的討論串的分支要另外取得。需要時直接給 Ray 一句可照打的同意文字，寫明分支與動作，例如「同意在 Mac 上把 origin/master 和 origin/claude/xxx merge 進 local/integration 並 npm run compile」，不要先發決策卡。唯讀的查日誌、`git status`、`pgrep` 不需要。**一次要齊：** 先唯讀查完 `git status`、`git log origin/master..local/integration`、有沒有開發模式視窗、測試專案在不在，再給一句涵蓋全部動作的文字（改名重建、要併的分支、`npm install`、`npm run compile`、建測試專案、開視窗）；沒查就先要，#387、#405 都讓 Ray 打了兩次，#416 先查再要一次就好。
   - 每次併入前先看 `git log --oneline origin/master..local/integration`：上面有已合併進 `master` 的任務 merge 時，先依下方步驟重建再併入，不要疊在舊 merge 上（2026-11-16 導覽分支併入時就因此在兩個檔案衝突）。
   - 收到 Remote Control 回報 compile 成功後才請 Ray 測，請求連線時先說「編譯好會通知」。只在雲端截圖的原型（例如注入編輯器的樣式或腳本）還沒進 Ray 的整合分支，給 Ray 看時直接說明本機還看不到。
   - **真人測試的開法：用終端機直接開一個開發模式視窗，不先開 repo 視窗再按 F5**（Ray，2026-12-03）。compile 成功後，Remote Control 在 Mac 上執行：
@@ -55,6 +56,7 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
     - 開完用 `pgrep -fl extensionDevelopmentPath` 確認程序帶著 `--extensionDevelopmentPath`，再回報。
     - 這種開法沒有掛上中斷點除錯器。Webview 用「Developer: Open Webview Developer Tools」除錯；要在擴充功能的 TypeScript 下中斷點，從另一個 VS Code 視窗 attach 到 port 9229，或改回在 repo 視窗按 F5。
   - 測試說明先寫怎麼開啟：要測的是積木包這類仍在預設關閉設定後的既有功能時，第一步是打開哪個設定；會刪檔或不能復原的動作，先指出哪些不能復原並建議用測試專案或先備份（#333 的 CAR 專案有 521 份自動備份）。
+  - **請 Ray 測之前，自己先走一遍步驟，排除會擋住測試的條件：** 開發版的版號低於功能要求的最低版本（#387，Ray：「這樣我不能測試」）；`vscode://` 連結叫不起 Insiders，要用 `vscode-insiders://`；接腳與板載 LED 查板子資料，不只看選單標示（Super Mini 是 GPIO8，選單卻標 D13）。測試專案與積木先建好放進 `extension_test/`；幾個 PR 一起等測時合成一個視窗、一份步驟（#415、#416）；步驟排成最少重打密碼、最少插拔（#409，Ray 嫌一直輸入密碼繁瑣）。
   - 準備好就主動通知 Ray 可以測了，說明併入了哪個分支、開了哪個測試專案、要看哪些畫面（亮色／深色主題、受影響的互動）或要測哪些板子與流程，以及更新後怎麼重新載入。
   - 同時有幾件事在等 Ray、Ray 只回「OK」時，先問是指哪一項、在哪塊板子或哪個平台測的，再當成門檻證據（#322、#330）。
   - 硬體問題先用 Remote Control 唯讀抽 Mac 上擴充功能的日誌（`~/Library/Application Support/Code - Insiders/logs/` 底下含 Singular Blockly 的輸出）找時間軸，再猜原因；Ray 回報硬體測試結果後，也先抽同一段時間的日誌核對再記錄。#351 第一次從日誌找到 macOS 擋連線 20 秒；Ray 回「正常」後日誌裡還有兩次失敗的上傳，因此找到第三個根因。
@@ -72,7 +74,10 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
 - **只有圖示的按鈕：** 名稱同時寫在 `aria-label` 與 `title`（要翻譯的話由 `languageManager` 一起設定，兩者用同一段文字），圖示 SVG 設 `aria-hidden="true"`。主要動作與刪除類動作保留文字，不只放圖示。新圖示沿用本專案已在用的 Lucide（ISC 授權），同一個意思全站用同一個圖示。小的圓形按鈕把 `padding` 歸零、用 `display: grid; place-items: center` 置中，避免在不同字型或平台上偏一邊。
 - **對話框只做單一任務：** 確認、簡短設定、單一選擇放對話框；多步驟操作、長表單或需要邊看邊改的內容（例如積木設計器之後再擴充時）改用整頁或側欄。對話框裡的欄位用對話框自己的完整樣式，不借用其他表單的 class。
 - **對話框的鍵盤與焦點：** Esc 可以關閉；開啟後焦點進到對話框；關閉後焦點回到開啟它的按鈕，按鈕若已被收合或隱藏，先讓它看得見再移過去，否則移到合理的上一層。
-- **對話框不超出視窗：** 最大高度等於可視區，只有內容區捲動，標題與按鈕固定看得到；內容放不下時改成整頁的專注畫面（#318 的新增裝置）。
+- **對話框不超出視窗：** 最大高度等於可視區，只有內容區捲動，標題與按鈕固定看得到；內容放不下時先善用寬度改成左右並排（窄視窗退回單欄），還是放不下再改成整頁的專注畫面（#318 的新增裝置、#409 的新增 Wi-Fi）。
+- **長步驟要說正在做什麼、最久多久：** 超過幾秒的步驟把下載、編譯、寫入分開顯示，時間用第一次執行的實測值，並說明能不能取消或拔線。#409 把 92 秒的首次編譯顯示成「正在載入，約一分鐘」，Ray 以為卡住。
+- **設定放在它生效的範圍：** 整包或整個專案共用的設定不放在單一項目的分頁裡，並在標題寫出範圍（#395 的函式庫與 setup 讓 Ray 以為每個積木都要重設）。
+- **選單用 `select`＋「其他…」，不用 `datalist`：** VS Code webview 的 `datalist` 會依目前的值過濾、也不跟主題（#405，Ray：「清單怎麼長這樣」）。
 - **確認放哪裡（#331 盤點）：** 跟編輯器內容有關、要就近看到名稱或數量的確認，用網頁內的共用確認對話框（換板清空、刪除裝置或備份、還原、載入範例、積木包變更、Blockly 刪除與變數）；網頁還沒開、跟 VS Code 本身有關、信任或安全決策（積木包下載函式庫、開編輯器前的安全檢查）與檔案選擇才留 VS Code。不用 `window.confirm` 或右下角通知做決定。按鈕寫動作名、危險動作用錯誤色、開啟時焦點在「取消」、Esc 等於取消。改一類確認時整類一起改，沒改的列在 PR 描述；#333 漏了刪除備份，Ray 用一個「?」指出來。
 - **圖示與狀態標示：** 不用 ▼ 這類文字符號當圖示；細的 chevron 只用在真的展開／收合，前往下一頁用明確的按鈕。選取或目標項目同時用文字、圖示與顏色標示（WCAG 1.4.1），而且要和實際會發生的事一致（#325 USB 接著的板子標成「這次上傳到這台（USB）」）。空白狀態說要做什麼，完成畫面說下一步，第一次用到的功能就地說明並留一個「?」可以再看。
 - **窄視窗與分割編輯器：** 版面規則要在編輯器被分割或很窄時也驗，截圖時「退回舊版行為」不能報成符合預期（#327 在窄視窗變單欄，#332 改成至少兩欄、必要時橫向捲動，並把 Ray 截圖裡要的方正形狀寫成測試）。
@@ -105,16 +110,6 @@ description: 在 Singular Blockly 儲存庫做任何寫入任務時使用：修 
 - **等 CI、發布 run、部署或 Remote Control 結果時用背景監看，不用長間隔提醒（Ray，2026-11-27：「每次都等過頭」）。** 開一個背景程式每 30–60 秒查一次狀態，結束（成功、失敗、取消、逾時都算）就喚醒自己接著做，例如 Bash 背景執行的 `until` 迴圈，或會在狀態改變時輸出的 Monitor。公開 repo 的 Actions 狀態可用 `curl -s https://api.github.com/repos/Shen-Ming-Hong/singular-blockly/actions/runs?head_sha=<SHA>` 唯讀查詢，tag 用 `git ls-remote --tags origin`；PR 的 CI 另外用 `subscribe_pr_activity`。`send_later` 這類定時提醒只當 20 分鐘以上的保底，不當主要的等待方式。
 - 何時發布依 `pr-review-release` 的「何時發布」：以改動是否進到使用者安裝的 VSIX、使用者是否感受得到判斷 patch、累積 minor 或不用發；patch／minor 由協調者判斷並執行、發布後回報 Ray（見 `pr-review-release` 的「誰決定發布」），major 候選仍先問 Ray。新的使用者可見介面須 Ray 確認外觀、涉及硬體行為須 Ray 完成實體硬體測試，通過後直接以預設開啟的形式合併，未通過前不合併也不發布；不再用預設關閉的設定先合併（Ray，2026-12-04；積木包的既有設定是例外，見該技能的「發布門檻」）。
 
-## 任務收尾：技能回顧
+## 收尾：經驗檢查（必過）
 
-每個寫入任務回報完成前做一次，讓技能跟著實際工作調整。結果寫進 PR 描述的「技能回顧」段落；沒有要改的就寫「無」，不要省略這一段。
-
-1. **Ray 這次有沒有糾正、提醒或改方向？**（一個「?」、「怎麼又…」、要求重做或補做都算。）有就接著問 2 和 3。
-2. **是不是技能裡已有、卻沒照做的規則？** 是的話修入口，不要再寫一條同義規則：把它加進上方「階段檢查點」、改技能 `description` 或 `AGENTS.md`「Skill Routing」的觸發條件，或把規則移到該階段一定會讀到的位置。
-3. **有沒有新的、可重用的根因，而且有 PR、日誌或測試當證據？** 有就更新負責那個領域的技能正文；跨領域的寫進 [維護經驗](references/lessons.md)，用「問題／規則／證據」格式（`check:skills` 會擋沒有證據的條目）。單次事件、沒有證據或只是個人偏好的，不寫。
-
-怎麼改：
-
-- Ray 給的常設指示（「以後…」「每次都…」）當場寫進對應技能，註明日期與 Ray，不等彙整。
-- 其他修改小、而且沒有其他開啟中 PR 改到同一個技能檔時，放進同一個 PR；否則在「技能回顧」段落寫下建議（哪個檔案、加或改哪句、證據），合併後用同一分支另開只改技能的 PR，或留給下一次彙整。技能 PR 跑 `npm run check:skills`，不進 VSIX、不發版。
-- **定期彙整（Ray 要求「提煉經驗」時）：** 用 `git log -- .github/skills AGENTS.md CLAUDE.md` 找上次彙整的 PR，列出之後已合併 PR 的「技能回顧」裡還沒套用的建議，再讀同一段期間 Ray 在討論串的糾正，合成一個技能 PR。同一條規則第二次被漏，先調整檢查點或 `description`，不加字；已寫進程式、測試或技能正文的 `lessons.md` 條目刪掉，保持在 20 KB 內。
+回報完成前，依 [經驗檢查](references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。

@@ -44,7 +44,7 @@ license: Apache-2.0
 - **暫存檔**：要執行或上傳的腳本不可用固定或可猜的檔名直接寫進 `os.tmpdir()`（Linux 的 `/tmp` 由所有使用者共用，可被預先建立或換成符號連結）；用 `mkdtemp` 建立每次呼叫專屬的目錄，以 `wx` 與 `0o600` 寫入，用完整個刪除。
 - **設定值進入命令**：從 VS Code 設定或 WebView 讀到的埠號、路徑等，組進遠端或本機命令前先驗證型別與範圍，不能只依 `package.json` 的設定 schema。
 - **反序列化**：`JSON.parse` 前後檢查大小與結構，再交給 workspace、board 或 command 流程。
-- **憑證與隱私**：不硬編碼金鑰；`log(message, level)` 只記非敏感診斷；錯誤訊息、PR 差異、截圖與回饋診斷不含密碼、token、絕對路徑或使用者檔案內容。
+- **憑證與隱私**：不硬編碼金鑰；`log(message, level)` 只記非敏感診斷；錯誤訊息、PR 差異、截圖與回饋診斷不含密碼、token、絕對路徑或使用者檔案內容。送往外部服務的欄位、數量或時機改變時，同一個 PR 更新 `PRIVACY.md` 與 README 的說明（#376 漏改，#380 準備發布時才發現）。
 - **動態執行**：區分 Blockly 產生的程式文字與實際執行；不可信資料不到達 `eval`、`new Function`、字串式 timer 或動態 `require`／`import`。
 
 路徑驗證範例：
@@ -90,3 +90,7 @@ if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute
 列出審查的邊界、每個 finding 的路徑與等級、反證結果、修正與測試，以及未驗證的殘餘風險。對外揭露依 [SECURITY.md](../../../SECURITY.md) 的 GitHub Security Advisory 流程，不在公開 issue 或 PR 描述寫可利用細節。
 
 參考：[VS Code WebView Security](https://code.visualstudio.com/api/extension-guides/webview#security)、[OWASP Top 10](https://owasp.org/www-project-top-ten/)。方法論更新時以官方來源為準，例如 [Anthropic Claude Security plugin](https://github.com/anthropics/claude-plugins-official)。
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。

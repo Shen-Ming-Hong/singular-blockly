@@ -91,3 +91,7 @@ README 的 `docs/images/readme/*.gif` 由 `scripts/record-readme-gifs.mjs` 在�
 - 截圖附在對話或 PR 留言中，說明看到了什麼；Marketplace／發布相關的證據不要放在暫存路徑後就宣稱已保存。
 - 本機通過但 CI 失敗時，以 CI log 為準重新診斷，不要因為本機通過就略過。
 - Commit／push／PR 交給 `git-workflow`；依賴 PR 交給 `manage-dependabot-prs`；安全 finding 交給 `security-vulnerability-fix`；合併與發布交給 `pr-review-release`。
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。
