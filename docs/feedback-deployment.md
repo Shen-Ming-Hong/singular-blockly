@@ -27,6 +27,8 @@
 
 2026-11-26 隨 #295（意見回饋改為自動遮蔽路徑、序列埠、IP 與裝置 ID，只拒收憑證；無 migration、無 secret 變動）由雲端工作階段依「合併後自動部署」以 `wrangler deploy` 執行：部署前 `d1 migrations list --remote` 為 No migrations to apply，新版本 `6a3b4597-f1f7-4f08-b9a3-e153dd520ef8` 承接 100% 流量（上一版 `380f8105-5ea3-4195-bd2e-a5d7a6d3ffa5`）。部署後 `/health`、`/privacy`、`/support`、`/terms` 均為 HTTP 200，英文 `/privacy` 已顯示遮蔽說明、繁中隱私頁日期為 2026 年 11 月 26 日，未認證 attachment route 為 Access 302，未認證回饋 API 為 401。未建立 production synthetic 回饋。
 
+2026-12-26 隨 #424（資料庫暫時出錯時回可重試的 503，不再讓使用者的回饋金鑰失效；無 migration、無 secret 變動）由雲端工作階段依「合併後自動部署」以 `wrangler deploy` 執行：部署前 `d1 migrations list --remote` 為 No migrations to apply，新版本 `6f59efb7-6b59-4174-b34f-7306c5d87238` 承接 100% 流量（上一版 `6a3b4597-f1f7-4f08-b9a3-e153dd520ef8`）。部署後 `/health`、`/privacy`、`/support`、`/terms` 均為 HTTP 200，未認證 attachment route 為 Access 302。未建立 production synthetic 回饋。
+
 ## Worker secrets
 
 以下值只能放入 Cloudflare secret store，不能寫入 `.dev.vars` 以外的本機暫存、Git、VSIX、CI log 或文件：
