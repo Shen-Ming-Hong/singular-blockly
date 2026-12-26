@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { createHmac } from '../../src/domain/auth';
+import { createFeedback } from '../../src/routes/feedback';
 import { D1FeedbackRepository } from '../../src/storage/d1';
 import fixture from '../fixtures/create-feedback.json';
 
@@ -130,6 +131,32 @@ describe('POST /api/v1/feedback', () => {
 		expect((await malformedJson.json()) as unknown).toEqual({
 			error: { code: 'invalid_payload', message: 'The feedback payload could not be accepted' },
 		});
+	});
+
+	it('keeps the reporter credential valid when the reporter lookup fails', async () => {
+		const failingDatabase = {
+			prepare: () => {throw new Error('D1_ERROR: storage is overloaded');},
+		} as unknown as D1Database;
+		const request = createRequest(fixture);
+		request.headers.set('authorization', `Bearer ${'C'.repeat(43)}`);
+		request.headers.set('cf-connecting-ip', '192.0.2.12');
+		const response = await createFeedback(request, { ...env, FEEDBACK_DB: failingDatabase });
+		expect(response.status).toBe(503);
+		expect(await response.json()).toMatchObject({ error: { code: 'feedback_unavailable' } });
+	});
+
+	it('returns invalid_reporter for a revoked reporter', async () => {
+		const secret = 'B'.repeat(43);
+		const now = Math.floor(Date.now() / 1000);
+		const secretHmac = await createHmac(secret, env.REPORTER_HMAC_PEPPER);
+		await new D1FeedbackRepository(env.FEEDBACK_DB).ensureReporter(secretHmac, now);
+		await env.FEEDBACK_DB.prepare('UPDATE reporters SET revoked_at = ?1 WHERE secret_hmac = ?2').bind(now, secretHmac).run();
+		const request = createRequest(fixture);
+		request.headers.set('authorization', `Bearer ${secret}`);
+		request.headers.set('cf-connecting-ip', '192.0.2.11');
+		const response = await exports.default.fetch(request);
+		expect(response.status).toBe(401);
+		expect(await response.json()).toMatchObject({ error: { code: 'invalid_reporter' } });
 	});
 
 	it('atomically rejects creation after an already-resolved reporter is revoked', async () => {

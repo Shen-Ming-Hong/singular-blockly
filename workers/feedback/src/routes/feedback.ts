@@ -106,8 +106,12 @@ export async function createFeedback(request: Request, env: Env): Promise<Respon
 	let reporter;
 	try {
 		reporter = await repository.ensureReporter(secretHmac, now);
-	} catch {
-		return apiError(401, 'invalid_reporter', 'The reporter credential is no longer valid');
+	} catch (error) {
+		if (error instanceof Error && error.message === 'reporter_revoked') {
+			return apiError(401, 'invalid_reporter', 'The reporter credential is no longer valid');
+		}
+		// The client deletes its credential on 401, so a storage failure must stay retryable.
+		return apiError(503, 'feedback_unavailable', 'Feedback could not be saved. Please retry safely.');
 	}
 	const requestSha256 = await sha256Json({ input: validation.value, screenshotSha256: screenshot?.sha256 ?? null });
 	const replay = await repository.getIdempotency(reporter.id, ROUTE_KEY, idempotencyKey);
