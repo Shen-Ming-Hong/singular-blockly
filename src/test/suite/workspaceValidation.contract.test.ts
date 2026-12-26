@@ -66,12 +66,12 @@ suite('Workspace Candidate Runtime Contract', () => {
 		assert.match(source, /blockContract\.boards\.includes\(documentState\.board\)/);
 		assert.match(source, /blockContract\.variants\?\.\[documentState\.board\]/);
 		assert.match(source, /loadWithConnectionClassification/);
-		assert.match(source, /missing a\\\(n\\\) \(\?:next\|previous\|output\)/);
+		assert.match(source, /describeConnectionError\(error, state\)/);
 		assert.doesNotMatch(source, /const inputs = new Map\(blockContract\.inputs/);
 		assert.match(source, /validateField/);
 		assert.match(source, /field\.optionsMode !== 'dynamic'/);
 		assert.match(source, /validateDynamicDropdowns/);
-		assert.match(source, /serializedConnectionsPreserved/);
+		assert.strictEqual((source.match(/findLostConnection\(/g) || []).length, 2);
 		assert.match(source, /requiredExtraState/);
 		assert.strictEqual((source.match(/new Blockly\.Workspace\(\)/g) || []).length >= 2, true);
 		assert.match(source, /firstWorkspace\?\.dispose\(\)/);
@@ -101,6 +101,62 @@ suite('Workspace Candidate Runtime Contract', () => {
 			false,
 			'a same-type replacement must not count as preserving the original connection'
 		);
+	});
+
+	test('connection problems name the block and the input to fix', () => {
+		const policy = (global as any).window.blocklyRuntime;
+		(global as any).window.currentBoard = 'uno';
+		(global as any).window.currentProgrammingLanguage = 'arduino';
+		const number = { type: 'math_number', fields: { NUM: 1000 } };
+		const problemOf = (statement: any): unknown => {
+			const state = {
+				blocks: { languageVersion: 0, blocks: [{ type: 'arduino_setup_loop', id: 'root', inputs: { LOOP: { block: statement } } }] },
+			};
+			const workspace = new runtime.Blockly.Workspace();
+			runtime.setWorkspace(workspace);
+			try {
+				runtime.Blockly.serialization.workspaces.load(state, workspace);
+				return policy.findLostConnection(state, runtime.Blockly.serialization.workspaces.save(workspace));
+			} catch (error) {
+				return policy.describeConnectionError(error, state);
+			} finally {
+				workspace.dispose();
+			}
+		};
+		const delay = { type: 'arduino_delay', id: 'wait', fields: { TIME: 1000 } };
+
+		assert.strictEqual(problemOf(delay), null);
+		// TIME is a field on this block, so writing it as an input is a likely mistake
+		assert.deepStrictEqual(problemOf({ type: 'arduino_delay', inputs: { TIME: { shadow: number } } }), {
+			blockType: 'arduino_delay', field: 'TIME',
+		});
+		assert.deepStrictEqual(problemOf({ type: 'controls_if', inputs: { IF0: { block: number } } }), {
+			blockType: 'controls_if', field: 'IF0',
+		});
+		assert.deepStrictEqual(problemOf({ ...delay, next: { block: number } }), { blockType: 'math_number', field: 'previous' });
+		assert.deepStrictEqual(
+			problemOf({ type: 'text_print', inputs: { TEXT: { shadow: { type: 'text_length', inputs: { VALUE: { block: { type: 'text' } } } } } } }),
+			{ blockType: 'text' }
+		);
+		assert.strictEqual(policy.describeConnectionError(new Error('missing a(n) next'), {}), null);
+	});
+
+	test('a lost child is reported with its parent block and input', () => {
+		const policy = (global as any).window.blocklyRuntime;
+		const state = (blocks: any[]) => ({ blocks: { languageVersion: 0, blocks } });
+		const child = { type: 'text_print', id: 'child' };
+		assert.deepStrictEqual(
+			policy.findLostConnection(
+				state([{ type: 'arduino_setup_loop', id: 'root', inputs: { LOOP: { block: child } } }]),
+				state([{ type: 'arduino_setup_loop', id: 'root' }])
+			),
+			{ blockType: 'arduino_setup_loop', field: 'LOOP' }
+		);
+		assert.deepStrictEqual(
+			policy.findLostConnection(state([{ ...child, id: 'first', next: { block: child } }]), state([{ ...child, id: 'first' }])),
+			{ blockType: 'text_print', field: 'next' }
+		);
+		assert.deepStrictEqual(policy.findLostConnection(state([child]), state([])), { blockType: 'text_print' });
 	});
 
 	test('formal live loads recheck their deadline after asynchronous board preparation', () => {
@@ -140,6 +196,12 @@ suite('Workspace Candidate Runtime Contract', () => {
 			issue: { code: 'ROUND_TRIP_FAILED' }, mainBlockStateRepaired: true,
 		}), false);
 		assert.strictEqual(validation.isWorkspaceInitialLoadResultMessage({ ...base, normalizedDocument: undefined }), false);
+	});
+
+	test('a file that is already broken when the editor opens is reported with its block', () => {
+		const source = fs.readFileSync(path.join(ROOT, 'media', 'js', 'blocklyEdit.js'), 'utf8');
+		assert.match(source, /message\.initialLoadRequestId && message\.document \? validateWorkspaceCandidateDocument\(message\) : null/);
+		assert.match(source, /postWorkspaceLoadFailure\(message, code, details\)/);
 	});
 
 	test('TXT virtual-control-only candidates remain valid and normalize their companion document', () => {
