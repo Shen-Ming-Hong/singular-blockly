@@ -67,14 +67,9 @@ window.arduinoGenerator.forBlock['variables_set'] = function (block) {
 					varType = 'float';
 				} else {
 					// 檢查數值範圍決定整數型態
+					// 型別只看第一次指定的值，之後還會累加，所以不用 int8_t：計數器從 0 開始，加到 128 就會變成負數
 					const numValue = parseInt(num);
-					if (numValue >= -128 && numValue <= 127) {
-						varType = 'int8_t';
-					} else if (numValue >= -32768 && numValue <= 32767) {
-						varType = 'int16_t';
-					} else {
-						varType = 'long';
-					}
+					varType = numValue >= -32768 && numValue <= 32767 ? 'int' : 'long';
 				}
 				break;
 			case 'logic_boolean':
