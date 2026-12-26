@@ -393,35 +393,84 @@
 		);
 	}
 
-	function serializedConnectionsPreserved(candidateState, normalizedState) {
+	/**
+	 * 找出存檔後第一個不見或換掉的連接。
+	 * @returns {{blockType: string|undefined, field?: string}|null} 出問題的積木與接口名稱；全部保留時為 null
+	 */
+	function findLostConnection(candidateState, normalizedState) {
 		const candidateRoots = candidateState?.blocks?.blocks || [];
 		const normalizedRoots = normalizedState?.blocks?.blocks || [];
-		const compareBlock = (candidateBlock, normalizedBlock) => {
-			if (!candidateBlock || !normalizedBlock || candidateBlock.type !== normalizedBlock.type) {
-				return false;
-			}
-			if (typeof candidateBlock.id === 'string' && candidateBlock.id !== normalizedBlock.id) {
-				return false;
-			}
+		const isSameBlock = (candidateBlock, normalizedBlock) =>
+			Boolean(candidateBlock && normalizedBlock) &&
+			candidateBlock.type === normalizedBlock.type &&
+			(typeof candidateBlock.id !== 'string' || candidateBlock.id === normalizedBlock.id);
+		const compareChildren = (candidateBlock, normalizedBlock) => {
 			for (const [inputName, candidateInput] of Object.entries(candidateBlock.inputs || {})) {
 				const normalizedInput = normalizedBlock.inputs?.[inputName];
-				if (!normalizedInput) {return false;}
+				if (!normalizedInput) {return { blockType: candidateBlock.type, field: inputName };}
 				for (const slot of ['block', 'shadow']) {
 					const candidateChild = candidateInput?.[slot];
-					if (candidateChild && !compareBlock(candidateChild, normalizedInput[slot])) {return false;}
+					if (!candidateChild) {continue;}
+					if (!isSameBlock(candidateChild, normalizedInput[slot])) {
+						return { blockType: candidateBlock.type, field: inputName };
+					}
+					const lost = compareChildren(candidateChild, normalizedInput[slot]);
+					if (lost) {return lost;}
 				}
 			}
 			const candidateNext = candidateBlock.next?.block;
-			if (candidateNext && !compareBlock(candidateNext, normalizedBlock.next?.block)) {return false;}
-			return true;
+			if (!candidateNext) {return null;}
+			if (!isSameBlock(candidateNext, normalizedBlock.next?.block)) {
+				return { blockType: candidateBlock.type, field: 'next' };
+			}
+			return compareChildren(candidateNext, normalizedBlock.next.block);
 		};
 
-		return candidateRoots.every((candidateRoot, index) => {
-			const normalizedRoot = typeof candidateRoot.id === 'string'
+		for (const [index, candidateRoot] of candidateRoots.entries()) {
+			const normalizedRoot = typeof candidateRoot?.id === 'string'
 				? normalizedRoots.find(root => root.id === candidateRoot.id)
 				: normalizedRoots[index];
-			return compareBlock(candidateRoot, normalizedRoot);
-		});
+			if (!isSameBlock(candidateRoot, normalizedRoot)) {return { blockType: candidateRoot?.type };}
+			const lost = compareChildren(candidateRoot, normalizedRoot);
+			if (lost) {return lost;}
+		}
+		return null;
+	}
+
+	function serializedConnectionsPreserved(candidateState, normalizedState) {
+		return findLostConnection(candidateState, normalizedState) === null;
+	}
+
+	/**
+	 * 把 Blockly 載入時的連接錯誤轉成出問題的積木與接口名稱，讓編輯 main.json 的人或 AI 知道要改哪裡。
+	 * @returns {{blockType: string|undefined, field?: string}|null} 不是連接錯誤時為 null
+	 */
+	function describeConnectionError(error, state) {
+		const { MissingConnection, BadConnectionCheck, RealChildOfShadow } = Blockly.serialization.exceptions;
+		if (error instanceof MissingConnection) {
+			const name = /missing a\(n\) (.+)\nconnection/.exec(error.message)?.[1];
+			return { blockType: error.block?.type, ...(name ? { field: name } : {}) };
+		}
+		if (error instanceof RealChildOfShadow) {return { blockType: error.state?.type };}
+		if (!(error instanceof BadConnectionCheck)) {return null;}
+		const findParent = block => {
+			for (const [inputName, input] of Object.entries(block?.inputs || {})) {
+				for (const child of [input?.block, input?.shadow]) {
+					if (!child) {continue;}
+					if (child === error.childState) {return { blockType: block.type, field: inputName };}
+					const found = findParent(child);
+					if (found) {return found;}
+				}
+			}
+			const next = block?.next?.block;
+			if (!next) {return null;}
+			return next === error.childState ? { blockType: block.type, field: 'next' } : findParent(next);
+		};
+		for (const root of state?.blocks?.blocks || []) {
+			const found = findParent(root);
+			if (found) {return found;}
+		}
+		return { blockType: error.childBlock?.type };
 	}
 
 	function restoreBlocklyMessages(snapshot) {
@@ -651,7 +700,9 @@
 		normalizeWorkspaceState,
 		loadWorkspaceState,
 		findNewOrphanStatementBlock,
+		findLostConnection,
 		serializedConnectionsPreserved,
+		describeConnectionError,
 		loadCoreLocale,
 		applyLocale,
 		installDialogAdapter,

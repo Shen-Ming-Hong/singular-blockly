@@ -5469,13 +5469,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 		boardSelect.addEventListener('change', event => switchBoardTo(event.target.value));
 	}
 
-	const postWorkspaceLoadFailure = (message, code = 'LIVE_LOAD_FAILED') => {
+	const postWorkspaceLoadFailure = (message, code = 'LIVE_LOAD_FAILED', details = {}) => {
 		if (message.initialLoadRequestId) {
 			vscode.postMessage({
 				command: 'workspaceInitialLoadResult',
 				requestId: message.initialLoadRequestId,
 				success: false,
-				issue: { code },
+				issue: { code, ...details },
 			});
 		}
 		if (message.requestId) {
@@ -5484,7 +5484,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				requestId: message.requestId,
 				generation: message.generation,
 				success: false,
-				issue: { code },
+				issue: { code, ...details },
 			});
 		}
 	};
@@ -5927,7 +5927,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 			// 發生錯誤時也要重置鎖定標記
 			isLoadingFromFileWatcher = false;
 			clearTxtVirtualControlPendingLoadOptions();
-			postWorkspaceLoadFailure(message);
+			// 開啟編輯器時的檔案沒有先驗證過，載入失敗後再驗證一次，才知道是哪個積木有問題
+			const validation = message.initialLoadRequestId && message.document ? validateWorkspaceCandidateDocument(message) : null;
+			const { code, ...details } = validation?.issue || {};
+			postWorkspaceLoadFailure(message, code, details);
 		}
 	};
 
@@ -6082,10 +6085,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 				try {
 					withCyberBrickNameHydrationScope(() => window.blocklyRuntime.loadWorkspaceState(state, targetWorkspace));
 				} catch (error) {
-					const message = error instanceof Error ? error.message : '';
-					if (/missing a\(n\) (?:next|previous|output)|cannot connect|could not connect|connection checks failed|unknown input|input .*does not exist/i.test(message)) {
-						throw { code: 'INVALID_CONNECTION' };
-					}
+					const problem = window.blocklyRuntime.describeConnectionError(error, state);
+					if (problem) throw { code: 'INVALID_CONNECTION', ...problem };
 					throw error;
 				}
 			};
@@ -6104,18 +6105,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 			}
 
 			const normalizedWorkspace = window.blocklyRuntime.saveWorkspaceState(firstWorkspace);
-			if (!window.blocklyRuntime.serializedConnectionsPreserved(serialized, normalizedWorkspace)) {
-				throw { code: 'INVALID_CONNECTION' };
-			}
+			const lostConnection = window.blocklyRuntime.findLostConnection(serialized, normalizedWorkspace);
+			if (lostConnection) throw { code: 'INVALID_CONNECTION', ...lostConnection };
 			validateDynamicDropdowns(serialized, normalizedWorkspace, firstWorkspace);
 			secondWorkspace = new Blockly.Workspace();
 			window.getBlocklyWorkspace = () => secondWorkspace;
 			loadWithConnectionClassification(normalizedWorkspace, secondWorkspace);
 			repairFunctionReferences(secondWorkspace, new Map());
 			const secondNormalized = window.blocklyRuntime.saveWorkspaceState(secondWorkspace);
-			if (!window.blocklyRuntime.serializedConnectionsPreserved(normalizedWorkspace, secondNormalized)) {
-				throw { code: 'INVALID_CONNECTION' };
-			}
+			const secondLostConnection = window.blocklyRuntime.findLostConnection(normalizedWorkspace, secondNormalized);
+			if (secondLostConnection) throw { code: 'INVALID_CONNECTION', ...secondLostConnection };
 			validateDynamicDropdowns(normalizedWorkspace, secondNormalized, secondWorkspace);
 			if (!secondNormalized?.blocks?.blocks?.length && !hasTxtVirtualControls) throw { code: 'ROUND_TRIP_FAILED' };
 			const normalizedDocument = { ...documentState, workspace: secondNormalized };
@@ -6140,8 +6139,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 				valid: false,
 				issue: {
 					code: issue.code,
-					...(typeof issue.blockType === 'string' ? { blockType: issue.blockType } : {}),
-					...(typeof issue.field === 'string' ? { field: issue.field } : {}),
+					...(typeof issue.blockType === 'string' ? { blockType: issue.blockType.slice(0, 128) } : {}),
+					...(typeof issue.field === 'string' ? { field: issue.field.slice(0, 128) } : {}),
 				},
 			};
 		} finally {
