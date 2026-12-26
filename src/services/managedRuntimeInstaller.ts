@@ -86,10 +86,14 @@ interface InstallLockRecord {
 	pid: number;
 	createdAt: string;
 	leaseUntil: string;
+	/** Machine the pid belongs to; absent in locks written by older versions. */
+	host?: string;
 }
 
 const LOCK_RELATIVE_PATH = path.join('locks', 'install.lock');
 const LOCK_RECLAIM_RELATIVE_PATH = path.join('locks', 'install.reclaim.lock');
+/** A pid is only comparable on the same system; WSL shares the Windows host name, so include the platform. */
+const LOCK_HOST = `${process.platform}:${os.hostname()}`;
 const LOCK_LEASE_MS = 120_000;
 const LOCK_RENEW_MS = 30_000;
 const LOCK_RECLAIM_LEASE_MS = 30_000;
@@ -408,7 +412,8 @@ export class ManagedRuntimeInstaller {
 
 	private async acquireLock(signal?: AbortSignal): Promise<() => Promise<void>> {
 		const ownerId = this.createId();
-		const startedAt = Date.now();
+		let waitingSince = Date.now();
+		let lastLease: string | undefined;
 		while (true) {
 			if (signal?.aborted) {
 				throw new ManagedRuntimeInstallerError('cancelled', 'Managed runtime installation was cancelled');
@@ -419,6 +424,7 @@ export class ManagedRuntimeInstaller {
 				pid: process.pid,
 				createdAt: this.now().toISOString(),
 				leaseUntil: new Date(this.now().getTime() + LOCK_LEASE_MS).toISOString(),
+				host: LOCK_HOST,
 			};
 			if (
 				!this.storage.files.fileExists(LOCK_RECLAIM_RELATIVE_PATH) &&
@@ -439,20 +445,14 @@ export class ManagedRuntimeInstaller {
 				};
 			}
 			const current = await this.readLock();
-			if (!current || (
-				Date.parse(current.leaseUntil) <= this.now().getTime() &&
-				!this.isProcessAlive(current.pid)
-			)) {
+			if (!current || this.isLockAbandoned(current)) {
 				const releaseReclaim = await this.tryAcquireReclaimGuard(ownerId);
 				if (releaseReclaim) {
 					try {
 						const latest = await this.readLock();
 						if (
 							(!latest || latest.ownerId === current?.ownerId) &&
-							(!latest || (
-								Date.parse(latest.leaseUntil) <= this.now().getTime() &&
-								!this.isProcessAlive(latest.pid)
-							))
+							(!latest || this.isLockAbandoned(latest))
 						) {
 							await this.storage.files.deleteFile(LOCK_RELATIVE_PATH);
 						}
@@ -462,7 +462,11 @@ export class ManagedRuntimeInstaller {
 					continue;
 				}
 			}
-			if (Date.now() - startedAt >= this.lockWaitMs) {
+			// A renewed lease means the other window is still installing, so keep waiting for it.
+			const lease = current && `${current.ownerId} ${current.leaseUntil}`;
+			if (lease && lastLease && lease !== lastLease) {waitingSince = Date.now();}
+			lastLease = lease ?? lastLease;
+			if (Date.now() - waitingSince >= this.lockWaitMs) {
 				throw new ManagedRuntimeInstallerError('install-locked', 'Another editor window is preparing the managed runtime');
 			}
 			await new Promise(resolve => setTimeout(resolve, 100));
@@ -519,6 +523,12 @@ export class ManagedRuntimeInstaller {
 		}
 	}
 
+	/** The owner is gone: its process ended on this machine, or its lease ran out. */
+	private isLockAbandoned(lock: InstallLockRecord): boolean {
+		if (this.isProcessAlive(lock.pid)) {return false;}
+		return lock.host === LOCK_HOST || Date.parse(lock.leaseUntil) <= this.now().getTime();
+	}
+
 	private isProcessAlive(pid: number): boolean {
 		if (!Number.isInteger(pid) || pid <= 0) {return false;}
 		try {
@@ -545,6 +555,7 @@ export class ManagedRuntimeInstaller {
 					pid: value.pid,
 					createdAt: value.createdAt,
 					leaseUntil: value.leaseUntil,
+					...(typeof value.host === 'string' ? { host: value.host } : {}),
 				}
 				: null;
 		} catch {

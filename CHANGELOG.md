@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   When `blockly/main.json` is rejected because a block is connected wrongly or an input name does not exist, `blockly/.singular-blockly/workspace-validation-status.json` now names the block and the input, which makes hand edits and AI edits easier to fix
 - 打開編輯器時 `blockly/main.json` 已經損壞、又沒有備份可以還原時，編輯器不再不斷重新載入
   The editor no longer reloads over and over when `blockly/main.json` is already broken on opening and there is no backup to restore
+- 第一次安裝工具時關掉或當掉 VS Code，重新打開後會立刻接手安裝，不再等一分鐘後失敗。另一個視窗還在安裝時，會繼續等它完成，不再先顯示失敗
+  If VS Code is closed or crashes during the first tool setup, reopening it takes over at once instead of failing after a minute. While another window is still installing, this window keeps waiting instead of showing a failure
 
 ## [0.106.1] - 2026-12-23
 

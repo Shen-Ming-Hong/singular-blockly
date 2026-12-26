@@ -327,6 +327,54 @@ suite('ManagedRuntime Installer', () => {
 		assert.ok(fs.existsSync(storage.layout.installLock));
 	});
 
+	const abandonedLock = (host: string) => JSON.stringify({
+		schemaVersion: 1,
+		ownerId: 'crashed-window',
+		pid: 999_999_999,
+		createdAt: '2026-08-15T00:00:00.000Z',
+		leaseUntil: '2026-08-15T00:02:00.000Z',
+		host,
+	});
+
+	test('takes over at once when the owner window crashed on this machine', async () => {
+		await storage.files.writeFileAtomic('locks/install.lock', abandonedLock(`${process.platform}:${os.hostname()}`));
+
+		const record = await new ManagedRuntimeInstaller(createOptions({ lockWaitMs: 0 })).install(artifact);
+
+		assert.strictEqual(record.health.status, 'healthy');
+	});
+
+	test('keeps waiting for the lease when the lock was written on another system', async () => {
+		await storage.files.writeFileAtomic('locks/install.lock', abandonedLock('linux:another-machine'));
+
+		await assert.rejects(
+			() => new ManagedRuntimeInstaller(createOptions({ lockWaitMs: 0 })).install(artifact),
+			(error: unknown) => error instanceof ManagedRuntimeInstallerError && error.code === 'install-locked'
+		);
+	});
+
+	test('does not give up while the other window keeps renewing its lease', async () => {
+		let renewals = 0;
+		const renew = () => storage.files.writeFileAtomic('locks/install.lock', JSON.stringify({
+			schemaVersion: 1,
+			ownerId: 'busy-window',
+			pid: process.pid,
+			createdAt: '2026-08-15T00:00:00.000Z',
+			leaseUntil: new Date(Date.UTC(2099, 0, 1) + ++renewals).toISOString(),
+		}));
+		await renew();
+		const timer = setInterval(() => {
+			if (renewals < 8) {void renew();} else {clearInterval(timer); void storage.files.deleteFile('locks/install.lock');}
+		}, 150);
+		try {
+			const record = await new ManagedRuntimeInstaller(createOptions({ lockWaitMs: 500 })).install(artifact);
+			assert.strictEqual(record.health.status, 'healthy');
+			assert.strictEqual(renewals, 8);
+		} finally {
+			clearInterval(timer);
+		}
+	});
+
 	test('reclaims an expired valid lock before starting a new transaction', async () => {
 		await storage.files.writeFileAtomic('locks/install.lock', JSON.stringify({
 			schemaVersion: 1,
