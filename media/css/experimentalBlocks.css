@@ -14,11 +14,10 @@
 	filter: drop-shadow(0 0 3px rgba(255, 204, 0, 0.6)) !important; /* 添加黃色發光效果 */
 }
 
-/* 為實驗積木添加流動的虛線效果 */
+/* 實驗積木的虛線邊框。平常不動：無限動畫會讓畫布一直重畫，閒置時也持續占用處理器 */
 .blocklyDraggable.singular-experimental-block > .blocklyPath {
 	stroke-dasharray: 5, 3 !important; /* 調整虛線間距 */
 	stroke-width: 2.5px !important; /* 線條寬度 */
-	animation: dash-animation 8s linear infinite !important; /* 動畫速度*/
 }
 
 /* 淺色主題下增強對比度 */
@@ -35,15 +34,6 @@ body.theme-dark .blocklyDraggable.singular-experimental-block > .blocklyPath {
 .blocklyDraggable.singular-experimental-block:hover > .blocklyPath {
 	filter: drop-shadow(0 0 4px rgba(255, 204, 0, 1)) !important; /* 懸停時增強發光 */
 	stroke-width: 3px !important; /*懸停時線條變粗*/
-}
-/* 提供流動的動畫效果 */
-@keyframes dash-animation {
-	0% {
-		stroke-dashoffset: 24;
-	}
-	100% {
-		stroke-dashoffset: 0;
-	}
 }
 
 /* 實驗積木提示框樣式 */
