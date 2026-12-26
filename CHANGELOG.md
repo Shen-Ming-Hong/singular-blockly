@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 專案裡給 AI 用的技能改寫，讓免費版 GitHub Copilot 這類能力較弱的模型也容易照做：每塊板子有一份精簡的積木表，寫出用途、數值範圍與可以直接複製的寫法，另附範例、固定步驟與檢查清單。下次打開積木編輯器時會自動更新到專案裡
   The AI skill installed in your project is rewritten so that smaller models such as the ones in GitHub Copilot Free can follow it: each board has a compact block sheet with purposes, value ranges, and JSON to copy, plus worked examples, fixed steps, and a checklist. It updates in your project the next time you open the block editor
+- 專案放在很慢的硬碟或同步資料夾時，存檔不再越積越多：連續編輯後，最後的內容更快寫進 `blockly/main.json`，也不會把自己的存檔誤認成外部修改
+  Saves no longer pile up when the project is on a slow disk or in a synced folder: after continuous editing the latest blocks reach `blockly/main.json` much sooner, and the editor no longer mistakes its own saves for outside changes
 
 ### 🐛 修復 Fixes
 
