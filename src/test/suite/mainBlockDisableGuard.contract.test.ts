@@ -219,7 +219,7 @@ suite('Main block disable guard contract', () => {
 
 	test('editor integrates create, delete, disabled, load, board, and language entry points', () => {
 		const source = fs.readFileSync(EDITOR_PATH, 'utf8');
-		assert.match(source, /const protectMainBlockState = workspace =>/);
+		assert.match(source, /const protectMainBlockState = \(workspace, validateTxtWorkspace = updateTxtWorkspaceValidation\) =>/);
 		assert.match(source, /event\.type === Blockly\.Events\.BLOCK_CHANGE && event\.element === 'disabled'/);
 		assert.match(source, /BLOCK_CREATE[\s\S]*BLOCK_DELETE[\s\S]*protectMainBlockState\(workspace\)/);
 		assert.match(source, /rebuildEditorWorkspaceForLanguage[\s\S]*protectMainBlockState\(workspace\)/);
@@ -236,13 +236,13 @@ suite('Main block disable guard contract', () => {
 
 	test('retains single/duplicate deletability, warning, and TXT validation after enable repair', () => {
 		const source = fs.readFileSync(EDITOR_PATH, 'utf8');
-		const policyStart = source.indexOf('const protectMainBlockState = workspace =>');
+		const policyStart = source.indexOf('const protectMainBlockState = (workspace, validateTxtWorkspace');
 		const repairAt = source.indexOf('repairRequiredMainBlockDisabledReasons(workspace)', policyStart);
 		const countAt = source.indexOf('workspace.getBlocksByType(blockType, false)', policyStart);
 		assert.ok(policyStart >= 0 && repairAt > policyStart && countAt > repairAt);
 		assert.match(source, /const shouldBeDeletable = blocks\.length > 1;[\s\S]*block\.setDeletable\(shouldBeDeletable\)/);
 		assert.match(source, /const shouldWarn =[\s\S]*blocks\.length > 1[\s\S]*MAIN_BLOCK_DUPLICATE_WARNING/);
-		assert.match(source, /mainBlockCountState\.count = blocks\.length;[\s\S]*updateTxtWorkspaceValidation\(workspace\)/);
+		assert.match(source, /mainBlockCountState\.count = blocks\.length;[\s\S]*validateTxtWorkspace\(workspace\)/);
 	});
 
 	test('repaired workspaces retain Arduino, CyberBrick, and TXT generator entry points', () => {

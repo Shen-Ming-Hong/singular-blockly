@@ -400,8 +400,8 @@ Blockly.Blocks['txt_virtual_button_state'] = {
 	},
 	onchange: function (e) {
 		txtOrphanOnchange.call(this, e);
-		if (typeof window.refreshTxtVirtualButtonReferenceForBlock === 'function') {
-			window.refreshTxtVirtualButtonReferenceForBlock(this);
+		if (typeof window.scheduleTxtVirtualButtonReferenceRefresh === 'function') {
+			window.scheduleTxtVirtualButtonReferenceRefresh(this);
 		}
 	},
 };
@@ -446,6 +446,10 @@ Blockly.Blocks['txt_stop_all'] = {
 // 孤立積木保護 — 所有 TXT 積木
 // ============================================================
 
+// 等待檢查的積木。每個 TXT 積木都會收到每一個事件，一次刪除或貼上很多積木時，
+// 逐事件檢查會是「積木數 × 事件數」；整批事件派送完再各檢查一次，結果相同。
+const txtOrphanCheckQueue = new Set();
+
 /**
  * TXT 孤立積木警告回呼
  * 積木移動或建立時檢查是否在 TXT 合法容器或函式容器內
@@ -456,16 +460,25 @@ function txtOrphanOnchange(e) {
 		e.type !== Blockly.Events.BLOCK_CREATE &&
 		e.type !== Blockly.Events.FINISHED_LOADING) { return; }
 
-	const isInContext = window.isInAllowedContext(this);
-	if (isInContext) {
-		window.setTxtBlockWarning(this, TXT_WARNING_KEYS.ORPHAN, null);
-	} else {
-		window.setTxtBlockWarning(
-			this,
-			TXT_WARNING_KEYS.ORPHAN,
-			getTxtMessage('TXT_ORPHAN_WARNING_MULTI', 'This block must be placed inside a "TXT Setup" or "TXT Process" block')
-		);
+	if (txtOrphanCheckQueue.size === 0) {
+		queueMicrotask(checkQueuedTxtOrphans);
 	}
+	txtOrphanCheckQueue.add(this);
+}
+
+function checkQueuedTxtOrphans() {
+	const blocks = [...txtOrphanCheckQueue];
+	txtOrphanCheckQueue.clear();
+	blocks.forEach(block => {
+		if (block.isDeadOrDying()) { return; }
+		window.setTxtBlockWarning(
+			block,
+			TXT_WARNING_KEYS.ORPHAN,
+			window.isInAllowedContext(block)
+				? null
+				: getTxtMessage('TXT_ORPHAN_WARNING_MULTI', 'This block must be placed inside a "TXT Setup" or "TXT Process" block')
+		);
+	});
 }
 
 function txtStatementOnchange(e) {

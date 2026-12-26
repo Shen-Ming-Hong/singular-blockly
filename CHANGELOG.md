@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 專案裡給 AI 用的技能改寫，讓免費版 GitHub Copilot 這類能力較弱的模型也容易照做：每塊板子有一份精簡的積木表，寫出用途、數值範圍與可以直接複製的寫法，另附範例、固定步驟與檢查清單。下次打開積木編輯器時會自動更新到專案裡
   The AI skill installed in your project is rewritten so that smaller models such as the ones in GitHub Copilot Free can follow it: each board has a compact block sheet with purposes, value ranges, and JSON to copy, plus worked examples, fixed steps, and a checklist. It updates in your project the next time you open the block editor
+- fischertechnik TXT 的大型專案捲動、刪除與復原積木更順
+  Scrolling, deleting, and undoing blocks is smoother in large fischertechnik TXT projects
 
 ### 🐛 修復 Fixes
 
