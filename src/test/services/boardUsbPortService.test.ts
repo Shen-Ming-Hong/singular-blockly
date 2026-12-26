@@ -76,6 +76,7 @@ suite('BoardUsbPortService', () => {
 	test('shares one in-flight listing and reports unavailable when listing fails', async () => {
 		let calls = 0;
 		let fail = true;
+		let now = 0;
 		const service = new BoardUsbPortService(
 			async () => {
 				calls += 1;
@@ -85,7 +86,7 @@ suite('BoardUsbPortService', () => {
 				return { ports: [ch340] };
 			},
 			() => ['ttyUSB0'],
-			() => 0
+			() => now
 		);
 		const [a, b] = await Promise.all([service.list(), service.list()]);
 		assert.strictEqual(calls, 1);
@@ -94,9 +95,44 @@ suite('BoardUsbPortService', () => {
 		assert.strictEqual(a, b);
 
 		fail = false;
+		now = 2000;
 		const retried = await service.list({ quick: true });
-		assert.strictEqual(calls, 2, 'a failure is not cached, so the next quick check retries');
+		assert.strictEqual(calls, 2, 'a failure is retried after two seconds');
 		assert.strictEqual(retried.available, true);
 		assert.strictEqual(retried.ports.length, 1);
 	});
+
+	for (const platform of ['posix', 'windows']) {
+		test(`one-second background checks back off while listing keeps failing (${platform})`, async () => {
+			let calls = 0;
+			let now = 0;
+			let names: string[] | undefined = platform === 'posix' ? [] : undefined;
+			let fail = true;
+			const service = new BoardUsbPortService(
+				async () => {
+					calls += 1;
+					if (fail) {throw new Error('python missing');}
+					return { ports: [ch340] };
+				},
+				() => names,
+				() => now
+			);
+			for (; now < 60_000; now += 1000) {
+				assert.strictEqual((await service.list({ quick: true })).available, false);
+			}
+			assert.ok(calls <= 6, `expected at most 6 attempts in the first minute, got ${calls}`);
+
+			const before = calls;
+			await service.list();
+			assert.strictEqual(calls, before + 1, 'an explicit check is never delayed');
+
+			fail = false;
+			if (names) {
+				names = ['ttyUSB0'];
+			} else {
+				now += 30_000;
+			}
+			assert.strictEqual((await service.list({ quick: true })).ports.length, 1, 'a plugged board is noticed');
+		});
+	}
 });

@@ -8,6 +8,7 @@
 import { log } from './logging';
 import type { ComPortInfo } from './micropythonUploader';
 import { listPosixSerialDeviceNames } from './cyberbrickOtaProvisioningService';
+import { UsbListFailureBackoff } from './usbListFailureBackoff';
 
 export interface BoardUsbPort {
 	path: string;
@@ -69,12 +70,16 @@ export function toBoardUsbPorts(ports: ComPortInfo[]): BoardUsbPort[] {
 export class BoardUsbPortService {
 	private cache?: { signature?: string; result: BoardUsbPortList; at: number };
 	private inFlight?: Promise<BoardUsbPortList>;
+	private readonly backoff: UsbListFailureBackoff;
+	private lastFailure?: BoardUsbPortList;
 
 	constructor(
 		private readonly lister: PortLister,
 		private readonly listSerialDeviceNames: () => string[] | undefined = listPosixSerialDeviceNames,
 		private readonly now: () => number = Date.now
-	) {}
+	) {
+		this.backoff = new UsbListFailureBackoff(now);
+	}
 
 	async list(options: { quick?: boolean } = {}): Promise<BoardUsbPortList> {
 		const nowMs = this.now();
@@ -89,6 +94,9 @@ export class BoardUsbPortService {
 				return cache.result;
 			}
 		}
+		if (options.quick && this.lastFailure && this.backoff.shouldWait(this.listSerialDeviceNames()?.join('|'))) {
+			return this.lastFailure;
+		}
 		if (this.inFlight) {
 			return this.inFlight;
 		}
@@ -100,16 +108,21 @@ export class BoardUsbPortService {
 
 	private async listNow(): Promise<BoardUsbPortList> {
 		const signatureBefore = this.listSerialDeviceNames();
+		const startedAt = this.now();
 		try {
 			const ports = toBoardUsbPorts((await this.lister()).ports);
 			const result: BoardUsbPortList = { ports, available: true, checkedAt: new Date(this.now()).toISOString() };
 			this.cache = { signature: signatureBefore?.join('|'), result, at: this.now() };
+			this.backoff.reset();
+			this.lastFailure = undefined;
 			return result;
 		} catch (error) {
 			log('[blockly] 列出 USB 開發板連接埠失敗', 'warn', { error: error instanceof Error ? error.message : String(error) });
-			// 失敗不寫入快取：Singular Core 裝好之後，下一次快速偵測就會重試
+			// 失敗不寫入快取，但背景偵測要逐漸拉長重試間隔，不必每秒啟動一次 Python
 			this.cache = undefined;
-			return { ports: [], available: false, checkedAt: new Date(this.now()).toISOString() };
+			this.backoff.recordFailure(signatureBefore?.join('|'), startedAt);
+			this.lastFailure = { ports: [], available: false, checkedAt: new Date(this.now()).toISOString() };
+			return this.lastFailure;
 		}
 	}
 }

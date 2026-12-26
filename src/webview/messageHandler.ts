@@ -2915,6 +2915,8 @@ export class WebViewMessageHandler {
 					});
 					return;
 				}
+				// 工具已經裝好：工具列的 USB 偵測不用等到下一次重試
+				this.cyberBrickOtaProvisioningService?.retryUsbListNow();
 
 				const { autoDetected } = await uploader.listPorts('cyberbrick');
 				usbPort = autoDetected;
