@@ -47,9 +47,6 @@ window.arduinoGenerator.forBlock['servo_setup'] = function (block) {
 			window.arduinoGenerator.setupCode_.unshift('ESP32PWM::allocateTimer(3);');
 
 			// 在 lib_deps 中添加 ESP32Servo 庫
-			if (!window.arduinoGenerator.lib_deps_) {
-				window.arduinoGenerator.lib_deps_ = [];
-			}
 			if (!window.arduinoGenerator.lib_deps_.includes('madhephaestus/ESP32Servo@^3.0.6')) {
 				window.arduinoGenerator.lib_deps_.push('madhephaestus/ESP32Servo@^3.0.6');
 			}
@@ -58,9 +55,6 @@ window.arduinoGenerator.forBlock['servo_setup'] = function (block) {
 			window.arduinoGenerator.includes_['servo'] = '#include <Servo.h>';
 
 			// 在 lib_deps 中添加標準 Servo 庫
-			if (!window.arduinoGenerator.lib_deps_) {
-				window.arduinoGenerator.lib_deps_ = [];
-			}
 			if (!window.arduinoGenerator.lib_deps_.includes('arduino-libraries/Servo@^1.2.2')) {
 				window.arduinoGenerator.lib_deps_.push('arduino-libraries/Servo@^1.2.2');
 			}
@@ -151,9 +145,6 @@ window.arduinoGenerator.forBlock['encoder_setup'] = function (block) {
 			window.arduinoGenerator.includes_['encoder'] = '#include <ESP32Encoder.h>';
 
 			// 在 lib_deps 中添加 ESP32Encoder 庫
-			if (!window.arduinoGenerator.lib_deps_) {
-				window.arduinoGenerator.lib_deps_ = [];
-			}
 			if (!window.arduinoGenerator.lib_deps_.includes('madhephaestus/ESP32Encoder@^0.11.7')) {
 				window.arduinoGenerator.lib_deps_.push('madhephaestus/ESP32Encoder@^0.11.7');
 			}
@@ -169,9 +160,6 @@ window.arduinoGenerator.forBlock['encoder_setup'] = function (block) {
 			window.arduinoGenerator.includes_['encoder'] = '#include <Encoder.h>';
 
 			// 在 lib_deps 中添加標準 Encoder 庫
-			if (!window.arduinoGenerator.lib_deps_) {
-				window.arduinoGenerator.lib_deps_ = [];
-			}
 			if (!window.arduinoGenerator.lib_deps_.includes('paulstoffregen/Encoder@^1.4.4')) {
 				window.arduinoGenerator.lib_deps_.push('paulstoffregen/Encoder@^1.4.4');
 			}
@@ -236,12 +224,8 @@ window.arduinoGenerator.forBlock['encoder_pid_setup'] = function (block) {
 		const kp = block.getFieldValue('KP');
 		const ki = block.getFieldValue('KI');
 		const kd = block.getFieldValue('KD');
-		const currentBoard = window.getCurrentBoard();
 
 		// 儲存 PID 名稱對應的編碼器名稱和模式（供 encoder_pid_compute 使用）
-		if (!window.arduinoGenerator.pidEncoderMap_) {
-			window.arduinoGenerator.pidEncoderMap_ = {};
-		}
 		window.arduinoGenerator.pidEncoderMap_[pidVarName] = {
 			encoder: encoderVarName,
 			mode: mode,
@@ -250,9 +234,6 @@ window.arduinoGenerator.forBlock['encoder_pid_setup'] = function (block) {
 		// 添加 QuickPID 庫
 		window.arduinoGenerator.includes_['quickpid'] = '#include <QuickPID.h>';
 		// 在 lib_deps 中添加 QuickPID 庫
-		if (!window.arduinoGenerator.lib_deps_) {
-			window.arduinoGenerator.lib_deps_ = [];
-		}
 		if (!window.arduinoGenerator.lib_deps_.includes('Dlloydev/QuickPID@^3.1.9')) {
 			window.arduinoGenerator.lib_deps_.push('Dlloydev/QuickPID@^3.1.9');
 		}

@@ -6,7 +6,7 @@
 
 import * as os from 'os';
 import * as path from 'path';
-import { createPlatformioPrivacyRedactor, PlatformioPrivacyRedactor } from './platformioPrivacyRedactor';
+import { createPrivacyRedactor, PrivacyRedactor } from './privacyRedactor';
 import { createExecFilePromise } from './platformioProcess';
 import {
 	AutoRepairRun,
@@ -141,9 +141,7 @@ export class PlatformioRepairService {
 			id: flowId,
 			title: 'Align with official PlatformIO settings',
 			summary: 'Re-check PlatformIO using official extension settings and provide a bounded manual path if pio remains unavailable.',
-			triggerFindingIds: ['pio'],
 			riskLevel: 'low',
-			requiresConfirmation: true,
 			steps: [
 				{
 					id: 'settings-aware-resolution',
@@ -152,8 +150,6 @@ export class PlatformioRepairService {
 					kind: 'settings-aware-resolution',
 					commandPreview: 'No shell command; settings-aware retest only',
 					timeoutMs: 5000,
-					mutatesUserSpace: false,
-					blockingFailureCodes: [],
 				},
 				{
 					id: 'manual-platformio-install-guide',
@@ -162,13 +158,9 @@ export class PlatformioRepairService {
 					kind: hasOfficialPath ? 'diagnostic-retry' : 'manual-instruction',
 					commandPreview: 'Open PlatformIO status and retry diagnostics',
 					timeoutMs: 5000,
-					mutatesUserSpace: false,
-					blockingFailureCodes: hasOfficialPath ? [] : ['missing-executable'],
 					manualInstruction: 'Install PlatformIO from the official VS Code extension, then retry diagnostics.',
 				},
 			],
-			stopPolicy: 'stop-on-success-or-blocking-failure',
-			estimatedDurationMs: 10000,
 			primaryFix: 'Prefer official PlatformIO extension settings such as platformio-ide.customPATH before falling back to PATH.',
 			fallbackFix: 'If pio still cannot be resolved, keep CyberBrick usable and provide a manual install/configuration path.',
 			verification: 'Run PlatformIO diagnostics again and confirm the pio item is no longer error.',
@@ -181,7 +173,7 @@ export class PlatformioRepairService {
 	private createMpremoteRepairFlow(
 		session: PlatformioDiagnosticSession,
 		history: RepairHistorySummary | null | undefined,
-		redactor: PlatformioPrivacyRedactor
+		redactor: PrivacyRedactor
 	): RepairFlow | null {
 		const mpremote = this.findItem(session, 'mpremote');
 		if (!mpremote || mpremote.status === 'ok') {
@@ -203,8 +195,6 @@ export class PlatformioRepairService {
 				executable: pythonPath,
 				args: ['-m', 'pip', 'install', '--user', '--upgrade', 'mpremote'],
 				timeoutMs: 120000,
-				mutatesUserSpace: true,
-				blockingFailureCodes: ['network-or-proxy', 'permission-denied', 'probe-timeout'],
 			});
 			steps.push({
 				id: 'retest-mpremote',
@@ -213,8 +203,6 @@ export class PlatformioRepairService {
 				kind: 'diagnostic-retry',
 				commandPreview: 'Run PlatformIO diagnostics again',
 				timeoutMs: 5000,
-				mutatesUserSpace: false,
-				blockingFailureCodes: [],
 			});
 		} else {
 			steps.push({
@@ -224,8 +212,6 @@ export class PlatformioRepairService {
 				kind: 'manual-instruction',
 				commandPreview: 'No automatic command available',
 				timeoutMs: 5000,
-				mutatesUserSpace: false,
-				blockingFailureCodes: ['missing-executable'],
 				manualInstruction: 'Fix PlatformIO Python detection first, then install mpremote in that user-space environment.',
 			});
 		}
@@ -234,12 +220,8 @@ export class PlatformioRepairService {
 			id: flowId,
 			title: 'Repair mpremote for CyberBrick uploads',
 			summary: 'Install or update mpremote in the detected user-space PlatformIO Python environment.',
-			triggerFindingIds: ['mpremote'],
 			riskLevel: 'low',
-			requiresConfirmation: true,
 			steps,
-			stopPolicy: 'stop-on-success-or-blocking-failure',
-			estimatedDurationMs: pythonPath ? 120000 : 5000,
 			primaryFix: 'Use the detected PlatformIO Python to install or update mpremote in user space.',
 			fallbackFix: 'If installation fails, copy the AI repair packet and check proxy/PyPI settings before retrying.',
 			verification: 'Run diagnostics again and confirm mpremote becomes OK.',
@@ -250,7 +232,7 @@ export class PlatformioRepairService {
 		};
 	}
 
-	private async executeStep(step: RepairStep, redactor: PlatformioPrivacyRedactor): Promise<RepairStepResult> {
+	private async executeStep(step: RepairStep, redactor: PrivacyRedactor): Promise<RepairStepResult> {
 		const startedAtDate = this.now();
 		const startedAt = startedAtDate.toISOString();
 
@@ -320,7 +302,7 @@ export class PlatformioRepairService {
 		exitCode: number | null,
 		rawOutput: string,
 		forceRedacted: boolean,
-		redactor: PlatformioPrivacyRedactor,
+		redactor: PrivacyRedactor,
 		evidence: Record<string, string | number | boolean | null>,
 		nextAction?: string
 	): RepairStepResult {
@@ -343,8 +325,8 @@ export class PlatformioRepairService {
 		};
 	}
 
-	private createRedactor(sessionWorkspacePath?: string | null): PlatformioPrivacyRedactor {
-		return createPlatformioPrivacyRedactor({
+	private createRedactor(sessionWorkspacePath?: string | null): PrivacyRedactor {
+		return createPrivacyRedactor({
 			homeDir: this.homeDir,
 			workspacePath: this.workspacePath,
 		}, sessionWorkspacePath);

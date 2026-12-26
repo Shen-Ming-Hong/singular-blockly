@@ -131,23 +131,6 @@ export class TxtVirtualControlRuntimeService {
 		}
 	}
 
-	public async stopRuntime(): Promise<void> {
-		const config = this.connectionService.loadConfig();
-		const password = await this.connectionService.getPasswordOrDefault();
-		const ssh = this.sshFactory();
-		try {
-			await ssh.connect({
-				host: config.host,
-				username: config.username,
-				password,
-				readyTimeout: 30000,
-			});
-			await ssh.execCommand("pkill -f 'virtual_controls_runtime.py' >/dev/null 2>&1 || true");
-		} finally {
-			ssh.dispose();
-		}
-	}
-
 	public async createSession(document: TxtVirtualControlsDocument): Promise<VirtualControlRuntimeSession> {
 		const sessionId = crypto.randomUUID();
 		await this.ensureRuntimeRunning();

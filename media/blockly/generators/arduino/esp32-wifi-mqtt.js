@@ -178,9 +178,6 @@ window.arduinoGenerator.forBlock['esp32_mqtt_setup'] = function (block) {
 	window.arduinoGenerator.includes_['pubsubclient'] = '#include <PubSubClient.h>';
 
 	// 添加 PubSubClient 庫依賴
-	if (!window.arduinoGenerator.lib_deps_) {
-		window.arduinoGenerator.lib_deps_ = [];
-	}
 	if (!window.arduinoGenerator.lib_deps_.includes('knolleary/PubSubClient@^2.8')) {
 		window.arduinoGenerator.lib_deps_.push('knolleary/PubSubClient@^2.8');
 	}

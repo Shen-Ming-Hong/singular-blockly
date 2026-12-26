@@ -24,14 +24,6 @@
 	};
 
 	/**
-	 * 多行文字
-	 */
-	generator.forBlock['text_multiline'] = function (block) {
-		const code = generator.multiline_quote_(block.getFieldValue('TEXT'));
-		return [code, generator.ORDER_ATOMIC];
-	};
-
-	/**
 	 * 文字連接
 	 */
 	generator.forBlock['text_join'] = function (block) {
@@ -253,9 +245,6 @@
 
 		generator.addVariable(varName, 'None');
 		const currentFunc = generator.currentFunction_ || 'main';
-		if (!generator.functionGlobals_) {
-			generator.functionGlobals_ = new Map();
-		}
 		if (!generator.functionGlobals_.has(currentFunc)) {
 			generator.functionGlobals_.set(currentFunc, new Set());
 		}
@@ -298,6 +287,4 @@
 		const value = generator.valueToCode(block, 'VALUE', generator.ORDER_NONE) || '0';
 		return ['str(' + value + ')', generator.ORDER_FUNCTION_CALL];
 	};
-
-	console.log('[blockly] MicroPython 文字生成器已載入');
 })();

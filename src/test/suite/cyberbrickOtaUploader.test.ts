@@ -131,57 +131,6 @@ suite('CyberBrick OTA Uploader - compareAgentVersion()', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Tests: waitForAgentReady()
-// ---------------------------------------------------------------------------
-
-suite('CyberBrick OTA Uploader - waitForAgentReady()', () => {
-	let sandbox: sinon.SinonSandbox;
-
-	setup(() => {
-		sandbox = sinon.createSandbox();
-	});
-
-	teardown(() => {
-		sandbox.restore();
-	});
-
-	test('returns true when agent responds with matching deviceId', async () => {
-		const device = makeDevice();
-		const settingsSvc = makeSettingsService(sandbox, device);
-		const fetch = makeFetch([{ ok: true, json: { deviceId: 'test-device-01', agentVersion: CYBERBRICK_OTA_AGENT_TARGET_VERSION } }]);
-		const uploader = new CyberBrickOtaUploader(settingsSvc as unknown as CyberBrickUploadSettingsService, { fetch, healthTimeoutMs: 5000 });
-
-		const result = await uploader.waitForAgentReady(device, 'token', 5000, 0);
-		assert.strictEqual(result, true);
-	});
-
-	test('ECONNREFUSED is treated as expected rebooting state', async () => {
-		const device = makeDevice();
-		const settingsSvc = makeSettingsService(sandbox, device);
-		// First call: ECONNREFUSED, second: success
-		const fetch = makeFetch([
-			'econnrefused',
-			{ ok: true, json: { deviceId: 'test-device-01' } },
-		]);
-		const uploader = new CyberBrickOtaUploader(settingsSvc as unknown as CyberBrickUploadSettingsService, { fetch, healthTimeoutMs: 5000 });
-
-		const result = await uploader.waitForAgentReady(device, 'token', 10000, 0);
-		assert.strictEqual(result, true);
-	});
-
-	test('returns false on timeout', async () => {
-		const device = makeDevice();
-		const settingsSvc = makeSettingsService(sandbox, device);
-		const fetch = makeFetch(['econnrefused']);
-		const uploader = new CyberBrickOtaUploader(settingsSvc as unknown as CyberBrickUploadSettingsService, { fetch, healthTimeoutMs: 100 });
-
-		// Very short timeout — always times out
-		const result = await uploader.waitForAgentReady(device, 'token', 0, 0);
-		assert.strictEqual(result, false);
-	});
-});
-
-// ---------------------------------------------------------------------------
 // Tests: upgradeAgentOverWifi()
 // ---------------------------------------------------------------------------
 

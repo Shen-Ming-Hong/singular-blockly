@@ -101,7 +101,6 @@ function createState(runState: PlatformioDiagnosticPanelState['runState'], sessi
 		session,
 		topLevelError,
 		availableActions: ['retest', 'copySummary', 'repairManagedRuntime', 'cleanupManagedRuntime'],
-		sectionOrder: ['summary', 'tools', 'repair', 'exports', 'scope'],
 	};
 }
 
@@ -110,9 +109,7 @@ function createFlow(): RepairFlow {
 		id: 'repair-mpremote-in-detected-python',
 		title: 'Repair mpremote',
 		summary: 'Install mpremote',
-		triggerFindingIds: ['mpremote'],
 		riskLevel: 'low',
-		requiresConfirmation: true,
 		steps: [
 			{
 				id: 'install-mpremote',
@@ -121,12 +118,8 @@ function createFlow(): RepairFlow {
 				kind: 'user-space-python-package',
 				commandPreview: 'python -m pip install --user --upgrade mpremote',
 				timeoutMs: 120000,
-				mutatesUserSpace: true,
-				blockingFailureCodes: ['network-or-proxy'],
 			},
 		],
-		stopPolicy: 'stop-on-success-or-blocking-failure',
-		estimatedDurationMs: 120000,
 		primaryFix: 'Install mpremote',
 		fallbackFix: 'Copy AI packet',
 		verification: 'Run diagnostics again',

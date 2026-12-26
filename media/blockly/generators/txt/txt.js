@@ -115,9 +115,6 @@ window.txtGenerator.forBlock['txt_motor_speed'] = function (block) {
 
 	// 記錄此馬達埠號，供 txt_setup 預先建立 mot 物件
 	window.txtGenerator.addMotorPort(motor);
-	if (typeof window.txtGenerator.addMOutputUsage === 'function') {
-		window.txtGenerator.addMOutputUsage(motor, component, block.id);
-	}
 
 	if (metadata.generatorMode === 'unsigned-level') {
 		return `_m${motor}.setSpeed(max(0, min(512, int(${speed}))))\n`;
@@ -145,9 +142,6 @@ window.txtGenerator.forBlock['txt_motor_stop'] = function (block) {
 	const motor = block.getFieldValue('MOTOR');
 	// 記錄此馬達埠號，供 txt_setup 預先建立 mot 物件
 	window.txtGenerator.addMotorPort(motor);
-	if (typeof window.txtGenerator.addMStopUsage === 'function') {
-		window.txtGenerator.addMStopUsage(motor, block.id);
-	}
 	return `_m${motor}.setSpeed(0)\n`;
 };
 
@@ -160,9 +154,6 @@ window.txtGenerator.forBlock['txt_output'] = function (block) {
 	const output = block.getFieldValue('OUTPUT');
 	const state = block.getFieldValue('STATE');
 	const level = state === 'ON' ? '512' : '0';
-	if (typeof window.txtGenerator.addOOutputUsage === 'function') {
-		window.txtGenerator.addOOutputUsage(output, block.id);
-	}
 	return `txt.output(${output}).setLevel(${level})\n`;
 };
 

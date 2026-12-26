@@ -369,7 +369,7 @@
 	const registeredComponents = new Map();
 	/** `${packId}/${componentId}` → 命名空間名稱 */
 	let componentNamespaces = new Map();
-	/** 命名空間 → { component, packs: Set<pack> }，同一份內容的零件共用一個命名空間 */
+	/** 命名空間 → { component }，同一份內容的零件共用一個命名空間 */
 	let namespaceComponents = new Map();
 
 	function componentBlockType(packId, componentId) {
@@ -419,8 +419,7 @@
 			for (const entry of entries) {
 				const ns = same ? `sbc_${id}` : `sbc_${entry.pack.id}__${id}`;
 				namespaces.set(`${entry.pack.id}/${id}`, ns);
-				if (!components.has(ns)) components.set(ns, { component: entry.component, packs: new Set() });
-				components.get(ns).packs.add(entry.pack);
+				if (!components.has(ns)) components.set(ns, { component: entry.component });
 			}
 		}
 		return { namespaces, components, diverged };
@@ -771,7 +770,6 @@
 
 	function updateComponentWarning(event) {
 		if (!this.workspace || this.workspace.isFlyout || (this.workspace.options && this.workspace.options.readOnly)) return;
-		if (event && event.type === Blockly.Events.UI) return;
 		const entry = registeredComponents.get(this.type);
 		let warning = null;
 		if (!isInSetup(this)) {
@@ -993,7 +991,6 @@
 		}
 		for (const [type, entry] of nextComponents) {
 			defineComponentBlock(entry.pack, entry.component, componentNamespace(entry.pack.id, entry.component.id));
-			registeredTypes.delete(type);
 		}
 		for (const [type, entry] of nextTypes) {
 			const json = () => blockJson(entry.pack, entry.block);
@@ -1424,11 +1421,7 @@
 
 	window.blockPacks = {
 		SUPPORTED_BOARD,
-		PLACEHOLDER_STATEMENT,
-		PLACEHOLDER_VALUE,
 		activatePacks,
-		blockJson,
-		blockType,
 		contractEntries,
 		countPackBlocks,
 		getPackBlockForType,
@@ -1440,9 +1433,7 @@
 		normalizeSnapshot,
 		packNotices,
 		packColour,
-		componentBlockType,
 		mergeLibDeps,
-		functionSource,
 		pinOptions,
 		prepareState,
 		previewCode,

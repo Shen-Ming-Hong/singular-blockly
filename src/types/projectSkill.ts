@@ -47,15 +47,10 @@ export interface InstalledSkillManifest {
 	preservedFiles: string[];
 }
 
-export type SkillInstallationResult = 'no-change' | 'install' | 'update' | 'conflict';
-
 export type SkillIssueCode =
 	| 'INVALID_BUNDLE'
 	| 'UNMANAGED_CONFLICT'
-	| 'UNSAFE_PATH'
-	| 'BACKUP_FAILED'
 	| 'WRITE_FAILED'
-	| 'ROLLBACK_REQUIRED'
 	| 'ROLLBACK_FAILED';
 
 export type SkillRecoveryAction = 'INSPECT_CONFLICT' | 'RESTORE_BACKUP' | 'RETRY_ON_WRITABLE_WORKSPACE';
@@ -64,15 +59,6 @@ export interface SkillIssue {
 	code: SkillIssueCode;
 	path: string | null;
 	action: SkillRecoveryAction;
-}
-
-export interface SkillInstallationPlan {
-	result: SkillInstallationResult;
-	create: string[];
-	replace: string[];
-	backupThenReplace: string[];
-	preserve: string[];
-	conflicts: SkillIssue[];
 }
 
 export interface SkillStatus {

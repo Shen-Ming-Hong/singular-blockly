@@ -488,23 +488,6 @@ describe('WebView Manager', () => {
 		assert.strictEqual(webViewManager.isPanelCreated(), false);
 	});
 
-	it('should ensure panel is visible', async () => {
-		// 設定 VS Code 工作區
-		vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: '/mock/workspace' } }];
-
-		// 建立 WebView
-		await webViewManager.createAndShowWebView();
-		// 如果需要測試 reveal 方法被調用，我們應該在建立面板時替換這個方法為 sinon stub
-		// 但由於這是 VS Code API 方法，我們無法直接使用 resetHistory 和 calledOnce 屬性
-		// 因此我們只能驗證面板存在並且 ensurePanelVisible 不會拋出錯誤
-
-		// 執行測試
-		webViewManager.ensurePanelVisible();
-
-		// 驗證面板仍然存在
-		assert(webViewManager.getPanel() !== undefined);
-	});
-
 	it('should include TXT virtual controls when loading a validated candidate', async () => {
 			const panel = {
 				webview: {

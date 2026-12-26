@@ -340,6 +340,4 @@
 		const code = 'list(reversed(' + list + '))';
 		return [code, generator.ORDER_FUNCTION_CALL];
 	};
-
-	console.log('[blockly] MicroPython 列表生成器已載入');
 })();

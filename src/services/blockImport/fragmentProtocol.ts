@@ -261,31 +261,6 @@ function sanitizeBlockTree(
 	return result!;
 }
 
-/** Collects every block type in a sanitized tree (for the WebView contract check and tests). */
-export function collectBlockTypes(root: BlockState, into: Set<string> = new Set()): Set<string> {
-	const stack: unknown[] = [root];
-	while (stack.length > 0) {
-		const state = stack.pop();
-		if (!isPlainObject(state)) {
-			continue;
-		}
-		if (typeof state.type === 'string') {
-			into.add(state.type);
-		}
-		if (isPlainObject(state.inputs)) {
-			for (const input of Object.values(state.inputs)) {
-				if (isPlainObject(input)) {
-					stack.push(input.block, input.shadow);
-				}
-			}
-		}
-		if (isPlainObject(state.next)) {
-			stack.push(state.next.block);
-		}
-	}
-	return into;
-}
-
 /** Parses and checks a fragment. Throws {@link FragmentError}; returns a sanitized copy. */
 export function parseFragmentText(text: string, context: FragmentParseContext): BlockFragment {
 	if (Buffer.byteLength(text, 'utf8') > MAX_FRAGMENT_BYTES) {
@@ -427,14 +402,4 @@ export function validateFragment(raw: unknown, context: FragmentParseContext): B
 		definitions,
 		...(main ? { main } : {}),
 	};
-}
-
-/** Counts the blocks in a sanitized fragment (definitions plus main). */
-export function countFragmentBlocks(fragment: BlockFragment): number {
-	const stats: WalkStats = { blocks: 0 };
-	const roots: BlockState[] = [...fragment.definitions.map(definition => definition.block), ...(fragment.main ? [fragment.main.blocks] : [])];
-	for (const root of roots) {
-		sanitizeBlockTree(root, 'count', stats);
-	}
-	return stats.blocks;
 }

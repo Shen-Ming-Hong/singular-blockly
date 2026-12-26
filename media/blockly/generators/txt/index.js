@@ -19,7 +19,6 @@ window.txtGenerator.INDENT = '    ';
 
 // 運算子優先順序（Python）
 window.txtGenerator.ORDER_ATOMIC = 0;
-window.txtGenerator.ORDER_COLLECTION = 1;
 window.txtGenerator.ORDER_MEMBER = 2.1;
 window.txtGenerator.ORDER_FUNCTION_CALL = 2.2;
 window.txtGenerator.ORDER_EXPONENTIATION = 3;
@@ -55,12 +54,6 @@ window.txtGenerator.inputConfigs_ = new Map();
 window.txtGenerator.motorPorts_ = new Set();
 
 /**
- * M/O 輸出 usage metadata（供 generated-code diagnostics 與 validation summary 使用）
- */
-window.txtGenerator.mOutputUsages_ = [];
-window.txtGenerator.oOutputUsages_ = [];
-
-/**
  * TXT 流程描述（函式名稱 / 顯示名稱）
  */
 window.txtGenerator.processDescriptors_ = [];
@@ -73,8 +66,6 @@ window.txtGenerator.reset = function () {
 	this.functions_.clear();
 	this.inputConfigs_.clear();
 	this.motorPorts_.clear();
-	this.mOutputUsages_ = [];
-	this.oOutputUsages_ = [];
 	this.processDescriptors_ = [];
 };
 
@@ -101,59 +92,6 @@ window.txtGenerator.addInputConfig = function (port, sensorType) {
  */
 window.txtGenerator.addMotorPort = function (port) {
 	this.motorPorts_.add(Number(port));
-};
-
-/**
- * 記錄 M 輸出設定 usage。
- * @param {number|string} port M 埠號（1~4）
- * @param {string} component component key（MOTOR/LAMP）
- * @param {string} blockId Blockly block id
- */
-window.txtGenerator.addMOutputUsage = function (port, component, blockId) {
-	this.mOutputUsages_.push({
-		kind: 'm-output',
-		port: `M${Number(port)}`,
-		component: component || 'MOTOR',
-		blockId: blockId || '',
-	});
-};
-
-/**
- * 記錄 M 停止 usage。
- * @param {number|string} port M 埠號（1~4）
- * @param {string} blockId Blockly block id
- */
-window.txtGenerator.addMStopUsage = function (port, blockId) {
-	this.mOutputUsages_.push({
-		kind: 'm-stop',
-		port: `M${Number(port)}`,
-		component: null,
-		blockId: blockId || '',
-	});
-};
-
-/**
- * 記錄 O 輸出 usage。
- * @param {number|string} port O 埠號（1~8）
- * @param {string} blockId Blockly block id
- */
-window.txtGenerator.addOOutputUsage = function (port, blockId) {
-	this.oOutputUsages_.push({
-		kind: 'o-output',
-		oPort: `O${Number(port)}`,
-		blockId: blockId || '',
-	});
-};
-
-/**
- * 取得目前 code generation 收集到的 M/O usage metadata。
- * @returns {{mRecords: Array, oRecords: Array}}
- */
-window.txtGenerator.getMOutputUsageMetadata = function () {
-	return {
-		mRecords: [...this.mOutputUsages_],
-		oRecords: [...this.oOutputUsages_],
-	};
 };
 
 /**
@@ -253,19 +191,6 @@ window.txtGenerator.quote_ = function (text) {
 		.replace(/\n/g, '\\n')
 		.replace(/\r/g, '\\r');
 	return "'" + text + "'";
-};
-
-/**
- * 多行引用文字
- * 與 MicroPython generator 保持一致，供未來 TXT text_multiline 類積木重用。
- * @param {string} text 原始文字
- * @returns {string} 帶三重引號的文字
- */
-window.txtGenerator.multiline_quote_ = function (text) {
-	const lines = String(text ?? '')
-		.split(/\n/g)
-		.map(line => line.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-	return "'''" + lines.join('\n') + "'''";
 };
 
 /**

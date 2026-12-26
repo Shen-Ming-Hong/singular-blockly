@@ -423,10 +423,6 @@ framework = arduino`,
 			36: false,
 			39: false,
 		},
-		// ESP32 特殊引腳功能
-		strappingPins: [0, 2, 4, 5, 12, 15], // 啟動模式引腳
-		touchPins: [0, 2, 4, 12, 13, 14, 15, 27, 32, 33], // 電容式觸控引腳
-		rtcPins: [0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33, 34, 35, 36, 39], // RTC GPIO 引腳
 		// 新增 platformio 設定
 		platformConfig: `[env:esp32]
 platform = platformio/espressif32@7.0.1
@@ -503,13 +499,6 @@ framework = arduino`,
 		name: 'CyberBrick',
 		// MicroPython 擴展欄位
 		language: 'micropython',
-		toolbox: 'cyberbrick.json',
-		uploadMethod: 'mpremote',
-		devicePath: '/app/rc_main.py',
-		usbIdentifier: {
-			vid: '303A',
-			pid: '1001',
-		},
 
 		// GPIO 腳位定義
 		// 來源：Bambu Lab Wiki - CyberBrick 核心板 (XA003) 官方規格
@@ -565,22 +554,12 @@ framework = arduino`,
 			9: true,
 			10: true,
 		},
-
-		// CyberBrick 核心板專屬硬體配置
-		hardware: {
-			onboardLed: { pin: 8, count: 1, type: 'WS2812' },
-		},
-
-		// ESP32-C3 硬體同時最多支援 6 個 PWM 輸出
-		maxPwmOutputs: 6,
 	},
 
 	// === fischertechnik TXT Controller 配置 ===
 	txt: {
 		name: 'TXT Controller',
 		language: 'txt',
-		toolbox: 'txt.json',
-		uploadMethod: 'ssh',
 		digitalPins: [],
 		analogPins: [],
 		interruptPins: [],

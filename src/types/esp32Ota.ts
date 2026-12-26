@@ -10,7 +10,6 @@ export const ESP32_OTA_BOARDS = ['esp32', 'supermini'] as const;
 export type Esp32OtaBoard = (typeof ESP32_OTA_BOARDS)[number];
 
 export const ESP32_OTA_PROTOCOL_VERSION = 1;
-export const ESP32_OTA_RUNTIME_VERSION = '1.1.0';
 export const ESP32_OTA_SERVICE_VERSION = '1.1.2';
 export const ESP32_OTA_DEFAULT_PORT = 8266;
 export const ESP32_OTA_MAX_NETWORKS = 5;

@@ -5,7 +5,6 @@
  */
 
 import * as assert from 'assert';
-import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -54,31 +53,18 @@ suite('BlockContractService Tests', () => {
 		return referencesRoot;
 	}
 
-	function expectedHash(referencesRoot: string): string {
-		const indexBytes = fs.readFileSync(path.join(referencesRoot, 'block-contract.json'));
-		const shardBytes = fs.readFileSync(path.join(referencesRoot, ...shardRelative.split('/')));
-		return createHash('sha256')
-			.update('block-contract.json\0')
-			.update(indexBytes)
-			.update(`\0${shardRelative}\0`)
-			.update(shardBytes)
-			.digest('hex');
-	}
-
-	test('development and packaged shards load as one cached contract hash', () => {
-		const developmentRoot = writeContract('resources');
+	test('development and packaged shards load as one cached contract', () => {
+		writeContract('resources');
 		const service = new BlockContractService(tempDir);
 		const development = service.load();
-		assert.strictEqual(development.sha256, expectedHash(developmentRoot));
 		assert.strictEqual(service.load(), development, 'subsequent reads should use the validated cache');
 		assert.strictEqual(service.getBlock('controls_if')?.type, 'controls_if');
 		assert.strictEqual(service.getBlock('missing'), undefined);
 
 		fs.rmSync(path.join(tempDir, 'resources'), { recursive: true, force: true });
-		const packagedRoot = writeContract('dist');
+		writeContract('dist');
 		const packaged = new BlockContractService(tempDir).load();
-		assert.strictEqual(packaged.sha256, expectedHash(packagedRoot));
-		assert.strictEqual(packaged.sha256, development.sha256);
+		assert.deepStrictEqual(packaged.contract, development.contract);
 	});
 
 	test('development resources take precedence over stale packaged output', () => {

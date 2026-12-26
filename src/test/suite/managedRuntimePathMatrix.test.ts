@@ -31,7 +31,6 @@ suite('ManagedRuntime cross-platform path matrix', () => {
 			await storage.initialize();
 			await storage.files.writeFileAtomic('current.json', JSON.stringify({ ready: true }));
 			assert.deepStrictEqual(JSON.parse(await storage.files.readFile('current.json')), { ready: true });
-			assert.ok(storage.workspaceRoot(`file:///${label}`).startsWith(storage.layout.workspaces));
 		});
 	}
 

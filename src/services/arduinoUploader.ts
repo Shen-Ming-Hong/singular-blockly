@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as vscode from 'vscode';
@@ -18,7 +17,7 @@ import {
 	parsePlatformioCustomPath,
 	resolvePlatformioInvocation,
 } from './platformioInvocationResolver';
-import { ArduinoUploadStage, ArduinoUploadResult, ArduinoUploadRequest, ArduinoPortInfo, ArduinoProgressCallback } from '../types/arduino';
+import { ArduinoUploadStage, ArduinoUploadResult, ArduinoUploadRequest, ArduinoProgressCallback } from '../types/arduino';
 import type { CoreEnvironment, CoreFailureClass } from '../types/coreEnvironment';
 import type { CoreEnvironmentManager } from './coreEnvironmentManager';
 import {
@@ -399,21 +398,6 @@ export class ArduinoUploader {
 	}
 
 	/**
-	 * 取得 PlatformIO CLI 路徑
-	 * @returns PlatformIO CLI 執行檔路徑
-	 */
-	getPioPath(): string {
-		const homeDir = os.homedir();
-		const isWindows = process.platform === 'win32';
-
-		if (isWindows) {
-			return path.join(homeDir, '.platformio', 'penv', 'Scripts', 'pio.exe');
-		} else {
-			return path.join(homeDir, '.platformio', 'penv', 'bin', 'pio');
-		}
-	}
-
-	/**
 	 * 檢查 PlatformIO CLI 是否已安裝
 	 * @returns 是否已安裝
 	 */
@@ -517,51 +501,6 @@ export class ArduinoUploader {
 		if (!this.fileSystem.existsSync(iniPath)) {return;}
 		const packages = findUnpinnedPlatformPackages(this.fileSystem.readFileSync(iniPath, 'utf8'));
 		if (packages.length > 0) {await this.warnUnpinnedPlatform(packages);}
-	}
-
-	/**
-	 * 偵測連接的 Arduino 裝置
-	 * @returns 偵測結果，包含是否有裝置、連接埠資訊及指令是否失敗
-	 */
-	async detectDevices(): Promise<{ hasDevice: boolean; port?: string; devices: ArduinoPortInfo[]; commandFailed: boolean }> {
-		try {
-			const result = await this.executePlatformio(['device', 'list', '--json-output']);
-			const deviceList = JSON.parse(result.stdout);
-
-			// 過濾有效的 Arduino 裝置（排除藍牙裝置）
-			const validDevices: ArduinoPortInfo[] = [];
-			for (const device of deviceList) {
-				// 跳過藍牙裝置
-				if (device.description && device.description.toLowerCase().includes('bluetooth')) {
-					continue;
-				}
-				// 跳過沒有描述的虛擬裝置
-				if (!device.description || device.description === 'n/a') {
-					continue;
-				}
-				validDevices.push({
-					port: device.port,
-					description: device.description,
-					hwid: device.hwid,
-				});
-			}
-
-			log('[arduino] 偵測到裝置', 'info', { count: validDevices.length, devices: validDevices });
-
-			if (validDevices.length > 0) {
-				return {
-					hasDevice: true,
-					port: validDevices[0].port, // 預設使用第一個裝置
-					devices: validDevices,
-					commandFailed: false,
-				};
-			}
-
-			return { hasDevice: false, devices: [], commandFailed: false };
-		} catch (error) {
-			log('[arduino] 裝置偵測失敗', 'error', { code: this.commandErrorCode(error) });
-			return { hasDevice: false, devices: [], commandFailed: true };
-		}
 	}
 
 	/**
@@ -1312,67 +1251,6 @@ export class ArduinoUploader {
 				details: errorMessage.slice(0, 200),
 				stage,
 				reachedUpload: reachedUploadPhase,
-			};
-		}
-	}
-
-	/**
-	 * 執行編譯（舊版，無即時進度，保留供測試用）
-	 * @returns 編譯結果
-	 */
-	private async compile(): Promise<{ success: boolean; error?: string; details?: string }> {
-		try {
-			log('[arduino] 開始編譯', 'info');
-
-			await this.executePlatformio(['run', '--project-dir', this.workspacePath], {
-				timeout: this.compileTimeout,
-				cwd: this.workspacePath,
-			});
-
-			log('[arduino] 編譯成功', 'info');
-			return { success: true };
-		} catch (error: any) {
-			const errorMessage = this.parseCompileError(error.stderr || error.message || String(error));
-			log('[arduino] 編譯失敗', 'error', { error: errorMessage });
-			return {
-				success: false,
-				error: 'Compilation failed',
-				details: errorMessage,
-			};
-		}
-	}
-
-	/**
-	 * 執行上傳到裝置
-	 * @param port 連接埠
-	 * @returns 上傳結果
-	 */
-	private async uploadToDevice(port: string): Promise<{ success: boolean; error?: string; details?: string }> {
-		try {
-			log('[arduino] 開始上傳到裝置', 'info', { port });
-
-			await this.executePlatformio([
-				'run',
-				'--target',
-				'upload',
-				'--upload-port',
-				port,
-				'--project-dir',
-				this.workspacePath,
-			], {
-				timeout: this.uploadTimeout,
-				cwd: this.workspacePath,
-			});
-
-			log('[arduino] 上傳成功', 'info');
-			return { success: true };
-		} catch (error: any) {
-			const errorMessage = this.parseUploadError(error.stderr || error.message || String(error));
-			log('[arduino] 上傳失敗', 'error', { error: errorMessage });
-			return {
-				success: false,
-				error: 'Upload failed',
-				details: errorMessage,
 			};
 		}
 	}

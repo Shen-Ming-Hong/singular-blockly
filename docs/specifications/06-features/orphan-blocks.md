@@ -28,7 +28,7 @@
 
 | 生成器      | 允許積木                                                                                   |
 | ----------- | ------------------------------------------------------------------------------------------ |
-| Arduino     | `arduino_setup_loop`, `arduino_function`, `procedures_defnoreturn`, `procedures_defreturn` |
+| Arduino     | `arduino_setup_loop`, `arduino_function`                                                   |
 | MicroPython | `micropython_main`, `procedures_defnoreturn`, `procedures_defreturn`                       |
 
 > ⚠️ `alwaysGenerateBlocks_`（如 setup 類積木）不受此過濾，永遠正常生成。

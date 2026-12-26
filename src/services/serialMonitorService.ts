@@ -201,10 +201,6 @@ export class SerialMonitorService {
 		return this.terminal !== null;
 	}
 
-	getCurrentPort(): string | null {
-		return this.currentPort;
-	}
-
 	onStopped(callback: (reason: MonitorStopReason) => void): void {
 		this.onStoppedCallback = callback;
 	}

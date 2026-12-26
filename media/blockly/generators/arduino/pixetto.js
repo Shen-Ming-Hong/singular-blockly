@@ -64,18 +64,12 @@ window.arduinoGenerator.forBlock['pixetto_init'] = function (block) {
 		}
 
 		// 在 lib_deps 中添加 Pixetto 庫
-		if (!window.arduinoGenerator.lib_deps_) {
-			window.arduinoGenerator.lib_deps_ = [];
-		}
 		if (!window.arduinoGenerator.lib_deps_.includes('pixetto/Pixetto@^1.6.6')) {
 			window.arduinoGenerator.lib_deps_.push('pixetto/Pixetto@^1.6.6');
 		}
 
 		// 添加 Pixetto 所需的 build_flags（僅 AVR 需要）
 		if (!isESP32) {
-			if (!window.arduinoGenerator.build_flags_) {
-				window.arduinoGenerator.build_flags_ = [];
-			}
 			const pixettoBuildFlag = '-I"$PROJECT_PACKAGES_DIR/framework-arduino-avr/libraries/SoftwareSerial/src"';
 			if (!window.arduinoGenerator.build_flags_.includes(pixettoBuildFlag)) {
 				window.arduinoGenerator.build_flags_.push(pixettoBuildFlag);
@@ -92,9 +86,6 @@ ${boardComment}
 Pixetto pixetto(${rxPin}, ${txPin});  // Pixetto object on the RX and TX pins
 `;
 		// 在 setup() 函數中初始化
-		if (!window.arduinoGenerator.setupCode_) {
-			window.arduinoGenerator.setupCode_ = [];
-		}
 
 		const setupCodeComment = '// Initialize Pixetto smart camera';
 		const setupCodeBegin = 'pixetto.begin();';

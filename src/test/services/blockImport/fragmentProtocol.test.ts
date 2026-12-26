@@ -10,7 +10,6 @@ import * as path from 'path';
 import {
 	FragmentError,
 	MAX_FRAGMENT_BYTES,
-	countFragmentBlocks,
 	parseFragmentText,
 	validateFragment,
 } from '../../../services/blockImport/fragmentProtocol';
@@ -46,7 +45,7 @@ suite('Block fragment protocol (spec 085)', () => {
 		const block = fragment.definitions[0].block;
 		for (const key of ['id', 'x', 'data', 'deletable']) {assert.ok(!(key in block), `${key} kept`);}
 		assert.strictEqual(fragment.main?.functionName, '執行動作');
-		assert.strictEqual(countFragmentBlocks(fragment), 12);
+		assert.strictEqual(JSON.stringify([fragment.definitions, fragment.main]).match(/"type":/g)?.length, 12, 'every block is kept');
 	});
 
 	test('defaults main.functionName', () => {

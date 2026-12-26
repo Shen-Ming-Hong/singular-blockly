@@ -27,7 +27,7 @@ import { FileService } from './fileService';
 import { log } from './logging';
 import { selectRuntimeArtifact } from './managedRuntimeManifest';
 import { createWorkspaceStorageKey, ManagedRuntimeStorage } from './managedRuntimeStorage';
-import { createPlatformioPrivacyRedactor, PlatformioPrivacyRedactor } from './platformioPrivacyRedactor';
+import { createPrivacyRedactor, PrivacyRedactor } from './privacyRedactor';
 import { createWorkRootLayout, PlatformioWorkRootResolver } from './managedRuntimeWorkRoot';
 
 interface RuntimeInstallerLike {
@@ -129,7 +129,7 @@ export class ManagedRuntimeService {
 	private readonly libc: string | null;
 	private readonly allowReleaseCandidate: boolean;
 	private readonly now: () => Date;
-	private readonly privacyRedactor: PlatformioPrivacyRedactor;
+	private readonly privacyRedactor: PrivacyRedactor;
 	private readonly workRoot?: PlatformioWorkRootResolver;
 	private provisioningPromise?: Promise<ManagedRuntimeInstallRecord>;
 	private provisioningState: ManagedRuntimeProvisioningState = { status: 'idle', attempt: 0 };
@@ -149,7 +149,7 @@ export class ManagedRuntimeService {
 		this.allowReleaseCandidate = options.allowReleaseCandidate ?? false;
 		this.now = options.now ?? (() => new Date());
 		this.workRoot = options.workRoot;
-		this.privacyRedactor = createPlatformioPrivacyRedactor({
+		this.privacyRedactor = createPrivacyRedactor({
 			homeDir: os.homedir(),
 			managedRuntimePath: options.storage.layout.root,
 		});
@@ -230,12 +230,6 @@ export class ManagedRuntimeService {
 		if (!current) {return null;}
 		const digest = createHash('sha256').update(current.root).digest('hex').slice(0, 12);
 		return `${current.kind} <pio-work-root:${digest}>`;
-	}
-
-	/** Absolute verified work root for host-only redaction; never sent to the WebView. */
-	async getWorkRootPath(): Promise<string | null> {
-		if (this.platform !== 'win32' || !this.workRoot) {return null;}
-		return (await this.workRoot.current())?.root ?? null;
 	}
 
 	getStorageRoot(): string {

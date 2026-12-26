@@ -592,6 +592,4 @@
 		const value = g.valueToCode(block, 'TEXT', g.ORDER_NONE) || "''";
 		return 'print(' + value + ')\n';
 	};
-
-	console.log('[blockly] TXT 通用 Python 生成器已載入');
 })();

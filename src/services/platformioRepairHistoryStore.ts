@@ -88,6 +88,7 @@ export class PlatformioRepairHistoryStore {
 		if (activeFingerprint && !this.isSameFingerprint(snapshot.activeFingerprint, activeFingerprint)) {
 			return {
 				...snapshot,
+			runs: snapshot.runs.slice(-this.maxRuns),
 				activeFingerprint,
 				workspaceHash: activeFingerprint.workspaceHash,
 				staleReason: 'environment-fingerprint-changed',
@@ -127,24 +128,8 @@ export class PlatformioRepairHistoryStore {
 	private normalizeSnapshot(snapshot: RepairHistorySnapshot): RepairHistorySnapshot {
 		return {
 			...snapshot,
-			runs: snapshot.runs.slice(-this.maxRuns).map(run => this.normalizeRun(run)),
 			lastClearedAt: snapshot.lastClearedAt ?? null,
 			staleReason: snapshot.staleReason ?? null,
-		};
-	}
-
-	private normalizeRun(run: AutoRepairRun): AutoRepairRun {
-		if (run.status !== 'running') {
-			return run;
-		}
-
-		return {
-			...run,
-			finishedAt: run.finishedAt ?? this.now().toISOString(),
-			status: 'interrupted',
-			userFacingSummary: run.userFacingSummary.includes('interrupted')
-				? run.userFacingSummary
-				: `${run.userFacingSummary || 'Repair run'} (interrupted before completion)`,
 		};
 	}
 

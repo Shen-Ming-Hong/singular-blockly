@@ -35,9 +35,6 @@ if (!window.pinModeTracker) {
 			if (blockId) {
 				this.lastBlockId[normalizedPin] = blockId;
 				this.lastUpdateTime[normalizedPin] = Date.now();
-			} else if (Blockly.selected) {
-				this.lastBlockId[normalizedPin] = Blockly.selected.id;
-				this.lastUpdateTime[normalizedPin] = Date.now();
 			}
 
 			// 更新內部狀態
@@ -63,28 +60,6 @@ if (!window.pinModeTracker) {
 				return window.arduinoGenerator.pinModes_[normalizedPin];
 			}
 			return this.modes[normalizedPin] || null;
-		},
-
-		// 檢查腳位模式是否符合要求
-		checkMode: function (pin, requiredMode) {
-			const currentMode = this.getMode(pin);
-			if (!currentMode) {
-				return true;
-			} // 如果沒有設定模式，返回 true (自動設定)
-			if (currentMode === requiredMode) {
-				return true;
-			} // 如果模式符合，返回 true
-			return false; // 模式不符合，返回 false (衝突)
-		},
-
-		// 取得某個腳位的最後設定積木
-		getLastBlock: function (pin) {
-			const normalizedPin = this.normalizePin(pin);
-			const blockId = this.lastBlockId[normalizedPin];
-			if (blockId && window.getBlocklyWorkspace()) {
-				return window.getBlocklyWorkspace().getBlockById(blockId);
-			}
-			return null;
 		},
 
 		// 找到最近修改過的積木（基於時間戳）
@@ -241,17 +216,6 @@ if (!window.pinModeTracker) {
 			});
 		},
 
-		// 重置所有腳位模式
-		reset: function () {
-			this.modes = {};
-			this.lastBlockId = {};
-			this.lastUpdateTime = {};
-			// 同步重置 generator 的腳位模式
-			if (window.arduinoGenerator && window.arduinoGenerator.pinModes_) {
-				window.arduinoGenerator.pinModes_ = {};
-			}
-		},
-
 		// 與 generator 的腳位模式同步
 		syncFromGenerator: function () {
 			if (window.arduinoGenerator && window.arduinoGenerator.pinModes_) {
@@ -262,144 +226,6 @@ if (!window.pinModeTracker) {
 
 				// 更新所有積木的警告
 				this.updateAllBlockWarnings();
-			}
-		},
-
-		// 重新掃描所有使用特定腳位的積木
-		rescanPinUsages: function (pin) {
-			const normalizedPin = this.normalizePin(pin);
-			const blocks = this.getBlocksUsingPin(pin);
-
-			if (blocks.length === 0) {
-				// 如果沒有積木使用此腳位，清除記錄
-				delete this.modes[normalizedPin];
-				delete this.lastBlockId[normalizedPin];
-				delete this.lastUpdateTime[normalizedPin];
-				return;
-			}
-
-			// 找到最後一個積木（基於UI順序）
-			const lastBlock = blocks[blocks.length - 1];
-
-			// 更新時間戳和ID
-			this.lastBlockId[normalizedPin] = lastBlock.id;
-			this.lastUpdateTime[normalizedPin] = Date.now();
-
-			// 根據最後一個積木的類型設置模式
-			let mode;
-			switch (lastBlock.type) {
-				case 'arduino_digital_write':
-				case 'arduino_analog_write':
-					mode = 'OUTPUT';
-					break;
-				case 'arduino_digital_read':
-				case 'arduino_analog_read':
-					mode = 'INPUT';
-					break;
-				case 'arduino_pullup':
-					mode = 'INPUT_PULLUP';
-					break;
-				case 'arduino_pin_mode':
-					mode = lastBlock.getFieldValue('MODE');
-					break;
-			}
-
-			// 設置模式並更新警告
-			if (mode) {
-				this.modes[normalizedPin] = mode;
-				this.updateBlockWarnings(normalizedPin);
-			}
-		},
-
-		// 監聽積木變化事件
-		handleBlockEvent: function (event) {
-			// 如果工作區被銷毀，直接返回
-			if (!window.getBlocklyWorkspace()) {
-				return;
-			}
-
-			// 處理積木移動事件
-			if (event.type === Blockly.Events.BLOCK_MOVE) {
-				// 區塊移動後需要重新掃描所有腳位使用情況
-				setTimeout(() => {
-					// 獲取所有與Arduino IO相關的積木
-					const blocks = window.getBlocklyWorkspace()
-						.getAllBlocks(false)
-						.filter(block =>
-							[
-								'arduino_digital_write',
-								'arduino_digital_read',
-								'arduino_analog_write',
-								'arduino_analog_read',
-								'arduino_pullup',
-								'arduino_pin_mode',
-							].includes(block.type)
-						);
-
-					// 收集所有使用的腳位
-					const usedPins = new Set();
-					blocks.forEach(block => {
-						const pin = block.getFieldValue('PIN');
-						if (pin) {
-							usedPins.add(this.normalizePin(pin));
-						}
-					});
-
-					// 對每個腳位重新掃描並更新
-					usedPins.forEach(pin => this.rescanPinUsages(pin));
-				}, 10);
-			}
-			// 處理積木屬性變更或創建事件
-			else if (event.type === Blockly.Events.BLOCK_CHANGE || event.type === Blockly.Events.BLOCK_CREATE) {
-				const block = window.getBlocklyWorkspace().getBlockById(event.blockId);
-				if (block) {
-					if (
-						[
-							'arduino_digital_write',
-							'arduino_digital_read',
-							'arduino_analog_write',
-							'arduino_analog_read',
-							'arduino_pullup',
-							'arduino_pin_mode',
-						].includes(block.type)
-					) {
-						const pin = block.getFieldValue('PIN');
-						if (pin) {
-							// 更新當前積木的時間戳
-							const normalizedPin = this.normalizePin(pin);
-							this.lastUpdateTime[normalizedPin] = Date.now();
-							this.lastBlockId[normalizedPin] = block.id;
-
-							// 設置適當的模式
-							let mode;
-							switch (block.type) {
-								case 'arduino_digital_write':
-								case 'arduino_analog_write':
-									mode = 'OUTPUT';
-									break;
-								case 'arduino_digital_read':
-								case 'arduino_analog_read':
-									mode = 'INPUT';
-									break;
-								case 'arduino_pullup':
-									mode = 'INPUT_PULLUP';
-									break;
-								case 'arduino_pin_mode':
-									mode = block.getFieldValue('MODE');
-									break;
-							}
-
-							if (mode) {
-								this.modes[normalizedPin] = mode;
-							}
-
-							// 延遲更新以確保UI已經完成更新
-							setTimeout(() => {
-								this.updateBlockWarnings(pin);
-							}, 10);
-						}
-					}
-				}
 			}
 		},
 
@@ -433,18 +259,6 @@ if (!window.pinModeTracker) {
 		},
 	};
 
-	// 在工作區變化時添加事件監聽
-	if (window.getBlocklyWorkspace()) {
-		// 添加工作區變化監聽器
-		window.getBlocklyWorkspace().addChangeListener(function (event) {
-			if (event.type === Blockly.Events.FINISHED_LOADING) {
-				window.pinModeTracker.reset();
-			}
-
-			// 處理積木事件
-			window.pinModeTracker.handleBlockEvent(event);
-		});
-	}
 }
 
 Blockly.Blocks['arduino_setup_loop'] = {

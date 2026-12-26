@@ -68,10 +68,6 @@ export class AcademyAiAuth {
 		return { ok: true, url: buildConnectUrl(this.origin, state, pkce.codeChallenge, redirectUri) };
 	}
 
-	hasPendingSignIn(): boolean {
-		return this.pending !== undefined && this.now() - this.pending.createdAt <= PENDING_SIGN_IN_TTL_MS;
-	}
-
 	async completeSignIn(callback: AcademyCallback): Promise<CompleteSignInResult> {
 		if (callback.path !== ACADEMY_REDIRECT_PATH) {return { ok: false, reason: 'ignored' };}
 		const params = new URLSearchParams(callback.query);

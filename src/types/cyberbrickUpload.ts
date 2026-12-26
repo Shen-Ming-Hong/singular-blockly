@@ -33,7 +33,6 @@ export type CyberBrickReadinessCode =
 	| 'missing-address'
 	| 'offline'
 	| 'identity-mismatch'
-	| 'unsupported-agent'
 	| 'agent-outdated'
 	| 'agent-health-failed'
 	| 'timeout'
@@ -43,22 +42,12 @@ export type CyberBrickUploadErrorCode =
 	| CyberBrickReadinessCode
 	| 'workspace-missing'
 	| 'code-empty'
-	| 'device-not-found'
-	| 'multiple-devices'
 	| 'usb-port-missing'
-	| 'usb-device-not-cyberbrick'
 	| 'mpremote-unavailable'
 	| 'device-id-read-failed'
-	| 'device-id-write-failed'
-	| 'wifi-scan-timeout'
 	| 'wifi-scan-failed'
 	| 'agent-install-failed'
-	| 'agent-version-unsupported'
-	| 'wifi-connect-failed'
-	| 'wifi-auth-failed'
-	| 'wifi-timeout'
 	| 'agent-unreachable'
-	| 'secret-store-failed'
 	| 'provisioning-in-progress'
 	| 'provisioning-failed'
 	| 'ota-upload-failed'
@@ -76,19 +65,6 @@ export type CyberBrickUploadErrorCode =
 	| 'wifi-list-full'
 	/** Asked to join a remembered network the board no longer has (spec 087). */
 	| 'wifi-not-remembered';
-export type CyberBrickUploadProgressStage =
-	| 'preparing'
-	| 'checking_settings'
-	| 'checking_readiness'
-	| 'connecting'
-	| 'uploading'
-	| 'verifying'
-	| 'completed'
-	| 'failed'
-	| 'upgrading_agent'
-	| 'agent_upgraded'
-	| 'agent_upgrade_needed';
-
 export interface PairedCyberBrickDevice {
 	deviceId: string;
 	friendlyName: string;
@@ -266,13 +242,6 @@ export interface OtaUploadRun {
 	error?: CyberBrickUploadUserError;
 }
 
-export interface CyberBrickUploadProgress {
-	stage: CyberBrickUploadProgressStage;
-	progress: number;
-	message: string;
-	deviceId?: string;
-}
-
 export interface CyberBrickUploadUserError {
 	code: CyberBrickUploadErrorCode;
 	message: string;
@@ -280,66 +249,3 @@ export interface CyberBrickUploadUserError {
 	details?: string | Record<string, string | number | boolean | null>;
 }
 
-export interface CyberBrickUploadSettingsLoadRequestMessage {
-	command: 'cyberbrickUploadSettingsLoad';
-}
-
-export interface CyberBrickUploadSettingsSaveRequestMessage {
-	command: 'cyberbrickUploadSettingsSave';
-	settings: Partial<CyberBrickUploadSettings>;
-}
-
-export interface CyberBrickUsbPortsRequestMessage {
-	command: 'cyberbrickUsbPortsRequest';
-}
-
-export interface CyberBrickWifiScanRequestMessage {
-	command: 'cyberbrickWifiScanRequest';
-	port?: string;
-}
-
-export interface CyberBrickOtaProvisionRequestMessage {
-	command: 'cyberbrickOtaProvisionRequest';
-	requestId: string;
-	payload: OtaProvisioningRequest;
-}
-
-export interface CyberBrickOtaProvisionProgressPayload {
-	step: CyberBrickCountedProvisioningStep;
-	success: boolean;
-	deviceId?: string;
-	ipAddress?: string;
-	error?: CyberBrickUploadUserError;
-}
-
-export interface CyberBrickOtaProvisionProgressMessage {
-	command: 'cyberbrickOtaProvisionProgress';
-	requestId: string;
-	success: true;
-	payload: CyberBrickOtaProvisionProgressPayload;
-}
-
-export interface CyberBrickOtaProvisionResultPayload extends OtaProvisioningResult {
-	panelState: CyberBrickUploadPanelState;
-}
-
-export interface CyberBrickOtaProvisionResultMessage {
-	command: 'cyberbrickOtaProvisionResult';
-	requestId: string;
-	success: boolean;
-	payload?: CyberBrickOtaProvisionResultPayload;
-	error?: CyberBrickUploadUserError;
-}
-
-export interface CyberBrickOtaReadinessRequestMessage {
-	command: 'cyberbrickOtaReadinessRequest';
-	deviceId?: string;
-}
-
-export interface CyberBrickOtaUploadRequestMessage extends OtaUploadRequest {
-	command: 'cyberbrickOtaUploadRequest';
-}
-
-export interface CyberBrickOtaCleanupRequestMessage extends CyberBrickOtaCleanupRequest {
-	command: 'cyberbrickOtaCleanupRequest';
-}

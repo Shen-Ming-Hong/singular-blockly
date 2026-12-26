@@ -71,6 +71,3 @@ Blockly.Blocks['x12_is_button_pressed'] = {
 		this.setHelpUrl('');
 	},
 };
-
-// 記錄載入訊息
-console.log('[blockly] X12 發射端擴展板積木定義已載入');

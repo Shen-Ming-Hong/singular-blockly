@@ -1832,31 +1832,6 @@ print(json.dumps(result))
 	}
 
 	/**
-	 * 讀取裝置上的程式碼（用於備份）
-	 * @param port 連接埠
-	 * @returns 程式碼內容，若失敗則返回 null
-	 */
-	async readDeviceCode(port: string): Promise<string | null> {
-		if (!this.mpremotePath) {
-			const installed = await this.checkMpremoteInstalled();
-			if (!installed) {
-				return null;
-			}
-		}
-
-		try {
-			const normalizedPort = this.normalizeCOMPort(port);
-			const args = ['connect', normalizedPort, 'fs', 'cat', `:${DEVICE_PATH}`];
-			log('[blockly] 讀取裝置程式', 'debug', { mode: 'fs-cat' });
-			const result = await this.execMpremote(args);
-			return result.stdout;
-		} catch (error) {
-			log('[blockly] 讀取裝置程式失敗', 'warn', { code: this.getCommandErrorCode(error) });
-			return null;
-		}
-	}
-
-	/**
 	 * 建立失敗結果
 	 */
 	private createFailureResult(startTime: number, port: string, stage: UploadStage, message: string, details?: string): UploadResult {

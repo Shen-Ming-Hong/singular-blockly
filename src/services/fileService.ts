@@ -349,17 +349,6 @@ export class FileService {
 		}
 	}
 
-	/** Write exact bytes through the normal workspace containment checks. */
-	async writeBuffer(relativePath: string, content: Uint8Array): Promise<void> {
-		const fullPath = this.resolveSafePath(relativePath);
-		await this.assertNoSymlinkSegments(fullPath, true);
-		const dirPath = path.dirname(fullPath);
-		if (!this.fs.existsSync(dirPath)) {
-			await this.fs.promises.mkdir(dirPath, { recursive: true });
-		}
-		await this.fs.promises.writeFile(fullPath, content);
-	}
-
 	/**
 	 * Write a complete file using a temporary sibling and atomic rename.
 	 */

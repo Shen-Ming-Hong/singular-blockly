@@ -9,7 +9,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
 	blockPackLibDeps,
-	getBlockPackBlockType,
 	parseBlockPack,
 	validateBlockPack,
 	validateBlockPackSnapshot,
@@ -138,8 +137,7 @@ suite('Block pack validator', () => {
 		assert.strictEqual(validateBlockPackSnapshot({ packs: [] }).ok, false);
 	});
 
-	test('derives block types and library dependencies', () => {
-		assert.strictEqual(getBlockPackBlockType('hc_sr04', 'distance'), 'pack_hc_sr04_distance');
+	test('derives library dependencies', () => {
 		assert.deepStrictEqual(blockPackLibDeps(readExample('dht11.sbpack.json')), [
 			'adafruit/DHT sensor library@^1.4.6',
 			'adafruit/Adafruit Unified Sensor@^1.1.14',

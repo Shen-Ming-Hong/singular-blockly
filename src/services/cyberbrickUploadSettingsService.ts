@@ -7,7 +7,6 @@
 import * as crypto from 'crypto';
 import * as vscode from 'vscode';
 import { log } from './logging';
-import { createCyberBrickUploadError } from './cyberbrickUploadErrors';
 import {
 	CYBERBRICK_OTA_DEFAULT_PORT,
 	CYBERBRICK_OTA_PROTOCOL_VERSION,
@@ -475,12 +474,6 @@ export class CyberBrickUploadSettingsService {
 		return this.toReadinessStatus(device, checks);
 	}
 
-	async getSelectedOtaDevice(deviceId?: string): Promise<PairedCyberBrickDevice | undefined> {
-		const settings = await this.loadSettings();
-		const selectedDeviceId = this.normalizeDeviceId(deviceId || settings.primaryDeviceId || '');
-		return settings.pairedDevices.find(device => device.deviceId === selectedDeviceId);
-	}
-
 	normalizeSettings(raw: unknown): CyberBrickUploadSettings {
 		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
 			return this.getDefaultSettings();
@@ -651,9 +644,5 @@ export class CyberBrickUploadSettingsService {
 			blockingReasons: blockingChecks.map(check => check.code),
 			nextActions: [...new Set(blockingChecks.flatMap(check => check.nextActions))],
 		};
-	}
-
-	createUserError(code: Parameters<typeof createCyberBrickUploadError>[0], details?: string) {
-		return createCyberBrickUploadError(code, undefined, { details });
 	}
 }

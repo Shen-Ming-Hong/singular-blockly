@@ -9,14 +9,6 @@
 
 'use strict';
 
-/**
- * 檢查當前板子是否為 ESP32 系列
- * @returns {boolean} 是否為 ESP32 板子
- */
-function isEsp32Board() {
-	return window.currentBoard === 'esp32' || window.currentBoard === 'supermini';
-}
-
 // =============================================================================
 // WiFi 積木定義
 // =============================================================================

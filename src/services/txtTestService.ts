@@ -165,29 +165,6 @@ export class TxtTestService {
 	}
 
 	/**
-	 * 透過 SSH 在背景啟動 io_server.py
-	 */
-	async startServer(): Promise<void> {
-		const config = this.connectionService.loadConfig();
-		const password = await this.connectionService.getPasswordOrDefault();
-
-		log('[TxtTestService] startServer: starting io_server.py', 'info');
-		const ssh = await this.sshClientFactory();
-		try {
-			await ssh.connect({ host: config.host, username: config.username, password, readyTimeout: 30000 });
-			// pkill 先停掉舊的實例，再用 nohup 確保 SSH 斷線後程序持續執行
-			await ssh.execCommand(`${buildUserProgramStopCommand(config.remotePath)}; pkill -f -- 'io_server\\.py' || true; sleep 1`);
-			// nohup 後接 sleep 3，讓 execCommand 等待 Python 真正進入 serve_forever() 再返回
-			await ssh.execCommand(
-				`nohup python3 ${quoteShellArg(RUNTIME_REMOTE_PATH)} ${config.runtimePort} > ${quoteShellArg(`${RUNTIME_REMOTE_DIR}/io_server.log`)} 2>&1 & sleep 3`
-			);
-			log('[TxtTestService] startServer: io_server.py started', 'info');
-		} finally {
-			ssh.dispose();
-		}
-	}
-
-	/**
 	 * 透過 SSH 停止 io_server.py
 	 */
 	async stopServer(): Promise<void> {

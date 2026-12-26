@@ -489,12 +489,6 @@ Blockly.Blocks['arduino_function'] = {
 					this.setFieldValue(newName, 'NAME');
 					this.oldName_ = newName; // 更新追蹤的舊名稱
 
-					// 使用自訂的方式通知其他元件進行更新，但不觸發呼叫積木的名稱更新
-					if (this.workspace) {
-						// 建立一個修改事件，但不發送到普通的更新處理管道
-						new Blockly.Events.BlockChange(this, 'field', 'NAME', currentName, newName);
-					}
-
 					// 延遲一段時間後恢復名稱變更事件監聽
 					setTimeout(() => {
 						this._skipNameChangeUpdate = false;
@@ -809,11 +803,6 @@ Blockly.Blocks['arduino_function_call'] = {
 			}
 		}
 
-		// 初始化工作區重載後連接還原追蹤
-		if (!window._functionCallBlocks) {
-			window._functionCallBlocks = [];
-		}
-		window._functionCallBlocks.push(this);
 		// 函數呼叫積木現在統一為語句型積木（無回傳值）
 		this.setOutput(false);
 		this.setPreviousStatement(true);
@@ -822,55 +811,6 @@ Blockly.Blocks['arduino_function_call'] = {
 		if (this.workspace && !this.workspace.isFlyout) {
 			log.info(`函數呼叫積木 "${name}" 設置為語句積木`);
 		}
-
-		// 保存所有連接的完整詳細信息
-		const connectionInfo = {
-			params: {}, // 參數輸入連接
-			parent: null, // 上面的積木
-			child: null, // 下面的積木
-			output: null, // 輸出連接
-		};
-
-		// 抽取共用函數來收集連接資訊
-		const collectConnectionInfo = (connection, connectionType) => {
-			if (connection && connection.isConnected()) {
-				const targetConnection = connection.targetConnection;
-				const targetBlock = connection.targetBlock();
-				return {
-					connection: targetConnection,
-					block: targetBlock,
-					blockId: targetBlock?.id,
-					type: targetBlock?.type,
-				};
-			}
-			return null;
-		};
-
-		// 儲存所有參數連接資訊 - 只遍歷實際存在的輸入
-		this.inputList.forEach((input, index) => {
-			// 只處理以 ARG 開頭的輸入名稱
-			if (input.name && input.name.startsWith('ARG') && input.connection && input.connection.isConnected()) {
-				const paramIndex = parseInt(input.name.substring(3)); // 從 'ARGn' 獲取索引 n
-				const connInfo = collectConnectionInfo(input.connection);
-				if (connInfo) {
-					connectionInfo.params[paramIndex] = connInfo;
-				}
-			}
-		});
-
-		// 保存所有積木主要連接的詳細資訊
-		connectionInfo.parent = collectConnectionInfo(this.previousConnection);
-		connectionInfo.child = collectConnectionInfo(this.nextConnection);
-
-		// 函數呼叫積木統一為語句型積木（無回傳值），不需要輸出連接
-
-		// 為調試記錄詳細的連接資訊
-		log.info(`函數呼叫積木還原前的連接資訊:`, {
-			hasParent: !!connectionInfo.parent,
-			hasChild: !!connectionInfo.child,
-			hasOutput: !!connectionInfo.output,
-			paramConnections: Object.keys(connectionInfo.params).length,
-		});
 
 		// 清除所有現有的輸入，但保留MAIN
 		const inputList = this.inputList.slice();
@@ -906,155 +846,6 @@ Blockly.Blocks['arduino_function_call'] = {
 					.replace('{1}', this.returnType_)
 			: window.languageManager.getMessage('FUNCTION_CALL_TOOLTIP_NAMED', 'Call function: {0}').replace('{0}', name);
 		this.setTooltip(tooltip);
-
-		// 簡化連接還原機制
-		this._initConnectionRestorer();
-	},
-
-	// 初始化連接還原器
-	_initConnectionRestorer: function () {
-		this._connectionRestoreStatus = {
-			isWorkspaceLoad: true,
-			attempt: 0,
-			succeeded: 0,
-			failed: 0,
-			maxAttempts: 2,
-		};
-
-		// 使用單一延遲來執行還原
-		setTimeout(() => this._restoreConnections(), 20);
-	},
-
-	// 還原積木連接
-	_restoreConnections: function () {
-		// 嘗試還原主要連接（上層和下層）
-		const mainResult = this._restoreMainConnections();
-
-		// 嘗試還原參數連接
-		const paramResult = this._restoreParameterConnections();
-
-		// 更新還原狀態
-		this._connectionRestoreStatus.attempt++;
-		this._connectionRestoreStatus.succeeded += mainResult.success + paramResult.success;
-		this._connectionRestoreStatus.failed += mainResult.failed + paramResult.failed;
-
-		// 記錄還原結果
-		const totalRestored = mainResult.success + paramResult.success;
-		const totalFailed = mainResult.failed + paramResult.failed;
-
-		if (totalRestored > 0 || totalFailed > 0) {
-			log.info(
-				`連接還原嘗試 #${this._connectionRestoreStatus.attempt}: ` +
-					`成功=${totalRestored}, 失敗=${totalFailed}, ` +
-					`(主連接: 成功=${mainResult.success}, 失敗=${mainResult.failed}, ` +
-					`參數連接: 成功=${paramResult.success}, 失敗=${paramResult.failed})`
-			);
-		}
-
-		// 判斷是否需要再次嘗試
-		if (
-			totalFailed > 0 &&
-			this._connectionRestoreStatus.attempt < this._connectionRestoreStatus.maxAttempts &&
-			(this._connectionRestoreStatus.isWorkspaceLoad || this._connectionRestoreStatus.attempt === 0)
-		) {
-			setTimeout(() => this._restoreConnections(), 100);
-		} else if (this._connectionRestoreStatus.succeeded > 0) {
-			log.info(`連接恢復完成 (成功: ${this._connectionRestoreStatus.succeeded})`);
-		}
-	},
-
-	// 還原主要連接（上層和下層）
-	_restoreMainConnections: function () {
-		let success = 0;
-		let failed = 0;
-
-		// 取得連接資訊（假設已在 domToMutation 中設定）
-		const connectionInfo = this._lastConnectionInfo || {};
-
-		// 嘗試還原上方連接
-		if (this.previousConnection && connectionInfo.parent && connectionInfo.parent.connection) {
-			try {
-				this.previousConnection.connect(connectionInfo.parent.connection);
-				log.info(`成功還原上方連接`);
-				success++;
-			} catch (err) {
-				log.warn(`還原上方連接失敗:`, err);
-				failed++;
-			}
-		}
-
-		// 嘗試還原下方連接
-		if (this.nextConnection && connectionInfo.child && connectionInfo.child.connection) {
-			try {
-				this.nextConnection.connect(connectionInfo.child.connection);
-				log.info(`成功還原下方連接`);
-				success++;
-			} catch (err) {
-				log.warn(`還原下方連接失敗:`, err);
-				failed++;
-			}
-		}
-
-		return { success, failed };
-	},
-
-	// 還原參數連接
-	_restoreParameterConnections: function () {
-		let success = 0;
-		let failed = 0;
-
-		// 取得連接資訊（假設已在 domToMutation 中設定）
-		const connectionInfo = this._lastConnectionInfo || {};
-		const params = connectionInfo.params || {};
-
-		// 嘗試還原每個參數的連接
-		Object.keys(params).forEach(paramIndex => {
-			const paramInfo = params[paramIndex];
-			const input = this.getInput('ARG' + paramIndex);
-
-			if (input && input.connection && paramInfo) {
-				try {
-					// 先嘗試連接到原始連接點
-					if (paramInfo.connection && paramInfo.connection.getSourceBlock()) {
-						input.connection.connect(paramInfo.connection);
-						log.info(`成功還原參數 ${paramIndex} 連接`);
-						success++;
-					}
-					// 如果失敗，嘗試連接到目標積木的輸出連接
-					else if (paramInfo.block && paramInfo.block.outputConnection) {
-						input.connection.connect(paramInfo.block.outputConnection);
-						log.info(`成功還原參數 ${paramIndex} 連接到積木輸出`);
-						success++;
-					}
-				} catch (err) {
-					log.warn(`還原參數 ${paramIndex} 連接失敗:`, err);
-					failed++;
-				}
-			}
-		});
-
-		return { success, failed };
-	},
-	// 獲取與類型兼容的積木連接類型
-	getCompatibleTypes_: function (type) {
-		switch (type) {
-			case 'int':
-			case 'float':
-				return 'Number';
-			case 'String':
-				return 'String';
-			case 'bool':
-				return 'Boolean';
-			default:
-				return null; // 允許任何類型
-		}
-	},
-
-	// 為程式碼生成器提供運算子優先順序資訊
-	// 由於函數呼叫現在統一為語句型積木（沒有回傳值），此方法已不再使用
-	// 但保留簡化版本以與程式碼生成器相容
-	getArduinoOrder: function () {
-		return 2; // ORDER_FUNCTION_CALL
 	},
 
 	// 檢查函數是否存在並更新警告文字
@@ -1072,20 +863,6 @@ Blockly.Blocks['arduino_function_call'] = {
 		// 更新警告文字
 		this.setWarningText(functionExists ? null : '函數 ' + funcName + ' 不存在。');
 		return functionExists;
-	},
-	// 設置函數名稱（由於使用FieldLabel，需要自行實現setValue方法）
-	setFunctionName: function (name) {
-		if (!name) {
-			return;
-		}
-
-		const nameField = this.getField('NAME');
-		if (nameField) {
-			nameField.setValue(name);
-			// 立即觸發更新
-			this._forceNextUpdate = true;
-			this.updateFromFunctionBlock_(true);
-		}
 	},
 
 	// 當工作區中的積木變化時觸發
@@ -1117,7 +894,7 @@ Blockly.Blocks['arduino_function_call'] = {
 	},
 
 	// 從函數定義積木更新函數呼叫積木的資訊
-	updateFromFunctionBlock_: function (force) {
+	updateFromFunctionBlock_: function () {
 		// 如果在飛出面板中，不進行更新
 		if (this.isInFlyout) {
 			return;
@@ -1142,7 +919,7 @@ Blockly.Blocks['arduino_function_call'] = {
 		const [hasChanged, newArgs, newTypes] = this._collectFunctionParameters(functionBlock);
 
 		// 只有在有變更或強制更新時才執行更新
-		if (hasChanged || force) {
+		if (hasChanged) {
 			this._applyFunctionParameters(newArgs, newTypes, functionBlock);
 		}
 	},

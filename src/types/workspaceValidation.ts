@@ -184,24 +184,3 @@ export function isWorkspaceInitialLoadResultMessage(value: unknown): value is Wo
 		(result.success === false || isWorkspaceDocument(result.normalizedDocument))
 	);
 }
-
-export type WorkspaceCandidateState =
-	| 'observed'
-	| 'validating'
-	| 'valid'
-	| 'invalid'
-	| 'timed-out'
-	| 'channel-unavailable'
-	| 'superseded'
-	| 'recovered';
-
-export interface WorkspaceCandidate {
-	generation: number;
-	requestId: string;
-	validationStartedAt?: number;
-	deadlineAt?: number;
-	rawBytes: Buffer;
-	parsedDocument?: WorkspaceDocument;
-	state: WorkspaceCandidateState;
-	issue?: WorkspaceValidationIssue;
-}

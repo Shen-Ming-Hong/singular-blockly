@@ -5,11 +5,11 @@
  */
 
 import * as assert from 'assert';
-import { PlatformioPrivacyRedactor } from '../../services/platformioPrivacyRedactor';
+import { PrivacyRedactor } from '../../services/privacyRedactor';
 
 suite('PlatformioPrivacyRedactor Tests', () => {
 	test('redacts POSIX home and workspace paths while preserving useful suffixes', () => {
-		const redactor = new PlatformioPrivacyRedactor({
+		const redactor = new PrivacyRedactor({
 			homeDir: '/Users/alice',
 			workspacePath: '/Users/alice/Documents/我的專案',
 		});
@@ -23,7 +23,7 @@ suite('PlatformioPrivacyRedactor Tests', () => {
 	});
 
 	test('redacts Windows user paths with non-ASCII workspace names', () => {
-		const redactor = new PlatformioPrivacyRedactor({
+		const redactor = new PrivacyRedactor({
 			homeDir: 'C:\\Users\\王小明',
 			workspacePath: 'C:\\Users\\王小明\\Documents\\積木專案',
 		});
@@ -38,7 +38,7 @@ suite('PlatformioPrivacyRedactor Tests', () => {
 
 	test('redacts raw and URI-encoded managed runtime paths', () => {
 		const managedRuntimePath = 'C:\\Users\\王小明\\AppData\\Roaming\\Code\\User\\globalStorage\\Singular-Ray.singular-blockly\\runtime-v1';
-		const redactor = new PlatformioPrivacyRedactor({ managedRuntimePath });
+		const redactor = new PrivacyRedactor({ managedRuntimePath });
 		const encodedPath = encodeURI(managedRuntimePath.replace(/\\/g, '/'));
 
 		const output = redactor.redact(`${managedRuntimePath} ${encodedPath}`);
@@ -48,7 +48,7 @@ suite('PlatformioPrivacyRedactor Tests', () => {
 	});
 
 	test('redacts proxy credentials without removing the proxy host', () => {
-		const redactor = new PlatformioPrivacyRedactor();
+		const redactor = new PrivacyRedactor();
 
 		const output = redactor.redact('proxy=http://user.name:p@ssw0rd@example.internal:8080 and https://token:secret@proxy.example.com');
 
@@ -59,7 +59,7 @@ suite('PlatformioPrivacyRedactor Tests', () => {
 	});
 
 	test('redacts token-like secrets', () => {
-		const redactor = new PlatformioPrivacyRedactor();
+		const redactor = new PrivacyRedactor();
 		const token = 'ghp_abcdefghijklmnopqrstuvwxyz1234567890ABCD';
 		const output = redactor.redact(`Authorization: Bearer ${token}\nPYPI_TOKEN=pypi-AgEIcHlwaS5vcmcCJGFiY2RlZmdoaWprbG1ub3BxcnN0`);
 

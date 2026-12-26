@@ -730,7 +730,6 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		phase: 'validation' | 'live-load'
 	): WorkspaceValidationIssue {
 		if (error instanceof Error && error.message === 'VALIDATION_TIMEOUT') {return { code: 'VALIDATION_TIMEOUT' };}
-		if (error instanceof Error && error.message === 'CHANNEL_UNAVAILABLE') {return { code: 'CHANNEL_UNAVAILABLE' };}
 		return { code: phase === 'validation' ? 'CHANNEL_UNAVAILABLE' : 'LIVE_LOAD_FAILED' };
 	}
 

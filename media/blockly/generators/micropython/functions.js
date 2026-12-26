@@ -27,22 +27,6 @@
 	 */
 	generator.forBlock['procedures_defnoreturn'] = function (block) {
 		const funcName = generator.nameDB_.getName(block.getFieldValue('NAME'), Blockly.PROCEDURE_CATEGORY_NAME);
-		let xfix1 = '';
-		if (generator.STATEMENT_PREFIX) {
-			xfix1 += generator.injectId(generator.STATEMENT_PREFIX, block);
-		}
-		if (generator.STATEMENT_SUFFIX) {
-			xfix1 += generator.injectId(generator.STATEMENT_SUFFIX, block);
-		}
-		if (xfix1) {
-			xfix1 = generator.prefixLines(xfix1, generator.INDENT);
-		}
-
-		let loopTrap = '';
-		if (generator.INFINITE_LOOP_TRAP) {
-			loopTrap = generator.prefixLines(generator.injectId(generator.INFINITE_LOOP_TRAP, block), generator.INDENT);
-		}
-
 		const args = [];
 		const variables = getProcedureVariableNames(block);
 		for (let i = 0; i < variables.length; i++) {
@@ -51,17 +35,11 @@
 
 		const previousFunction = generator.currentFunction_ || 'main';
 		generator.currentFunction_ = funcName;
-		if (!generator.functionGlobals_) {
-			generator.functionGlobals_ = new Map();
-		}
 		if (!generator.functionGlobals_.has(funcName)) {
 			generator.functionGlobals_.set(funcName, new Set());
 		}
 
 		let branch = generator.statementToCode(block, 'STACK');
-		if (generator.STATEMENT_PREFIX) {
-			branch = generator.prefixLines(generator.injectId(generator.STATEMENT_PREFIX, block), generator.INDENT) + branch;
-		}
 		if (!branch) {
 			branch = generator.INDENT + 'pass\n';
 		}
@@ -80,7 +58,7 @@
 			}
 		}
 
-		const code = 'def ' + funcName + '(' + args.join(', ') + '):\n' + globalDecl + xfix1 + loopTrap + branch;
+		const code = 'def ' + funcName + '(' + args.join(', ') + '):\n' + globalDecl + branch;
 
 		// 將函數添加到自訂函數集合
 		generator.addFunction(funcName, code);
@@ -93,22 +71,6 @@
 	 */
 	generator.forBlock['procedures_defreturn'] = function (block) {
 		const funcName = generator.nameDB_.getName(block.getFieldValue('NAME'), Blockly.PROCEDURE_CATEGORY_NAME);
-		let xfix1 = '';
-		if (generator.STATEMENT_PREFIX) {
-			xfix1 += generator.injectId(generator.STATEMENT_PREFIX, block);
-		}
-		if (generator.STATEMENT_SUFFIX) {
-			xfix1 += generator.injectId(generator.STATEMENT_SUFFIX, block);
-		}
-		if (xfix1) {
-			xfix1 = generator.prefixLines(xfix1, generator.INDENT);
-		}
-
-		let loopTrap = '';
-		if (generator.INFINITE_LOOP_TRAP) {
-			loopTrap = generator.prefixLines(generator.injectId(generator.INFINITE_LOOP_TRAP, block), generator.INDENT);
-		}
-
 		const args = [];
 		const variables = getProcedureVariableNames(block);
 		for (let i = 0; i < variables.length; i++) {
@@ -117,20 +79,11 @@
 
 		const previousFunction = generator.currentFunction_ || 'main';
 		generator.currentFunction_ = funcName;
-		if (!generator.functionGlobals_) {
-			generator.functionGlobals_ = new Map();
-		}
 		if (!generator.functionGlobals_.has(funcName)) {
 			generator.functionGlobals_.set(funcName, new Set());
 		}
 
 		let branch = generator.statementToCode(block, 'STACK');
-		if (generator.STATEMENT_PREFIX) {
-			branch = generator.prefixLines(generator.injectId(generator.STATEMENT_PREFIX, block), generator.INDENT) + branch;
-		}
-		if (!branch) {
-			branch = '';
-		}
 
 		let returnValue = generator.valueToCode(block, 'RETURN', generator.ORDER_NONE) || 'None';
 		returnValue = generator.INDENT + 'return ' + returnValue + '\n';
@@ -149,7 +102,7 @@
 			}
 		}
 
-		const code = 'def ' + funcName + '(' + args.join(', ') + '):\n' + globalDecl + xfix1 + loopTrap + branch + returnValue;
+		const code = 'def ' + funcName + '(' + args.join(', ') + '):\n' + globalDecl + branch + returnValue;
 
 		// 將函數添加到自訂函數集合
 		generator.addFunction(funcName, code);
@@ -192,10 +145,6 @@
 		let condition = generator.valueToCode(block, 'CONDITION', generator.ORDER_NONE) || 'False';
 		let code = 'if ' + condition + ':\n';
 
-		if (generator.STATEMENT_SUFFIX) {
-			code += generator.prefixLines(generator.injectId(generator.STATEMENT_SUFFIX, block), generator.INDENT);
-		}
-
 		if (block.hasReturnValue_) {
 			const value = generator.valueToCode(block, 'VALUE', generator.ORDER_NONE) || 'None';
 			code += generator.INDENT + 'return ' + value + '\n';
@@ -225,9 +174,6 @@
 
 		const previousFunction = generator.currentFunction_ || 'main';
 		generator.currentFunction_ = funcName;
-		if (!generator.functionGlobals_) {
-			generator.functionGlobals_ = new Map();
-		}
 		if (!generator.functionGlobals_.has(funcName)) {
 			generator.functionGlobals_.set(funcName, new Set());
 		}
@@ -292,6 +238,4 @@
 
 		return code;
 	};
-
-	console.log('[blockly] MicroPython 函數生成器已載入');
 })();

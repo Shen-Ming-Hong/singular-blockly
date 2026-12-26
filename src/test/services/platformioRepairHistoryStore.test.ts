@@ -101,42 +101,6 @@ suite('PlatformioRepairHistoryStore Tests', () => {
 		assert.deepStrictEqual(loaded?.runs.map(run => run.runId), ['run-2', 'run-3']);
 	});
 
-	test('marks stale running runs as interrupted when loading history', async () => {
-		const workspaceState = new WorkspaceStateMock();
-		const store = new PlatformioRepairHistoryStore(workspaceState, {
-			now: () => new Date('2026-01-02T03:04:05.000Z'),
-		});
-		const fingerprint = store.createEnvironmentFingerprint(createDiagnosticSession());
-
-		await store.saveSnapshot({
-			schemaVersion: 1,
-			workspaceHash: fingerprint.workspaceHash,
-			activeFingerprint: fingerprint,
-			runs: [
-				{
-					runId: 'run-stale',
-					flowId: 'repair-mpremote-in-detected-python',
-					startedAt: '2026-01-02T03:00:00.000Z',
-					finishedAt: null,
-					status: 'running',
-					environmentFingerprint: fingerprint,
-					initialSessionId: 'initial',
-					finalSessionId: null,
-					stepResults: [],
-					userFacingSummary: 'repair was running',
-				},
-			],
-			lastClearedAt: null,
-			staleReason: null,
-		});
-
-		const loaded = await store.loadSnapshot(fingerprint);
-
-		assert.strictEqual(loaded?.runs[0].status, 'interrupted');
-		assert.strictEqual(loaded?.runs[0].finishedAt, '2026-01-02T03:04:05.000Z');
-		assert.ok(loaded?.runs[0].userFacingSummary.includes('interrupted'));
-	});
-
 	test('clear removes previous runs and records the clear timestamp', async () => {
 		const workspaceState = new WorkspaceStateMock();
 		const store = new PlatformioRepairHistoryStore(workspaceState, {

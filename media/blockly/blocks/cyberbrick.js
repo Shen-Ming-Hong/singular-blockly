@@ -263,6 +263,3 @@ Blockly.Blocks['cyberbrick_wifi_get_ip'] = {
 		this.setHelpUrl('');
 	},
 };
-
-// 記錄載入訊息
-console.log('[blockly] CyberBrick 積木定義已載入');

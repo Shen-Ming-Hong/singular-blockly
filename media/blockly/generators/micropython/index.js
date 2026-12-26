@@ -19,25 +19,17 @@ window.micropythonGenerator.INDENT = '    ';
 
 // 運算子優先順序（參考 Python 官方文件）
 window.micropythonGenerator.ORDER_ATOMIC = 0; // 0 "" ...
-window.micropythonGenerator.ORDER_COLLECTION = 1; // tuples, lists, dictionaries
-window.micropythonGenerator.ORDER_STRING_CONVERSION = 1; // `expression...`
 window.micropythonGenerator.ORDER_MEMBER = 2.1; // . []
 window.micropythonGenerator.ORDER_FUNCTION_CALL = 2.2; // ()
 window.micropythonGenerator.ORDER_EXPONENTIATION = 3; // **
 window.micropythonGenerator.ORDER_UNARY_SIGN = 4; // + -
-window.micropythonGenerator.ORDER_BITWISE_NOT = 4; // ~
 window.micropythonGenerator.ORDER_MULTIPLICATIVE = 5; // * / // %
 window.micropythonGenerator.ORDER_ADDITIVE = 6; // + -
-window.micropythonGenerator.ORDER_BITWISE_SHIFT = 7; // << >>
-window.micropythonGenerator.ORDER_BITWISE_AND = 8; // &
-window.micropythonGenerator.ORDER_BITWISE_XOR = 9; // ^
-window.micropythonGenerator.ORDER_BITWISE_OR = 10; // |
 window.micropythonGenerator.ORDER_RELATIONAL = 11; // in, not in, is, is not, <, <=, >, >=, <>, !=, ==
 window.micropythonGenerator.ORDER_LOGICAL_NOT = 12; // not
 window.micropythonGenerator.ORDER_LOGICAL_AND = 13; // and
 window.micropythonGenerator.ORDER_LOGICAL_OR = 14; // or
 window.micropythonGenerator.ORDER_CONDITIONAL = 15; // if else
-window.micropythonGenerator.ORDER_LAMBDA = 16; // lambda
 window.micropythonGenerator.ORDER_NONE = 99; // (...)
 
 /**
@@ -127,9 +119,6 @@ window.micropythonGenerator.workspaceToCode = function (workspace) {
 			const blockCode = this.blockToCode(block);
 			if (typeof blockCode === 'string') {
 				code += blockCode;
-			} else if (Array.isArray(blockCode)) {
-				// Value block 返回 [code, order]
-				// 頂層的 value block 應該被忽略
 			}
 		} else {
 			// 孤立積木：加上跳過註解
@@ -188,8 +177,6 @@ window.micropythonGenerator.init = function (workspace) {
 	this.nameDB_.populateVariables(workspace);
 	this.nameDB_.populateProcedures(workspace);
 
-	this.currentFunction_ = 'main';
-	this.functionGlobals_.clear();
 	this.functionGlobals_.set('main', new Set());
 };
 
@@ -269,11 +256,6 @@ window.micropythonGenerator.finish = function (code) {
 	fullCode += this.INDENT + 'except KeyboardInterrupt:\n';
 	fullCode += this.INDENT + this.INDENT + 'pass\n';
 
-	// 重置命名資料庫
-	this.currentFunction_ = 'main';
-	this.functionGlobals_.clear();
-	this.nameDB_.reset();
-
 	return fullCode;
 };
 
@@ -289,19 +271,6 @@ window.micropythonGenerator.scrub_ = function (block, code, opt_thisOnly) {
 };
 
 /**
- * 處理獨立的 value block（naked value）
- * 在 Python 中，裸露的表達式雖然語法上有效，但在 MicroPython 硬體程式中
- * 未連接的積木不應生成程式碼，因此返回空字串
- *
- * @param {string} line - 由獨立 value block 生成的程式碼
- * @returns {string} 空字串（忽略未連接的表達式）
- */
-window.micropythonGenerator.scrubNakedValue = function (line) {
-	// 未連接的積木不生成程式碼
-	return '';
-};
-
-/**
  * 引用文字
  * @param {string} text 原始文字
  * @returns {string} 帶引號的文字
@@ -310,16 +279,6 @@ window.micropythonGenerator.quote_ = function (text) {
 	// 處理特殊字元
 	text = text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r');
 	return "'" + text + "'";
-};
-
-/**
- * 多行引用文字
- * @param {string} text 原始文字
- * @returns {string} 帶三重引號的文字
- */
-window.micropythonGenerator.multiline_quote_ = function (text) {
-	const lines = text.split(/\n/g).map(line => line.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-	return "'''" + lines.join('\n') + "'''";
 };
 
 /**
@@ -386,6 +345,3 @@ window.micropythonGenerator.isInAllowedContext = function (block) {
 	}
 	return false;
 };
-
-// 記錄載入訊息
-console.log('[blockly] MicroPython 生成器已載入');

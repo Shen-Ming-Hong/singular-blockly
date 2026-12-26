@@ -908,14 +908,6 @@ export class CyberBrickOtaUploader {
 	}
 
 	/**
-	 * Polls `GET /api/v1/health` until the agent responds or the timeout elapses.
-	 * ECONNREFUSED is treated as an expected "still rebooting" condition.
-	 */
-	async waitForAgentReady(device: PairedCyberBrickDevice, token: string, timeoutMs = 30000, intervalMs = 1000): Promise<boolean> {
-		return Boolean(await this.waitForAgentHealth(device, token, timeoutMs, intervalMs));
-	}
-
-	/**
 	 * Uploads a new OTA agent over WiFi to the device.
 	 * Never logs the body (contains device credentials).
 	 */

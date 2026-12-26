@@ -23,12 +23,3 @@ export type SupportedLanguageCode =
 	| 'cs'
 	| 'bg'
 	| 'tr';
-
-/**
- * 語言選項結構
- */
-export interface LanguageOption {
-	code: 'auto' | SupportedLanguageCode;
-	nativeName: string;
-	isAuto?: boolean;
-}

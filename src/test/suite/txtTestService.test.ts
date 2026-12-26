@@ -167,9 +167,9 @@ suite('TxtTestService Test Suite', () => {
 		});
 	});
 
-	// ─── startServer() ──────────────────────────────────────────────────────────
+	// ─── installAndStartServer() ──────────────────────────────────────────────────────────
 
-	suite('startServer()', () => {
+	suite('installAndStartServer()', () => {
 		test('should start io_server.py via SSH in background', async () => {
 			const mockSsh = makeMockSsh();
 			const connectionService = new TxtConnectionService(mockContext);
@@ -179,7 +179,7 @@ suite('TxtTestService Test Suite', () => {
 				() => Promise.resolve(mockSsh)
 			);
 
-			await service.startServer();
+			await service.installAndStartServer();
 
 			const execCalls = (mockSsh.execCommand as sinon.SinonStub).getCalls();
 			const startCall = execCalls.find(c => (c.args[0] as string).includes('nohup python3'));
@@ -202,7 +202,7 @@ suite('TxtTestService Test Suite', () => {
 				() => Promise.resolve(mockSsh)
 			);
 
-			await service.startServer();
+			await service.installAndStartServer();
 
 			assert.ok((mockSsh.dispose as sinon.SinonStub).calledOnce);
 		});
@@ -217,7 +217,7 @@ suite('TxtTestService Test Suite', () => {
 				() => Promise.resolve(mockSsh)
 			);
 
-			await service.startServer();
+			await service.installAndStartServer();
 
 			const execCalls = (mockSsh.execCommand as sinon.SinonStub).getCalls().map(call => call.args[0] as string);
 			const stopCall = execCalls.find(command => command.includes('pkill -f --'));

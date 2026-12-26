@@ -188,6 +188,4 @@
 		}
 		throw Error('Unknown flow statement.');
 	};
-
-	console.log('[blockly] MicroPython 迴圈生成器已載入');
 })();

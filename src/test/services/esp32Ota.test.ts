@@ -11,7 +11,6 @@ import * as path from 'path';
 import { Esp32OtaRuntimeInjector, planEsp32OtaInjection } from '../../services/esp32OtaRuntimeInjector';
 import {
 	Esp32OtaSettingsService,
-	mergeEsp32WifiNetworks,
 	normalizeEsp32DeviceId,
 	normalizeEsp32NetworkNames,
 	validateEsp32WifiNetwork,
@@ -101,23 +100,18 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 	});
 
 	suite('settings', () => {
-		test('validates Wi-Fi limits, merges networks newest-first, and normalizes MACs', () => {
+		test('validates Wi-Fi limits and normalizes MACs', () => {
 			assert.strictEqual(validateEsp32WifiNetwork({ ssid: '', password: '' }), 'ssid');
 			assert.strictEqual(validateEsp32WifiNetwork({ ssid: 'School', password: 'short' }), 'password');
 			assert.strictEqual(validateEsp32WifiNetwork({ ssid: 'Open', password: '' }), undefined);
-			const merged = mergeEsp32WifiNetworks({ ssid: 'B', password: '22222222' }, [
-				{ ssid: 'A', password: '11111111' }, { ssid: 'B', password: 'old-old-old' }, { ssid: 'C', password: '' },
-				{ ssid: 'D', password: '' }, { ssid: 'E', password: '' }, { ssid: 'F', password: '' },
-			]);
-			assert.deepStrictEqual(merged.map(net => net.ssid), ['B', 'A', 'C', 'D', 'E']);
-			assert.strictEqual(merged[0].password, '22222222');
 			assert.strictEqual(normalizeEsp32DeviceId('A0:B1:C2:D3:E4:F5'), DEVICE);
 			assert.strictEqual(normalizeEsp32DeviceId('not-a-mac'), undefined);
 		});
 
 		test('the panel state carries no password or token', async () => {
-			const { settings } = await pairedSettings();
-			await settings.storeNetworks(DEVICE, [{ ssid: 'School', password: 'supersecret1' }]);
+			const { settings, stores } = await pairedSettings();
+			// 0.106.0 把 Wi-Fi 密碼存在電腦上，讀取與刪除仍要支援
+			await stores.secrets.store((settings as any).secretKey(DEVICE, 'wifiNetworks'), JSON.stringify([{ ssid: 'School', password: 'supersecret1' }]));
 			const state = JSON.stringify(await settings.buildPanelState('esp32'));
 			assert.ok(state.includes('School'));
 			assert.ok(!state.includes('supersecret1'));
@@ -126,7 +120,8 @@ suite('ESP32 Wi-Fi upload (spec 086)', () => {
 
 		test('isPaired needs the same board and a stored token; forgetting deletes the secrets', async () => {
 			const { settings, stores } = await pairedSettings();
-			await settings.storeNetworks(DEVICE, [{ ssid: 'School', password: 'supersecret1' }]);
+			// 0.106.0 把 Wi-Fi 密碼存在電腦上，讀取與刪除仍要支援
+			await stores.secrets.store((settings as any).secretKey(DEVICE, 'wifiNetworks'), JSON.stringify([{ ssid: 'School', password: 'supersecret1' }]));
 			assert.strictEqual(await settings.isPaired('esp32'), true);
 			assert.strictEqual(await settings.isPaired('supermini'), false);
 			await settings.removeDevice(DEVICE);

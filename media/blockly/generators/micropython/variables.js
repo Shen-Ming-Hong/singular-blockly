@@ -33,9 +33,6 @@
 		generator.addVariable(varName, 'None');
 
 		const currentFunc = generator.currentFunction_ || 'main';
-		if (!generator.functionGlobals_) {
-			generator.functionGlobals_ = new Map();
-		}
 		if (!generator.functionGlobals_.has(currentFunc)) {
 			generator.functionGlobals_.set(currentFunc, new Set());
 		}
@@ -43,6 +40,4 @@
 
 		return `${varName} = ${value}\n`;
 	};
-
-	console.log('[blockly] MicroPython 變數生成器已載入');
 })();

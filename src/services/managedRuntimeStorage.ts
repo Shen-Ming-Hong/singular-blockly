@@ -80,17 +80,6 @@ export function createWorkspaceStorageKey(workspaceUri: string): string {
 	return createHash('sha256').update(workspaceUri.normalize('NFC')).digest('hex');
 }
 
-export function assertManagedDescendant(root: string, target: string, platform: NodeJS.Platform = process.platform): string {
-	const api = pathApi(platform);
-	const normalizedRoot = api.resolve(root);
-	const normalizedTarget = api.resolve(target);
-	const relative = api.relative(normalizedRoot, normalizedTarget);
-	if (!relative || relative.startsWith('..') || api.isAbsolute(relative)) {
-		throw new ManagedRuntimeStorageError('path-outside-managed-root', 'Target is not a managed runtime descendant');
-	}
-	return normalizedTarget;
-}
-
 export class ManagedRuntimeStorage {
 	readonly layout: ManagedRuntimeLayout;
 	readonly files: FileService;
@@ -107,10 +96,6 @@ export class ManagedRuntimeStorage {
 		for (const directory of ['downloads', 'staging', 'versions', 'locks', 'workspaces']) {
 			await this.files.createDirectory(directory);
 		}
-	}
-
-	workspaceRoot(workspaceUri: string): string {
-		return this.files.resolveSafePath(path.join('workspaces', createWorkspaceStorageKey(workspaceUri)));
 	}
 
 	async isOwnedRoot(): Promise<boolean> {

@@ -43,10 +43,8 @@ suite('PlatformioIssueDraftService Tests', () => {
 		const history: RepairHistorySummary = {
 			status: 'current',
 			runs: [],
-			lastRun: null,
 			lastClearedAt: null,
 			staleReason: null,
-			maxRuns: 20,
 		};
 
 		const draft = service.buildDraft({ session, historySummary: history, source: 'ai-assisted' });

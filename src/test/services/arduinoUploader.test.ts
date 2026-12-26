@@ -71,42 +71,6 @@ suite('ArduinoUploader Tests', () => {
 		sandbox.restore();
 	});
 
-	suite('getPioPath()', () => {
-		test('Should return Windows path on Windows platform', () => {
-			const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
-			Object.defineProperty(process, 'platform', { value: 'win32' });
-
-			const uploader = new ArduinoUploader(testWorkspacePath, mockExecutor, mockFileSystem, mockSettingsManager);
-			const pioPath = uploader.getPioPath();
-
-			assert.ok(pioPath.includes('.platformio'), 'Should include .platformio directory');
-			assert.ok(pioPath.includes('Scripts'), 'Should include Scripts directory for Windows');
-			assert.ok(pioPath.endsWith('pio.exe'), 'Should end with pio.exe');
-
-			// Restore original platform
-			if (originalPlatform) {
-				Object.defineProperty(process, 'platform', originalPlatform);
-			}
-		});
-
-		test('Should return Unix path on non-Windows platform', () => {
-			const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
-			Object.defineProperty(process, 'platform', { value: 'darwin' });
-
-			const uploader = new ArduinoUploader(testWorkspacePath, mockExecutor, mockFileSystem, mockSettingsManager);
-			const pioPath = uploader.getPioPath();
-
-			assert.ok(pioPath.includes('.platformio'), 'Should include .platformio directory');
-			assert.ok(pioPath.includes('bin'), 'Should include bin directory for Unix');
-			assert.ok(pioPath.endsWith('pio'), 'Should end with pio');
-
-			// Restore original platform
-			if (originalPlatform) {
-				Object.defineProperty(process, 'platform', originalPlatform);
-			}
-		});
-	});
-
 	suite('Platform package policy', () => {
 		test('detects only known unpinned platform declarations', () => {
 			assert.deepStrictEqual(
@@ -219,62 +183,6 @@ suite('ArduinoUploader Tests', () => {
 					Object.defineProperty(process, 'platform', originalPlatform);
 				}
 			}
-		});
-	});
-
-	suite('detectDevices()', () => {
-		test('Should detect valid Arduino devices', async () => {
-			const deviceList = [
-				{ port: 'COM3', description: 'USB-SERIAL CH340 (COM3)', hwid: 'USB VID:PID=1A86:7523' },
-				{ port: 'COM4', description: 'Silicon Labs CP210x (COM4)', hwid: 'USB VID:PID=10C4:EA60' },
-			];
-			(mockExecutor.exec as sinon.SinonStub).resolves({ stdout: JSON.stringify(deviceList), stderr: '' });
-
-			const uploader = new ArduinoUploader(testWorkspacePath, mockExecutor, mockFileSystem, mockSettingsManager);
-			const result = await uploader.detectDevices();
-
-			assert.strictEqual(result.hasDevice, true, 'Should detect devices');
-			assert.strictEqual(result.port, 'COM3', 'Should return first device port');
-			assert.strictEqual(result.devices.length, 2, 'Should return all devices');
-			assert.strictEqual(result.commandFailed, false, 'Should not have command failure');
-		});
-
-		test('Should exclude Bluetooth devices', async () => {
-			const deviceList = [
-				{ port: 'COM3', description: 'Standard Serial over Bluetooth link (COM3)', hwid: 'BTHENUM' },
-				{ port: 'COM4', description: 'USB-SERIAL CH340 (COM4)', hwid: 'USB VID:PID=1A86:7523' },
-			];
-			(mockExecutor.exec as sinon.SinonStub).resolves({ stdout: JSON.stringify(deviceList), stderr: '' });
-
-			const uploader = new ArduinoUploader(testWorkspacePath, mockExecutor, mockFileSystem, mockSettingsManager);
-			const result = await uploader.detectDevices();
-
-			assert.strictEqual(result.hasDevice, true, 'Should detect devices');
-			assert.strictEqual(result.devices.length, 1, 'Should exclude Bluetooth device');
-			assert.strictEqual(result.devices[0].port, 'COM4', 'Should return non-Bluetooth device');
-			assert.strictEqual(result.commandFailed, false, 'Should not have command failure');
-		});
-
-		test('Should return empty when no devices found', async () => {
-			(mockExecutor.exec as sinon.SinonStub).resolves({ stdout: '[]', stderr: '' });
-
-			const uploader = new ArduinoUploader(testWorkspacePath, mockExecutor, mockFileSystem, mockSettingsManager);
-			const result = await uploader.detectDevices();
-
-			assert.strictEqual(result.hasDevice, false, 'Should not detect devices');
-			assert.strictEqual(result.devices.length, 0, 'Should return empty array');
-			assert.strictEqual(result.commandFailed, false, 'Command succeeded but no devices');
-		});
-
-		test('Should handle detection errors gracefully with commandFailed flag', async () => {
-			(mockExecutor.exec as sinon.SinonStub).rejects(new Error('Detection failed'));
-
-			const uploader = new ArduinoUploader(testWorkspacePath, mockExecutor, mockFileSystem, mockSettingsManager);
-			const result = await uploader.detectDevices();
-
-			assert.strictEqual(result.hasDevice, false, 'Should return false on error');
-			assert.strictEqual(result.devices.length, 0, 'Should return empty array');
-			assert.strictEqual(result.commandFailed, true, 'Should indicate command failure');
 		});
 	});
 

@@ -86,11 +86,6 @@ interface FormatRules {
 	componentIds: Set<string>;
 }
 
-/** Blockly 型別名稱：pack_<積木包 id>_<積木名稱> */
-export function getBlockPackBlockType(packId: string, blockName: string): string {
-	return `pack_${packId}_${blockName}`;
-}
-
 type Obj = Record<string, unknown>;
 
 function isObject(value: unknown): value is Obj {

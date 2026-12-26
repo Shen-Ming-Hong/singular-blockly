@@ -79,7 +79,4 @@ def _x12_read():
 		const code = `(_x12_btn[${button}].value() == 0)`;
 		return [code, generator.ORDER_RELATIONAL];
 	};
-
-	// 記錄載入訊息
-	console.log('[blockly] X12 MicroPython 生成器已載入 (直接硬體存取)');
 })();

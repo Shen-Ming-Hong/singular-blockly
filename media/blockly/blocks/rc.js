@@ -187,7 +187,4 @@
 			this.setHelpUrl('');
 		},
 	};
-
-	// 記錄載入訊息
-	console.log('[blockly] RC 遙控通訊積木定義已載入');
 })();

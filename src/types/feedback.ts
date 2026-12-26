@@ -49,7 +49,6 @@ export const FEEDBACK_LIMITS = Object.freeze({
 	expectedMax: 2000,
 	messageMax: 4000,
 	recentEventsMax: 20,
-	diagnosticsBytesMax: 8192,
 	screenshotBytesMax: 3 * 1024 * 1024,
 	screenshotDimensionMax: 1920,
 });
@@ -147,14 +146,6 @@ export interface FeedbackListResponse {
 export interface FeedbackMessageListResponse {
 	items: FeedbackMessage[];
 	nextCursor: string | null;
-}
-
-export interface FeedbackApiError {
-	error: {
-		code: string;
-		message: string;
-		field?: string;
-	};
 }
 
 export interface FeedbackPreview {

@@ -72,12 +72,17 @@ suite('Arduino generator guards', () => {
 
 	test('text_print uses println only when the new line option is checked', () => {
 		const arduino = loadGenerators('arduino/index.js', 'arduino/text.js').arduinoGenerator;
-		arduino.includes_ = {};
-		arduino.setupCode_ = [];
 		arduino.valueToCode = () => '"hi"';
 		const print = (newLine: string) => arduino.forBlock.text_print({ getFieldValue: () => newLine });
 		assert.strictEqual(print('TRUE'), 'Serial.println("hi");\n');
 		assert.strictEqual(print('FALSE'), 'Serial.print("hi");\n');
+	});
+
+	test('any text_print block starts Serial once in setup', () => {
+		const arduino = loadGenerators('arduino/index.js').arduinoGenerator;
+		arduino.includes_ = {};
+		arduino.setupCode_ = [];
+		arduino.preCheckWorkspace({ getAllBlocks: () => [{ type: 'text_print' }, { type: 'text_print' }] });
 		assert.deepStrictEqual(arduino.setupCode_, ['Serial.begin(9600);']);
 	});
 });

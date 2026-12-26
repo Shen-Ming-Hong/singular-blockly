@@ -94,7 +94,8 @@ export async function activate(context: vscode.ExtensionContext) {
 		const managedRuntimeInitialization = managedRuntimeService
 			? new ManagedRuntimeInitializationCoordinator(managedRuntimeService)
 			: undefined;
-		const platformioDiagnosticService = PlatformioDiagnosticService.fromLocaleService(localeService, {
+		const platformioDiagnosticService = new PlatformioDiagnosticService({
+			localeService,
 			configuration: {
 				get(section: string, key: string) {
 					return vscodeApi.workspace.getConfiguration(section).get(key);

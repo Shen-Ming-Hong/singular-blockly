@@ -54,7 +54,6 @@ suite('PlatformioRepairService Tests', () => {
 		assert.ok(flow.fallbackFix.length > 0);
 		assert.ok(flow.verification.length > 0);
 		assert.ok(flow.manualAlternative);
-		assert.strictEqual(flow.stopPolicy, 'stop-on-success-or-blocking-failure');
 		assert.ok(flow.steps.length >= 1 && flow.steps.length <= 3);
 		assert.ok(flow.steps.every(step => !step.commandPreview?.includes('sudo')));
 	});
@@ -97,10 +96,8 @@ suite('PlatformioRepairService Tests', () => {
 					userFacingSummary: 'failed',
 				},
 			],
-			lastRun: null,
 			lastClearedAt: null,
 			staleReason: null,
-			maxRuns: 20,
 		};
 		const session = createDiagnosticSession({
 			overallStatus: 'degraded',

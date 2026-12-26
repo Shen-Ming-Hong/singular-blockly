@@ -144,7 +144,7 @@ suite('TXT Multi-flow Code Generation Tests', () => {
 			assert.match(stopAllSource, /for \(let i = 1; i <= 8; i\+\+\)/, 'txt_stop_all 應關閉 O1-O8');
 		});
 
-		test('TXT generator 應記錄 M/O usage metadata 且保留 setup 前掃描流程', () => {
+		test('TXT generator 應在產生 setup 前先掃描 process 積木', () => {
 			const generatorIndexPath = path.join(
 				__dirname,
 				'..',
@@ -156,26 +156,8 @@ suite('TXT Multi-flow Code Generation Tests', () => {
 				'txt',
 				'index.js'
 			);
-			const generatorTxtPath = path.join(
-				__dirname,
-				'..',
-				'..',
-				'..',
-				'media',
-				'blockly',
-				'generators',
-				'txt',
-				'txt.js'
-			);
 			const generatorIndexSource = fs.readFileSync(generatorIndexPath, 'utf8');
-			const generatorTxtSource = fs.readFileSync(generatorTxtPath, 'utf8');
 
-			assert.match(generatorIndexSource, /mOutputUsages_\s*=\s*\[\]/, 'generator 應初始化 M usage metadata');
-			assert.match(generatorIndexSource, /oOutputUsages_\s*=\s*\[\]/, 'generator 應初始化 O usage metadata');
-			assert.match(generatorIndexSource, /addMOutputUsage/, 'generator 應提供 M output usage recorder');
-			assert.match(generatorIndexSource, /addOOutputUsage/, 'generator 應提供 O output usage recorder');
-			assert.match(generatorTxtSource, /addMOutputUsage\(motor, component, block\.id\)/, 'txt_motor_speed 應記錄 M/component usage');
-			assert.match(generatorTxtSource, /addOOutputUsage\(output, block\.id\)/, 'txt_output 應記錄 O usage');
 			assert.match(
 				generatorIndexSource,
 				/for \(const block of processBlocks\) \{\s*this\.blockToCode\(block\);\s*\}[\s\S]*if \(primarySetupBlock\)/,

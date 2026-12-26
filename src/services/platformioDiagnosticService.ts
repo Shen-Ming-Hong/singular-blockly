@@ -7,10 +7,9 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { LocaleService } from './localeService';
 import { log } from './logging';
 import { classifyManagedFolderEntries, resolveManagedRuntimeRoot } from './managedRuntimeStorage';
-import { createPlatformioPrivacyRedactor } from './platformioPrivacyRedactor';
+import { createPrivacyRedactor } from './privacyRedactor';
 import { createExecFilePromise } from './platformioProcess';
 import {
 	PlatformioInvocation,
@@ -99,7 +98,6 @@ interface PenvRootResolution {
 type MessageDefinitionRecord<TKey extends string> = Record<TKey, [messageKey: string, fallback: string]>;
 
 const DEFAULT_ACTIONS: PanelActionId[] = ['retest', 'copySummary', 'repairManagedRuntime', 'cleanupManagedRuntime'];
-const DEFAULT_SECTION_ORDER: PlatformioDiagnosticPanelState['sectionOrder'] = ['summary', 'tools', 'repair', 'exports', 'scope'];
 const TOOL_LABEL_DEFINITIONS: MessageDefinitionRecord<DiagnosticItemId> = {
 	pio: ['PLATFORMIO_DIAGNOSTIC_TOOL_PIO', 'PlatformIO CLI (pio)'],
 	penvRoot: ['PLATFORMIO_DIAGNOSTIC_TOOL_PENV_ROOT', 'PlatformIO penv root'],
@@ -193,7 +191,6 @@ export class PlatformioDiagnosticService {
 			session: null,
 			topLevelError: null,
 			availableActions: [...DEFAULT_ACTIONS],
-			sectionOrder: [...DEFAULT_SECTION_ORDER],
 		};
 	}
 
@@ -203,7 +200,6 @@ export class PlatformioDiagnosticService {
 			session,
 			topLevelError: null,
 			availableActions: [...DEFAULT_ACTIONS],
-			sectionOrder: [...DEFAULT_SECTION_ORDER],
 		};
 	}
 
@@ -213,7 +209,6 @@ export class PlatformioDiagnosticService {
 			session: null,
 			topLevelError,
 			availableActions: [...DEFAULT_ACTIONS],
-			sectionOrder: [...DEFAULT_SECTION_ORDER],
 		};
 	}
 
@@ -547,7 +542,7 @@ export class PlatformioDiagnosticService {
 		}
 
 		lines.push(`${scopeTitle}: ${session.scopeNotice}`);
-		const redactor = createPlatformioPrivacyRedactor({
+		const redactor = createPrivacyRedactor({
 			homeDir: this.homeDir,
 			workspacePath: session.workspacePath,
 		});
@@ -1124,12 +1119,5 @@ export class PlatformioDiagnosticService {
 			message = message.replace(new RegExp(`\\{${index}\\}`, 'g'), String(arg));
 		});
 		return message;
-	}
-
-	static fromLocaleService(localeService: LocaleService, options: Omit<PlatformioDiagnosticServiceOptions, 'localeService'> = {}) {
-		return new PlatformioDiagnosticService({
-			...options,
-			localeService,
-		});
 	}
 }

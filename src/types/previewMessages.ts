@@ -12,11 +12,6 @@ import type { TxtVirtualControlsDocument } from './txtVirtualControls';
 export type BoardConfigKey = 'uno' | 'nano' | 'mega' | 'esp32' | 'supermini' | 'cyberbrick' | 'txt';
 
 /**
- * 開發板類型 - 備份檔案中儲存的格式
- */
-export type BoardType = 'arduino_uno' | 'arduino_nano' | 'arduino_mega' | 'esp32' | 'esp32_super_mini' | 'cyberbrick' | 'txt';
-
-/**
  * 設定開發板訊息
  * Extension 端發送給 WebView 端，用於設定預覽模式的開發板類型
  * 必須在 loadWorkspaceState 之前發送
@@ -66,24 +61,3 @@ export interface LoadWorkspaceStateMessage {
 	/** 積木比較實驗功能是否開啟（決定要不要顯示「與目前比較」） */
 	blockDiffEnabled?: boolean;
 }
-
-/**
- * 更新主題訊息 (現有)
- */
-export interface UpdateThemeMessage {
-	command: 'updateTheme';
-	theme: 'light' | 'dark';
-}
-
-/**
- * 載入錯誤訊息 (現有)
- */
-export interface LoadErrorMessage {
-	command: 'loadError';
-	error: string;
-}
-
-/**
- * 預覽訊息聯合類型
- */
-export type PreviewMessage = SetBoardMessage | LoadWorkspaceStateMessage | UpdateThemeMessage | LoadErrorMessage;

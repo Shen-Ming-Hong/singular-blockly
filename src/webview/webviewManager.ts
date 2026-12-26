@@ -13,7 +13,7 @@ import { LocaleService } from '../services/localeService';
 import { WorkspaceValidator } from '../services/workspaceValidator';
 import { SettingsManager } from '../services/settingsManager';
 import { WebViewMessageHandler } from './messageHandler';
-import { BoardConfigKey, LoadWorkspaceStateMessage, PreviewWarning, SetBoardMessage } from '../types/previewMessages';
+import { BoardConfigKey, LoadWorkspaceStateMessage, SetBoardMessage } from '../types/previewMessages';
 import { TxtPreviewPayload, buildTxtPreviewPayload } from './txtPreviewPayload';
 import { BlockContractService } from '../services/blockContractService';
 import {
@@ -110,7 +110,6 @@ function mapBoardValue(backupBoard: string | undefined): { board: BoardConfigKey
 
 // VSCode API 引用（可在測試中注入）- T009
 let vscodeApi: typeof vscode = vscode;
-let currentPanel: vscode.WebviewPanel | undefined;
 
 /**
  * 設置 VSCode API 引用（僅用於測試）- T009
@@ -118,7 +117,6 @@ let currentPanel: vscode.WebviewPanel | undefined;
  */
 export function _setVSCodeApi(api: typeof vscode): void {
 	vscodeApi = api;
-	currentPanel = undefined; // 重置快取的 panel
 }
 
 /**
@@ -126,7 +124,6 @@ export function _setVSCodeApi(api: typeof vscode): void {
  */
 export function _reset(): void {
 	vscodeApi = vscode;
-	currentPanel = undefined;
 }
 
 /**
@@ -528,15 +525,6 @@ export class WebViewManager {
 				reject(error);
 			});
 		});
-	}
-
-	/**
-	 * 確保 WebView 面板在前景可見
-	 */
-	ensurePanelVisible(): void {
-		if (this.panel) {
-			this.panel.reveal(vscode.ViewColumn.One, true);
-		}
 	}
 
 	/**
@@ -1235,15 +1223,7 @@ export class WebViewManager {
 				return;
 			}
 
-			// 初始化檔案服務（如果尚未初始化）
-			if (!this.fileService) {
-				const workspaceFolders = vscodeApi.workspace.workspaceFolders;
-				if (!workspaceFolders) {
-					throw await this.localizedError('ERROR_ARDUINO_NO_WORKSPACE', 'Please open a project folder first');
-				}
-				const workspaceRoot = workspaceFolders[0].uri.fsPath;
-				this.fileService = new FileService(workspaceRoot);
-			} // 建立新的預覽視窗
+			// 建立新的預覽視窗
 			// 使用多語言文字作為標題
 			const previewTitle = await this.localeService.getLocalizedMessage('PREVIEW_WINDOW_TITLE', 'Blockly Preview - {0}', fileName);
 			const previewPanel = vscodeApi.window.createWebviewPanel(

@@ -77,10 +77,8 @@ suite('PlatformioAiRepairPacketService Tests', () => {
 					userFacingSummary: 'failed',
 				},
 			],
-			lastRun: null,
 			lastClearedAt: null,
 			staleReason: 'environment-fingerprint-changed',
-			maxRuns: 20,
 		};
 
 		const packet = service.buildPacket({ session, historySummary: history });

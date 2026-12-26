@@ -117,38 +117,6 @@ export interface ArduinoUploadRequest {
 }
 
 /**
- * Arduino 上傳器配置
- */
-export interface ArduinoUploaderConfig {
-	/** 工作區路徑 */
-	workspacePath: string;
-
-	/** PlatformIO CLI 路徑（可選，未指定時使用預設路徑） */
-	pioPath?: string;
-
-	/** 編譯逾時時間（毫秒，預設 120000） */
-	compileTimeout?: number;
-
-	/** 上傳逾時時間（毫秒，預設 60000） */
-	uploadTimeout?: number;
-}
-
-/**
- * 連接埠資訊介面
- * 表示偵測到的 Arduino 裝置連接埠
- */
-export interface ArduinoPortInfo {
-	/** 連接埠路徑（如 COM3, /dev/ttyUSB0） */
-	port: string;
-
-	/** 裝置描述 */
-	description?: string;
-
-	/** 硬體 ID */
-	hwid?: string;
-}
-
-/**
  * 進度回調類型
  */
 export type ArduinoProgressCallback = (progress: ArduinoUploadProgress) => void;
@@ -200,12 +168,8 @@ export type MonitorErrorCode =
 	| 'WORKSPACE_UNTRUSTED' // 工作區尚未信任，禁止執行裝置程序
 	| 'DEVICE_NOT_FOUND' // 找不到 CyberBrick 裝置
 	| 'MPREMOTE_NOT_INSTALLED' // mpremote 工具未安裝
-	| 'PORT_NOT_FOUND' // 找不到裝置 (Arduino)
-	| 'PORT_IN_USE' // COM 埠被佔用
 	| 'PIO_NOT_FOUND' // PlatformIO CLI 未安裝
-	| 'UPLOAD_IN_PROGRESS' // 正在上傳中
-	| 'CONNECTION_FAILED' // 連接失敗
-	| 'UNKNOWN'; // 未知錯誤
+	| 'CONNECTION_FAILED'; // 連接失敗
 
 /**
  * Monitor 錯誤介面
@@ -229,16 +193,6 @@ export interface MonitorStartResult {
 	error?: MonitorError;
 }
 
-/**
- * Serial Monitor 狀態
- */
-export interface SerialMonitorState {
-	/** Monitor 是否正在運行 */
-	isRunning: boolean;
-	/** 當前連接的 COM 埠 */
-	port: string | null;
-}
-
 // ===== Arduino Serial Monitor Types =====
 
 /**
@@ -255,18 +209,6 @@ export type MonitorStopReason =
  * pio device monitor 斷線時會自己重連，非零結束碼代表 PlatformIO 執行失敗，不是裝置斷線
  */
 export type ArduinoMonitorStopReason = Exclude<MonitorStopReason, 'device_disconnected'> | 'process_failed';
-
-/**
- * Arduino Monitor 配置
- */
-export interface ArduinoMonitorConfig {
-	/** 通訊速率 (預設: 9600) */
-	baudRate: number;
-	/** 指定連接埠 (預設: 自動偵測) */
-	port?: string;
-	/** 是否使用 ESP32 崩潰解碼器 (ESP32 系列自動啟用) */
-	useExceptionDecoder?: boolean;
-}
 
 /**
  * ESP32 系列開發板清單

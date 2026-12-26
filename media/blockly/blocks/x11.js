@@ -179,6 +179,3 @@ Blockly.Blocks['x11_led_digital'] = {
 		this.setHelpUrl('');
 	},
 };
-
-// 記錄載入訊息
-console.log('[blockly] X11 擴展板積木定義已載入');

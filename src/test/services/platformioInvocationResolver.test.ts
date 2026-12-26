@@ -8,7 +8,6 @@ import * as assert from 'assert';
 import * as path from 'path';
 import * as sinon from 'sinon';
 import {
-	formatPlatformioTerminalCommand,
 	parsePlatformioCustomPath,
 	resolvePlatformioInvocation,
 } from '../../services/platformioInvocationResolver';
@@ -144,22 +143,10 @@ suite('PlatformioInvocationResolver Tests', () => {
 		assert.strictEqual(result.failures.length, result.foundCandidates.length);
 	});
 
-	test('parses customPATH and formats a Python module terminal command safely', () => {
+	test('parses customPATH without duplicates', () => {
 		assert.deepStrictEqual(
 			parsePlatformioCustomPath('C:\\one;D:\\two;C:\\one', 'win32'),
 			['C:\\one', 'D:\\two']
-		);
-
-		const command = formatPlatformioTerminalCommand({
-			command: 'C:\\.platformio\\penv\\Scripts\\python.exe',
-			prefixArgs: ['-m', 'platformio'],
-			mode: 'python-module',
-			source: 'system-drive-core-dir',
-		}, ['device', 'monitor'], 'win32');
-
-		assert.strictEqual(
-			command,
-			"& 'C:\\.platformio\\penv\\Scripts\\python.exe' '-m' 'platformio' 'device' 'monitor'"
 		);
 	});
 });

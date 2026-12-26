@@ -150,7 +150,4 @@
 
 		return code;
 	};
-
-	// 記錄載入訊息
-	console.log('[blockly] X11 MicroPython 生成器已載入');
 })();

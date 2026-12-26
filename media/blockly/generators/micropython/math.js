@@ -343,6 +343,4 @@
 		const y = generator.valueToCode(block, 'Y', generator.ORDER_NONE) || '0';
 		return ['math.atan2(' + y + ', ' + x + ') / math.pi * 180', generator.ORDER_MULTIPLICATIVE];
 	};
-
-	console.log('[blockly] MicroPython 數學生成器已載入');
 })();

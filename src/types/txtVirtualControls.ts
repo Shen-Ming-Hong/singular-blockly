@@ -5,9 +5,6 @@
  */
 
 export const TXT_VIRTUAL_CONTROLS_SCHEMA_VERSION = 1 as const;
-export const TXT_VIRTUAL_CONTROL_RUNTIME_REMOTE_DIR = '/tmp/singular_blockly';
-export const TXT_VIRTUAL_CONTROL_RUNTIME_STATE_FILE =
-	`${TXT_VIRTUAL_CONTROL_RUNTIME_REMOTE_DIR}/virtual_controls_state.json`;
 
 export type TxtVirtualControlMode = 'editing' | 'running';
 export type TxtVirtualControlKind = 'button';
@@ -62,19 +59,6 @@ export interface TxtVirtualControlsDocument {
 	controls: TxtVirtualButton[];
 }
 
-export interface VirtualControlIdentity {
-	stableId: string;
-	displayName: string;
-	identifier: string;
-}
-
-export interface TxtVirtualControlReference {
-	stableId: string;
-	displayNameSnapshot: string;
-	identifierSnapshot: string;
-	status: 'valid' | 'invalid';
-}
-
 export interface InvalidVirtualControlReference {
 	blockId: string;
 	stableId: string;
@@ -98,17 +82,6 @@ export interface VirtualControlRuntimeSnapshot {
 	sessionId: string;
 	updatedAt: number;
 	controls: Record<string, VirtualControlRuntimeSnapshotControlState>;
-}
-
-export interface TxtVirtualControlsRuntimeFileControlState {
-	identifier: string;
-	pressed: boolean;
-}
-
-export interface TxtVirtualControlsRuntimeFile {
-	sessionId: string | null;
-	updatedAt: number;
-	controls: Record<string, TxtVirtualControlsRuntimeFileControlState>;
 }
 
 export interface TxtVirtualControlSessionControl {
@@ -249,10 +222,6 @@ export function createEmptyTxtVirtualControlsDocument(): TxtVirtualControlsDocum
 	};
 }
 
-export function cloneTxtVirtualControlsDocument(document?: TxtVirtualControlsDocument | null): TxtVirtualControlsDocument {
-	return normalizeTxtVirtualControlsDocument(document);
-}
-
 export function normalizeTxtVirtualControlsDocument(
 	value: unknown,
 	options?: { forceEditingMode?: boolean }
@@ -279,54 +248,6 @@ export function normalizeTxtVirtualControlsDocument(
 
 export function normalizeTxtVirtualControlsForSave(value: unknown): TxtVirtualControlsDocument {
 	return normalizeTxtVirtualControlsDocument(value, { forceEditingMode: true });
-}
-
-export function hasTxtVirtualControls(value: unknown): value is TxtVirtualControlsDocument {
-	if (!value || typeof value !== 'object') {
-		return false;
-	}
-
-	const document = value as Partial<TxtVirtualControlsDocument>;
-	return Array.isArray(document.controls) && typeof document.canvas === 'object';
-}
-
-export function buildTxtVirtualControlsRuntimeSnapshot(
-	sessionId: string,
-	controls: TxtVirtualButton[],
-	pressedStates: Readonly<Record<string, boolean>>
-): VirtualControlRuntimeSnapshot {
-	const snapshotControls: Record<string, VirtualControlRuntimeSnapshotControlState> = {};
-	for (const control of controls) {
-		snapshotControls[control.stableId] = {
-			pressed: Boolean(pressedStates[control.stableId]),
-		};
-	}
-
-	return {
-		sessionId,
-		updatedAt: Date.now(),
-		controls: snapshotControls,
-	};
-}
-
-export function buildTxtVirtualControlsRuntimeFile(
-	sessionId: string | null,
-	controls: TxtVirtualButton[],
-	pressedStates: Readonly<Record<string, boolean>>
-): TxtVirtualControlsRuntimeFile {
-	const runtimeControls: Record<string, TxtVirtualControlsRuntimeFileControlState> = {};
-	for (const control of controls) {
-		runtimeControls[control.stableId] = {
-			identifier: control.identifier,
-			pressed: Boolean(pressedStates[control.stableId]),
-		};
-	}
-
-	return {
-		sessionId,
-		updatedAt: Date.now(),
-		controls: runtimeControls,
-	};
 }
 
 export function buildTxtVirtualControlSessionControls(document: TxtVirtualControlsDocument): TxtVirtualControlSessionControl[] {

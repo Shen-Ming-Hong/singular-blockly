@@ -222,23 +222,3 @@ export async function resolvePlatformioInvocation(
 
 	return { invocation: null, foundCandidates, failures };
 }
-
-function quotePowerShellArgument(value: string): string {
-	return `'${value.replace(/'/g, "''")}'`;
-}
-
-function quotePosixArgument(value: string): string {
-	return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
-export function formatPlatformioTerminalCommand(
-	invocation: PlatformioInvocation,
-	args: string[],
-	platform: NodeJS.Platform = process.platform
-): string {
-	const values = [invocation.command, ...invocation.prefixArgs, ...args];
-	if (platform === 'win32') {
-		return `& ${values.map(quotePowerShellArgument).join(' ')}`;
-	}
-	return values.map(quotePosixArgument).join(' ');
-}

@@ -114,6 +114,4 @@
 	generator.forBlock['logic_null'] = function (block) {
 		return ['None', generator.ORDER_ATOMIC];
 	};
-
-	console.log('[blockly] MicroPython 邏輯生成器已載入');
 })();

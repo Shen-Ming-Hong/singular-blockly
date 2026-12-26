@@ -255,7 +255,4 @@
 
 		return [code, generator.ORDER_MEMBER];
 	};
-
-	// 記錄載入訊息
-	console.log('[blockly] CyberBrick MicroPython 生成器已載入');
 })();

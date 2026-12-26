@@ -13,7 +13,6 @@ import { log } from './logging';
 import {
 	WorkspaceValidationResult,
 	SafetyGuardDialogResult,
-	IWorkspaceValidator,
 	PROJECT_TYPE_RULES,
 	SETTING_KEY,
 	BLOCKLY_FOLDER_NAME,
@@ -48,7 +47,7 @@ export interface VSCodeFileSystemLike {
  * - 依賴注入,所有服務通過建構子注入
  * - 符合 SOLID 依賴反轉原則
  */
-export class WorkspaceValidator implements IWorkspaceValidator {
+export class WorkspaceValidator {
 	private settingsManager: SettingsManager;
 	private localeService: LocaleService;
 	private vscodeFs: VSCodeFileSystemLike;

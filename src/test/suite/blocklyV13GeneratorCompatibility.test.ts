@@ -45,8 +45,6 @@ suite('Blockly 13 generator compatibility', () => {
 			currentFunction_: 'main',
 			functionGlobals_: new Map(),
 			statementToCode: () => '    pass\n',
-			prefixLines: (value: string) => value,
-			injectId: (value: string) => value,
 			valueToCode: () => '',
 			addFunction: (name: string, code: string) => functions.set(name, code),
 		};

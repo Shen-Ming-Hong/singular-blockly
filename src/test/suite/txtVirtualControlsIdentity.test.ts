@@ -14,7 +14,6 @@ import { FileService } from '../../services/fileService';
 import { SettingsManager } from '../../services/settingsManager';
 import {
 	TxtVirtualControlsDocument,
-	buildTxtVirtualControlsRuntimeFile,
 } from '../../types/txtVirtualControls';
 
 suite('TXT Virtual Controls Identity Tests', () => {
@@ -115,32 +114,6 @@ suite('TXT Virtual Controls Identity Tests', () => {
 			strippedSource.includes('field.forceRerender();'),
 			'the dropdown field should force a rerender so the block label updates immediately after rename'
 		);
-	});
-
-	test('runtime state file should remain keyed by stableId even if display names are student-facing', () => {
-		const document: TxtVirtualControlsDocument = {
-			schemaVersion: 1,
-			canvas: { mode: 'editing' },
-			controls: [
-				{
-					stableId: 'btn-stable-1',
-					displayName: '左邊按鈕',
-					identifier: 'left_button',
-					kind: 'button',
-					position: { x: 20, y: 24 },
-					size: { width: 120, height: 48 },
-					style: { backgroundColor: '#0288d1', textColor: '#ffffff' },
-				},
-			],
-		};
-
-		const runtimeFile = buildTxtVirtualControlsRuntimeFile('session-1', document.controls, {
-			'btn-stable-1': true,
-		});
-
-		assert.deepStrictEqual(Object.keys(runtimeFile.controls), ['btn-stable-1']);
-		assert.strictEqual(runtimeFile.controls['btn-stable-1'].identifier, 'left_button');
-		assert.strictEqual(runtimeFile.controls['btn-stable-1'].pressed, true);
 	});
 
 	test('host preflight should preserve missing-control diagnostics for stableId based references', () => {

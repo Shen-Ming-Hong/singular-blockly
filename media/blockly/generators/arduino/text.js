@@ -59,17 +59,6 @@ window.arduinoGenerator.forBlock['text_join'] = function (block) {
 
 // 重新定義 text_print block
 window.arduinoGenerator.forBlock['text_print'] = function (block) {
-	// 確保包含必要的標頭檔
-	window.arduinoGenerator.includes_['arduino'] = '#include <Arduino.h>';
-
-	// 在 setup 中初始化 Serial，確保只添加一次
-	if (!window.arduinoGenerator.setupCode_) {
-		window.arduinoGenerator.setupCode_ = [];
-	}
-	if (!window.arduinoGenerator.setupCode_.includes('Serial.begin(9600);')) {
-		window.arduinoGenerator.setupCode_.push('Serial.begin(9600);');
-	}
-
 	// 獲取要打印的文字
 	const msg = window.arduinoGenerator.valueToCode(block, 'TEXT', window.arduinoGenerator.ORDER_NONE) || '""';
 
@@ -219,17 +208,6 @@ String reverseString(String str) {
 window.arduinoGenerator.forBlock['text_prompt_ext'] = function (block) {
 	const type = block.getFieldValue('TYPE');
 	const msg = window.arduinoGenerator.valueToCode(block, 'TEXT', window.arduinoGenerator.ORDER_NONE) || '""';
-
-	// 確保包含必要的標頭檔
-	window.arduinoGenerator.includes_['arduino'] = '#include <Arduino.h>';
-
-	// 在 setup 中初始化 Serial，確保只添加一次
-	if (!window.arduinoGenerator.setupCode_) {
-		window.arduinoGenerator.setupCode_ = [];
-	}
-	if (!window.arduinoGenerator.setupCode_.includes('Serial.begin(9600);')) {
-		window.arduinoGenerator.setupCode_.push('Serial.begin(9600);');
-	}
 
 	// 改進的 serialPrompt 函數，增加錯誤處理和超時機制
 	window.arduinoGenerator.functions_['serialPrompt'] = `

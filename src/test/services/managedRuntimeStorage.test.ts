@@ -11,7 +11,6 @@ import * as path from 'path';
 import {
 	ManagedRuntimeStorage,
 	ManagedRuntimeStorageError,
-	assertManagedDescendant,
 	classifyManagedFolderEntries,
 	createManagedRuntimeLayout,
 	createWorkspaceStorageKey,
@@ -48,12 +47,6 @@ suite('ManagedRuntime Storage', () => {
 		assert.ok(!key.includes('student'));
 	});
 
-	test('only accepts strict descendants for managed cleanup', () => {
-		assert.strictEqual(assertManagedDescendant('/runtime', '/runtime/versions/v1', 'linux'), '/runtime/versions/v1');
-		assert.throws(() => assertManagedDescendant('/runtime', '/runtime', 'linux'), ManagedRuntimeStorageError);
-		assert.throws(() => assertManagedDescendant('/runtime', '/runtime-other/file', 'linux'), ManagedRuntimeStorageError);
-	});
-
 	test('initializes the owned layout and proves it is writable', async () => {
 		const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'managed-runtime-學生 '));
 		temporaryRoots.push(root);
@@ -70,7 +63,6 @@ suite('ManagedRuntime Storage', () => {
 		);
 		assert.strictEqual(await storage.isOwnedRoot(), true);
 		await storage.initialize();
-		assert.ok(storage.workspaceRoot('file:///tmp/學生 專案').startsWith(layout.workspaces));
 	});
 
 	test('reports an absent or malformed root marker as unowned without creating it', async () => {

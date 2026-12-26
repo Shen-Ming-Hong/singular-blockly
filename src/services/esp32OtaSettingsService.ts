@@ -59,11 +59,6 @@ export function validateEsp32WifiNetwork(network: Esp32WifiNetwork): 'ssid' | 'p
 	return undefined;
 }
 
-/** Newest first, de-duplicated by SSID, at most five (same rule as CyberBrick, spec 081). */
-export function mergeEsp32WifiNetworks(newest: Esp32WifiNetwork, remembered: Esp32WifiNetwork[]): Esp32WifiNetwork[] {
-	return [newest, ...remembered.filter(network => network.ssid !== newest.ssid)].slice(0, ESP32_OTA_MAX_NETWORKS);
-}
-
 /**
  * Network names a board reported (spec 087): strip control characters, drop empty and repeated
  * names, keep board order, at most five. Returns undefined when the value is not a list.
@@ -225,10 +220,6 @@ export class Esp32OtaSettingsService {
 		} catch {
 			return [];
 		}
-	}
-
-	async storeNetworks(deviceId: string, networks: Esp32WifiNetwork[]): Promise<void> {
-		await this.secrets.store(this.secretKey(deviceId, 'wifiNetworks'), JSON.stringify(networks.slice(0, ESP32_OTA_MAX_NETWORKS)));
 	}
 
 	async buildPanelState(board: Esp32OtaBoard): Promise<Esp32OtaPanelState> {

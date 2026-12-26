@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -74,8 +73,6 @@ interface BlockContractShard {
 
 export interface LoadedBlockContract {
 	contract: BlockContract;
-	sha256: string;
-	path: string;
 }
 
 const CONTRACT_RELATIVE_PATH = path.join(
@@ -106,7 +103,6 @@ export class BlockContractService {
 		if (!BlockContractService.isIndex(index)) {throw new Error('BLOCK_CONTRACT_INVALID_SCHEMA');}
 
 		const referencesRoot = path.dirname(indexPath);
-		const digest = createHash('sha256').update('block-contract.json\0').update(indexBytes);
 		const blocks: BlockContractEntry[] = [];
 		const boardIds = new Set(index.boards.map(board => board.id));
 		for (const descriptor of index.shards) {
@@ -117,7 +113,6 @@ export class BlockContractService {
 			if (!BlockContractService.isShard(shard, descriptor, boardIds)) {
 				throw new Error('BLOCK_CONTRACT_INVALID_SCHEMA');
 			}
-			digest.update(`\0${descriptor.path}\0`).update(shardBytes);
 			blocks.push(...shard.blocks);
 		}
 		blocks.sort((left, right) => left.type.localeCompare(right.type, 'en'));
@@ -129,8 +124,6 @@ export class BlockContractService {
 				boards: index.boards,
 				blocks,
 			},
-			sha256: digest.digest('hex'),
-			path: indexPath,
 		};
 		return this.cached;
 	}

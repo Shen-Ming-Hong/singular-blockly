@@ -38,8 +38,6 @@ export type PanelActionId =
 	| 'copyAiRepairPacket'
 	| 'createIssueDraft';
 
-export type PlatformioDiagnosticSectionId = 'summary' | 'tools' | 'repair' | 'exports' | 'scope';
-
 export type RepairRiskLevel = 'low' | 'medium';
 
 export type RepairStepKind =
@@ -58,23 +56,9 @@ export type AutoRepairRunStatus =
 	| 'partially-succeeded'
 	| 'failed'
 	| 'cancelled'
-	| 'blocked'
-	| 'interrupted';
+	| 'blocked';
 
 export type FingerprintStatus = 'current' | 'stale' | 'unknown';
-
-export type RepairStopPolicy = 'stop-on-success-or-blocking-failure';
-
-export type RepairBlockingFailureCode =
-	| 'missing-executable'
-	| 'probe-timeout'
-	| 'network-or-proxy'
-	| 'permission-denied'
-	| 'unsupported-platform'
-	| 'cancelled'
-	| 'unknown';
-
-export type RepairExportActionId = 'copyAiPacket' | 'copyIssueDraft' | 'clearHistory';
 
 export type IssueDraftCandidacy = 'recommended' | 'not-recommended' | 'needs-human-review';
 
@@ -195,7 +179,6 @@ export interface PlatformioDiagnosticPanelState {
 	session: PlatformioDiagnosticSession | null;
 	topLevelError: string | null;
 	availableActions: PanelActionId[];
-	sectionOrder: PlatformioDiagnosticSectionId[];
 	repairState?: PanelRepairState | null;
 }
 
@@ -208,8 +191,6 @@ export interface RepairStep {
 	executable?: string;
 	args?: string[];
 	timeoutMs: number;
-	mutatesUserSpace: boolean;
-	blockingFailureCodes: RepairBlockingFailureCode[];
 	manualInstruction?: string;
 }
 
@@ -217,12 +198,8 @@ export interface RepairFlow {
 	id: string;
 	title: string;
 	summary: string;
-	triggerFindingIds: DiagnosticItemId[];
 	riskLevel: RepairRiskLevel;
-	requiresConfirmation: true;
 	steps: RepairStep[];
-	stopPolicy: RepairStopPolicy;
-	estimatedDurationMs: number;
 	primaryFix: string;
 	fallbackFix: string;
 	verification: string;
@@ -281,10 +258,8 @@ export interface RepairHistorySnapshot {
 export interface RepairHistorySummary {
 	status: FingerprintStatus;
 	runs: AutoRepairRun[];
-	lastRun: AutoRepairRun | null;
 	lastClearedAt: string | null;
 	staleReason: string | null;
-	maxRuns: number;
 }
 
 export interface RepairConfirmationModel {
@@ -303,7 +278,6 @@ export interface PanelRepairState {
 	activeRun: AutoRepairRun | null;
 	historySummary: RepairHistorySummary | null;
 	fingerprintStatus: FingerprintStatus;
-	exportActions: RepairExportActionId[];
 	confirmation: RepairConfirmationModel | null;
 	redactionNotice?: string;
 }
@@ -418,16 +392,9 @@ export interface PlatformioDiagnosticCopyResultMessage {
 	message: string;
 }
 
-export interface PlatformioDiagnosticRepairProgressMessage {
-	command: 'platformioDiagnostic:repairProgress';
-	repairState: PanelRepairState;
-	strings: PlatformioDiagnosticLocalizedStrings;
-}
-
 export type PlatformioDiagnosticExtensionToWebviewMessage =
 	| PlatformioDiagnosticStateMessage
-	| PlatformioDiagnosticCopyResultMessage
-	| PlatformioDiagnosticRepairProgressMessage;
+	| PlatformioDiagnosticCopyResultMessage;
 
 export interface PlatformioDiagnosticReadyMessage {
 	command: 'platformioDiagnostic:ready';

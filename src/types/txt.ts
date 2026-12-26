@@ -63,11 +63,3 @@ export interface TxtUploadResult {
 	exitCode?: number;
 	error?: string;
 }
-
-/**
- * TXT 上傳請求
- */
-export interface TxtUploadRequest {
-	code: string;
-	board: 'txt';
-}

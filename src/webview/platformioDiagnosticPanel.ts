@@ -696,7 +696,6 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 			activeRun: null,
 			historySummary,
 			fingerprintStatus: historySummary.status,
-			exportActions: ['copyAiPacket', 'copyIssueDraft', 'clearHistory'],
 			confirmation: null,
 			redactionNotice: await this.localeService.getLocalizedMessage(
 				'PLATFORMIO_REPAIR_REDACTION_NOTICE',
@@ -709,10 +708,8 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 		return {
 			status: snapshot.staleReason ? 'stale' : 'current',
 			runs: snapshot.runs,
-			lastRun: snapshot.runs.at(-1) ?? null,
 			lastClearedAt: snapshot.lastClearedAt,
 			staleReason: snapshot.staleReason,
-			maxRuns: 20,
 		};
 	}
 
@@ -722,7 +719,6 @@ export class PlatformioDiagnosticPanel implements vscode.Disposable {
 			activeRun: null,
 			historySummary: null,
 			fingerprintStatus: 'unknown',
-			exportActions: [],
 			confirmation: null,
 		};
 	}

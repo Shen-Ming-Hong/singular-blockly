@@ -170,19 +170,6 @@ export class AcademyAiController implements vscode.Disposable {
 		return 'connected';
 	}
 
-	/** True while a suggestion request has been waiting longer than the busy delay. */
-	isBusy(): boolean {
-		return this.busy;
-	}
-
-	hasProvider(): boolean {
-		return this.providerRegistration !== undefined;
-	}
-
-	hasStatusBarItem(): boolean {
-		return this.statusBarItem !== undefined;
-	}
-
 	/** The item belongs to Python files only (VS Code UX: right-side items follow the active file). */
 	private isPythonEditorActive(): boolean {
 		const document = this.vscodeApi.window.activeTextEditor?.document;

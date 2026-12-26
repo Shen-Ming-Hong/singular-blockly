@@ -18,7 +18,7 @@ import {
 	PlatformioProcessResult,
 	runPlatformioProcess,
 } from './platformioProcess';
-import { createPlatformioPrivacyRedactor, PlatformioPrivacyRedactor } from './platformioPrivacyRedactor';
+import { createPrivacyRedactor, PrivacyRedactor } from './privacyRedactor';
 import { sha256 } from './managedRuntimeManifest';
 import {
 	ManagedRuntimeInstallStage,
@@ -174,7 +174,7 @@ export class ManagedRuntimeInstaller {
 	private readonly now: () => Date;
 	private readonly createId: () => string;
 	private readonly lockWaitMs: number;
-	private readonly privacyRedactor: PlatformioPrivacyRedactor;
+	private readonly privacyRedactor: PrivacyRedactor;
 	private readonly installerTempFiles: FileService;
 
 	constructor(options: ManagedRuntimeInstallerOptions) {
@@ -188,7 +188,7 @@ export class ManagedRuntimeInstaller {
 		this.createId = options.createId ?? (() => crypto.randomUUID());
 		this.lockWaitMs = options.lockWaitMs ?? 60_000;
 		this.installerTempFiles = new FileService(options.installerTempRoot ?? os.tmpdir());
-		this.privacyRedactor = createPlatformioPrivacyRedactor({
+		this.privacyRedactor = createPrivacyRedactor({
 			homeDir: os.homedir(),
 			managedRuntimePath: options.storage.layout.root,
 		});

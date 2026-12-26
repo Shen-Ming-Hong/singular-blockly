@@ -900,10 +900,6 @@ suite('WorkspaceCandidateService Tests', () => {
 			(changedBeforeCommit as any).classifyChannelError(new Error('VALIDATION_TIMEOUT'), 'validation'),
 			{ code: 'VALIDATION_TIMEOUT' }
 		);
-		assert.deepStrictEqual(
-			(changedBeforeCommit as any).classifyChannelError(new Error('CHANNEL_UNAVAILABLE'), 'live-load'),
-			{ code: 'CHANNEL_UNAVAILABLE' }
-		);
 
 		const unreadableCurrentFileService = new FileService(workspace);
 		sinon.stub(unreadableCurrentFileService, 'readBuffer').rejects(new Error('current candidate unreadable'));

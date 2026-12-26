@@ -14,12 +14,7 @@ window.arduinoGenerator = new Blockly.Generator('Arduino');
  * 允許作為頂層積木生成程式碼的積木類型清單
  * 用於 workspaceToCode 覆寫中過濾孤立積木
  */
-window.arduinoGenerator.allowedTopLevelBlocks_ = [
-	'arduino_setup_loop',
-	'arduino_function',
-	'procedures_defnoreturn',
-	'procedures_defreturn',
-];
+window.arduinoGenerator.allowedTopLevelBlocks_ = ['arduino_setup_loop', 'arduino_function'];
 
 /**
  * 檢查積木是否位於合法的 Arduino 程式碼生成容器內
@@ -148,7 +143,6 @@ window.arduinoGenerator.init = function (workspace) {
 	window.arduinoGenerator.functions_ = Object.create(null); // 新增 functions 用於儲存函數
 	window.arduinoGenerator.comments_ = Object.create(null); // 新增 comments_ 用於儲存註釋
 	window.arduinoGenerator.setupCode_ = []; // 新增 setupCode_ 用於儲存 setup 區塊的程式碼
-	window.arduinoGenerator.loopCodeOnce_ = Object.create(null); // 新增 loopCodeOnce_ 用於儲存 loop 開頭的一次性初始化程式碼
 	window.arduinoGenerator.pidEncoderMap_ = Object.create(null); // 新增 pidEncoderMap_ 用於儲存 PID 控制器對應的編碼器名稱
 	window.arduinoGenerator.warnings_ = []; // 新增 warnings_ 用於儲存警告訊息，如腳位模式不正確
 	window.arduinoGenerator.pinModes_ = {}; // 每次生成代碼時重置腳位模式追蹤
@@ -157,13 +151,6 @@ window.arduinoGenerator.init = function (workspace) {
 	window.arduinoGenerator.lib_ldf_mode_ = null; // 新增 lib_ldf_mode_ 用於儲存 platformio.ini 庫連結模式
 	// 初始化為空陣列，各模組將在載入時自動註冊它們的積木類型
 	window.arduinoGenerator.alwaysGenerateBlocks_ = window.arduinoGenerator.alwaysGenerateBlocks_ || []; // 新增 alwaysGenerateBlocks_ 用於儲存「只要召喚出來就一定會有code不論積木放在哪一個位置」情況的所有積木類型
-
-	// 初始化 nameDB_
-	if (!window.arduinoGenerator.nameDB_) {
-		window.arduinoGenerator.nameDB_ = new Blockly.Names(Blockly.Names.DEVELOPER_VARIABLE_TYPE);
-	}
-	// 重置 nameDB_
-	window.arduinoGenerator.nameDB_.reset();
 
 	// 預先檢查工作區中是否有特定積木，例如需要初始化Serial的積木
 	if (workspace) {
@@ -327,23 +314,6 @@ window.arduinoGenerator.forBlock['arduino_setup_loop'] = function (block) {
 	code += setupCode ? setupCode + '\n' : '';
 	code += '}\n\n';
 	code += 'void loop() {\n';
-	// 處理 loopCodeOnce_ 中的程式碼（如 PID 計算），放在 loop 開頭
-	let loopCodeOnce = '';
-	if (window.arduinoGenerator.loopCodeOnce_ && Object.keys(window.arduinoGenerator.loopCodeOnce_).length > 0) {
-		for (let key in window.arduinoGenerator.loopCodeOnce_) {
-			loopCodeOnce += window.arduinoGenerator.loopCodeOnce_[key];
-		}
-		// 處理縮排
-		loopCodeOnce = loopCodeOnce
-			.split('\n')
-			.filter(line => line.length > 0)
-			.map(line => '  ' + line.trim())
-			.join('\n');
-		if (loopCodeOnce) {
-			loopCodeOnce += '\n';
-		}
-	}
-	code += loopCodeOnce ? loopCodeOnce : '';
 	code += loopCode ? loopCode + '\n' : '';
 	code += '}\n';
 
@@ -385,23 +355,3 @@ window.arduinoGenerator.ORDER_CONDITIONAL = 13; // ?:
 window.arduinoGenerator.ORDER_ASSIGNMENT = 14; // = += -= *= /=
 window.arduinoGenerator.ORDER_NONE = 99; // ()
 
-/**
- * 處理獨立的 value block（naked value）
- * 在 Arduino C++ 中，裸露的表達式（如 myEncoder.getCount()）是無效語法。
- * 此方法將這些裸露表達式轉為註釋，保留除錯資訊同時避免編譯錯誤。
- *
- * @param {string} line - 由獨立 value block 生成的程式碼
- * @returns {string} 轉為註釋的程式碼
- */
-window.arduinoGenerator.scrubNakedValue = function (line) {
-	// 移除首尾空白
-	const trimmed = line.trim();
-
-	// 如果是空行，直接返回空字串
-	if (!trimmed) {
-		return '';
-	}
-
-	// 將裸露表達式轉為註釋
-	return '// Unattached expression: ' + trimmed + '\n';
-};

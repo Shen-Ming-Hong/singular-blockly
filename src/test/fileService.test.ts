@@ -254,9 +254,9 @@ describe('File Service', () => {
 		assert.strictEqual(fsMock.files.get(targetPath), 'source');
 	});
 
-	it('should preserve exact UTF-8 bytes through buffer helpers', async () => {
+	it('should read exact UTF-8 bytes as a buffer', async () => {
 		const bytes = Buffer.from('managed skill bytes\n', 'utf8');
-		await fileService.writeBuffer(testFilePath, bytes);
+		await fileService.writeFile(testFilePath, bytes.toString('utf8'));
 		assert.deepStrictEqual(await fileService.readBuffer(testFilePath), bytes);
 	});
 

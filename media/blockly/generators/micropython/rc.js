@@ -367,7 +367,4 @@ onboard_led.write()
 		const code = `(_rc_data[${dataIndex}] == 0 if _rc_connected else False)`;
 		return [code, generator.ORDER_RELATIONAL];
 	};
-
-	// 記錄載入訊息
-	console.log('[blockly] RC MicroPython 生成器已載入');
 })();
