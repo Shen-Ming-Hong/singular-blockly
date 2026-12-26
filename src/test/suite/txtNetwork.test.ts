@@ -5,6 +5,7 @@
  */
 
 import * as assert from 'assert';
+import { EventEmitter } from 'events';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
 import * as sinon from 'sinon';
@@ -13,6 +14,8 @@ import { TxtConnectionService } from '../../services/txtConnectionService';
 import { TxtTestService } from '../../services/txtTestService';
 import { TxtUploader } from '../../services/txtUploader';
 import { createTxtVirtualControlRuntimeService } from '../../services/txtVirtualControlRuntimeService';
+
+const net = require('net') as typeof import('net');
 
 suite('TXT network limits', () => {
 	let sandbox: sinon.SinonSandbox;
@@ -51,6 +54,31 @@ suite('TXT network limits', () => {
 			server.closeAllConnections();
 			server.close();
 		}
+	});
+
+	test('a TXT that is off is reported after 5 seconds, before the 30-second SSH login limit', async () => {
+		const socket = Object.assign(new EventEmitter(), { destroy: sandbox.spy() });
+		const connect = sandbox.stub(net, 'connect').returns(socket as never);
+		const clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		// The import of node-ssh runs on real time, so wait for the connection attempt first.
+		const waitForConnect = async (count: number) => {
+			while (connect.callCount < count) {
+				await new Promise(resolve => setImmediate(resolve));
+			}
+		};
+
+		const tested = service.testConnection();
+		await waitForConnect(1);
+		await clock.tickAsync(5000);
+		const result = await tested;
+		assert.strictEqual(result.success, false);
+		assert.match(result.message, /did not answer/);
+		assert.ok(socket.destroy.calledOnce);
+
+		const opened = assert.rejects(new TxtTestService(service, vscode.Uri.file('/fake')).startServer(), /did not answer/);
+		await waitForConnect(2);
+		await clock.tickAsync(5000);
+		await opened;
 	});
 
 	test('program output is shown live and not also kept in memory', async () => {

@@ -583,6 +583,38 @@ print('CALLS ' + json.dumps({'calls': calls, 'restored': restored}))
 		assert.strictEqual(uploadedCode.includes('_singular_blockly_ota_agent.start_background'), false, 'NO OTA config should keep the upload clean');
 	});
 
+	for (const { name, stopped, failFirst, expected } of [
+		{ name: 'does not stop the program twice when reset already stopped it', stopped: true, failFirst: false, expected: ['read'] },
+		{ name: 'stops the program first when reset had to restart the board', stopped: false, failFirst: false, expected: ['stop', 'read'] },
+		{ name: 'stops the program and reads again when the quick read fails', stopped: true, failFirst: true, expected: ['read', 'stop', 'read'] },
+	]) {
+		test(`USB upload ${name}`, async () => {
+			const steps: string[] = [];
+			let uploadedCode = '';
+			const uploader = createUploader({
+				exec: async command => {
+					if (command.includes('blockly_interrupt.py')) {
+						steps.push('stop');
+						return { stdout: 'OK\n', stderr: '' };
+					}
+					if (command.includes('blockly_upload')) {
+						uploadedCode = fs.readFileSync(command.match(/[^'"\s]*blockly_upload[^'"\s]*\.py/)![0], 'utf8');
+						return { stdout: '', stderr: '' };
+					}
+					steps.push('read');
+					if (failFirst && steps.length === 1) {throw new Error('could not enter raw repl');}
+					return { stdout: 'NO', stderr: '' };
+				},
+			});
+			const uploadApi = uploader as unknown as { uploadCode(code: string, port: string, programStopped: boolean): Promise<void>; delay(ms: number): Promise<void> };
+			uploadApi.delay = async () => undefined;
+			await withPlatformAsync('linux', () => uploadApi.uploadCode('print("student")\n', '/dev/ttyACM0', stopped));
+			assert.deepStrictEqual(steps, expected);
+			assert.ok(uploadedCode.includes('print("student")'));
+			assert.strictEqual(uploadedCode.includes('_singular_blockly_ota_agent.start_background'), false);
+		});
+	}
+
 	test('redacts secret-bearing OTA configuration helper failures', async () => {
 		let commandIndex = 0;
 		const uploader = createUploader({

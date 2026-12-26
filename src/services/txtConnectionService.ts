@@ -6,14 +6,13 @@
 
 import * as vscode from 'vscode';
 import { log } from './logging';
+import { connectTxtSsh } from './txtNetwork';
 import { TxtConnectionConfig, TxtDeviceState } from '../types/txt';
 
 const CONFIG_SECTION = 'singular-blockly';
 const SECRET_KEY = 'singular-blockly.txt.password';
 /** ftCommunity 韌體預設 SSH 密碼，讓小朋友插上 USB 不需設定即可連線 */
 const DEFAULT_TXT_PASSWORD = 'ftc';
-/** TXT 上的 HTTP 服務只回小 JSON；沒有期限時 fetch 會等 300 秒才放棄。 */
-export const TXT_HTTP_TIMEOUT_MS = 5000;
 const DEFAULT_RUNTIME_PORT = 8080;
 
 /**
@@ -62,7 +61,7 @@ export class TxtConnectionService {
 		const { NodeSSH } = await import('node-ssh');
 		const ssh = new NodeSSH();
 		return {
-			connect: config => ssh.connect(config),
+			connect: config => connectTxtSsh(options => ssh.connect(options), config),
 			execCommand: command => ssh.execCommand(command),
 			dispose: () => ssh.dispose(),
 		};

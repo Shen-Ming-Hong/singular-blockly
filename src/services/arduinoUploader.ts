@@ -36,7 +36,7 @@ import {
 	type PackageProgress,
 	type ProgressFileSystem,
 } from './packageInstallProgress';
-import { ArduinoBuildCache, parseEsptoolMac, resolveBuildRoot, resolveDefaultEnvironment, reuseModeFor, type BuildInputs, type CoreIdentity } from './arduinoBuildCache';
+import { ArduinoBuildCache, parseEsptoolMac, resolveBuildRoot, resolveDefaultEnvironment, resolveObjectCacheDir, trimObjectCache, reuseModeFor, type BuildInputs, type CoreIdentity } from './arduinoBuildCache';
 import { Esp32OtaError, type Esp32OtaErrorCode } from '../types/esp32Ota';
 
 /**
@@ -255,7 +255,7 @@ export class ArduinoUploader {
 			run: (args: string[], options: { cwd: string; timeoutMs: number; onOutput?: (line: string) => void }) => {
 				const platformio = this.getPlatformioSpawnCommand(args);
 				const forward = (data: string) => data.split('\n').filter(line => line.trim()).forEach(line => options.onOutput?.(line));
-				return this.streamingExecutor.spawn(platformio.command, platformio.args, { cwd: options.cwd, timeout: options.timeoutMs, env: platformio.env }, forward, forward);
+				return this.streamingExecutor.spawn(platformio.command, platformio.args, { cwd: options.cwd, timeout: options.timeoutMs, env: api.env() }, forward, forward);
 			},
 			python: async () => {
 				const invocation = this.pioInvocation;
@@ -268,7 +268,8 @@ export class ArduinoUploader {
 					return undefined;
 				}
 			},
-			env: () => this.pioEnvironment,
+			// The object cache belongs to the workspace project only.
+			env: () => this.pioEnvironment && { ...this.pioEnvironment, PLATFORMIO_BUILD_CACHE_DIR: undefined },
 		};
 		if (!this.coreEnvironmentManager) {
 			return operation(api);
@@ -371,6 +372,9 @@ export class ArduinoUploader {
 			source: 'path-search',
 		};
 		this.pioEnvironment = { ...environment.invocation.env };
+		// Adding or removing a library makes PlatformIO clear the build folder; this keeps the
+		// unchanged Arduino framework objects so only the changed files compile again.
+		this.pioEnvironment.PLATFORMIO_BUILD_CACHE_DIR ||= resolveObjectCacheDir(this.workspacePath, this.pioEnvironment);
 		this.coreId = environment.id;
 		this.managedStorageRoot = environment.id === 'managed' ? environment.storageRoot : null;
 		this.managedWorkRoot = environment.id === 'managed' ? environment.workRoot ?? null : null;
@@ -1622,6 +1626,7 @@ export class ArduinoUploader {
 				}
 				sendProgress('compiling', 20, 'Building & uploading...', 0);
 				if (fingerprint) {await this.buildCache.invalidateBuild(fingerprint.core);}
+				await trimObjectCache(resolveObjectCacheDir(this.workspacePath, this.pioEnvironment ?? process.env)).catch(() => false);
 				const built = await runPlatformio(false, 'auto');
 				// 編譯成功（即使燒錄失敗）就記下這次的韌體，下次沒改程式可以直接燒錄。
 				// 編譯期間 src/ 或 platformio.ini 被改過（指紋不同）就不記，避免把別份程式的韌體記在這個指紋下（spec 078）

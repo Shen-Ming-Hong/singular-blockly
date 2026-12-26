@@ -156,6 +156,30 @@ export function resolveBuildRoot(workspacePath: string, env: NodeJS.ProcessEnv =
 	return path.join(workspaceDir, 'build');
 }
 
+/**
+ * Compiled objects PlatformIO may reuse after it cleared the build folder. One folder per project:
+ * PlatformIO also keeps its SCons database there under project-relative names, so a folder shared
+ * by two projects can make one of them flash an old program.
+ */
+export function resolveObjectCacheDir(workspacePath: string, env: NodeJS.ProcessEnv = {}): string {
+	return path.join(path.dirname(resolveBuildRoot(workspacePath, env)), 'singular-blockly-objects');
+}
+
+/** Every program change adds one linked firmware, so start over once the folder gets big. */
+const MAX_OBJECT_CACHE_BYTES = 200 * 1024 * 1024;
+
+export async function trimObjectCache(dir: string, maxBytes = MAX_OBJECT_CACHE_BYTES): Promise<boolean> {
+	let total = 0;
+	for (const entry of await fs.promises.readdir(dir, { recursive: true }).catch(() => [] as string[])) {
+		total += (await fs.promises.stat(path.join(dir, entry)).catch(() => null))?.size ?? 0;
+		if (total > maxBytes) {
+			await fs.promises.rm(dir, { recursive: true, force: true });
+			return true;
+		}
+	}
+	return false;
+}
+
 export class ArduinoBuildCache {
 	constructor(
 		private readonly workspacePath: string,
@@ -263,7 +287,9 @@ export class ArduinoBuildCache {
 	}
 
 	private cacheFile(core: CoreIdentity): string {
-		return path.join(resolveBuildRoot(this.workspacePath, core.env), BUILD_CACHE_FILE);
+		// Next to the build folder, not inside it: PlatformIO deletes the whole build folder when
+		// platformio.ini or the source file list changes, right after the prepare step wrote this record.
+		return path.join(path.dirname(resolveBuildRoot(this.workspacePath, core.env)), BUILD_CACHE_FILE);
 	}
 
 	private async read(core: CoreIdentity): Promise<CacheRecord | null> {

@@ -683,7 +683,7 @@ export class MicropythonUploader {
 	 * 在指定 CyberBrick USB 連線上執行一段短 MicroPython 程式。
 	 * 注意：script 可能包含 provisioning secret，呼叫端與本方法都不可把 script 內容寫入 log。
 	 */
-	async runCyberBrickPython(port: string, script: string, timeoutMs = 15000): Promise<{ stdout: string; stderr: string }> {
+	async runCyberBrickPython(port: string, script: string, timeoutMs = 15000, programStopped = false): Promise<{ stdout: string; stderr: string }> {
 		await this.ensureMpremoteReady();
 		const { filePath: scriptFile, cleanup } = this.writePrivateTempFile('cyberbrick_exec_helper.py', script);
 
@@ -691,13 +691,16 @@ export class MicropythonUploader {
 			// CyberBrick 上通常會自動執行 /app/rc_main.py；直接 `mpremote run` 會先 soft-reset，
 			// 學生程式重新啟動後可能讓 mpremote 無法進入 raw REPL。
 			// 沿用 USB 上傳流程：先中斷程式進入正常 REPL，再用 resume + run 避免額外 soft-reset。
-			await this.interruptDevice(port);
-			
-			// Windows 平台需要額外時間讓 COM port 驅動完全釋放
-			if (process.platform === 'win32') {
-				await this.delay(1500);
+			// 剛中斷過（USB 上傳的重置階段）就不用再等一次。
+			if (!programStopped) {
+				await this.interruptDevice(port);
+
+				// Windows 平台需要額外時間讓 COM port 驅動完全釋放
+				if (process.platform === 'win32') {
+					await this.delay(1500);
+				}
 			}
-			
+
 			const normalizedPort = this.normalizeCOMPort(port);
 
 			// Windows shell-mode mpremote helper uses short paths for compatibility.
@@ -1486,8 +1489,9 @@ print(json.dumps(result))
 			message: 'Resetting CyberBrick...',
 		});
 
+		let programStopped = false;
 		try {
-			await this.resetDevice(port);
+			programStopped = await this.resetDevice(port);
 		} catch (error) {
 			return this.createFailureResult(startTime, port, 'resetting', 'Failed to reset device', this.getErrorMessage(error));
 		}
@@ -1500,7 +1504,7 @@ print(json.dumps(result))
 		});
 
 		try {
-			await this.uploadCode(request.code, port);
+			await this.uploadCode(request.code, port, programStopped);
 		} catch (error) {
 			return this.createFailureResult(startTime, port, 'uploading', 'Failed to upload program', this.getErrorMessage(error));
 		}
@@ -1541,8 +1545,9 @@ print(json.dumps(result))
 	 * 中斷裝置上正在運行的程式
 	 * 使用 pyserial 直接發送 Ctrl+C 信號（經實測最可靠的方法）
 	 * @param port 連接埠
+	 * @returns 程式已停在 REPL 時為 true；改用硬體重置時為 false（程式會重新執行，之後還要再中斷）
 	 */
-	private async interruptDevice(port: string): Promise<void> {
+	private async interruptDevice(port: string): Promise<boolean> {
 		// 經過實際測試驗證的最佳方法：
 		// 1. 使用 pyserial 發送雙重 Ctrl+C (\x03\x03) 中斷程式
 		// 2. 發送 Ctrl+B (\x02) 進入正常 REPL
@@ -1585,6 +1590,7 @@ print(json.dumps(result))
 
 			// 額外等待確保穩定
 			await this.delay(1000);
+			return result.stdout.includes('OK');
 		} catch (error) {
 			log('[blockly] pyserial 中斷失敗，嘗試硬體重置', 'warn', { code: this.getCommandErrorCode(error) });
 			// 備用方案：使用 mpremote 硬體重置
@@ -1592,6 +1598,7 @@ print(json.dumps(result))
 				const normalizedPort = this.normalizeCOMPort(port);
 				await this.execMpremote(['connect', normalizedPort, 'reset'], 5000);
 				await this.delay(2000);
+				return false;
 			} catch (resetError) {
 				log('[blockly] 硬體重置也失敗', 'error', { code: this.getCommandErrorCode(resetError) });
 				throw new Error('無法中斷裝置上的程式，請手動重置裝置');
@@ -1679,10 +1686,10 @@ print(json.dumps(result))
 	 * 重置裝置
 	 * @param port 連接埠
 	 */
-	private async resetDevice(port: string): Promise<void> {
+	private async resetDevice(port: string): Promise<boolean> {
 		// 中斷正在運行的程式並確認 REPL 準備就緒
 		log('[blockly] 中斷裝置上正在運行的程式...', 'info');
-		await this.interruptDevice(port);
+		const programStopped = await this.interruptDevice(port);
 
 		// Windows 需要額外時間讓 COM port 驅動完全釋放
 		if (process.platform === 'win32') {
@@ -1690,6 +1697,7 @@ print(json.dumps(result))
 		} else {
 			await this.delay(500);
 		}
+		return programStopped;
 	}
 
 	/**
@@ -1747,7 +1755,7 @@ print(json.dumps(result))
 		}
 	}
 
-	private async uploadCode(code: string, port: string): Promise<void> {
+	private async uploadCode(code: string, port: string, programStopped = false): Promise<void> {
 
 		// 檢查裝置是否已設定 OTA（檢查 /cyberbrick_ota_config.py 是否存在）
 		// 失敗時採保守策略：注入 bootstrap。
@@ -1755,7 +1763,9 @@ print(json.dumps(result))
 		// 反之若裝置有 OTA 卻因逾時/port busy 導致誤判為無 OTA，bootstrap 將被移除，OTA 功能損壞。
 		let hasOtaConfig = true; // 預設保守：注入 bootstrap
 		try {
-			const result = await this.runCyberBrickPython(port, CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT, 5000);
+			const readConfig = (stopped: boolean) => this.runCyberBrickPython(port, CYBERBRICK_OTA_CONFIG_CHECK_SCRIPT, 5000, stopped);
+			// 省掉第二次中斷後若讀不到，就照原本的方式先中斷再讀一次
+			const result = programStopped ? await readConfig(true).catch(() => readConfig(false)) : await readConfig(false);
 			const check = parseCyberBrickOtaConfigCheck(result.stdout);
 			hasOtaConfig = check.hasOtaConfig;
 			log('[blockly] OTA 設定檢查', 'debug', { hasOtaConfig, reportedNetwork: Boolean(check.network) });

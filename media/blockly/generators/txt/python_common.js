@@ -453,7 +453,11 @@
 		if (!g.isInAllowedContext(block)) return '';
 		g.addImport('import time');
 		const duration = g.valueToCode(block, 'DURATION', g.ORDER_NONE) || '0';
-		const branch = g.statementToCode(block, 'DO') || g.INDENT + 'pass\n';
+		let branch = g.statementToCode(block, 'DO') || g.INDENT + 'pass\n';
+		// 快取的輸入／馬達物件不會等待資料交換，限時迴圈需自行節流，否則會佔滿 CPU 並與 exchange thread 搶鎖
+		if (collectUnpacedEndStates(block.getInputTargetBlock('DO'), new Set([false]), null).has(true)) {
+			branch += g.INDENT + 'txt.updateWait(0.01)  # Pace tight TXT hardware polling/control loops\n';
+		}
 		const timeVar = g.nameDB_.getDistinctName('start_s', Blockly.VARIABLE_CATEGORY_NAME);
 		return timeVar + ' = time.time()\nwhile (time.time() - ' + timeVar + ') * 1000 < ' + duration + ':\n' + branch;
 	};

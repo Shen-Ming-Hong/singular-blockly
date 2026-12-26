@@ -141,7 +141,9 @@ suite('TXT Multi-flow Code Generation Tests', () => {
 			assert.match(stopSource, /setSpeed\(0\)/, 'txt_motor_stop 應只將選取 M 埠歸零');
 			assert.doesNotMatch(stopSource, /COMPONENT|component/i, 'txt_motor_stop 不應推論 component');
 			assert.match(stopAllSource, /for \(let i = 1; i <= 4; i\+\+\)/, 'txt_stop_all 應停止 M1-M4');
-			assert.match(stopAllSource, /for \(let i = 1; i <= 8; i\+\+\)/, 'txt_stop_all 應關閉 O1-O8');
+			// ftrobopy 的 setSpeed(0) 會把 O(2n-1) 和 O(2n) 都歸零；再呼叫 txt.output(1..8) 每次要多等一個資料交換週期
+			assert.match(stopAllSource, /setSpeed\(0\)/, 'txt_stop_all 停止 M1-M4 時也會關閉 O1-O8');
+			assert.doesNotMatch(stopAllSource, /txt\.output\(/, 'txt_stop_all 不應再逐一建立 O 輸出');
 		});
 
 		test('TXT generator 應記錄 M/O usage metadata 且保留 setup 前掃描流程', () => {

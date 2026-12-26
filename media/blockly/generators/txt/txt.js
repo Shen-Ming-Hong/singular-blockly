@@ -163,7 +163,8 @@ window.txtGenerator.forBlock['txt_output'] = function (block) {
 	if (typeof window.txtGenerator.addOOutputUsage === 'function') {
 		window.txtGenerator.addOOutputUsage(output, block.id);
 	}
-	return `txt.output(${output}).setLevel(${level})\n`;
+	window.txtGenerator.outputPorts_.add(Number(output));
+	return `_o${output}.setLevel(${level})\n`;
 };
 
 // === 輸入積木 ===
@@ -198,7 +199,8 @@ window.txtGenerator.forBlock['txt_input_sensor'] = function (block) {
 		return [`_read_ultrasonic(${input})`, window.txtGenerator.ORDER_FUNCTION_CALL];
 	}
 	// BUTTON（按鈕）和 GATE（光柵）都使用 .state()，回傳 0 或 1
-	return [`txt.input(${input}).state()`, window.txtGenerator.ORDER_FUNCTION_CALL];
+	window.txtGenerator.digitalInputPorts_.add(Number(input));
+	return [`_i${input}.state()`, window.txtGenerator.ORDER_FUNCTION_CALL];
 };
 
 window.txtGenerator.forBlock['txt_virtual_button_state'] = function (block) {
@@ -260,8 +262,6 @@ window.txtGenerator.forBlock['txt_stop_all'] = function (_block) {
 		window.txtGenerator.addMotorPort(i);
 		lines.push(`_m${i}.setSpeed(0)`);
 	}
-	for (let i = 1; i <= 8; i++) {
-		lines.push(`txt.output(${i}).setLevel(0)`);
-	}
+	// O1~O8 與 M1~M4 共用同一組 PWM（Mn = O(2n-1)/O(2n)），上面四行已把八個輸出都歸零。
 	return `${lines.join('\n')}\n`;
 };

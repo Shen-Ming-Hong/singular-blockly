@@ -55,6 +55,13 @@ window.txtGenerator.inputConfigs_ = new Map();
 window.txtGenerator.motorPorts_ = new Set();
 
 /**
+ * 數位輸入（按鈕／光柵）與 O 輸出埠號追蹤，理由同 motorPorts_：
+ * ftrobopy 2.x 的 txt.input(N)／txt.output(N) 每次呼叫都會 setConfig() 並 updateWait() 等一個資料交換週期。
+ */
+window.txtGenerator.digitalInputPorts_ = new Set();
+window.txtGenerator.outputPorts_ = new Set();
+
+/**
  * M/O 輸出 usage metadata（供 generated-code diagnostics 與 validation summary 使用）
  */
 window.txtGenerator.mOutputUsages_ = [];
@@ -73,6 +80,8 @@ window.txtGenerator.reset = function () {
 	this.functions_.clear();
 	this.inputConfigs_.clear();
 	this.motorPorts_.clear();
+	this.digitalInputPorts_.clear();
+	this.outputPorts_.clear();
 	this.mOutputUsages_ = [];
 	this.oOutputUsages_ = [];
 	this.processDescriptors_ = [];
@@ -173,6 +182,12 @@ window.txtGenerator.buildPreCreations = function () {
 	const lines = [];
 	for (const port of [...this.motorPorts_].sort((a, b) => a - b)) {
 		lines.push(`_m${port} = txt.motor(${port})`);
+	}
+	for (const port of [...this.digitalInputPorts_].sort((a, b) => a - b)) {
+		lines.push(`_i${port} = txt.input(${port})`);
+	}
+	for (const port of [...this.outputPorts_].sort((a, b) => a - b)) {
+		lines.push(`_o${port} = txt.output(${port})`);
 	}
 	return lines.join('\n');
 };

@@ -6,7 +6,8 @@
 
 import * as vscode from 'vscode';
 import { log } from './logging';
-import { TxtConnectionService, TXT_HTTP_TIMEOUT_MS } from './txtConnectionService';
+import { connectTxtSsh, TXT_HTTP_TIMEOUT_MS } from './txtNetwork';
+import { TxtConnectionService } from './txtConnectionService';
 import { TxtIoSnapshot } from '../types/txt';
 
 const RUNTIME_REMOTE_DIR = '/tmp/singular_blockly';
@@ -76,7 +77,7 @@ export class TxtTestService {
 		const { NodeSSH } = await import('node-ssh');
 		const ssh = new NodeSSH();
 		return {
-			connect: config => ssh.connect(config),
+			connect: config => connectTxtSsh(options => ssh.connect(options), config),
 			putFile: (local, remote) => ssh.putFile(local, remote),
 			execCommand: command => ssh.execCommand(command),
 			dispose: () => ssh.dispose(),

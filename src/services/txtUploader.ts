@@ -8,6 +8,7 @@ import * as path from 'path';
 import * as os from 'os';
 import * as vscode from 'vscode';
 import { log } from './logging';
+import { connectTxtSsh } from './txtNetwork';
 import { TxtConnectionService } from './txtConnectionService';
 import { TxtUploadProgress, TxtUploadResult, TxtUploadStage } from '../types/txt';
 
@@ -80,7 +81,7 @@ export class TxtUploader {
 		const { NodeSSH } = await import('node-ssh');
 		const ssh = new NodeSSH();
 		return {
-			connect: config => ssh.connect(config),
+			connect: config => connectTxtSsh(options => ssh.connect(options), config),
 			putFile: (local, remote) => ssh.putFile(local, remote),
 			execCommand: (command, options) => ssh.execCommand(command, options as any),
 			dispose: () => ssh.dispose(),

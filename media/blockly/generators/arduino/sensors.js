@@ -89,8 +89,21 @@ float ultrasonicMeasureDistance() {
   delayMicroseconds(10);
   digitalWrite(ultrasonic_trigPin, LOW);
   
-  // Measure echo time
-  unsigned long duration = pulseIn(ultrasonic_echoPin, HIGH);
+  // Measure echo time. A connected sensor raises Echo within about 1 ms, so give up after 10 ms
+  // instead of blocking the whole program for pulseIn()'s 1 second when it is unplugged.
+  unsigned long waitStart = micros();
+  while (digitalRead(ultrasonic_echoPin) == HIGH) {
+    if (micros() - waitStart > 1000000UL) return 0;
+  }
+  waitStart = micros();
+  while (digitalRead(ultrasonic_echoPin) == LOW) {
+    if (micros() - waitStart > 10000UL) return 0;
+  }
+  unsigned long echoStart = micros();
+  while (digitalRead(ultrasonic_echoPin) == HIGH) {
+    if (micros() - echoStart > 1000000UL) return 0;
+  }
+  unsigned long duration = micros() - echoStart;
   
   // Distance = (duration / 2) / 29.1 (speed of sound, cm/µs)
   return (duration / 2.0) / 29.1;

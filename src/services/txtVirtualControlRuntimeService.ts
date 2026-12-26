@@ -5,8 +5,9 @@
  */
 
 import * as vscode from 'vscode';
-import { TxtConnectionService, TXT_HTTP_TIMEOUT_MS } from './txtConnectionService';
+import { TxtConnectionService } from './txtConnectionService';
 import { log } from './logging';
+import { connectTxtSsh, TXT_HTTP_TIMEOUT_MS } from './txtNetwork';
 import {
 	buildTxtVirtualControlSessionControls,
 	buildTxtVirtualControlSnapshotControls,
@@ -353,6 +354,12 @@ export function createTxtVirtualControlRuntimeService(
 ): TxtVirtualControlRuntimeService {
 	return new TxtVirtualControlRuntimeService(connectionService, extensionUri, () => {
 		const { NodeSSH } = require('node-ssh') as typeof import('node-ssh');
-		return new NodeSSH();
+		const ssh = new NodeSSH();
+		return {
+			connect: config => connectTxtSsh(options => ssh.connect(options), config),
+			putFile: (local, remote) => ssh.putFile(local, remote),
+			execCommand: command => ssh.execCommand(command),
+			dispose: () => ssh.dispose(),
+		};
 	});
 }
