@@ -27,11 +27,11 @@
 		return true;
 	}
 
+	// 每個 RC 積木都會問一次，所以只看兩種初始化積木，不走訪整個工作區；
+	// 不快取結果，單獨呼叫 blockToCode 或積木剛變動時也不會用到舊答案。
 	function _hasRcConflict(workspace) {
-		const blocks = workspace.getAllBlocks(false).filter(b => !b.isInsertionMarker() && _isEffectivelyEnabled(b));
-		const hasMaster = blocks.some(b => b.type === 'rc_master_init');
-		const hasSlave = blocks.some(b => b.type === 'rc_slave_init');
-		return hasMaster && hasSlave;
+		const hasEnabled = type => workspace.getBlocksByType(type, false).some(_isEffectivelyEnabled);
+		return hasEnabled('rc_master_init') && hasEnabled('rc_slave_init');
 	}
 
 	function _buildOtaWifiGuard() {
