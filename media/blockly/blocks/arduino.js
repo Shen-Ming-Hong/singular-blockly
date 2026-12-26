@@ -61,11 +61,13 @@ if (!window.pinModeTracker) {
 			if (this.pendingWarningPins.size === 0) {
 				queueMicrotask(() => this.flushBlockWarnings());
 			}
-			// 值是「這次 setMode 之後，積木自己設的警告」；再次 setMode 時會被清掉，和逐次更新的結果相同
+			// 值是「這次 setMode 之後，積木自己設的警告」；再次 setMode 時會被清掉，和逐次更新的結果相同。
+			// 先刪再放，讓更新順序等於各腳位最後一次 setMode 的順序（超音波積木會用到兩個腳位）
+			this.pendingWarningPins.delete(normalizedPin);
 			this.pendingWarningPins.set(normalizedPin, []);
 		},
 
-		// 積木自己設定警告（不改變腳位模式）；該腳位正等著更新時，要在更新之後再套用，否則會被清掉
+		// 積木自己設定或清除警告（不改變腳位模式）；該腳位正等著更新時，要在更新之後再套用，否則會被蓋掉
 		setOwnWarning: function (pin, block, text) {
 			block.setWarningText(text);
 			this.pendingWarningPins.get(this.normalizePin(pin))?.push({ block, text });

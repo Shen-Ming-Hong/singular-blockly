@@ -18,9 +18,11 @@ const PIN_BLOCKS = [
 	'arduino_pullup',
 	'arduino_pin_mode',
 ];
+/** 超音波積木用兩個腳位，並且會自己設定與清除警告 */
+const TEST_BLOCKS = [...PIN_BLOCKS, 'ultrasonic_sensor'];
 const PINS = ['3', '5', 'A0'];
 
-/** 以正式的 arduino.js 建立工作區；immediate 時還原成「每次 setMode 就掃一次」當作對照組。 */
+/** 以正式的 arduino.js、sensors.js 建立工作區；immediate 時還原成「每次 setMode 就掃一次」當作對照組。 */
 function createEditor(immediate: boolean) {
 	const isBlockly = (id: string) => id.includes(`${path.sep}node_modules${path.sep}blockly${path.sep}`);
 	const cached = Object.entries(require.cache).filter(([id]) => isBlockly(id));
@@ -50,8 +52,9 @@ function createEditor(immediate: boolean) {
 	const options = () => PINS.map(pin => [pin, pin]);
 	const log = { info() {}, warn() {}, error() {}, debug() {} };
 	const windowStub: any = {
-		languageManager: { getMessage: (_key: string, fallback?: string) => fallback ?? 'x' },
+		languageManager: { getMessage: (key: string, fallback?: string) => fallback ?? key },
 		currentBoard: 'uno',
+		BOARD_CONFIGS: { uno: { interruptPins: [['3', '3']] } },
 		getCurrentBoard: () => 'uno',
 		getBlocklyWorkspace: () => null, // 正式頁面載入 arduino.js 時還沒有工作區
 		getDigitalPinOptions: options,
@@ -63,8 +66,10 @@ function createEditor(immediate: boolean) {
 		log,
 	};
 	const context = vm.createContext({ Blockly, window: windowStub, log, console, setTimeout, clearTimeout, queueMicrotask });
-	const source = path.join(PROJECT_ROOT, 'media/blockly/blocks/arduino.js');
-	vm.runInContext(fs.readFileSync(source, 'utf8'), context, { filename: source });
+	for (const file of ['arduino.js', 'sensors.js']) {
+		const source = path.join(PROJECT_ROOT, 'media/blockly/blocks', file);
+		vm.runInContext(fs.readFileSync(source, 'utf8'), context, { filename: source });
+	}
 	windowStub.getBlocklyWorkspace = () => workspace;
 	const tracker = windowStub.pinModeTracker;
 	if (immediate) {
@@ -81,7 +86,8 @@ function createEditor(immediate: boolean) {
 type Editor = ReturnType<typeof createEditor>;
 
 function addBlock(editor: Editor, type: string, id: string, pin: string) {
-	return editor.Blockly.serialization.blocks.append({ type, id, fields: { PIN: pin } }, editor.workspace, { recordUndo: true });
+	const fields = type === 'ultrasonic_sensor' ? { TRIG_PIN: pin, ECHO_PIN: PINS[(PINS.indexOf(pin) + 1) % PINS.length] } : { PIN: pin };
+	return editor.Blockly.serialization.blocks.append({ type, id, fields }, editor.workspace, { recordUndo: true });
 }
 
 suite('Arduino pin mode warnings', () => {
@@ -104,13 +110,14 @@ suite('Arduino pin mode warnings', () => {
 				const pick = random(1000);
 				const pin = PINS[random(PINS.length)];
 				if (roll < 5) {
-					const type = PIN_BLOCKS[random(PIN_BLOCKS.length)];
+					const type = TEST_BLOCKS[random(TEST_BLOCKS.length)];
 					const id = `block-${nextId++}`;
 					actions.push(editor => addBlock(editor, type, id, pin));
 				} else if (roll < 8) {
 					actions.push(editor => {
 						const blocks = editor.workspace.getTopBlocks(false);
-						blocks[pick % (blocks.length || 1)]?.setFieldValue(pin, 'PIN');
+						const block = blocks[pick % (blocks.length || 1)];
+						block?.setFieldValue(pin, block.type === 'ultrasonic_sensor' ? ['TRIG_PIN', 'ECHO_PIN'][pick % 2] : 'PIN');
 					});
 				} else if (roll < 9) {
 					actions.push(editor => {
@@ -128,13 +135,43 @@ suite('Arduino pin mode warnings', () => {
 				// 已刪除積木的警告不會顯示
 				results.push([...editor.warnings].filter(([id]) => editor.workspace.getBlockById(id)).sort());
 			}
-			assert.deepStrictEqual(results[1], results[0], `round ${round}`);
+			// 超音波積木不會被「清除這個腳位的警告」清到，逐次更新時中途的提示會殘留；整批更新只能更少，不能多
+			const isSonar = ([id]: [string, string]) => editors[0].workspace.getBlockById(id).type === 'ultrasonic_sensor';
+			const [expected, actual] = results;
+			assert.deepStrictEqual(actual.filter(item => !isSonar(item)), expected.filter(item => !isSonar(item)), `round ${round}`);
+			const extra = actual.filter(item => isSonar(item) && !expected.some(other => other[0] === item[0] && other[1] === item[1]));
+			assert.deepStrictEqual(extra, [], `round ${round}: extra ultrasonic warnings`);
 			seenWarnings += results[0].length;
 			seenPullupWarnings += results[0].filter(([, text]) => text.includes('內部上拉電阻')).length;
 		}
 		assert.ok(seenWarnings > 20, `the scenario must produce conflicts (${seenWarnings})`);
 		assert.ok(seenPullupWarnings > 0, 'the scenario must cover the warning a pullup block sets itself');
 		editors.forEach(editor => editor.workspace.dispose());
+	});
+
+	test('keeps the warning state an ultrasonic block sets itself, on both of its pins', async () => {
+		const editor = createEditor(false);
+		addBlock(editor, 'arduino_digital_read', 'read', '3');
+		const sonar = addBlock(editor, 'ultrasonic_sensor', 'sonar', '3');
+		await editor.settle();
+		assert.strictEqual(editor.warnings.get('sonar'), undefined);
+		sonar.setFieldValue('5', 'ECHO_PIN');
+		sonar.updateEchoPinDropdown = () => {}; // 換板子後可能留著不支援中斷的腳位
+		sonar.setFieldValue('TRUE', 'USE_INTERRUPT');
+		await editor.settle();
+		assert.strictEqual(editor.warnings.get('sonar'), 'ULTRASONIC_WARNING');
+		editor.workspace.dispose();
+	});
+
+	test('a conflict found after an ultrasonic block cleared its own warning stays visible', async () => {
+		for (const editor of [createEditor(true), createEditor(false)]) {
+			addBlock(editor, 'arduino_digital_write', 'write', '3');
+			addBlock(editor, 'ultrasonic_sensor', 'sonar', '3');
+			editor.Blockly.serialization.blocks.append({ type: 'arduino_pin_mode', id: 'mode', fields: { PIN: '3', MODE: 'INPUT' } }, editor.workspace);
+			await editor.settle();
+			assert.match(editor.warnings.get('sonar') ?? '', /^Pin 3 is set to INPUT mode/);
+			editor.workspace.dispose();
+		}
 	});
 
 	test('scans the workspace once per batch of events, not once per pin block per event', async () => {

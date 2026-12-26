@@ -119,7 +119,12 @@ Blockly.Blocks['ultrasonic_sensor'] = {
 			if (echoPin) {
 				// 設置 Echo 腳位為 INPUT 模式
 				window.pinModeTracker.setMode(echoPin, 'INPUT', this.id);
-			} // 如果啟用硬體中斷，檢查所選 Echo 腳位是否為有效的中斷腳位
+			}
+
+			// 如果啟用硬體中斷，檢查所選 Echo 腳位是否為有效的中斷腳位；這個結果要蓋過兩個腳位的模式警告
+			const setOwnWarning = text => {
+				[trigPin, echoPin].forEach(pin => window.pinModeTracker.setOwnWarning(pin, this, text));
+			};
 			if (useInterrupt) {
 				const board = window.BOARD_CONFIGS[window.currentBoard];
 				if (board && board.interruptPins) {
@@ -130,13 +135,13 @@ Blockly.Blocks['ultrasonic_sensor'] = {
 							.getMessage('ULTRASONIC_WARNING')
 							.replace('{0}', echoPin)
 							.replace('{1}', interruptPinValues.join(', '));
-						this.setWarningText(warningMessage);
+						setOwnWarning(warningMessage);
 					} else {
-						this.setWarningText(null);
+						setOwnWarning(null);
 					}
 				}
 			} else {
-				this.setWarningText(null);
+				setOwnWarning(null);
 			}
 		}
 	},
