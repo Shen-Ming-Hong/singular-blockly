@@ -5,6 +5,7 @@ invariant OrderKept holds
 invariant ExternalEditNoticed holds
 invariant BacklogBounded holds
 invariant MergedSurvivesOneFailure holds
+invariant NewestWritableOnDisk holds
 property EverySaveAnswered holds
 # 合併之前就有、這次沒有改：上一筆剛寫好、下一筆正要寫時，監看會把自己的存檔多驗證一次
 invariant NoSelfValidation violated

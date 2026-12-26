@@ -1314,7 +1314,7 @@ suite('WorkspaceCandidateService Tests', () => {
 			results.push(service.recordValidDocument(revision(2)), service.recordValidDocument(revision(3)));
 			const outcomes = Promise.allSettled(results);
 			await disk.next('blockly/main.json.bak');
-			for (let attempt = 0; attempt < 2; attempt++) { // 合併過的存檔會補寫一次
+			for (let attempt = 0; attempt < 2; attempt++) { // 最新一筆寫不進去就改寫前一筆，也失敗
 				await disk.next('blockly/main.json', new Error('disk full'));
 				await disk.save(); // 還原成上一筆
 			}
@@ -1342,9 +1342,11 @@ suite('WorkspaceCandidateService Tests', () => {
 			saves.push(service.recordValidDocument(revision(2)), service.recordValidDocument(revision(3)));
 			await disk.next('blockly/main.json.bak');
 			await disk.next('blockly/main.json', new Error('EBUSY'));
-			await disk.save();
-			await disk.save();
+			await disk.save(); // 還原成上一筆
+			await disk.save(); // 改寫被取代的 2
+			await disk.save(); // 再試一次最新的 3
 			assert.deepStrictEqual(await Promise.all(saves), [true, true, true]);
+			assert.deepStrictEqual(disk.mainWrites, [1, 1, 2, 3]);
 			assert.deepStrictEqual([readRevision(), readRevision(workspace, 'main.json.bak')], [3, 3]);
 		});
 

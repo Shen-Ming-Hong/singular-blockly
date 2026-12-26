@@ -24,13 +24,17 @@ type Step =
 	| { kind: 'save'; revision: number; wait: number }
 	| { kind: 'external'; content: string | undefined; wait: number }
 	| { kind: 'own-old-content'; wait: number }
+	| { kind: 'dispose'; wait: number }
 	| { kind: 'settle' };
 
 interface Fault {
-	revision: number;
+	/** 沒有指定就是任何內容都會失敗 */
+	revision?: number;
 	file: string;
-	/** 這個內容可以失敗幾次；Infinity 是一直失敗 */
+	/** 可以失敗幾次；Infinity 是一直失敗 */
 	times: number;
+	/** 從開始算起，只在這段時間內失敗（毫秒） */
+	during?: [from: number, to: number];
 }
 
 const document = (revision: number): WorkspaceDocument => ({
@@ -54,6 +58,7 @@ async function run(steps: Step[], latency: number, faults: Fault[], everySave: b
 		const watchers: Record<'change' | 'delete', () => void> = { change() {}, delete() {} };
 		const delay = () => new Promise<void>(resolve => setTimeout(resolve, latency));
 		const remaining = faults.map(fault => ({ ...fault }));
+		const start = Date.now();
 		let mainWrites = 0;
 		const put = (file: string, bytes: Buffer | undefined) => {
 			if (bytes) {files.set(file, bytes);} else {files.delete(file);}
@@ -76,7 +81,12 @@ async function run(steps: Step[], latency: number, faults: Fault[], everySave: b
 				rename: async (from, to) => {
 					await delay();
 					const bytes = files.get(from)!;
-					const fault = remaining.find(item => item.file === to && item.times > 0 && item.revision === revisionOf(bytes));
+					const elapsed = Date.now() - start;
+					const fault = remaining.find(item =>
+						item.file === to && item.times > 0 &&
+						(item.revision === undefined || item.revision === revisionOf(bytes)) &&
+						(!item.during || (elapsed >= item.during[0] && elapsed < item.during[1]))
+					);
 					if (fault) {
 						fault.times--;
 						throw new Error('EBUSY');
@@ -137,6 +147,8 @@ async function run(steps: Step[], latency: number, faults: Fault[], everySave: b
 				put(MAIN, step.content === undefined ? undefined : Buffer.from(step.content));
 			} else if (step.kind === 'own-old-content') {
 				put(MAIN, Buffer.from(`${JSON.stringify(document(1), null, 2)}\n`));
+			} else if (step.kind === 'dispose') {
+				service.dispose();
 			}
 			await clock.tickAsync(step.kind === 'settle' ? 600_000 : step.wait);
 			if (step.kind === 'settle') {
@@ -238,18 +250,83 @@ suite('Workspace save coalescing', function () {
 		assert.ok(failures > 20, `the scenario must fail some writes (${failures})`);
 	});
 
-	test('when the newest content can never be written, every unsaved change is reported as failed', async () => {
+	test('content that can never be written leaves the same files and answers as writing every save', async () => {
+		let fallbacks = 0;
+		for (let seed = 1; seed <= 80; seed++) {
+			const random = createRandom(seed * 15485863);
+			const latency = [1, 40, 250][random(3)];
+			const count = 2 + random(8);
+			const steps: Step[] = Array.from({ length: count }, (_, i) => ({ kind: 'save', revision: i + 1, wait: random(3) * latency + random(300) }));
+			steps.push({ kind: 'settle' });
+			// 一半是從某一筆開始都太大（磁碟快滿），一半是零星幾筆；有時全部都寫不進去
+			const file = random(2) ? MAIN : BACKUP;
+			const from = 1 + random(count);
+			const tooLarge = random(2) === 0;
+			const faults: Fault[] = steps.flatMap(step => step.kind === 'save' && (tooLarge ? step.revision >= from : random(2) === 0)
+				? [{ revision: step.revision, file, times: Infinity }] : []);
+			const expected = await run(steps, latency, faults, true);
+			const actual = await run(steps, latency, faults, false);
+			assert.deepStrictEqual(actual.settled, expected.settled, `seed ${seed}`);
+			assert.strictEqual(actual.answers.size, count, `seed ${seed}`);
+			assert.deepStrictEqual(actual.wrongAnswers, [], `seed ${seed}`);
+			for (const [revision, answer] of expected.answers) {
+				if (answer === 'true') {assert.strictEqual(actual.answers.get(revision), 'true', `seed ${seed}, save ${revision}`);}
+			}
+			assert.strictEqual(actual.answers.get(count), expected.answers.get(count), `seed ${seed}`);
+			if (expected.answers.get(count) === 'failed' && actual.mainWrites < expected.mainWrites) {fallbacks++;}
+		}
+		assert.ok(fallbacks > 10, `the scenario must fall back to replaced saves (${fallbacks})`);
+	});
+
+	test('a file locked for a while never leaves older content than writing every save', async () => {
+		let failures = 0;
+		for (let seed = 1; seed <= 80; seed++) {
+			const random = createRandom(seed * 32452843);
+			const latency = [1, 40, 250][random(3)];
+			const count = 2 + random(8);
+			const steps: Step[] = Array.from({ length: count }, (_, i) => ({ kind: 'save', revision: i + 1, wait: random(3) * latency + random(300) }));
+			steps.push({ kind: 'settle' });
+			const from = random(2000);
+			const faults: Fault[] = [{ file: random(2) ? MAIN : BACKUP, times: Infinity, during: [from, from + 100 + random(4000)] }];
+			const expected = await run(steps, latency, faults, true);
+			const actual = await run(steps, latency, faults, false);
+			const [before, after] = [expected, actual].map(result => result.settled[0] as any);
+			assert.ok(revisionOf(after.main)! >= revisionOf(before.main)!, `seed ${seed}: ${revisionOf(after.main)} < ${revisionOf(before.main)}`);
+			assert.strictEqual(actual.answers.size, count, `seed ${seed}`);
+			assert.deepStrictEqual(actual.wrongAnswers, [], `seed ${seed}`);
+			failures += [...expected.answers.values()].filter(answer => answer === 'failed').length;
+		}
+		assert.ok(failures > 20, `the scenario must fail some writes (${failures})`);
+	});
+
+	test('closing the project while saves wait never leaves older content than writing every save', async () => {
+		let lost = 0;
+		for (let seed = 1; seed <= 60; seed++) {
+			const random = createRandom(seed * 49979687);
+			const latency = [40, 250, 900][random(3)];
+			const count = 2 + random(8);
+			const steps: Step[] = Array.from({ length: count }, (_, i) => ({ kind: 'save', revision: i + 1, wait: random(2) * latency + random(300) }));
+			steps.push({ kind: 'dispose', wait: 0 }, { kind: 'settle' });
+			const expected = await run(steps, latency, [], true);
+			const actual = await run(steps, latency, [], false);
+			const [before, after] = [expected, actual].map(result => revisionOf((result.settled[0] as any).main)!);
+			assert.ok(after >= before, `seed ${seed}: ${after} < ${before}`);
+			assert.strictEqual(actual.answers.size, count, `seed ${seed}`);
+			if (before < count) {lost++;}
+		}
+		assert.ok(lost > 10, `the scenario must close with saves waiting (${lost})`);
+	});
+
+	test('when the newest content can never be written, the save it replaced is written instead', async () => {
 		for (const file of [MAIN, BACKUP]) {
 			const steps: Step[] = [1, 2, 3, 4].map(revision => ({ kind: 'save', revision, wait: 10 }));
 			steps.push({ kind: 'settle' });
-			const faults = [{ revision: 4, file, times: Infinity }];
-			const expected = await run(steps, 100, faults, true);
-			const actual = await run(steps, 100, faults, false);
-			assert.deepStrictEqual([...expected.answers.values()], ['true', 'true', 'true', 'failed']);
-			// 唯一的差別：被合併掉的 2、3 沒有單獨寫過，磁碟留在最後一筆回報成功的內容，並且三筆都會顯示失敗
-			assert.deepStrictEqual([...actual.answers.values()], ['true', 'failed', 'failed', 'failed']);
-			const [settled] = actual.settled as any[];
-			assert.deepStrictEqual([revisionOf(settled.main), revisionOf(settled.backup)], [1, 1]);
+			for (const everySave of [true, false]) {
+				const result = await run(steps, 100, [{ revision: 4, file, times: Infinity }], everySave);
+				assert.deepStrictEqual([...result.answers].sort(), [[1, 'true'], [2, 'true'], [3, 'true'], [4, 'failed']]);
+				const [settled] = result.settled as any[];
+				assert.deepStrictEqual([revisionOf(settled.main), revisionOf(settled.backup)], [3, 3]);
+			}
 		}
 	});
 });

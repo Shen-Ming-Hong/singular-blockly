@@ -58,11 +58,11 @@ type ExpectedMainState =
 	| { kind: 'present'; hash: string }
 	| { kind: 'absent' };
 
-/** 還沒開始寫入的編輯器存檔；之後的存檔直接換掉內容，共用同一個結果 */
+/** 還沒開始寫入的編輯器存檔，舊到新；只寫最新一筆，寫不進去才往前找 */
 interface QueuedSave {
-	document: WorkspaceDocument;
-	merged: boolean;
-	completion: Promise<boolean>;
+	documents: WorkspaceDocument[];
+	/** written 是磁碟上那一筆的位置，-1 是全部失敗；比它新的都算失敗 */
+	completion: Promise<{ written: number; saved: boolean; failure?: unknown }>;
 }
 
 const services = new Map<string, WorkspaceCandidateService>();
@@ -160,9 +160,9 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	/**
 	 * Record a document already produced by the live editor runtime.
 	 *
-	 * 前一筆存檔還在寫入時，只保留最新一筆等待中的存檔：每一筆都是整份文件，寫最新的就夠。
-	 * 被取代的呼叫者和最新一筆共用同一個 Promise，所以要等更新的內容寫好才完成，失敗也一起收到。
-	 * 只有排在最後的存檔能被取代；中間排進其他交易後就另外排隊，和那筆交易的先後順序不變。
+	 * 前一筆存檔還在寫入時，等待中的存檔併成一次，只寫最新一筆：每一筆都是整份文件，寫最新的就夠。
+	 * 被取代的呼叫者要等更新的內容寫好才完成。最新一筆寫不進去時改寫前一筆，所以磁碟不會比每一筆都寫更舊。
+	 * 只有排在最後的存檔能合併；中間排進其他交易後就另外排隊，和那筆交易的先後順序不變。
 	 */
 	async recordValidDocument(
 		document: WorkspaceDocument,
@@ -173,25 +173,38 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 				() => this.commitValidDocument(document, precondition)
 			);
 		}
-		if (this.queuedSave) {
-			this.queuedSave.document = document;
-			this.queuedSave.merged = true;
-			return await this.queuedSave.completion;
-		}
+		const save = this.queuedSave ?? this.queueSave();
+		const index = save.documents.push(document) - 1;
+		const { written, saved, failure } = await save.completion;
+		if (index > written) {throw failure;}
+		return saved;
+	}
+
+	private queueSave(): QueuedSave {
+		const documents: WorkspaceDocument[] = [];
 		const completion = this.runExclusiveWorkspaceTransaction(async () => {
 			// 開始寫入後就不能再換內容
 			if (this.queuedSave === save) {this.queuedSave = undefined;}
-			try {
-				return await this.commitValidDocument(save.document);
-			} catch (error) {
-				if (!save.merged) {throw error;}
-				// 不合併的話這幾筆會各寫一次；補寫一次，檔案暫時被鎖住時才不會整批都沒存到
-				return await this.commitValidDocument(save.document);
-			}
+			const newest = documents.length - 1;
+			let written = -1;
+			let saved = false;
+			let failure: unknown;
+			const write = async (index: number) => {
+				try {
+					saved = await this.commitValidDocument(documents[index]);
+					written = index;
+				} catch (error) {
+					failure = error;
+				}
+			};
+			for (let index = newest; index >= 0 && written < 0; index--) {await write(index);}
+			// 前一筆寫得進去，檔案可能只是暫時被鎖住：最新一筆再試一次
+			if (written >= 0 && written < newest) {await write(newest);}
+			return { written, saved, failure };
 		});
-		const save: QueuedSave = { document, merged: false, completion };
+		const save: QueuedSave = { documents, completion };
 		this.queuedSave = save;
-		return await completion;
+		return save;
 	}
 
 	private async commitValidDocument(

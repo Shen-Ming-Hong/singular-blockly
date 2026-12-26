@@ -21,7 +21,7 @@ bash specs/tla/run-tlc.sh upload-build-cache    # 只跑一個
 | --- | --- | --- |
 | [upload-build-cache](upload-build-cache/README.md) | Arduino 快速重新上傳的建置快取（spec 077），和編輯器上傳中仍會自動存檔的互動 | spec 078 修正後 3 條性質都成立 |
 | [cyberbrick-ota-upload](cyberbrick-ota-upload/README.md) | CyberBrick 透過 Wi-Fi 上傳 `rc_main.py`：兩次嘗試、逾時後的「回復」判斷、板子端的寫檔 | spec 079 修正後 6 條性質都成立 |
-| [workspace-save-queue](workspace-save-queue/README.md) | 編輯器自動存檔 `blockly/main.json` 的排隊、合併，和外部修改的分辨 | 合併存檔後 7 條性質成立；1 條不成立是原本就有的行為 |
+| [workspace-save-queue](workspace-save-queue/README.md) | 編輯器自動存檔 `blockly/main.json` 的排隊、合併，和外部修改的分辨 | 合併存檔後 8 條性質成立；1 條不成立是原本就有的行為 |
 
 ## 第 1 步盤點：程式裡的隱藏狀態機
 
