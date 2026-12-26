@@ -161,7 +161,9 @@ async function run(steps: Step[], latency: number, faults: Fault[], everySave: b
 				});
 			}
 		}
-		assert.strictEqual(clock.countTimers(), 0);
+		// 只看這個服務：假時鐘是全域的，VS Code 擴充主機自己的計時器也會算進 clock.countTimers()
+		if (!(service as any).disposed) {assert.strictEqual((service as any).debounceTimer, undefined);}
+		assert.strictEqual((service as any).queuedSave, undefined);
 		service.dispose();
 		return { settled, answers, wrongAnswers, mainWrites };
 	} finally {
