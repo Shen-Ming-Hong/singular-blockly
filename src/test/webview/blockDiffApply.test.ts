@@ -13,7 +13,7 @@ const sandbox: Json = { Blockly, window: { blockDiffCore: core }, performance };
 vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../../../media/js/blockDiffApply.js'), 'utf8'), sandbox);
 const apply = sandbox.window.blockDiffApply as {
 	applySteps(ws: unknown, steps: unknown[]): { done: string[] };
-	preview(ws: unknown, base: Json, keys: string[]): { touched: Set<string> };
+	preview(ws: unknown, base: Json, keys: string[]): { touched: Set<string>; skipped: number };
 	revertShadows(ws: unknown, shadows: unknown[]): void;
 };
 

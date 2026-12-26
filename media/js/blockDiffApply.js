@@ -252,7 +252,7 @@
 				touched.add(id);
 			}
 		}
-		return { touched, kept };
+		return { touched, kept, skipped: plan.skipped.length };
 	}
 
 	/** 把 applySteps 換掉的預設積木換回原本的（復原時用，要在 workspace.undo 之後呼叫） */
