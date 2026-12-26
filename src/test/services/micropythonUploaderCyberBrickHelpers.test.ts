@@ -2,7 +2,7 @@ import assert = require('assert');
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { spawnSync } from 'child_process';
+import { spawnSync, type SpawnSyncReturns } from 'child_process';
 import { suite, test } from 'mocha';
 import {
 	buildCyberBrickOtaAgentSource,
@@ -639,17 +639,44 @@ print('CALLS ' + json.dumps({'calls': calls, 'restored': restored}))
 		assert.strictEqual(result.removedConfig, true);
 		assert.strictEqual(result.rcMainPatched, true);
 		assert.strictEqual(helperScript.includes('\t'), false, 'cleanup helper script should use spaces only');
-		assert.ok(helperScript.includes("with open('/app/rc_main.py', 'w') as f:"));
 		assert.ok(helperScript.includes('Singular Blockly CyberBrick OTA bootstrap START'));
 		assert.ok(helperScript.includes('Singular Blockly CyberBrick OTA bootstrap END'));
 		assert.ok(helperScript.includes("getattr(os, 'remove', None) or getattr(os, 'unlink', None)"));
 		assert.ok(helperScript.includes('os.stat(path)'), 'cleanup helper should distinguish missing files from remove failures');
 		assert.ok(helperScript.includes("result[error_key] = str(exc)"), 'cleanup helper should report device-side remove errors');
-		const writePaths = [...helperScript.matchAll(/with open\('([^']+)'\s*,\s*'w'\)/g)].map(match => match[1]);
-		assert.deepStrictEqual(writePaths, ['/app/rc_main.py']);
+		assert.doesNotMatch(helperScript, /open\('\/app\/rc_main\.py', 'w/, 'the program must stay intact until the new copy is complete');
 		const deletePaths = [...helperScript.matchAll(/_remove\('([^']+)'/g)].map(match => match[1]);
 		assert.deepStrictEqual(deletePaths, ['/cyberbrick_ota_agent.py', '/cyberbrick_ota_config.py']);
 		assert.strictEqual(helperScript.includes('/boot.py'), false);
+
+		// 用 CPython 實際跑一次：中文字元跨過 512 bytes 的讀取邊界時，程式也要完整留下
+		const python = ['python3', 'python'].find(cmd => spawnSync(cmd, ['--version']).status === 0);
+		if (!python) {
+			return;
+		}
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-ota-remove-'));
+		try {
+			const bootstrapEnd = '# Singular Blockly CyberBrick OTA bootstrap END';
+			const program = `import time\n${'# 讓馬達轉動\n'.repeat(200)}print("完成")\n`;
+			const mainFile = path.join(root, 'app', 'rc_main.py');
+			fs.mkdirSync(path.dirname(mainFile));
+			const scriptFile = path.join(root, 'helper.py');
+			const boardRoot = root.replace(/\\/g, '/');
+			fs.writeFileSync(scriptFile, helperScript.replace(/'\/(app\/|cyberbrick_ota)/g, `'${boardRoot}/$1`));
+			for (const padding of ['', 'x', 'xx']) {
+				const installed = withCyberBrickRcMainOtaBootstrap(`# ${padding}\n${program}`);
+				const expected = installed.slice(installed.indexOf(bootstrapEnd) + bootstrapEnd.length).trimStart();
+				fs.writeFileSync(mainFile, installed);
+				const cleanup: SpawnSyncReturns<string> = spawnSync(python, [scriptFile], { encoding: 'utf8' });
+				const output = JSON.parse(cleanup.stdout || '{}');
+				assert.strictEqual(output.rcMainError, undefined, cleanup.stderr);
+				assert.strictEqual(output.rcMainPatched, true);
+				assert.strictEqual(fs.readFileSync(mainFile, 'utf8'), expected);
+				assert.deepStrictEqual(fs.readdirSync(path.dirname(mainFile)), ['rc_main.py']);
+			}
+		} finally {
+			fs.rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	test('surfaces OTA cleanup helper stderr when cleanup execution fails', async () => {
