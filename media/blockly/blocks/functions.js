@@ -1188,12 +1188,14 @@ Blockly.Blocks['arduino_function_call'] = {
 
 	// 套用參數變更到函數呼叫積木
 	_applyFunctionParameters: function (newArgs, newTypes, functionBlock) {
+		const oldArgs = this.arguments_ || [];
+
 		// 更新存儲的參數資訊
 		this.arguments_ = newArgs.slice();
 		this.argumentTypes_ = newTypes.slice();
 
 		// 保存現有連接的資訊
-		const connectionInfo = this._saveConnectionInfo();
+		const connectionInfo = this._matchConnectionsToParameters(this._saveConnectionInfo(), oldArgs, newArgs);
 
 		// 清空現有參數輸入
 		this._clearExistingInputs();
@@ -1211,26 +1213,38 @@ Blockly.Blocks['arduino_function_call'] = {
 		this._updateTooltip(functionBlock);
 	},
 
+	// 依參數名稱把舊位置的內容對到新位置：刪掉或調換參數時，值要跟著原本的參數走。
+	// 找不到同名參數時，同一個位置視為改名。
+	_matchConnectionsToParameters: function (connectionInfo, oldArgs, newArgs) {
+		const params = {};
+		newArgs.forEach((name, newIndex) => {
+			let oldIndex = oldArgs[newIndex] === name ? newIndex : oldArgs.indexOf(name);
+			if (oldIndex < 0 && !newArgs.includes(oldArgs[newIndex])) {
+				oldIndex = newIndex;
+			}
+			if (connectionInfo.params[oldIndex]) {
+				params[newIndex] = connectionInfo.params[oldIndex];
+			}
+		});
+		return { params };
+	},
+
 	// 儲存目前的連接資訊
 	_saveConnectionInfo: function () {
 		const connectionInfo = {
 			params: {},
 		};
 
-		// 儲存參數輸入的連接
 		for (let i = 0; i < this.inputList.length; i++) {
 			const input = this.inputList[i];
-			if (input.name && input.name.startsWith('ARG') && input.connection && input.connection.isConnected()) {
+			if (input.name && input.name.startsWith('ARG') && input.connection) {
 				const paramIndex = parseInt(input.name.substring(3));
 				const targetBlock = input.connection.targetBlock();
-				if (targetBlock) {
-					connectionInfo.params[paramIndex] = {
-						blockId: targetBlock.id,
-						type: targetBlock.type,
-						block: targetBlock,
-						connection: input.connection.targetConnection,
-					};
-				}
+				connectionInfo.params[paramIndex] = {
+					// 直接填在積木上的值是 shadow，移除輸入時會一起消失，所以存內容而不是存積木。
+					shadowState: input.connection.getShadowState(true),
+					block: targetBlock && !targetBlock.isShadow() ? targetBlock : null,
+				};
 			}
 		}
 
@@ -1280,27 +1294,21 @@ Blockly.Blocks['arduino_function_call'] = {
 
 	// 從保存的資訊中嘗試還原連接
 	_restoreConnectionsFromInfo: function (connectionInfo) {
-		const params = connectionInfo.params || {};
-
-		// 嘗試還原每個參數的連接
-		Object.keys(params).forEach(paramIndex => {
-			const paramInfo = params[paramIndex];
-			const input = this.getInput('ARG' + paramIndex);
-
-			if (input && input.connection && paramInfo) {
-				try {
-					// 先嘗試透過積木ID連接
-					const targetBlock = this.workspace.getBlockById(paramInfo.blockId);
-					if (targetBlock && targetBlock.outputConnection) {
-						input.connection.connect(targetBlock.outputConnection);
-					}
-					// 如果失敗，嘗試使用保存的連接資訊
-					else if (paramInfo.connection && paramInfo.connection.getSourceBlock()) {
-						input.connection.connect(paramInfo.connection);
-					}
-				} catch (err) {
-					log.warn(`還原參數 ${paramIndex} 連接失敗:`, err);
+		Object.entries(connectionInfo.params).forEach(([paramIndex, { shadowState, block }]) => {
+			const connection = this.getInput('ARG' + paramIndex)?.connection;
+			if (!connection) {
+				return;
+			}
+			try {
+				// 參數型別換了，預設積木的種類也會不同，這時用新型別的預設值。
+				if (shadowState && shadowState.type === connection.getShadowState()?.type) {
+					connection.setShadowState(shadowState);
 				}
+				if (block?.outputConnection) {
+					connection.connect(block.outputConnection);
+				}
+			} catch (err) {
+				log.warn(`還原參數 ${paramIndex} 連接失敗:`, err);
 			}
 		});
 	},

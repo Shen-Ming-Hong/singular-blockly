@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { applyEdits, modify, parse, type FormattingOptions, type ParseError } from 'jsonc-parser';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { FileService } from './fileService';
@@ -75,6 +76,46 @@ export class SettingsManager {
 	}
 
 	/**
+	 * 讀取 settings.json。VS Code 允許註解與結尾逗號；真的無法解析或讀不到時丟出錯誤，
+	 * 不當成空檔，避免之後寫回時清掉使用者的設定。
+	 */
+	private async readSettingsFile(): Promise<{ text: string; settings: Record<string, any> }> {
+		if (!this.fileService.fileExists(this.settingsPath)) {
+			return { text: '', settings: {} };
+		}
+
+		const text = (await this.fileService.readBuffer(this.settingsPath)).toString('utf8').replace(/^\uFEFF/, '');
+		if (!text.trim()) {
+			return { text: '', settings: {} };
+		}
+
+		const errors: ParseError[] = [];
+		const settings: unknown = parse(text, errors, { allowTrailingComma: true, allowEmptyContent: true });
+		if (errors.length > 0 || typeof (settings ?? {}) !== 'object' || Array.isArray(settings)) {
+			throw new Error('.vscode/settings.json is not valid JSON with comments; left unchanged');
+		}
+		return { text, settings: (settings as Record<string, any> | undefined | null) ?? {} };
+	}
+
+	/**
+	 * 只改指定的鍵，其他設定、註解與排版都保留。
+	 */
+	private async writeSettings(text: string, changes: Record<string, unknown>): Promise<void> {
+		const formattingOptions: FormattingOptions = {
+			insertSpaces: !/^\t/m.test(text),
+			tabSize: 2,
+			eol: text.includes('\r\n') ? '\r\n' : '\n',
+		};
+		let updated = text;
+		for (const [key, value] of Object.entries(changes)) {
+			updated = applyEdits(updated, modify(updated, [key], value, { formattingOptions }));
+		}
+		if (updated !== text) {
+			await this.fileService.writeFile(this.settingsPath, updated);
+		}
+	}
+
+	/**
 	 * 讀取設定值
 	 * @param key 設定鍵名
 	 * @param defaultValue 預設值
@@ -84,7 +125,7 @@ export class SettingsManager {
 		try {
 			// Read-only lookup: opening an unrelated folder must not create .vscode/
 			// before the user accepts Blockly project initialization.
-			const settings = await this.fileService.readJsonFile<Record<string, any>>(this.settingsPath, {});
+			const { settings } = await this.readSettingsFile();
 
 			return settings[key] !== undefined ? settings[key] : defaultValue;
 		} catch (error) {
@@ -103,14 +144,8 @@ export class SettingsManager {
 			// 確保 .vscode 目錄存在
 			await this.fileService.createDirectory(this.VS_CODE_DIR);
 
-			// 讀取現有設定
-			const settings = await this.fileService.readJsonFile<Record<string, any>>(this.settingsPath, {});
-
-			// 更新設定
-			settings[key] = value;
-
-			// 寫回設定檔
-			await this.fileService.writeJsonFile(this.settingsPath, settings);
+			const { text } = await this.readSettingsFile();
+			await this.writeSettings(text, { [key]: value });
 			log(`Setting updated: ${key} = ${JSON.stringify(value)}`, 'info');
 		} catch (error) {
 			log(`Error updating setting ${key}:`, 'error', error);
@@ -126,25 +161,24 @@ export class SettingsManager {
 			// 確保 .vscode 目錄存在
 			await this.fileService.createDirectory(this.VS_CODE_DIR);
 
-			// 讀取現有設定
-			const settings = await this.fileService.readJsonFile<Record<string, any>>(this.settingsPath, {});
+			const { text, settings } = await this.readSettingsFile();
+			const changes: Record<string, unknown> = {};
 
 			// 僅在偵測到 PlatformIO provider（官方或 pioarduino 分支）時才寫入
 			// platformio-ide 設定，避免在未安裝任何 provider 時污染專案的 .vscode/settings.json
 			if (this.platformIOProviderDetector()) {
-				settings['platformio-ide.autoOpenPlatformIOIniFile'] = false;
-				settings['platformio-ide.disablePIOHomeStartup'] = true;
+				changes['platformio-ide.autoOpenPlatformIOIniFile'] = false;
+				changes['platformio-ide.disablePIOHomeStartup'] = true;
 			} else {
 				log('No PlatformIO provider detected (platformio.platformio-ide / pioarduino.pioarduino-ide); skipping platformio-ide settings', 'info');
 			}
 
 			// 確保 Singular Blockly 主題設定存在
 			if (!settings['singular-blockly.theme']) {
-				settings['singular-blockly.theme'] = 'light';
+				changes['singular-blockly.theme'] = 'light';
 			}
 
-			// 寫回設定檔
-			await this.fileService.writeJsonFile(this.settingsPath, settings);
+			await this.writeSettings(text, changes);
 			log('PlatformIO settings configured successfully', 'info');
 		} catch (error) {
 			log('Failed to configure PlatformIO settings:', 'error', error);

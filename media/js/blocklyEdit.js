@@ -2330,6 +2330,69 @@ function getCurrentGenerator() {
 }
 
 /**
+ * 請擴充套件寫入具名備份，並等到真的寫好才回報成功。
+ * 會清空或取代工作區的動作（切換板子、載入範例）都要先等到 success。
+ */
+const workspaceBackup = {
+	TIMEOUT_MS: 15000,
+	/** @type {Map<string, Array<(result: { success: boolean, error?: string }) => void>>} */
+	pending: new Map(),
+
+	/**
+	 * @param {object} message createBackup 訊息（至少要有 name）
+	 * @returns {Promise<{ success: boolean, error?: string }>}
+	 */
+	request: function (message) {
+		return new Promise(resolve => {
+			const waiting = this.pending.get(message.name) || [];
+			const timer = setTimeout(() => finish({ success: false, error: this.failureText('timeout') }), this.TIMEOUT_MS);
+			const finish = result => {
+				clearTimeout(timer);
+				const index = waiting.indexOf(finish);
+				if (index >= 0) waiting.splice(index, 1);
+				if (waiting.length === 0) this.pending.delete(message.name);
+				resolve(result);
+			};
+			waiting.push(finish);
+			this.pending.set(message.name, waiting);
+			vscode.postMessage(message);
+		});
+	},
+
+	/** 收到 backupCreated 時呼叫；名稱被拒絕的回覆不帶 name，算在最早的那個請求上 */
+	settle: function (message) {
+		const waiting = message.name ? this.pending.get(message.name) : [...this.pending.values()][0];
+		waiting?.[0]?.({
+			success: message.success === true,
+			error: message.success === true ? undefined : message.error || this.failureText('unknown'),
+		});
+	},
+
+	failureText: function (reason) {
+		const template = window.languageManager?.getMessage('BACKUP_ERROR_CREATE_FAILED', 'Failed to create backup: {0}');
+		return (template || 'Failed to create backup: {0}').replace('{0}', reason);
+	},
+
+	/**
+	 * 用時間命名立刻備份：成功時顯示備份名稱，失敗時顯示原因。
+	 * @returns {Promise<boolean>} false 表示沒有備份成功，呼叫端必須停下來
+	 */
+	backUpNow: async function (state, board) {
+		const name = quickBackup.generateBackupName();
+		const result = await this.request(
+			appendTxtVirtualControlsPayload({ command: 'createBackup', name, state, board, theme: currentTheme, isQuickBackup: true }, board)
+		);
+		if (!result.success) {
+			toast.show(result.error, 'error', 6000);
+			return false;
+		}
+		const template = window.languageManager?.getMessage('BACKUP_QUICK_SAVE_SUCCESS', '備份已儲存：{0}') || '備份已儲存：{0}';
+		toast.show(template.replace('{0}', name), 'success');
+		return true;
+	},
+};
+
+/**
  * 快速備份功能（Ctrl+S / Cmd+S）
  * 提供即時備份工作區的快捷鍵功能
  */
@@ -2388,7 +2451,7 @@ const quickBackup = {
 	/**
 	 * 執行快速備份
 	 */
-	performQuickSave: function () {
+	performQuickSave: async function () {
 		// 1. 節流檢查
 		if (!this.canSave()) {
 			const message = window.languageManager
@@ -2417,32 +2480,11 @@ const quickBackup = {
 			return;
 		}
 
-		// 3. 生成備份名稱
-		const backupName = this.generateBackupName();
-
-		// 4. 發送備份請求
-		vscode.postMessage(
-			appendTxtVirtualControlsPayload({
-			command: 'createBackup',
-			name: backupName,
-			state: state,
-			board: boardId,
-			theme: currentTheme,
-			isQuickBackup: true,
-			}, boardId)
-		);
-
-		// 5. 更新節流狀態
+		// 3. 冷卻從送出時開始算；寫入失敗就解除，讓使用者可以馬上再試
 		this.recordSave();
-
-		// 6. 顯示成功 Toast
-		const successTemplate = window.languageManager
-			? window.languageManager.getMessage('BACKUP_QUICK_SAVE_SUCCESS', '備份已儲存：{0}')
-			: '備份已儲存：{0}';
-		const successMessage = successTemplate.replace('{0}', backupName);
-		toast.show(successMessage, 'success');
-
-		log.info(`快速備份完成: ${backupName}`);
+		if (!(await workspaceBackup.backUpNow(state, boardId))) {
+			this.lastSaveTime = 0;
+		}
 	},
 };
 
@@ -3429,7 +3471,7 @@ const backupManager = {
 	},
 
 	// 建立備份
-	createBackup: function (options) {
+	createBackup: async function (options) {
 		const allowOverwrite = Boolean(options && options.allowOverwrite);
 		let backupName = document.getElementById('backupName').value.trim();
 		if (!backupName) {
@@ -3463,16 +3505,20 @@ const backupManager = {
 			const state = Blockly.serialization.workspaces.save(workspace);
 			const boardSelect = document.getElementById('boardSelect');
 
-			// 發送建立備份請求到 VSCode 擴展
-			vscode.postMessage({
-				...appendTxtVirtualControlsPayload({
+			// 等擴充套件確認寫好；失敗時留在表單並顯示原因
+			const result = await workspaceBackup.request(
+				appendTxtVirtualControlsPayload({
 				command: 'createBackup',
 				name: backupName,
 				state: state,
 				board: boardSelect.value,
 				theme: currentTheme,
-				}, boardSelect.value),
-			});
+				}, boardSelect.value)
+			);
+			if (!result.success) {
+				this.showBackupError(result.error);
+				return;
+			}
 
 			// 隱藏表單
 			this.hideBackupForm();
@@ -4502,6 +4548,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 	// 載入鎖定標記，防止 FileWatcher 觸發的 loadWorkspace 立即保存導致無限循環
 	let isLoadingFromFileWatcher = false;
 
+	// 存檔在鎖定期間被略過；解除鎖定時要補存，否則那次修改永遠不會寫進 main.json
+	let saveSkipped = false;
+	// 外部重載剛載入完的內容；解除鎖定時和它相同，代表使用者沒有改過，不用補存
+	let externallyLoadedState = null;
+
 	/**
 	 * 判斷 Blockly 序列化狀態是否為空
 	 * @param {Object} state Blockly.serialization.workspaces.save() 的回傳值
@@ -4515,8 +4566,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 	const saveWorkspaceState = () => {
 		// T014: 使用整合的 shouldSkipSave() 守衛條件
 		if (shouldSkipSave()) {
+			saveSkipped = true;
 			return;
 		}
+		saveSkipped = false;
 
 		try {
 			const state = Blockly.serialization.workspaces.save(workspace);
@@ -4797,6 +4850,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 		return false;
 	};
 
+	/** 解除鎖定後，補上鎖定期間被略過的存檔 */
+	const saveIfSkipped = () => {
+		if (!saveSkipped) {
+			return;
+		}
+		if (externallyLoadedState !== null && !isLoadingFromFileWatcher) {
+			if (serializeForComparison() === externallyLoadedState) {
+				saveSkipped = false;
+				return;
+			}
+		}
+		saveWorkspaceState();
+	};
+
+	const serializeForComparison = () =>
+		JSON.stringify([Blockly.serialization.workspaces.save(workspace), boardSelect.value, txtVirtualControlsState.document.controls]);
+
 	/**
 	 * T007: 執行待處理的 FileWatcher 重載請求
 	 * 在拖曳結束後檢查並執行暫存的重載請求
@@ -4848,6 +4918,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		}
 
 		log.info('剪貼簿操作結束，解除鎖定');
+		saveIfSkipped();
 	};
 	// === 025-fix-drag-reload-crash: 狀態變數結束 ===
 
@@ -4954,6 +5025,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				// T009: 拖曳結束後，延遲 100ms 執行待處理的 FileWatcher 重載請求
 				setTimeout(() => {
 					processPendingReload();
+					saveIfSkipped();
 				}, 100);
 			}
 			return;
@@ -5375,26 +5447,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 					return;
 				}
 
-				// 用戶確認，執行自動備份
+				// 備份真的寫好才清空；寫不進去就留在原本的板子
 				log.info('[blockly] 用戶確認切換，執行自動備份');
-				const backupName = quickBackup.generateBackupName();
-				vscode.postMessage(
-					appendTxtVirtualControlsPayload({
-					command: 'createBackup',
-					name: backupName,
-					state: workspaceState,
-					board: previousBoard,
-					theme: currentTheme,
-					isQuickBackup: true,
-					}, previousBoard)
-				);
-
-				// 顯示備份成功 Toast
-				const backupSuccessTemplate = window.languageManager
-					? window.languageManager.getMessage('BACKUP_QUICK_SAVE_SUCCESS', '備份已儲存：{0}')
-					: '備份已儲存：{0}';
-				const backupSuccessMessage = backupSuccessTemplate.replace('{0}', backupName);
-				toast.show(backupSuccessMessage, 'success');
+				if (!(await workspaceBackup.backUpNow(workspaceState, previousBoard))) {
+					boardSelect.value = previousBoard;
+					return;
+				}
 
 				// 清空工作區
 				log.info('[blockly] 清空工作區');
@@ -5889,9 +5947,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			// 如果是 FileWatcher 觸發的重載，延遲後重置鎖定標記
 			if (isExternalCandidate) {
+				saveSkipped = false;
+				externallyLoadedState = serializeForComparison();
 				setTimeout(() => {
 					isLoadingFromFileWatcher = false;
 					log.info('FileWatcher 重載完成，恢復保存操作');
+					saveIfSkipped();
+					externallyLoadedState = null;
 				}, 1500); // 給足夠時間讓所有事件處理完成
 			}
 			if (isWorkspaceLoadExpired(message)) {
@@ -6283,9 +6345,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			// 處理備份建立回應
 			case 'backupCreated':
+				workspaceBackup.settle(message);
 				backupManager.refreshBackupList();
-				break; // 處理備份刪除回應
+				break;
+
+			// 處理備份刪除回應
 			case 'backupDeleted':
+				if (message.success === false && message.error) {
+					toast.show(message.error, 'error', 6000);
+				}
 				backupManager.refreshBackupList();
 				break;
 			case 'backupsDeleted':
@@ -6305,6 +6373,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 						message: `成功還原備份: ${message.name}`,
 						timestamp: new Date().toISOString(),
 					});
+				} else if (message.error) {
+					toast.show(message.error, 'error', 6000);
 				}
 				break;
 
@@ -6588,7 +6658,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 							btn.addEventListener('click', async () => {
 								const liveWorkspace = window.getBlocklyWorkspace();
 								// 只有一個空的主程式積木不算內容，不必確認。
-								const hasBlocks = liveWorkspace.getAllBlocks(false).length > 0 && !isOnlyEmptyMainBlock(liveWorkspace);
+								const hasBlocks =
+									(liveWorkspace.getAllBlocks(false).length > 0 && !isOnlyEmptyMainBlock(liveWorkspace)) ||
+									(isTxtVirtualBoard(boardSelect.value) && hasTxtVirtualControlsData());
 								if (hasBlocks) {
 									const t = (key, fallback) => window.languageManager?.getMessage(key, fallback) || fallback;
 									const confirmed = await showConfirmDialog({
@@ -6600,6 +6672,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 										destructive: true,
 									});
 									if (!confirmed) {
+										return;
+									}
+									const state = Blockly.serialization.workspaces.save(window.getBlocklyWorkspace());
+									if (!(await workspaceBackup.backUpNow(state, boardSelect.value))) {
 										return;
 									}
 								}

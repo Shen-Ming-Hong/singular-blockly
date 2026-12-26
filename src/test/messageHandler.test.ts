@@ -2023,56 +2023,24 @@ describe('WebView Message Handler', () => {
 
 		// ===== 空 Workspace 防護機制測試 (spec 019) =====
 
-		it('should reject empty workspace state', async () => {
-			fileServiceStub.createDirectory.resolves();
-			fileServiceStub.writeJsonFile.resolves();
+		// 存檔走 writeFileAtomic；看錯函式的話，拿掉防護測試也會過
+		const emptyStates: Array<[string, unknown]> = [
+			['empty workspace state', { blocks: { languageVersion: 0, blocks: [] } }],
+			['workspace with missing blocks property', {}],
+			['workspace with null state', null],
+		];
+		for (const [name, state] of emptyStates) {
+			it(`should reject ${name}`, async () => {
+				fileServiceStub.createDirectory.resolves();
+				fileServiceStub.writeFileAtomic.resolves();
+				fileServiceStub.writeJsonFile.resolves();
 
-			// 建立空狀態的儲存請求
-			const saveWorkspaceMessage = {
-				command: 'saveWorkspace',
-				state: { blocks: { languageVersion: 0, blocks: [] } },
-				board: 'uno',
-			};
+				await messageHandler.handleMessage({ command: 'saveWorkspace', state, board: 'uno' });
 
-			await messageHandler.handleMessage(saveWorkspaceMessage);
-
-			// 驗證 writeJsonFile 未被呼叫（空狀態被拒絕）
-			assert.strictEqual(fileServiceStub.writeJsonFile.called, false);
-		});
-
-		it('should reject workspace with missing blocks property', async () => {
-			fileServiceStub.createDirectory.resolves();
-			fileServiceStub.writeJsonFile.resolves();
-
-			// 建立缺少 blocks 屬性的儲存請求
-			const saveWorkspaceMessage = {
-				command: 'saveWorkspace',
-				state: {},
-				board: 'uno',
-			};
-
-			await messageHandler.handleMessage(saveWorkspaceMessage);
-
-			// 驗證 writeJsonFile 未被呼叫
-			assert.strictEqual(fileServiceStub.writeJsonFile.called, false);
-		});
-
-		it('should reject workspace with null state', async () => {
-			fileServiceStub.createDirectory.resolves();
-			fileServiceStub.writeJsonFile.resolves();
-
-			// 建立 null 狀態的儲存請求
-			const saveWorkspaceMessage = {
-				command: 'saveWorkspace',
-				state: null,
-				board: 'uno',
-			};
-
-			await messageHandler.handleMessage(saveWorkspaceMessage);
-
-			// 驗證 writeJsonFile 未被呼叫
-			assert.strictEqual(fileServiceStub.writeJsonFile.called, false);
-		});
+				assert.strictEqual(fileServiceStub.writeFileAtomic.called, false, 'main.json must not be replaced');
+				assert.strictEqual(fileServiceStub.writeJsonFile.called, false);
+			});
+		}
 
 		it('should atomically replace main and last-valid backup when a valid file exists', async () => {
 			const mainJsonPath = path.join('blockly', 'main.json');

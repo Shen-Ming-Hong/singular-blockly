@@ -324,6 +324,7 @@
 	"dependencies": {
 		"@blockly/theme-modern": "^13.5.1",
 		"@vscode/proxy-agent": "0.47.0",
+		"jsonc-parser": "^3.3.1",
 		"node-ssh": "^14.0.0",
 		"tar": "8.1.9"
 	},
