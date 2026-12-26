@@ -48,8 +48,11 @@ export class D1FeedbackRepository implements FeedbackRepository {
 			'INSERT OR IGNORE INTO reporters (id, secret_hmac, created_at, last_seen_at) VALUES (?1, ?2, ?3, ?3)'
 		).bind(candidateId, secretHmac, now).run();
 		const created = await this.findReporterBySecretHmac(secretHmac);
-		if (!created || created.revokedAt !== null) {
+		if (!created) {
 			throw new Error('reporter_create_failed');
+		}
+		if (created.revokedAt !== null) {
+			throw new Error('reporter_revoked');
 		}
 		return created;
 	}
