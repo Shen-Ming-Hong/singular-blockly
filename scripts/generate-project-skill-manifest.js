@@ -20,6 +20,7 @@ const STATIC_MANAGED_FILES = [
 	['canonical/references/workspace-format.md', '.agents/skills/singular-blockly/references/workspace-format.md', 'reference'],
 	['canonical/references/workspace.schema.json', '.agents/skills/singular-blockly/references/workspace.schema.json', 'reference'],
 	['canonical/references/block-packs.md', '.agents/skills/singular-blockly/references/block-packs.md', 'reference'],
+	['canonical/references/examples.md', '.agents/skills/singular-blockly/references/examples.md', 'reference'],
 	['canonical/references/fragment-format.md', '.agents/skills/singular-blockly/references/fragment-format.md', 'reference'],
 	['canonical/references/fragment.schema.json', '.agents/skills/singular-blockly/references/fragment.schema.json', 'reference'],
 	['compatibility/claude-SKILL.md', '.claude/skills/singular-blockly/SKILL.md', 'compatibility'],
@@ -57,6 +58,11 @@ function getManagedFiles() {
 		...shardPaths.map(shardPath => [
 			`canonical/references/${shardPath}`,
 			`.agents/skills/singular-blockly/references/${shardPath}`,
+			'reference',
+		]),
+		...fs.readdirSync(path.join(SKILL_ROOT, 'canonical', 'references', 'boards')).sort().map(name => [
+			`canonical/references/boards/${name}`,
+			`.agents/skills/singular-blockly/references/boards/${name}`,
 			'reference',
 		]),
 	];

@@ -103,6 +103,51 @@ suite('Workspace Candidate Runtime Contract', () => {
 		);
 	});
 
+	test('worked examples in the product Skill load without losing a block', () => {
+		const examples = fs.readFileSync(
+			path.join(ROOT, 'resources', 'project-skills', 'singular-blockly', 'canonical', 'references', 'examples.md'), 'utf8'
+		);
+		const documents = [...examples.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]));
+		assert.deepStrictEqual([...new Set(documents.map(document => document.board))].sort(), ['cyberbrick', 'uno']);
+		for (const document of documents) {
+			(global as any).window.currentBoard = document.board;
+			(global as any).window.currentProgrammingLanguage = document.board === 'cyberbrick' ? 'micropython' : 'arduino';
+			const workspace = new runtime.Blockly.Workspace();
+			runtime.setWorkspace(workspace);
+			try {
+				runtime.Blockly.serialization.workspaces.load(document.workspace, workspace);
+				const saved = runtime.Blockly.serialization.workspaces.save(workspace);
+				assert.strictEqual((global as any).window.blocklyRuntime.findLostConnection(document.workspace, saved), null);
+			} finally {
+				workspace.dispose();
+			}
+		}
+	});
+
+	test('every JSON line in the board block sheets loads on its board', () => {
+		const sheetRoot = path.join(ROOT, 'resources', 'project-skills', 'singular-blockly', 'canonical', 'references', 'boards');
+		const { boards } = JSON.parse(fs.readFileSync(path.join(sheetRoot, '..', 'block-contract.json'), 'utf8'));
+		for (const name of fs.readdirSync(sheetRoot)) {
+			const board = boards.find((entry: any) => name === `${entry.id}.md` || name.startsWith(`${entry.id}-`));
+			(global as any).window.currentBoard = board.id;
+			(global as any).window.currentProgrammingLanguage = board.language;
+			const templates = [...fs.readFileSync(path.join(sheetRoot, name), 'utf8').matchAll(/^`(\{.+\})`$/gm)];
+			assert.ok(templates.length > 0, name);
+			for (const [, template] of templates) {
+				const workspace = new runtime.Blockly.Workspace();
+				runtime.setWorkspace(workspace);
+				try {
+					const state = { blocks: { languageVersion: 0, blocks: [JSON.parse(template)] } };
+					assert.doesNotThrow(() => runtime.Blockly.serialization.workspaces.load(state, workspace), `${name}: ${template}`);
+					const saved = runtime.Blockly.serialization.workspaces.save(workspace);
+					assert.strictEqual((global as any).window.blocklyRuntime.findLostConnection(state, saved), null, `${name}: ${template}`);
+				} finally {
+					workspace.dispose();
+				}
+			}
+		}
+	});
+
 	test('connection problems name the block and the input to fix', () => {
 		const policy = (global as any).window.blocklyRuntime;
 		(global as any).window.currentBoard = 'uno';

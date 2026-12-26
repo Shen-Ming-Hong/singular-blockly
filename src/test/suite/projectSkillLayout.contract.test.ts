@@ -19,7 +19,7 @@ suite('Project Skill Layout Contract', () => {
 		const keys = frontmatter![1].split('\n').map(line => line.split(':')[0]);
 		assert.deepStrictEqual(keys, ['name', 'description']);
 		assert.match(skill, /name: singular-blockly/);
-		for (const reference of ['references/workspace-format.md', 'references/block-contract.json', 'references/workspace.schema.json', 'project-notes.md']) {
+		for (const reference of ['references/boards/uno.md', 'references/examples.md', 'references/workspace-format.md', 'references/block-contract.json', 'references/workspace.schema.json', 'project-notes.md']) {
 			assert.match(skill, new RegExp(reference.replace('.', '\\.')));
 		}
 		assert.match(skill, /read only the referenced category shard files/i);
@@ -44,7 +44,7 @@ suite('Project Skill Layout Contract', () => {
 	});
 
 	test('all packaged human-readable Skill content is English', () => {
-		for (const relative of ['canonical/SKILL.md', 'canonical/references/workspace-format.md', 'canonical/project-notes.md', 'compatibility/claude-SKILL.md']) {
+		for (const relative of ['canonical/SKILL.md', 'canonical/references/examples.md', 'canonical/references/workspace-format.md', 'canonical/project-notes.md', 'compatibility/claude-SKILL.md']) {
 			const content = fs.readFileSync(path.join(SKILL_ROOT, relative), 'utf8');
 			assert.doesNotMatch(content, /[\u3400-\u9fff\u3040-\u30ff\u0400-\u04ff]/u, relative);
 		}

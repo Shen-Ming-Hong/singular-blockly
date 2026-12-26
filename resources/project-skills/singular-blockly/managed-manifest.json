@@ -7,7 +7,7 @@
     {
       "source": "canonical/SKILL.md",
       "target": ".agents/skills/singular-blockly/SKILL.md",
-      "sha256": "cf2a7a304dc4ae853e280f4e80cbf52a5800fbd159b31ef2d981ab89068397e8",
+      "sha256": "8987018e4c2dea24043df9e3904179c13906470c09cf64cad4387807a306a873",
       "kind": "canonical"
     },
     {
@@ -19,7 +19,7 @@
     {
       "source": "canonical/references/workspace-format.md",
       "target": ".agents/skills/singular-blockly/references/workspace-format.md",
-      "sha256": "23eb1b780c1737fda554daba24e98c191cceb57bda76c2bc34ac5e41265205f0",
+      "sha256": "5b6fdff703c8e981d96a6bf7a953f6b86293d704b93f57c22c6673c89430e999",
       "kind": "reference"
     },
     {
@@ -32,6 +32,12 @@
       "source": "canonical/references/block-packs.md",
       "target": ".agents/skills/singular-blockly/references/block-packs.md",
       "sha256": "20dac70f3f06d29396f79f104090dff0efd2d6277788fffac6c5830ed85c3a9d",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/examples.md",
+      "target": ".agents/skills/singular-blockly/references/examples.md",
+      "sha256": "689bb892ed9b8f71a7572200463092d806c2e990a03ed31e86d3100bcf01a584",
       "kind": "reference"
     },
     {
@@ -49,7 +55,7 @@
     {
       "source": "compatibility/claude-SKILL.md",
       "target": ".claude/skills/singular-blockly/SKILL.md",
-      "sha256": "ba6540d9574e1edc368f35da9a8f1915e746734a4563f91d2c0fb884f7c6dab9",
+      "sha256": "5834a49f7cabac3397d5e222055baeebcc20c6fb5916cb586b604089f961a36b",
       "kind": "compatibility"
     },
     {
@@ -170,6 +176,120 @@
       "source": "canonical/references/block-contract/vision-sensors.json",
       "target": ".agents/skills/singular-blockly/references/block-contract/vision-sensors.json",
       "sha256": "50a61fc76a8eb532e0c437bf5df1f90dcb20a2d03df10fc0142da5bf1a4ce0c0",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/cyberbrick-more.md",
+      "target": ".agents/skills/singular-blockly/references/boards/cyberbrick-more.md",
+      "sha256": "b63e22d566e1ba195672c0473b687b6512cf79b88598b48c34704ed76692d9da",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/cyberbrick.md",
+      "target": ".agents/skills/singular-blockly/references/boards/cyberbrick.md",
+      "sha256": "e743e4bfd3ce7b1d53d895a95b2ddea8adc63212cc95d2e82382bfab5746be01",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/esp32-more.md",
+      "target": ".agents/skills/singular-blockly/references/boards/esp32-more.md",
+      "sha256": "540d2f3fe16807912a545d6c2720954ca5140c2168d0a8b7bc6e4844da854f74",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/esp32-vision.md",
+      "target": ".agents/skills/singular-blockly/references/boards/esp32-vision.md",
+      "sha256": "6baa63e1cbc4a3806dfaf3ab5b679d7439f21204aa7bec25e4d161c250e6418a",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/esp32.md",
+      "target": ".agents/skills/singular-blockly/references/boards/esp32.md",
+      "sha256": "f173e04d8835de4ca044415697c3e1b417c35d3e570dc46ba018dc7f21558f73",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/mega-more.md",
+      "target": ".agents/skills/singular-blockly/references/boards/mega-more.md",
+      "sha256": "7bb49ac35857283e1fa7c4d9e8461540ee55f17603cf84187a82f6c6fa9538ab",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/mega-vision.md",
+      "target": ".agents/skills/singular-blockly/references/boards/mega-vision.md",
+      "sha256": "bafc13dc80a1e0fa2e8daa5d805f2c4694257decc926923e8d66d140c21a1da9",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/mega.md",
+      "target": ".agents/skills/singular-blockly/references/boards/mega.md",
+      "sha256": "ba39eb4aeeae2e6f2c5c037e91ecf58e1e50a50229aa41b1f07a433872d89068",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/nano-more.md",
+      "target": ".agents/skills/singular-blockly/references/boards/nano-more.md",
+      "sha256": "0462b0dfea9d2e27be393ea6f94b16f787cf02d224148fb64907c4e5ebaf7259",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/nano-vision.md",
+      "target": ".agents/skills/singular-blockly/references/boards/nano-vision.md",
+      "sha256": "f6ca5a5d0b49f3263427bd5b4ce17fd63b436ee643c3c89501f2e2b44d5a1560",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/nano.md",
+      "target": ".agents/skills/singular-blockly/references/boards/nano.md",
+      "sha256": "582ae6e4892398cd43ebc9bdfd46d0ec6ef942c71693cb97b23b6176711fd1ea",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/supermini-more.md",
+      "target": ".agents/skills/singular-blockly/references/boards/supermini-more.md",
+      "sha256": "f8d8c6926fb6fab4fcf0e38c80752f00fdf032287f214ffb9226b0645db0c4aa",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/supermini-vision.md",
+      "target": ".agents/skills/singular-blockly/references/boards/supermini-vision.md",
+      "sha256": "cdf5d36fa0b8d32bdef48fff641925f9bd692b2fac1aeb2006cc6fd5bf538aae",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/supermini.md",
+      "target": ".agents/skills/singular-blockly/references/boards/supermini.md",
+      "sha256": "b4cebedd4076818fc8a5689befed7df14755f9a27ce1e963ebcb962e73b41e33",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/txt-more.md",
+      "target": ".agents/skills/singular-blockly/references/boards/txt-more.md",
+      "sha256": "f8538bc45963e1fe7e05bc1956e12354999678b542e248e19de07fd627da48e4",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/txt.md",
+      "target": ".agents/skills/singular-blockly/references/boards/txt.md",
+      "sha256": "93627d680934f21978da889b3ae3f221617936bb03f8fdf4204c27e9e0bae8c1",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/uno-more.md",
+      "target": ".agents/skills/singular-blockly/references/boards/uno-more.md",
+      "sha256": "e1273d199a659878ffa884ab02597978036e8960a8de370c80ac5f23308eb2d1",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/uno-vision.md",
+      "target": ".agents/skills/singular-blockly/references/boards/uno-vision.md",
+      "sha256": "3a10b1aeebc8e392be0e6e963fc5f88f1f0e1768f1d86620480b200b99f8c08a",
+      "kind": "reference"
+    },
+    {
+      "source": "canonical/references/boards/uno.md",
+      "target": ".agents/skills/singular-blockly/references/boards/uno.md",
+      "sha256": "8949b573e0701aced3665e5e76eff7d4de9cae0e4dddaf53488daf50c47a5333",
       "kind": "reference"
     }
   ],
