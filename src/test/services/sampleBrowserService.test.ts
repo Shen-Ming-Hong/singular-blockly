@@ -5,6 +5,8 @@
  */
 
 import * as assert from 'assert';
+import * as http from 'http';
+import { AddressInfo } from 'net';
 import * as sinon from 'sinon';
 import {
 	fetchWithTimeout,
@@ -55,6 +57,19 @@ function makeErrorResponse(status: number): Response {
 			throw new Error('error body');
 		},
 	} as unknown as Response;
+}
+
+/**
+ * 真實 Response：送出 firstChunk 後內容就停住，直到 signal 中止才失敗（與 fetch 的行為相同）。
+ */
+function makeStalledResponse(firstChunk: string, signal: AbortSignal): Response {
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(new TextEncoder().encode(firstChunk));
+			signal.addEventListener('abort', () => controller.error(signal.reason));
+		},
+	});
+	return new Response(body, { status: 200 });
 }
 
 // ─── Suite ───────────────────────────────────────────────────────────────────
@@ -109,6 +124,139 @@ suite('sampleBrowserService', () => {
 				assert.ok(err instanceof Error);
 				assert.strictEqual((err as Error).name, 'AbortError');
 			}
+		});
+	});
+
+	// ── fetchWithTimeout：真實連線 ─────────────────────────────────────────
+
+	suite('fetchWithTimeout over a real connection', () => {
+		const BODY = JSON.stringify(MOCK_INDEX);
+		let server: http.Server;
+		let url: string;
+		let handler: http.RequestListener;
+
+		setup(async () => {
+			fetchStub.callThrough();
+			server = http.createServer((req, res) => handler(req, res));
+			await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+			url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/index.json`;
+		});
+
+		teardown(() => {
+			server.closeAllConnections();
+			server.close();
+		});
+
+		/** 每 intervalMs 送一小段；repeat 為 true 時永不結束 */
+		function trickle(res: http.ServerResponse, intervalMs: number, parts: number, repeat = false): void {
+			const size = Math.ceil(Buffer.byteLength(BODY) / parts);
+			const bytes = Buffer.from(BODY);
+			let sent = 0;
+			res.writeHead(200, { 'content-type': 'application/json' });
+			const timer = setInterval(() => {
+				res.write(repeat ? ' ' : bytes.subarray(sent, sent + size));
+				sent += size;
+				if (!repeat && sent >= bytes.length) {
+					clearInterval(timer);
+					res.end();
+				}
+			}, intervalMs);
+			res.on('close', () => clearInterval(timer));
+		}
+
+		/** 沒有逾時保護時請求會一直等，用 guard 讓測試明確失敗 */
+		async function outcome(promise: Promise<Response>): Promise<string> {
+			let guard: NodeJS.Timeout | undefined;
+			try {
+				return await Promise.race([
+					promise.then(async response => JSON.stringify(await response.json())).catch((err: Error) => err.name),
+					new Promise<string>(resolve => {
+						guard = setTimeout(() => resolve('still waiting'), 1500);
+					}),
+				]);
+			} finally {
+				clearTimeout(guard);
+			}
+		}
+
+		test('returns the complete body and keeps status and headers', async () => {
+			handler = (_req, res) => res.writeHead(200, { 'x-sample': 'yes' }).end(BODY);
+			const response = await fetchWithTimeout(url, 1000);
+			assert.strictEqual(response.status, 200);
+			assert.strictEqual(response.headers.get('x-sample'), 'yes');
+			assert.deepStrictEqual(await response.json(), MOCK_INDEX);
+		});
+
+		test('aborts when the body stalls after the headers', async () => {
+			handler = (_req, res) => {
+				res.writeHead(200, { 'content-length': Buffer.byteLength(BODY) });
+				res.write(BODY.slice(0, 20));
+			};
+			assert.strictEqual(await outcome(fetchWithTimeout(url, 100)), 'AbortError');
+		});
+
+		test('keeps a slow body that is still making progress past the no-data limit', async () => {
+			handler = (_req, res) => trickle(res, 60, 10);
+			assert.strictEqual(await outcome(fetchWithTimeout(url, 300, 5000)), BODY);
+		});
+
+		test('stops a body that never finishes at the total limit', async () => {
+			handler = (_req, res) => trickle(res, 30, 1, true);
+			assert.strictEqual(await outcome(fetchWithTimeout(url, 1000, 200)), 'AbortError');
+		});
+
+		test('rejects when the connection drops mid-body', async () => {
+			handler = (_req, res) => {
+				res.writeHead(200, { 'content-length': Buffer.byteLength(BODY) });
+				res.write(BODY.slice(0, 20), () => res.destroy());
+			};
+			await assert.rejects(fetchWithTimeout(url, 1000).then(response => response.json()));
+		});
+
+		test('returns an error status without waiting for its body', async () => {
+			handler = (_req, res) => {
+				res.writeHead(404, { 'content-length': 100 });
+				res.write('x');
+			};
+			assert.strictEqual((await fetchWithTimeout(url, 1000)).status, 404);
+		});
+	});
+
+	// ── 內容下載停住時的備援 ──────────────────────────────────────────────
+
+	suite('stalled body fallback', () => {
+		/** 推進到無資料上限之後；仍未完成就回傳 'still waiting' */
+		async function settleAfterStall<T>(start: () => Promise<T>): Promise<T | Error | 'still waiting'> {
+			const clock = sandbox.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			fetchStub.callsFake(async (_url: string, options: RequestInit) => makeStalledResponse('{"ver', options.signal as AbortSignal));
+			let settled: T | Error | 'still waiting' = 'still waiting';
+			void start().then(
+				value => (settled = value),
+				(err: Error) => (settled = err)
+			);
+			await clock.tickAsync(9000);
+			assert.strictEqual(settled, 'still waiting', '未達無資料上限前不應放棄');
+			await clock.tickAsync(2000);
+			return settled;
+		}
+
+		test('index falls back to the bundled copy', async () => {
+			readFileSyncMock.returns(JSON.stringify(MOCK_INDEX));
+			const result = await settleAfterStall(() => fetchSampleIndex('/ext', readFileSyncMock));
+			assert.deepStrictEqual(result, { data: MOCK_INDEX, isOffline: true });
+		});
+
+		test('sample workspace falls back to the bundled copy', async () => {
+			readFileSyncMock.returns(JSON.stringify(MOCK_WORKSPACE));
+			const result = await settleAfterStall(() => fetchSampleWorkspace('cyberbrick-soccer-robot.json', '/ext', readFileSyncMock));
+			assert.deepStrictEqual(result, { data: MOCK_WORKSPACE, isOffline: true });
+		});
+
+		test('sample without a bundled copy surfaces the existing error', async () => {
+			readFileSyncMock.throws(new Error('file not found'));
+			const result = await settleAfterStall(() => fetchSampleWorkspace('cloud-only.json', '/ext', readFileSyncMock));
+			assert.ok(result instanceof Error);
+			assert.match(result.message, /Cannot load sample workspace 'cloud-only\.json'/);
 		});
 	});
 
