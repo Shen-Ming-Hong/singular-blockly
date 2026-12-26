@@ -1790,8 +1790,8 @@ export class WebViewMessageHandler {
 					issue,
 					!pending.recoveryAttempted
 				);
-				// 重新載入會在完成時標記就緒
-				if (rejected) {
+				// 只有換回備份後才重新載入（完成時會標記就緒）；檔案沒變時再載入也會失敗，會無限重複
+				if (rejected && !pending.recoveryAttempted && await this.hasMainJsonChanged(pending.sourceBytes)) {
 					await this.handleRequestInitialState(true);
 					return;
 				}
@@ -1812,6 +1812,12 @@ export class WebViewMessageHandler {
 		}
 		// 初次載入已完成：開啟編輯器之前或載入期間的外部修改，現在才交給編輯器驗證
 		candidateService.markChannelsReady();
+	}
+
+	private async hasMainJsonChanged(previousBytes: Buffer): Promise<boolean> {
+		const mainJsonPath = path.join('blockly', 'main.json');
+		if (!this.fileService.fileExists(mainJsonPath)) {return true;}
+		return !(await this.fileService.readBuffer(mainJsonPath)).equals(previousBytes);
 	}
 
 	private getPrimaryCandidateService() {
