@@ -25,7 +25,7 @@ Load the matching contributor skill before acting; several can apply to one task
 
 | When | Skill |
 | --- | --- |
-| Starting any repository write task (bug fix, feature, UI, docs, skills, CI), opening a PR, merging, or finishing a task | `maintain-singular-blockly` (put its stage checkpoints on the task checklist; end with its skill retrospective) |
+| Starting any repository write task (bug fix, feature, UI, docs, skills, CI), opening a PR, merging, or finishing a task | `maintain-singular-blockly` (put its stage checkpoints on the task checklist; end with its experience check) |
 | Changing WebView HTML, CSS, JavaScript, or CSP under `media/` or `src/webview` | `modern-web-guidance` |
 | Verifying a branch or PR in a cloud or headless container, including screenshots, drag tests, or README GIFs | `cloud-local-verification` |
 | Touching locales, `package.nls*`, sample titles, or translation strings | `i18n-maintenance` |
@@ -43,6 +43,8 @@ Load the matching contributor skill before acting; several can apply to one task
 | Debugging the fischertechnik TXT Controller over SSH | `txt-hardware-debug` |
 | Changes that need full SDD (see below) | `speckit-*` in the order listed under Spec-Driven Development |
 
+**Experience check (required gate, Ray, 2026-12-26).** Whenever you use any contributor or Spec Kit skill, including for read-only investigation, review, triage, hardware debugging, or a release, notice while working what could be reused, and before reporting completion decide whether it belongs in a skill. Follow `.github/skills/maintain-singular-blockly/references/experience-check.md`. Record exactly one outcome in the PR description or the final report: `已登記：…` (which file, what, evidence) or `檢查過，無新增`. Nothing to add is a valid result; a missing outcome is not, and the task may not be reported complete, merged, or closed without it.
+
 ## Build, Test, and Development Commands
 - `npm install`: install dependencies.
 - `npm run watch`: webpack watch for development.
@@ -55,7 +57,7 @@ Load the matching contributor skill before acting; several can apply to one task
 - `npm run test:integration`: integration tests.
 - `npm run generate:skill-contract`: rebuild the runtime-derived project Skill contract.
 - `npm run check:project-skills`: verify tracked Skill assets and manifest hashes.
-- `npm run check:skills`: verify contributor skills under `.github/skills`, their `.agents/skills` and `.claude/skills` links, frontmatter, relative links, and size limits.
+- `npm run check:skills`: verify contributor skills under `.github/skills`, their `.agents/skills` and `.claude/skills` links, frontmatter, relative links, size limits, and the required experience-check section.
 - `npm run release:changes`: list commits since the last release tag and mark the ones that ship in the VSIX, for the release PR's CHANGELOG check.
 - `npm run validate:i18n`: validate all locale files.
 - `npm run test:i18n`: run deterministic i18n contract tests.

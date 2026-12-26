@@ -28,7 +28,7 @@ Ray 於 2026-10-20 授權：**一般 PR 合併不需再問 Ray。** 執行任務
 
 輪到合併時，在**同步後的最終 head** 上逐項確認；任一項不成立就不合併。
 
-1. **範圍。** PR 只含本任務要求的變更，不屬於「仍須先問 Ray」的事項；PR 描述有技能主文件「動手前」第 1 步的「SDD 判斷」，符合 SDD 觸發條件的變更已有對應 `specs/` 規格；`pr-review-release` 的本地 review（`local-code-review-loop`）結論為 `CLEAR`，或只剩有具體理由的 `CLEAR_WITH_REJECTIONS`。`NEEDS_USER_DECISION`、`BLOCKED` 或 i18n gate 未達 `PASS`／`PASS_WITH_ADVISORIES` 時不合併。
+1. **範圍。** PR 只含本任務要求的變更，不屬於「仍須先問 Ray」的事項；PR 描述有技能主文件「動手前」第 1 步的「SDD 判斷」，符合 SDD 觸發條件的變更已有對應 `specs/` 規格；`pr-review-release` 的本地 review（`local-code-review-loop`）結論為 `CLEAR`，或只剩有具體理由的 `CLEAR_WITH_REJECTIONS`。PR 描述的「技能回顧」有 [經驗檢查](experience-check.md) 的結果（「已登記…」或「檢查過，無新增」），空白或只寫「無」時不合併；不是自己開的 PR 寫在回報裡。`NEEDS_USER_DECISION`、`BLOCKED` 或 i18n gate 未達 `PASS`／`PASS_WITH_ADVISORIES` 時不合併。
 2. **發布門檻。** 新的使用者可見介面或涉及硬體行為的變更，依 `pr-review-release` 的「發布門檻」：已取得 Ray 在 Mac 上真人測試的外觀確認或實體硬體測試結果並寫進 PR 描述；沒有就不合併。新功能不再用預設關閉的設定代替確認（Ray，2026-12-04；積木包的既有設定是例外，見該節）。涉及硬體行為的 PR 須在開 PR 前已由 Ray 在本機實測通過；新介面的外觀確認也先併進 Ray 本機的 `local/integration` 整合分支，請 Ray 在開發模式視窗確認（見技能主文件「Mac 測試與使用者工作並行」）。雲端本地驗證的截圖不算 Ray 確認。
 3. **同步最新 `master`。** `git fetch origin master` 後，`origin/master` 必須是 PR head 的祖先（`git merge-base --is-ancestor origin/master HEAD`）。不是就依下方「同步與 rebase 策略」整合一次並推送。
 4. **雲端本地驗證。** 依 `cloud-local-verification` 在最終 head 執行與變更範圍相符的檢查，至少 `npm run ci:static` 與 `npm audit --audit-level=high`；程式碼變更另跑 `xvfb-run -a npm run test:unit:ci`；影響 WebView、積木、工具箱、主題或 i18n 顯示時，做真實 VS Code 的視覺與互動驗證並附截圖，範圍依 [驗證分層](verification-tiers.md)：受影響的畫面與改到的元件，`auditSummary` 沒有本次新增的問題。同步進來的 `master` 變更碰到本 PR 驗過的程式時，視覺與互動驗證也要在同步後重做。
@@ -70,7 +70,7 @@ PR 描述要寫明本地驗證的命令、結果與截圖位置，並註明依�
 3. `master` CI 失敗時，先判斷是否由本 PR 造成：是，就立即開修正 PR（或 revert 自己的 PR）並排在佇列最前面；不是，依「base 紅燈先修 base」處理。修好前不釋放後續合併。
 4. 移除 `merge-lease`；遠端分支由 GitHub 自動刪除，確認後清理本地 worktree 與分支。
 5. 通知重疊或疊加在本 PR 上的任務：雲端工作階段在討論串回報合併 SHA；疊加 PR 依「疊加 PR」rebase。
-6. 有可重用根因時，依技能主文件更新 `lessons.md`（下一個 PR 或同一 PR 內，不直接推 `master`）。
+6. 有可重用根因時，依 [經驗檢查](experience-check.md) 登記（下一個 PR 或同一 PR 內，不直接推 `master`）；合併後 CI 或收尾才發現的經驗也算。
 7. 依 `pr-review-release` 的「何時發布」判斷是否需要發布：已發布功能壞掉或安全問題當下發 patch；使用者可見的新功能累積後發 minor；不進 VSIX 的改動不發。由協調者決定（見該技能的「誰決定發布」）；其他工作階段把判斷回報給協調者，並註明本 PR 是否還在等 Ray 的外觀確認或硬體測試（見「發布門檻」）。
 
 ## 仍須先問 Ray

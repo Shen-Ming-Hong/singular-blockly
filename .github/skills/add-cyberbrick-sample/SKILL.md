@@ -285,3 +285,7 @@ npm run validate:i18n
 - [ ] `media/samples/{filename}` **未被異動**
 - [ ] 本機測試時卡片顯示更新後的 title/description
 - [ ] `i18n-maintenance` 通過，已交接 `git-workflow`
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。

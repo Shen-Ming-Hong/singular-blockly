@@ -44,6 +44,7 @@ npx -y modern-web-guidance@1.0.2 retrieve "dialog,accessibility"
 - 搜尋結果看 `description` 判斷；不相關就換成具體的元件名詞（`dialog`、`popover`、`listbox`、`progress`）再搜一次，還是沒有就照一般做法，不硬套。
 - 輸出超過約 9.5 KB 時會存成暫存檔，用讀檔工具完整讀完。
 - 改完對照指南檢查一次，確認現代做法與必要的退路都有套用，沒有加入需求以外的功能。
+- 改寫 CSS 選擇器（例如合併成 `:is()`）前，先在 `src/test/suite/` 搜尋那個選擇器：有些契約測試比對字面文字，整批改寫會打壞它們，只改真正要共用的規則（#405）。
 
 ### 本專案優先參考的分類
 
@@ -73,3 +74,7 @@ npx -y modern-web-guidance@1.0.2 legacy-scan media --json
 ## 交付時寫明
 
 PR 描述加「Modern Web Guidance」一段：每個實際影響實作的指南 id 一行，說明採用了什麼、避開了什麼問題，附指南中的一句原文；查過但沒有採用時，寫一句查了哪些、為什麼不適用。
+
+## 收尾：經驗檢查（必過）
+
+回報完成前，依 [經驗檢查](../maintain-singular-blockly/references/experience-check.md) 判斷這次有沒有值得登記的經驗：有就補進負責的技能並寫「已登記：…」，沒有就寫「檢查過，無新增」。結果寫進 PR 描述或最後回報；唯讀任務也要做，沒寫這一行不算完成。
