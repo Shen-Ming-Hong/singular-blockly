@@ -207,6 +207,20 @@ window.arduinoGenerator.forBlock['encoder_read'] = function (block) {
 	}
 };
 
+/**
+ * 計數器歸零時，同一顆馬達的速度模式 PID 也要從 0 重新計數，
+ * 否則下一次取樣會把整段歸零量當成速度，馬達瞬間全速。
+ * @param {Blockly.Block} block encoder_reset 積木
+ * @returns {string} 重設 lastCount 的程式碼，沒有速度模式 PID 時為空字串
+ */
+function resetSpeedPidCounts(block) {
+	const names = block.workspace
+		.getBlocksByType('encoder_pid_setup', false)
+		.filter(setup => setup.isEnabled() && setup.getFieldValue('MODE') === 'SPEED' && setup.getFieldValue('VAR') === block.getFieldValue('VAR'))
+		.map(setup => setup.getFieldValue('PID_VAR'));
+	return [...new Set(names)].map(name => `${name}_lastCount = 0;\n`).join('');
+}
+
 // 重設編碼馬達積木的程式碼生成器
 window.arduinoGenerator.forBlock['encoder_reset'] = function (block) {
 	try {
@@ -216,10 +230,10 @@ window.arduinoGenerator.forBlock['encoder_reset'] = function (block) {
 		// 根據開發板選擇適當的編碼馬達庫
 		if (currentBoard === 'esp32') {
 			window.arduinoGenerator.includes_['encoder'] = '#include <ESP32Encoder.h>';
-			return `${varName}.clearCount();\n`;
+			return `${varName}.clearCount();\n${resetSpeedPidCounts(block)}`;
 		} else {
 			window.arduinoGenerator.includes_['encoder'] = '#include <Encoder.h>';
-			return `${varName}.write(0);\n`;
+			return `${varName}.write(0);\n${resetSpeedPidCounts(block)}`;
 		}
 	} catch (e) {
 		log.error('Encoder reset code generation error:', e);
@@ -308,8 +322,8 @@ float ${funcName}(float targetSpeed) {
   long ${pidVarName}_currentCount = ${encoderVarName}.${encoderReadMethod};
   ${pidVarName}_input = ${pidVarName}_currentCount - ${pidVarName}_lastCount;
   ${pidVarName}_setpoint = targetSpeed;
-  ${pidVarName}.Compute();
-  ${pidVarName}_lastCount = ${pidVarName}_currentCount;
+  // Restart counting only when the 10 ms sample was used; otherwise a fast loop() always measures a speed near 0
+  if (${pidVarName}.Compute()) ${pidVarName}_lastCount = ${pidVarName}_currentCount;
   return ${pidVarName}_output;
 }
 `;
@@ -352,9 +366,10 @@ window.arduinoGenerator.forBlock['encoder_pid_reset'] = function (block) {
 		code += `${pidVarName}.SetMode(QuickPID::Control::manual);\n`;
 		code += `${pidVarName}.SetMode(QuickPID::Control::automatic);\n`;
 
-		// 速度模式需要額外重設 lastCount
+		// 速度模式從目前位置重新計數；編碼器本身沒有歸零，寫 0 會讓下一次取樣量到整段累積值而瞬間全速
 		if (mode === 'SPEED') {
-			code += `${pidVarName}_lastCount = 0;\n`;
+			const encoderReadMethod = window.getCurrentBoard() === 'esp32' ? 'getCount()' : 'read()';
+			code += `${pidVarName}_lastCount = ${pidConfig.encoder}.${encoderReadMethod};\n`;
 		}
 
 		return code;

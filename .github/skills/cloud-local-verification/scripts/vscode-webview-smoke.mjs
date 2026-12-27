@@ -464,9 +464,9 @@ try {
   results.checks.generatedCode = await blocklyFrame.evaluate(() => {
     if (!window.Blockly) return null;
     const workspace = Blockly.getMainWorkspace();
-    // CyberBrick 走 MicroPython；用 Arduino 產生器會在 cyberbrick_* 積木丟錯。
-    const generator =
-      window.getCurrentBoard?.() === "cyberbrick" ? window.micropythonGenerator : window.arduinoGenerator;
+    // CyberBrick 走 MicroPython、TXT 走自己的 Python；用 Arduino 產生器會在 cyberbrick_*、txt_* 積木丟錯。
+    const generators = { cyberbrick: window.micropythonGenerator, txt: window.txtGenerator };
+    const generator = generators[window.getCurrentBoard?.()] ?? window.arduinoGenerator;
     if (!generator) return null;
     const code = generator.workspaceToCode(workspace);
     return { length: code.length, head: code.slice(0, 200) };

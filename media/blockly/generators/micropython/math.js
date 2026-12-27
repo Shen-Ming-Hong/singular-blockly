@@ -50,7 +50,9 @@
 	generator.forBlock['math_single'] = function (block) {
 		const operator = block.getFieldValue('OP');
 		let code;
-		let arg = generator.valueToCode(block, 'NUM', generator.ORDER_NONE) || '0';
+		// 負號與次方是運算子，要告訴 Blockly 優先順序，(a + b) 才會保留括號；其他運算都包在函式呼叫裡
+		const order = { NEG: generator.ORDER_UNARY_SIGN, POW10: generator.ORDER_EXPONENTIATION }[operator];
+		const arg = generator.valueToCode(block, 'NUM', order ?? generator.ORDER_NONE) || '0';
 
 		switch (operator) {
 			case 'ROOT':
@@ -81,7 +83,7 @@
 			default:
 				throw Error('Unknown math operator: ' + operator);
 		}
-		return [code, generator.ORDER_FUNCTION_CALL];
+		return [code, order ?? generator.ORDER_FUNCTION_CALL];
 	};
 
 	/**
