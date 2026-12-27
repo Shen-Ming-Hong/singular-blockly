@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Speed mode of the encoder motor PID now follows the target speed instead of running near full speed whatever the target is, and the motor no longer jumps after the PID or the counter is reset. The target is in counts per 10 ms, or per loop when one loop takes longer than 10 ms; Kp, Ki, and Kd values tuned before may need retuning
 - 負號積木接上加減法時會先算完再變號：-(a + b) 不再變成 -a + b；CyberBrick 與 TXT 的「10 的次方」積木接上算式時也一樣
   The negate block now applies to the whole calculation inside it: -(a + b) no longer becomes -a + b. The "10^" block on CyberBrick and TXT is fixed the same way
+- 下列積木接上加減法時會先算完再處理，不再算錯：CyberBrick 與 TXT 的「是偶數」這類數字檢查和三角函數、Arduino 的餘數、CyberBrick 的 X12 搖桿換算範圍。CyberBrick 與 TXT 拿反三角函數或清單平均值當除數時也一樣
+  These blocks now finish a calculation placed inside them first instead of giving a wrong result: number checks such as "is even" and trigonometry on CyberBrick and TXT, remainder on Arduino, and the X12 joystick mapping range on CyberBrick. Dividing by an inverse trigonometry result or a list average on CyberBrick and TXT is fixed too
 - TXT 可以使用「函式」分類的積木；以前只要放一個，整份程式就產生不出來
   TXT can use the blocks in the Functions category; before, adding one stopped the whole program from being generated
 

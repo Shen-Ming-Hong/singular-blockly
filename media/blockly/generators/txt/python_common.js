@@ -123,9 +123,13 @@
 		const OPERATORS = { SIN: 'math.sin', COS: 'math.cos', TAN: 'math.tan', ASIN: 'math.asin', ACOS: 'math.acos', ATAN: 'math.atan' };
 		const operator = OPERATORS[block.getFieldValue('OP')];
 		g.addImport('import math');
-		const arg = g.valueToCode(block, 'NUM', g.ORDER_NONE) || '0';
-		const code = block.getFieldValue('OP').startsWith('A') ? operator + '(' + arg + ') / math.pi * 180' : operator + '(' + arg + ' / 180 * math.pi)';
-		return [code, g.ORDER_FUNCTION_CALL];
+		if (block.getFieldValue('OP').startsWith('A')) {
+			const value = g.valueToCode(block, 'NUM', g.ORDER_NONE) || '0';
+			return [operator + '(' + value + ') / math.pi * 180', g.ORDER_MULTIPLICATIVE];
+		}
+		// 角度後面會接 / 180，(a + b) 要保留括號
+		const angle = g.valueToCode(block, 'NUM', g.ORDER_MULTIPLICATIVE) || '0';
+		return [operator + '(' + angle + ' / 180 * math.pi)', g.ORDER_FUNCTION_CALL];
 	};
 
 	g.forBlock['math_constant'] = function (block) {
@@ -144,7 +148,8 @@
 
 	g.forBlock['math_number_property'] = function (block) {
 		const prop = block.getFieldValue('PROPERTY');
-		const number = g.valueToCode(block, 'NUMBER_TO_CHECK', g.ORDER_NONE) || '0';
+		// 數字後面會接 % 或比較運算子，(a + b) 要保留括號
+		const number = g.valueToCode(block, 'NUMBER_TO_CHECK', g.ORDER_MULTIPLICATIVE) || '0';
 		let code;
 		switch (prop) {
 			case 'EVEN':
@@ -170,7 +175,7 @@
 				code = number + ' < 0';
 				break;
 			case 'DIVISIBLE_BY': {
-				const divisor = g.valueToCode(block, 'DIVISOR', g.ORDER_NONE) || '1';
+				const divisor = g.valueToCode(block, 'DIVISOR', g.ORDER_MULTIPLICATIVE) || '1';
 				code = number + ' % ' + divisor + ' == 0';
 				break;
 			}

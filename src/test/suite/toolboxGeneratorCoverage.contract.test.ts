@@ -273,6 +273,43 @@ suite('Toolbox generator coverage contract', () => {
 		});
 	}
 
+	for (const board of ['uno', 'cyberbrick', 'txt']) {
+		test(`${board}: math blocks keep the grouping of a calculation placed inside them`, () => {
+			const sum = { block: { type: 'math_arithmetic', fields: { OP: 'ADD' }, inputs: { A: variable('A'), B: variable('B') } } };
+			const produces = (block: any, expected: string): void => {
+				const set = { type: 'variables_set', fields: { VAR: { id: 'R' } }, inputs: { VALUE: { block } } };
+				const code = generate(board, [inMain(board, set)], [{ name: 'a', id: 'A' }, { name: 'b', id: 'B' }, { name: 'result', id: 'R' }]);
+				assert.ok(code.includes(`result = ${expected}`), `expected ${expected} in:\n${code}`);
+			};
+			const property = (PROPERTY: string, extra: any = {}) => ({
+				type: 'math_number_property',
+				extraState: `<mutation divisor_input="${PROPERTY === 'DIVISIBLE_BY'}"></mutation>`,
+				fields: { PROPERTY },
+				inputs: { NUMBER_TO_CHECK: sum, ...extra },
+			});
+
+			produces({ type: 'math_modulo', inputs: { DIVIDEND: sum, DIVISOR: sum } }, board === 'uno' ? '((a + b) % (a + b))' : '(a + b) % (a + b)');
+			if (board === 'uno') {
+				produces(property('EVEN'), '((int)(a + b) % 2 == 0)');
+				return;
+			}
+			produces(property('EVEN'), '(a + b) % 2 == 0');
+			produces(property('ODD'), '(a + b) % 2 == 1');
+			produces(property('WHOLE'), '(a + b) % 1 == 0');
+			produces(property('DIVISIBLE_BY', { DIVISOR: sum }), '(a + b) % (a + b) == 0');
+			produces({ type: 'math_trig', fields: { OP: 'SIN' }, inputs: { NUM: sum } }, 'math.sin((a + b) / 180 * math.pi)');
+			const divideBy = (block: any) => ({ type: 'math_arithmetic', fields: { OP: 'DIVIDE' }, inputs: { A: variable('A'), B: { block } } });
+			produces(divideBy({ type: 'math_trig', fields: { OP: 'ASIN' }, inputs: { NUM: variable('B') } }), 'a / (math.asin(b) / math.pi * 180)');
+			produces(divideBy({ type: 'math_on_list', fields: { OP: 'AVERAGE' }, inputs: { LIST: variable('B') } }), 'a / (sum(b) / len(b))');
+			if (board === 'cyberbrick') {
+				produces(
+					{ type: 'x12_get_joystick_mapped', fields: { CHANNEL: '0' }, inputs: { MIN: sum, MAX: number(100) } },
+					'(_x12_adc[0].read() * (100 - (a + b)) // 4095 + (a + b))'
+				);
+			}
+		});
+	}
+
 	test('cyberbrick: remote values go neutral once the remote stops sending', () => {
 		const read = (type: string, extra: any = {}) => ({
 			type: 'variables_set',

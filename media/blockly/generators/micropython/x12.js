@@ -59,8 +59,9 @@ def _x12_read():
 
 		// 取得參數
 		const channel = block.getFieldValue('CHANNEL');
-		const min = generator.valueToCode(block, 'MIN', generator.ORDER_NONE) || '-100';
-		const max = generator.valueToCode(block, 'MAX', generator.ORDER_NONE) || '100';
+		// 上下限會放進減法，算式要保留括號
+		const min = generator.valueToCode(block, 'MIN', generator.ORDER_ADDITIVE) || '-100';
+		const max = generator.valueToCode(block, 'MAX', generator.ORDER_ADDITIVE) || '100';
 
 		// 生成程式碼 (線性映射: value * (max - min) // 4095 + min)
 		const code = `(_x12_adc[${channel}].read() * (${max} - ${min}) // 4095 + ${min})`;

@@ -151,8 +151,8 @@ window.arduinoGenerator.forBlock['math_round'] = function (block) {
 };
 
 window.arduinoGenerator.forBlock['math_modulo'] = function (block) {
-	const dividend = window.arduinoGenerator.valueToCode(block, 'DIVIDEND', window.arduinoGenerator.ORDER_NONE) || '0';
-	const divisor = window.arduinoGenerator.valueToCode(block, 'DIVISOR', window.arduinoGenerator.ORDER_NONE) || '0';
+	const dividend = window.arduinoGenerator.valueToCode(block, 'DIVIDEND', window.arduinoGenerator.ORDER_MULTIPLICATIVE) || '0';
+	const divisor = window.arduinoGenerator.valueToCode(block, 'DIVISOR', window.arduinoGenerator.ORDER_MULTIPLICATIVE) || '0';
 	const code = `(${dividend} % ${divisor})`;
 	return [code, window.arduinoGenerator.ORDER_MULTIPLICATIVE];
 };
