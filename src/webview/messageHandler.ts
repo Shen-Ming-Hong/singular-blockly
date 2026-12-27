@@ -1985,42 +1985,15 @@ export class WebViewMessageHandler {
 
 		try {
 			await this.fileService.createDirectory(backupDir);
-			const files = await this.fileService.listFiles(backupDir);
-			const jsonFiles = files.filter(file => file.endsWith('.json'));
-
-			const backups = await Promise.all(
-				jsonFiles.map(async file => {
-					const backupPath = path.join(backupDir, file);
-					const name = file.replace(/\.json$/, '');
-					let date: Date | string | number | null = null;
-					let size: number | undefined;
-
-					// 只看檔案資訊，不讀內容：沒有任何發布過的版本把日期寫進備份檔，讀內容只會在備份多時變慢。
-					try {
-						const stats = await this.fileService.getFileStats(backupPath);
-						// 取代同名備份後要顯示取代的時間，所以先用修改時間；建立時間只當備援。
-						const fileDate = stats?.mtime ?? stats?.birthtime;
-						if (fileDate) {
-							date = fileDate;
-						}
-						if (stats?.size !== undefined) {
-							size = stats.size;
-						}
-					} catch (error) {
-						log('Failed to get backup file stats:', 'warn', error);
-					}
-
-					if (!date) {
-						date = new Date();
-					}
-
-					return {
-						name,
-						date,
-						size,
-					};
-				})
-			);
+			// 只看檔案資訊，不讀內容：沒有任何發布過的版本把日期寫進備份檔，讀內容只會在備份多時變慢。
+			// 取代同名備份後要顯示取代的時間，所以先用修改時間；建立時間只當備援。
+			const backups = (await this.fileService.listFileStats(backupDir))
+				.filter(entry => entry.name.endsWith('.json'))
+				.map(({ name, stats }) => ({
+					name: name.replace(/\.json$/, ''),
+					date: stats?.mtime ?? stats?.birthtime ?? new Date(),
+					size: stats?.size,
+				}));
 
 			backups.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 

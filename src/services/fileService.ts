@@ -86,10 +86,15 @@ export class FileService {
 		const segments = relative.split(path.sep).filter(Boolean);
 		for (const segment of includeLeaf ? segments : segments.slice(0, -1)) {
 			current = path.join(current, segment);
-			if (!this.fs.existsSync(current)) {
-				continue;
+			// 不用 existsSync：它會卡住整個擴充主機，網路磁碟上每個檔案都要多等一次來回
+			let stats: fs.Stats;
+			try {
+				stats = await this.fs.promises.lstat(current);
+			} catch (error) {
+				const code = (error as NodeJS.ErrnoException | undefined)?.code;
+				if (code === 'ENOENT' || code === 'ENOTDIR') {continue;}
+				throw error;
 			}
-			const stats = await this.fs.promises.lstat(current);
 			if (stats.isSymbolicLink()) {
 				throw new Error(`Symbolic-link path segment is not allowed: ${path.relative(this.workspaceRoot, current)}`);
 			}
@@ -265,6 +270,22 @@ export class FileService {
 			log(`Failed to list files in directory: ${relativePath}`, 'error', fileErrorDetails(error));
 			return [];
 		}
+	}
+
+	/** 一次列出目錄中的檔案資訊：上層路徑只檢查一次，每個檔案只問一次磁碟；符號連結略過。 */
+	async listFileStats(relativePath: string): Promise<Array<{ name: string; stats: fs.Stats | null }>> {
+		const names = await this.listFiles(relativePath);
+		const directory = this.resolveSafePath(relativePath);
+		const entryStats = (this.fs.promises.lstat ?? this.fs.promises.stat).bind(this.fs.promises);
+		const entries = await Promise.all(names.map(async name => {
+			try {
+				const stats = await entryStats(path.join(directory, name));
+				return stats.isFile() ? { name, stats } : null;
+			} catch {
+				return { name, stats: null };
+			}
+		}));
+		return entries.filter((entry): entry is { name: string; stats: fs.Stats | null } => entry !== null);
 	}
 
 	/**
