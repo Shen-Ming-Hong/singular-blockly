@@ -214,11 +214,11 @@ window.arduinoGenerator.forBlock['encoder_read'] = function (block) {
  * @returns {string} 重設 lastCount 的程式碼，沒有速度模式 PID 時為空字串
  */
 function resetSpeedPidCounts(block) {
-	const names = block.workspace
-		.getBlocksByType('encoder_pid_setup', false)
-		.filter(setup => setup.isEnabled() && setup.getFieldValue('MODE') === 'SPEED' && setup.getFieldValue('VAR') === block.getFieldValue('VAR'))
-		.map(setup => setup.getFieldValue('PID_VAR'));
-	return [...new Set(names)].map(name => `${name}_lastCount = 0;\n`).join('');
+	// 只處理已產生設定的 PID，停用的設定積木沒有宣告 lastCount
+	return Object.entries(window.arduinoGenerator.pidEncoderMap_ || {})
+		.filter(([, config]) => config.mode === 'SPEED' && config.encoder === block.getFieldValue('VAR'))
+		.map(([name]) => `${name}_lastCount = 0;\n`)
+		.join('');
 }
 
 // 重設編碼馬達積木的程式碼生成器
