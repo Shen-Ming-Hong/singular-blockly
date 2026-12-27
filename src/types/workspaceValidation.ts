@@ -116,6 +116,8 @@ export interface WorkspaceCandidateValidMessage {
 	generation: number;
 	valid: true;
 	normalizedDocument: WorkspaceDocument;
+	/** 編輯器畫面此刻的程式（可能還沒存檔）；空白時不帶 */
+	editorDocument?: WorkspaceDocument;
 }
 
 export interface WorkspaceCandidateInvalidMessage {
@@ -136,7 +138,10 @@ export function isWorkspaceCandidateValidationResult(value: unknown): value is W
 		typeof result.requestId !== 'string' ||
 		!Number.isInteger(result.generation)
 	) {return false;}
-	if (result.valid === true) {return isWorkspaceDocument(result.normalizedDocument);}
+	if (result.valid === true) {
+		return isWorkspaceDocument(result.normalizedDocument) &&
+			(result.editorDocument === undefined || isWorkspaceDocument(result.editorDocument));
+	}
 	return result.valid === false && isWorkspaceValidationIssue(result.issue);
 }
 
@@ -147,6 +152,30 @@ export interface WorkspaceLiveLoadResultMessage {
 	success: boolean;
 	normalizedDocument?: WorkspaceDocument;
 	issue?: WorkspaceValidationIssue;
+	/** 驗證之後使用者又改了畫面，所以沒有載入；這是畫面此刻的程式 */
+	editorDocument?: WorkspaceDocument;
+	/** 使用者正在拖曳，沒有載入；放開後編輯器會送 workspaceEditorIdle */
+	editorBusy?: boolean;
+}
+
+/** 使用者對衝突的選擇 */
+export type WorkspaceConflictChoice = 'editor' | 'external';
+
+/** 編輯器與外部程式同時改了積木，等使用者選一份 */
+export interface WorkspaceConflictView {
+	conflictId: string;
+	/** 各改了幾塊；重新開啟後不知道共同基準時不帶 */
+	editorChanges?: number;
+	externalChanges?: number;
+	editorBackup: string;
+	externalBackup: string;
+}
+
+export interface WorkspaceConflictResolution {
+	conflictId: string;
+	choice: WorkspaceConflictChoice;
+	/** 沒被選的那份留在哪個備份 */
+	backupName: string;
 }
 
 export function isWorkspaceLiveLoadResultMessage(value: unknown): value is WorkspaceLiveLoadResultMessage {
@@ -158,6 +187,7 @@ export function isWorkspaceLiveLoadResultMessage(value: unknown): value is Works
 		Number.isInteger(result.generation) &&
 		typeof result.success === 'boolean' &&
 		(result.issue === undefined || isWorkspaceValidationIssue(result.issue)) &&
+		(result.editorDocument === undefined || isWorkspaceDocument(result.editorDocument)) &&
 		(result.success === false || isWorkspaceDocument(result.normalizedDocument))
 	);
 }

@@ -30,6 +30,7 @@ import {
 	ValidateWorkspaceCandidateMessage,
 	WorkspaceCandidateValidationResult,
 	WorkspaceDocument,
+	WorkspaceConflictView,
 	WorkspaceLiveLoadResultMessage,
 } from '../types/workspaceValidation';
 import type { CoreEnvironmentManager } from '../services/coreEnvironmentManager';
@@ -188,11 +189,16 @@ export class WebViewManager {
 			return root ? new SettingsManager(root).getTheme() : 'light';
 		},
 		onImportPreviewDecision: (requestId, decision) => this.blockImportHooks?.onPreviewDecision(requestId, decision),
+		onConflictChoice: (conflictId, choice) => {
+			this.ensurePanelVisible();
+			void this.handleWorkspaceConflictChoice(conflictId, choice);
+		},
 	});
 	private currentTempToolboxFile: string | null = null;
 	private currentCyberbrickTempToolboxFile: string | null = null;
 	private penvProviderSetup?: Promise<void>;
 	private workspaceCandidateService?: WorkspaceCandidateService;
+	private workspaceConflict?: WorkspaceConflictView;
 	private activeWorkspaceRoot?: string;
 	private readonly workspaceFileServiceInjected: boolean;
 	private pendingCandidateValidations = new Map<
@@ -389,10 +395,18 @@ export class WebViewManager {
 		this.workspaceCandidateService = getWorkspaceCandidateService(workspaceRoot);
 		this.workspaceCandidateService?.attachChannels(
 			message => this.validateWorkspaceCandidate(message),
-			(requestId, generation, deadlineAt, document) => this.loadValidatedWorkspace(requestId, generation, deadlineAt, document),
+			(requestId, generation, deadlineAt, document, force) => this.loadValidatedWorkspace(requestId, generation, deadlineAt, document, force),
 			// 頁面還在載入：外部修改先延後，等初次載入完成（messageHandler 呼叫 markChannelsReady）再驗證
 			false
 		);
+		this.workspaceCandidateService?.attachConflictChannel({
+			show: conflict => this.showWorkspaceConflict(conflict),
+			resolved: resolution => {
+				this.workspaceConflict = undefined;
+				this.blockDiff.closeConflict();
+				this.postToEditor({ command: 'workspaceConflictResolved', ...resolution });
+			},
+		});
 
 		// 監聽 WebView 訊息
 		this.editorReady = false;
@@ -424,6 +438,14 @@ export class WebViewManager {
 				}
 				return;
 			}
+			if (message.command === 'workspaceEditorIdle') {
+				this.workspaceCandidateService?.markEditorIdle();
+				return;
+			}
+			if (message.command === 'workspaceConflictChoice') {
+				await this.handleWorkspaceConflictChoice(message.conflictId, message.choice);
+				return;
+			}
 			if (await this.blockDiff.handleMainMessage(message)) {
 				return;
 			}
@@ -444,6 +466,8 @@ export class WebViewManager {
 		this.panel.onDidDispose(() => {
 			this.workspaceCandidateService?.detachChannels();
 			this.workspaceCandidateService = undefined;
+			this.workspaceConflict = undefined;
+			this.blockDiff.closeConflict();
 			for (const pending of this.pendingCandidateValidations.values()) {
 				clearTimeout(pending.timer);
 				pending.reject(new Error('CHANNEL_UNAVAILABLE'));
@@ -495,7 +519,8 @@ export class WebViewManager {
 		requestId: string,
 		generation: number,
 		deadlineAt: number,
-		document: WorkspaceDocument
+		document: WorkspaceDocument,
+		force = false
 	): Promise<WorkspaceLiveLoadResultMessage> {
 		if (!this.panel) {throw new Error('CHANNEL_UNAVAILABLE');}
 		return await new Promise<WorkspaceLiveLoadResultMessage>((resolve, reject) => {
@@ -515,6 +540,7 @@ export class WebViewManager {
 					board: document.board,
 					txtVirtualControls: document.txtVirtualControls,
 					source: 'validatedCandidate',
+					force,
 				})
 			).then(sent => {
 				if (sent === false) {
@@ -528,6 +554,31 @@ export class WebViewManager {
 				reject(error);
 			});
 		});
+	}
+
+	/** AI 或其他程式和使用者同時改了積木：在編輯器裡問使用者要用哪一份 */
+	private showWorkspaceConflict(conflict: WorkspaceConflictView): void {
+		const isNew = this.workspaceConflict?.conflictId !== conflict.conflictId;
+		this.workspaceConflict = conflict;
+		this.postToEditor({
+			command: 'workspaceConflict',
+			conflictId: conflict.conflictId,
+			editorChanges: conflict.editorChanges,
+			externalChanges: conflict.externalChanges,
+			canCompare: isBlockDiffEnabled(vscodeApi.workspace.getConfiguration(BLOCK_DIFF_SETTING_SECTION)),
+		});
+		if (isNew) {this.ensurePanelVisible();}
+		void this.blockDiff.refreshConflict(conflict.conflictId);
+	}
+
+	private async handleWorkspaceConflictChoice(conflictId: unknown, choice: unknown): Promise<void> {
+		const conflict = this.workspaceConflict;
+		if (!conflict || conflict.conflictId !== conflictId) {return;}
+		if (choice === 'compare') {
+			await this.blockDiff.openConflict(conflict.conflictId, conflict.editorBackup, conflict.externalBackup);
+		} else if (choice === 'editor' || choice === 'external') {
+			await this.workspaceCandidateService?.resolveConflict(conflict.conflictId, choice);
+		}
 	}
 
 	/**
@@ -797,6 +848,7 @@ export class WebViewManager {
 				['{blockDiffRestoreUri}', 'media/js/blockDiffRestore.js'],
 				['{blockFragmentMergeUri}', 'media/js/blockFragmentMerge.js'],
 				['{blockImportUri}', 'media/js/blockImport.js'],
+				['{workspaceConflictUri}', 'media/js/workspaceConflict.js'],
 				['{backupManagerV2Uri}', 'media/js/backupManagerV2.js'],
 				['{backupManagerCssUri}', 'media/css/backupManager.css'],
 			]) {

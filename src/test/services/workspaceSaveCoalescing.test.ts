@@ -138,8 +138,10 @@ async function run(steps: Step[], latency: number, faults: Fault[], everySave: b
 				service.recordValidDocument(document(step.revision)).then(
 					saved => {
 						answers.set(step.revision, String(saved));
-						const onDisk = revisionOf(files.get(BACKUP));
-						if (onDisk !== undefined && onDisk < step.revision) {wrongAnswers.push(`${step.revision} answered while ${onDisk} was on disk`);}
+						// 回傳 false 是磁碟上有外部寫的內容、還不能覆寫：這一筆（或更新的）要在衝突備份裡
+						const kept = [...files].filter(([file]) => file === BACKUP || (!saved && file.includes('auto_conflict_editor_')));
+						const newest = Math.max(...kept.map(([, bytes]) => revisionOf(bytes) ?? -1));
+						if (newest < step.revision) {wrongAnswers.push(`${step.revision} answered while ${newest} was kept`);}
 					},
 					() => answers.set(step.revision, 'failed')
 				);

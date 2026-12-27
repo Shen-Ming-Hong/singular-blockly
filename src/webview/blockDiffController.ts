@@ -7,6 +7,7 @@
 import * as path from 'path';
 import { isSafeBackupName } from '../services/backupNames';
 import { log } from '../services/logging';
+import type { WorkspaceConflictChoice } from '../types/workspaceValidation';
 import { TxtPreviewPayload, buildTxtPreviewPayload } from './txtPreviewPayload';
 
 /** 要比較的一份程式：目前的程式或一份備份 */
@@ -50,6 +51,8 @@ export interface BlockDiffHost {
 	getTheme(): Promise<string>;
 	/** 積木匯入預覽有了決定（按鈕或關掉分頁） */
 	onImportPreviewDecision?(requestId: string, decision: ImportPreviewDecision): void;
+	/** 外部修改衝突：在比較頁選了要用哪一份 */
+	onConflictChoice?(conflictId: string, choice: WorkspaceConflictChoice): void;
 }
 
 const BACKUP_DIR = path.join('blockly', 'backup');
@@ -90,6 +93,8 @@ export class BlockDiffController {
 	private ready = false;
 	/** 積木匯入預覽：右邊是還沒寫入的合併結果，只在記憶體裡 */
 	private importPreview: { requestId: string; candidate: ProgramSnapshot } | undefined;
+	/** 外部修改衝突（spec 090）：左邊是使用者的版本，右邊是外部版本，兩份都是備份 */
+	private conflictId: string | undefined;
 
 	constructor(private readonly host: BlockDiffHost) {}
 
@@ -104,6 +109,7 @@ export class BlockDiffController {
 			return;
 		}
 		this.finishImportPreview('cancel');
+		this.conflictId = undefined;
 		this.left = left;
 		this.right = right;
 		// Saves only reach this controller while its tab is open, so an older snapshot may be stale:
@@ -129,6 +135,7 @@ export class BlockDiffController {
 			return false;
 		}
 		this.finishImportPreview('cancel');
+		this.conflictId = undefined;
 		this.left = { kind: 'current' };
 		this.right = { kind: 'candidate' };
 		if (current && current.state) {
@@ -145,6 +152,41 @@ export class BlockDiffController {
 		this.ready = false;
 		this.panel = await this.host.createPanel();
 		return true;
+	}
+
+	/** 比較衝突的兩份；比較頁多了「用我的版本」「用外部版本」，關掉分頁就回到編輯器的對話框 */
+	async openConflict(conflictId: string, editorBackup: string, externalBackup: string): Promise<void> {
+		if (!this.host.isEnabled()) {
+			return;
+		}
+		this.finishImportPreview('cancel');
+		this.left = { kind: 'backup', name: editorBackup };
+		this.right = { kind: 'backup', name: externalBackup };
+		this.conflictId = conflictId;
+		if (this.panel) {
+			this.panel.reveal();
+			if (this.ready) {
+				await this.sendLoad();
+			}
+			return;
+		}
+		this.ready = false;
+		this.panel = await this.host.createPanel();
+	}
+
+	/** 外部版本又更新了：比較頁開著就重新載入 */
+	async refreshConflict(conflictId: string): Promise<void> {
+		if (this.conflictId === conflictId && this.panel && this.ready) {
+			await this.sendLoad();
+		}
+	}
+
+	/** 衝突已經解決（或編輯器關了），比較頁上的兩份不再需要選 */
+	closeConflict(): void {
+		if (this.conflictId) {
+			this.conflictId = undefined;
+			this.panel?.dispose();
+		}
 	}
 
 	/** 匯入預覽有了決定就通知一次，並把比較頁還原成一般模式 */
@@ -164,6 +206,7 @@ export class BlockDiffController {
 	handlePanelDisposed(): void {
 		this.panel = undefined;
 		this.ready = false;
+		this.conflictId = undefined;
 		this.finishImportPreview('cancel');
 	}
 
@@ -229,8 +272,14 @@ export class BlockDiffController {
 				this.panel?.dispose();
 				return;
 			}
+			case 'workspaceConflictChoice': {
+				if (this.conflictId && message.conflictId === this.conflictId && (message.choice === 'editor' || message.choice === 'external')) {
+					this.host.onConflictChoice?.(this.conflictId, message.choice);
+				}
+				return;
+			}
 			case 'blockDiffSelectVersions': {
-				if (this.importPreview) {
+				if (this.importPreview || this.conflictId) {
 					return;
 				}
 				const left = parseVersionRef(message.left);
@@ -392,6 +441,7 @@ export class BlockDiffController {
 			right: { ref: this.right, ...right },
 			canRestore: !this.importPreview && this.right.kind === 'current' && this.left.kind !== 'current',
 			...(this.importPreview ? { importPreview: { requestId: this.importPreview.requestId } } : {}),
+			...(this.conflictId ? { workspaceConflict: { conflictId: this.conflictId } } : {}),
 			enabled: this.host.isEnabled(),
 			theme,
 			...extra,

@@ -1261,7 +1261,9 @@ export class WebViewMessageHandler {
 			const workspaceRoot = vscodeApi.workspace.workspaceFolders?.[0]?.uri.fsPath;
 			const candidateService = workspaceRoot ? getWorkspaceCandidateService(workspaceRoot) : undefined;
 			if (candidateService) {
-				await candidateService.recordValidDocument(saveData);
+				if (!await candidateService.recordValidDocument(saveData)) {
+					log('Workspace save not written yet; the candidate service keeps it', 'info');
+				}
 			} else {
 				await this.fileService.createDirectory(blocklyDir);
 				const contents = `${JSON.stringify(saveData, null, 2)}\n`;
@@ -1755,6 +1757,7 @@ export class WebViewMessageHandler {
 				...(newProject ? { newProject: true } : {}),
 			});
 			// 沒有要等的初次載入結果（新專案或讀不到的檔案）：編輯器已能處理驗證請求
+			if (newProject) {this.getPrimaryCandidateService()?.markNewProject();}
 			if (!this.pendingInitialWorkspaceLoad) {this.getPrimaryCandidateService()?.markChannelsReady();}
 
 			// 發送自動備份設定
@@ -2210,7 +2213,9 @@ export class WebViewMessageHandler {
 				await this.fileService.copyFile(mainJsonPath, autoBackupPath);
 			}
 
-			await this.fileService.copyFile(backupPath, mainJsonPath);
+			const restore = () => this.fileService.copyFile(backupPath, mainJsonPath);
+			const candidateService = this.getPrimaryCandidateService();
+			await (candidateService ? candidateService.replaceMainFile(restore) : restore());
 			const saveData = await this.fileService.readJsonFile<any>(mainJsonPath, null);
 
 			if (saveData) {

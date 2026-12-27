@@ -13,11 +13,13 @@ The program is one JSON file: `blockly/main.json`. Write the blocks there. Never
 2. Read `references/boards/<board>.md`, for example [uno.md](references/boards/uno.md) or [cyberbrick.md](references/boards/cyberbrick.md). It lists the common blocks for that board with JSON to copy. Its last lines name the less common blocks and the file that has them; open that file only if you need one of them.
 3. Read [examples.md](references/examples.md) to see how blocks nest.
 4. Read [project-notes.md](project-notes.md) if it exists, and follow it.
-5. Edit `blockly/main.json`. Keep the board, the main block, block ids, and everything the user did not ask to change.
+5. Read `blockly/main.json` again right before you write it: the user may have changed blocks since step 1. Then edit it. Keep the board, the main block, block ids, and everything the user did not ask to change.
 6. Go through the checklist below.
 7. Wait 2 seconds, then read `blockly/.singular-blockly/workspace-validation-status.json`.
    - `"status": "accepted"`: the blocks loaded.
    - `"status": "rejected"`: `blockly/main.json` was put back to the old version. `issue.blockType` and `issue.field` name the block and the field or input to fix. Your version is in `blockly/main.invalid.json`. Correct it and write `blockly/main.json` again.
+   - `"status": "conflict"`: the user changed blocks at the same time. Both versions are saved. Stop. Do not write `blockly/main.json`. Ask the user to choose a version in the Singular Blockly editor.
+   - `"status": "user-kept-editor"`: the user kept their own version, so your edit is not in the program. Read `blockly/main.json` again and ask before you make the change again.
    - No file, or an `updatedAt` older than your edit: the editor is not open. Say that the blocks are not verified yet and ask the user to open the Singular Blockly editor.
 
 ## Rules

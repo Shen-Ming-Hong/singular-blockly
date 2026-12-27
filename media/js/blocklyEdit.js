@@ -4806,6 +4806,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 	let isClipboardOperationInProgress = false;
 	// T003: FileWatcher 重載請求暫存 - 延遲到拖曳結束後執行
 	let pendingExternalWorkspaceLoad = null;
+	// 外部內容因為拖曳而延後；放開後要通知擴充主機
+	let editorIdleWanted = false;
 	// T004: 剪貼簿操作鎖定計時器
 	let clipboardLockTimer = null;
 	// T004a: 剪貼簿操作最大鎖定時間（防止無限延長）
@@ -4878,6 +4880,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 			pendingExternalWorkspaceLoad = null;
 			void handleWorkspaceLoadMessage(pendingMessage);
 		}
+		if (editorIdleWanted && !isCurrentlyDragging()) {
+			editorIdleWanted = false;
+			vscode.postMessage({ command: 'workspaceEditorIdle' });
+		}
+		window.workspaceConflict?.onEditorIdle();
 	};
 
 	/**
@@ -5833,6 +5840,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 			const preserveTxtVirtualControlExecutionMode = isExternalCandidate && txtVirtualControlsState.document.canvas.mode === 'running';
 
 			// 外部候選不得在拖曳期間改動 live workspace。
+			if (message.source === 'validatedCandidate' && !message.force) {
+				const replyNotLoaded = details => vscode.postMessage({
+					command: 'workspaceLiveLoadResult', requestId: message.requestId, generation: message.generation, success: false, ...details,
+				});
+				if (isCurrentlyDragging()) {
+					// 不讓擴充主機等到逾時；放開後再重新處理
+					editorIdleWanted = true;
+					replyNotLoaded({ editorBusy: true });
+					return;
+				}
+				// 驗證之後使用者又改了積木：不能換掉，交給擴充主機重新判斷
+				if (window.workspaceConflict?.changedSinceReport()) {
+					const editorDocument = window.workspaceConflict.reportEditor();
+					if (editorDocument) {
+						replyNotLoaded({ editorDocument });
+						return;
+					}
+				}
+			}
 			if (isExternalCandidate && isCurrentlyDragging()) {
 				log.info('[WorkspaceCandidate] 偵測到拖曳中，延遲重載請求');
 				pendingExternalWorkspaceLoad = message;
@@ -5967,6 +5993,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				board: message.board || 'none',
 			}, message.board || 'none');
 			if (message.requestId) {
+				window.workspaceConflict?.noteLoaded();
 				vscode.postMessage({
 					command: 'workspaceLiveLoadResult',
 					requestId: message.requestId,
@@ -6242,6 +6269,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 		openBackups: () => backupManager.openModal(),
 	});
 
+	window.workspaceConflict?.init({
+		serialize: () => serializeForComparison(),
+		currentDocument: () => {
+			const state = Blockly.serialization.workspaces.save(window.getBlocklyWorkspace());
+			if (isWorkspaceStateEmpty(state) && !hasTxtVirtualControlsData()) {
+				return undefined;
+			}
+			return appendTxtVirtualControlsPayload({ workspace: state, board: boardSelect.value }, boardSelect.value);
+		},
+		isDragging: () => isCurrentlyDragging(),
+		postMessage: message => vscode.postMessage(message),
+		toast: text => toast.show(text, 'success', 8000),
+	});
+
 	// 監聽來自擴充功能的訊息
 	window.addEventListener('message', async event => {
 		const message = event.data;
@@ -6256,7 +6297,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 		switch (message.command) {
 			case 'validateWorkspaceCandidate':
-				vscode.postMessage(validateWorkspaceCandidateDocument(message));
+				{
+					const result = validateWorkspaceCandidateDocument(message);
+					const editorDocument = result.valid ? window.workspaceConflict?.reportEditor() : undefined;
+					vscode.postMessage({ ...result, ...(editorDocument ? { editorDocument } : {}) });
+				}
+				break;
+			case 'workspaceConflict':
+			case 'workspaceConflictResolved':
+				window.workspaceConflict?.handleMessage(message);
 				break;
 			case 'blockImportStart':
 			case 'blockImportBackupResult':

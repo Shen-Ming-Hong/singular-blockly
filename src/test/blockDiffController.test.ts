@@ -25,6 +25,8 @@ describe('BlockDiffController', () => {
 	let created: number;
 	let backups: string[];
 	let backupFails: boolean;
+	let conflictChoices: Array<[string, string]>;
+	let disposed: number;
 	let controller: BlockDiffController;
 
 	beforeEach(() => {
@@ -36,6 +38,8 @@ describe('BlockDiffController', () => {
 		created = 0;
 		backups = [];
 		backupFails = false;
+		conflictChoices = [];
+		disposed = 0;
 		const fileApi: BlockDiffFiles = {
 			fileExists: p => p in files,
 			readFile: async p => files[p],
@@ -47,7 +51,7 @@ describe('BlockDiffController', () => {
 			files: () => fileApi,
 			createPanel: async () => {
 				created++;
-				return { webview: { postMessage: (m: unknown) => (panelMessages.push(m), true) }, reveal: () => undefined, dispose: () => undefined };
+				return { webview: { postMessage: (m: unknown) => (panelMessages.push(m), true) }, reveal: () => undefined, dispose: () => void disposed++ };
 			},
 			postToMain: m => {
 				if (!mainOpen) {
@@ -64,6 +68,7 @@ describe('BlockDiffController', () => {
 				return backups[backups.length - 1];
 			},
 			getTheme: async () => 'dark',
+			onConflictChoice: (id, choice) => void conflictChoices.push([id, choice]),
 		};
 		controller = new BlockDiffController(host);
 	});
@@ -72,6 +77,34 @@ describe('BlockDiffController', () => {
 		await controller.handleMainMessage({ command: 'openBlockDiff', left, right });
 		await controller.handleCompareMessage({ command: 'blockDiffReady' });
 	}
+
+	it('compares the two versions of a conflict and passes on only a valid choice', async () => {
+		files[backupPath('auto_conflict_editor_1')] = program('mine');
+		files[backupPath('auto_conflict_external_1')] = program('theirs');
+		await controller.openConflict('c1', 'auto_conflict_editor_1', 'auto_conflict_external_1');
+		await controller.handleCompareMessage({ command: 'blockDiffReady' });
+		const load = panelMessages.find(message => message.command === 'blockDiffLoad');
+		assert.deepStrictEqual(load.workspaceConflict, { conflictId: 'c1' });
+		assert.deepStrictEqual([load.left.ref.name, load.right.ref.name, load.canRestore], ['auto_conflict_editor_1', 'auto_conflict_external_1', false]);
+
+		await controller.handleCompareMessage({ command: 'workspaceConflictChoice', conflictId: 'other', choice: 'editor' });
+		await controller.handleCompareMessage({ command: 'workspaceConflictChoice', conflictId: 'c1', choice: 'compare' });
+		assert.deepStrictEqual(conflictChoices, []);
+		await controller.handleCompareMessage({ command: 'workspaceConflictChoice', conflictId: 'c1', choice: 'external' });
+		assert.deepStrictEqual(conflictChoices, [['c1', 'external']]);
+
+		const count = panelMessages.length;
+		await controller.refreshConflict('c1');
+		assert.ok(panelMessages.length > count, 'a newer external version reloads the page');
+		controller.closeConflict();
+		assert.strictEqual(disposed, 1);
+	});
+
+	it('leaves a normal comparison open when a conflict ends', async () => {
+		await openReady();
+		controller.closeConflict();
+		assert.strictEqual(disposed, 0);
+	});
 
 	it('ignores open requests while the setting is off', async () => {
 		enabled = false;

@@ -69,6 +69,10 @@ Singular Blockly 對已成立的 Blockly 專案靜默建立及更新專案內 Ag
 
 候選隔離／恢復與一般編輯器儲存共用單一交易佇列。多根工作區只綁定 primary workspace folder；切換 primary root 時關閉舊專案面板並重建監看服務，避免跨專案寫入。
 
+### 使用者和外部程式同時修改（spec 090）
+
+編輯器存檔前會確認磁碟上是它認得的內容；不是就不覆寫，先把這次存檔留成備份。外部內容通過驗證後，若使用者也改了程式，或外部是根據使用者修改之前的舊版本寫的，編輯器停下來讓使用者選一份，另一份留在備份（`auto_conflict_editor_*`、`auto_conflict_external_*`）。還沒選就關掉編輯器，下次打開會再問。狀態檔這時是 `conflict`，AI 不該再寫檔；使用者留下自己的版本時是 `user-kept-editor`。所有先後順序以 `specs/tla/external-edit-conflict` 檢查。
+
 警告只顯示在地化問題類型、專案相對隔離位置與「顯示 Output 詳情」動作；日誌和 AI 狀態不得包含工作區完整內容、憑證或專案外部絕對路徑。
 
 ## 支援基準

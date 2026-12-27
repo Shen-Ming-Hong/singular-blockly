@@ -3546,6 +3546,7 @@ body.preview-mode .txt-preview-canvas,
 }
 
 #confirmDialog .confirm-dialog-list,
+#workspaceConflictDialog .confirm-dialog-list,
 .backup-list-container,
 .modal-content .search-results-container {
 	scrollbar-width: auto !important;
@@ -3578,6 +3579,7 @@ body.preview-mode .txt-preview-canvas,
 	}
 
 	#confirmDialog .confirm-dialog-list,
+	#workspaceConflictDialog .confirm-dialog-list,
 	.backup-list-container,
 	.modal-content .search-results-container {
 		scrollbar-width: thin !important;
@@ -3611,6 +3613,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar,
 }
 
 #confirmDialog .confirm-dialog-list::-webkit-scrollbar,
+#workspaceConflictDialog .confirm-dialog-list::-webkit-scrollbar,
 .backup-list-container::-webkit-scrollbar,
 .modal-content .search-results-container::-webkit-scrollbar {
 	width: var(--editor-scrollbar-size) !important;
@@ -3643,6 +3646,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-track,
 }
 
 #confirmDialog .confirm-dialog-list::-webkit-scrollbar-track,
+#workspaceConflictDialog .confirm-dialog-list::-webkit-scrollbar-track,
 .backup-list-container::-webkit-scrollbar-track,
 .modal-content .search-results-container::-webkit-scrollbar-track {
 	background: var(--editor-scrollbar-track) !important;
@@ -3676,6 +3680,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb,
 }
 
 #confirmDialog .confirm-dialog-list::-webkit-scrollbar-thumb,
+#workspaceConflictDialog .confirm-dialog-list::-webkit-scrollbar-thumb,
 .backup-list-container::-webkit-scrollbar-thumb,
 .modal-content .search-results-container::-webkit-scrollbar-thumb {
 	background: var(--editor-scrollbar-thumb) !important;
@@ -3707,6 +3712,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-thumb:hover,
 }
 
 #confirmDialog .confirm-dialog-list::-webkit-scrollbar-thumb:hover,
+#workspaceConflictDialog .confirm-dialog-list::-webkit-scrollbar-thumb:hover,
 .backup-list-container::-webkit-scrollbar-thumb:hover,
 .modal-content .search-results-container::-webkit-scrollbar-thumb:hover {
 	background: var(--editor-scrollbar-thumb-hover) !important;
@@ -3734,6 +3740,7 @@ body.preview-mode .txt-preview-canvas::-webkit-scrollbar-corner,
 }
 
 #confirmDialog .confirm-dialog-list::-webkit-scrollbar-corner,
+#workspaceConflictDialog .confirm-dialog-list::-webkit-scrollbar-corner,
 .backup-list-container::-webkit-scrollbar-corner,
 .modal-content .search-results-container::-webkit-scrollbar-corner {
 	background: var(--editor-scrollbar-track) !important;
@@ -6191,7 +6198,7 @@ body.theme-dark #guidedTourButton:hover {
 }
 
 /* 共用確認對話框（對照 VS Code 對話框、Apple HIG Alerts、WAI-ARIA APG Alert Dialog） */
-:is(#confirmDialog, #promptDialog) .confirm-dialog-content {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .confirm-dialog-content {
 	width: min(440px, calc(100vw - 32px));
 	margin: 18vh auto 0;
 	padding: 20px 20px 16px;
@@ -6203,14 +6210,14 @@ body.theme-dark #guidedTourButton:hover {
 	animation: none;
 }
 
-:is(#confirmDialog, #promptDialog) .confirm-dialog-title {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .confirm-dialog-title {
 	margin: 0 0 8px;
 	font-size: 1.05rem;
 	font-weight: 600;
 	color: var(--ui-text);
 }
 
-:is(#confirmDialog, #promptDialog) .confirm-dialog-message {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .confirm-dialog-message {
 	margin: 0;
 	font-size: 0.95rem;
 	line-height: 1.5;
@@ -6218,7 +6225,7 @@ body.theme-dark #guidedTourButton:hover {
 	overflow-wrap: anywhere;
 }
 
-:is(#confirmDialog, #promptDialog) .confirm-dialog-detail {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .confirm-dialog-detail {
 	margin: 10px 0 0;
 	white-space: pre-line;
 	padding: 6px 10px;
@@ -6229,14 +6236,14 @@ body.theme-dark #guidedTourButton:hover {
 	overflow-wrap: anywhere;
 }
 
-:is(#confirmDialog, #promptDialog) .confirm-dialog-actions {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .confirm-dialog-actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
 	margin-top: 18px;
 }
 
-:is(#confirmDialog, #promptDialog) :is(.primary-btn, .secondary-btn) {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) :is(.primary-btn, .secondary-btn) {
 	min-height: 32px;
 	padding: 0 14px;
 	border-radius: 6px;
@@ -6244,13 +6251,13 @@ body.theme-dark #guidedTourButton:hover {
 	cursor: pointer;
 }
 
-:is(#confirmDialog, #promptDialog) .primary-btn {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .primary-btn {
 	border: 0;
 	background-color: var(--ui-primary);
 	color: var(--ui-on-primary);
 }
 
-:is(#confirmDialog, #promptDialog) .primary-btn:hover {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .primary-btn:hover {
 	background-color: var(--ui-primary-hover);
 }
 
@@ -6266,18 +6273,18 @@ body.theme-dark #confirmDialog.is-destructive .primary-btn {
 	color: #1b1d20;
 }
 
-:is(#confirmDialog, #promptDialog) .secondary-btn {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .secondary-btn {
 	border: 1px solid var(--ui-border);
 	background-color: transparent;
 	color: var(--ui-text);
 	font-weight: 400;
 }
 
-:is(#confirmDialog, #promptDialog) .secondary-btn:hover {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) .secondary-btn:hover {
 	background-color: var(--ui-hover);
 }
 
-:is(#confirmDialog, #promptDialog) :is(.primary-btn, .secondary-btn):focus-visible {
+:is(#confirmDialog, #promptDialog, #workspaceConflictDialog) :is(.primary-btn, .secondary-btn):focus-visible {
 	outline: 2px solid var(--ui-focus);
 	outline-offset: 2px;
 }
@@ -6398,14 +6405,15 @@ body.theme-dark #confirmDialog.is-destructive .primary-btn {
 }
 
 /* 共用確認框的清單、勾選框與次要按鈕（積木匯入：新增／更新清單、「也在主程式最後執行」） */
-#confirmDialog .confirm-dialog-content {
+:is(#confirmDialog, #workspaceConflictDialog) .confirm-dialog-content {
 	display: flex;
 	flex-direction: column;
 	max-height: calc(100vh - 18vh - 24px);
 	box-sizing: border-box;
 }
 
-#confirmDialog .confirm-dialog-list {
+#confirmDialog .confirm-dialog-list,
+#workspaceConflictDialog .confirm-dialog-list {
 	flex: 0 1 auto;
 	min-height: 0;
 	overflow-y: auto;
@@ -6416,7 +6424,7 @@ body.theme-dark #confirmDialog.is-destructive .primary-btn {
 	overflow-wrap: anywhere;
 }
 
-#confirmDialog .confirm-dialog-list li + li {
+:is(#confirmDialog, #workspaceConflictDialog) .confirm-dialog-list li + li {
 	margin-top: 2px;
 }
 
