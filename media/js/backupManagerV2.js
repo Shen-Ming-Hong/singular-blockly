@@ -32,6 +32,9 @@
 		pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
 		trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
 	};
+	// 衝突備份：自己的版本是被換掉之前留的，外部版本是自動留下的
+	IC['conflict-editor'] = IC.before;
+	IC['conflict-external'] = IC.compare;
 	const ico = (k, s = 16) =>
 		`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 	const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -93,12 +96,19 @@
 		return k === 'before-restore' ? 'before' : k;
 	};
 	const title = it =>
-		it.kind === 'manual' ? it.name : it.kind === 'auto' ? t('BACKUP_MGR_TITLE_AUTO', 'Auto backup') : t('BACKUP_MGR_TITLE_BEFORE', 'Before restore');
+		({
+			auto: t('BACKUP_MGR_TITLE_AUTO', 'Auto backup'),
+			before: t('BACKUP_MGR_TITLE_BEFORE', 'Before restore'),
+			'conflict-editor': t('BACKUP_MGR_TITLE_CONFLICT_EDITOR', 'Your version (before an external change)'),
+			'conflict-external': t('BACKUP_MGR_TITLE_CONFLICT_EXTERNAL', 'External version (AI or another program)'),
+		})[it.kind] || it.name;
 	const kindName = kind =>
 		({
 			manual: t('BACKUP_MGR_KIND_MANUAL', 'Created by you'),
 			auto: t('BACKUP_MGR_TITLE_AUTO', 'Auto backup'),
 			before: t('BACKUP_MGR_KIND_BEFORE', 'Auto backup before a restore'),
+			'conflict-editor': t('BACKUP_MGR_TITLE_CONFLICT_EDITOR', 'Your version (before an external change)'),
+			'conflict-external': t('BACKUP_MGR_TITLE_CONFLICT_EXTERNAL', 'External version (AI or another program)'),
 		})[kind];
 	const locale = () => window.languageManager?.currentLanguage || undefined;
 	const hm = d => {

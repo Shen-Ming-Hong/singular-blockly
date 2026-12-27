@@ -10,14 +10,14 @@ Constitution：純函式（VIII）放在 `workspaceParts.ts`；最少需要的�
 
 ## 做法
 
-1. `src/services/workspaceParts.ts`（新，純函式）：`collectParts`、`sameParts`、`countChangedBlocks`、`WorkspaceEditHistory`（判斷外部內容是否根據舊版本）。
+1. `src/services/workspaceParts.ts`（新，純函式）：`collectParts`、`sameParts`、`countChanges`、`WorkspaceEditHistory`（判斷外部內容是否根據舊版本）。
 2. `src/services/workspaceConflictStore.ts`（新）：兩份備份與衝突記號的讀寫。
 3. `src/services/workspaceCandidateService.ts`：
    - `commitValidDocument` 寫入前比對磁碟內容；不是已知內容就改成 held。`FileService.writeFileAtomic` 加「改名前最後檢查」。
    - 外部內容通過驗證後，在同一個交易裡判斷：存我的、載入外部、或開始衝突。
    - `resolveConflict`、關閉後由記號恢復、拖曳時延後。
-4. `src/webview/messageHandler.ts`：存檔回覆、還原備份登記為內部寫入。`webviewManager.ts`：轉送新訊息、開比較頁。
-5. `media/js/workspaceConflict.js`（新）：對話框與「已寫進磁碟的內容」追蹤；`blocklyEdit.js` 只接線。
+4. `src/webview/messageHandler.ts`：還原備份登記為內部寫入。`webviewManager.ts`：轉送新訊息、開比較頁。
+5. `media/js/workspaceConflict.js`（新）：對話框與「上次回報之後畫面有沒有變」；`blocklyEdit.js` 只接線。
 6. `blockDiffController.ts`、`blocklyCompare.js`：衝突模式的兩個按鈕。
 7. 備份管理的名稱、15 語系、產品 Skill、README、CHANGELOG。
 8. TLA+ 模型 `specs/tla/external-edit-conflict/`，並更新 432 的 `workspace-save-queue`。

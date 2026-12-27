@@ -2,6 +2,8 @@
 invariant SavedMeansOnDisk holds
 invariant LastSaveWins holds
 invariant OrderKept holds
+invariant ExternalEditKept holds
+invariant HeldOnlyForExternal holds
 invariant ExternalEditNoticed holds
 invariant BacklogBounded holds
 invariant MergedSurvivesOneFailure holds

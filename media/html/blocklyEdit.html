@@ -582,6 +582,22 @@
             </div>
         </div>
     </dialog>
+    <!-- AI 或其他程式和使用者同時改了積木：選一份，另一份留在備份（spec 090） -->
+    <dialog id="workspaceConflictDialog" class="modal confirm-dialog" role="alertdialog" aria-labelledby="workspaceConflictTitle" aria-describedby="workspaceConflictMessage workspaceConflictList">
+        <div class="modal-content confirm-dialog-content">
+            <h2 id="workspaceConflictTitle" class="confirm-dialog-title"></h2>
+            <p id="workspaceConflictMessage" class="confirm-dialog-message"></p>
+            <ul id="workspaceConflictList" class="confirm-dialog-list">
+                <li id="workspaceConflictEditorChanges"></li>
+                <li id="workspaceConflictExternalChanges"></li>
+            </ul>
+            <div class="confirm-dialog-actions">
+                <button id="workspaceConflictCompare" class="primary-btn" type="button"></button>
+                <button id="workspaceConflictExternal" class="secondary-btn" type="button"></button>
+                <button id="workspaceConflictEditor" class="secondary-btn" type="button"></button>
+            </div>
+        </div>
+    </dialog>
     <dialog id="backupModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
@@ -1219,6 +1235,7 @@
     <script src="{blockDiffRestoreUri}"></script>
     <script src="{blockFragmentMergeUri}"></script>
     <script src="{blockImportUri}"></script>
+    <script src="{workspaceConflictUri}"></script>
     <script src="{backupManagerV2Uri}"></script>
     <script src="{experimentalMarkerUri}"></script>
     <script src="{blockDesignerUri}"></script>

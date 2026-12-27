@@ -587,11 +587,17 @@
 		return out;
 	}
 
-	/** auto_restore_* → before-restore, auto_* → auto, anything else → manual. */
+	/** auto_conflict_* → conflict-editor / conflict-external, auto_restore_* → before-restore, auto_* → auto, anything else → manual. */
 	function classifyBackupName(name) {
 		const n = String(name || '');
 		if (n.startsWith('auto_restore_')) {
 			return 'before-restore';
+		}
+		if (n.startsWith('auto_conflict_editor_')) {
+			return 'conflict-editor';
+		}
+		if (n.startsWith('auto_conflict_external_')) {
+			return 'conflict-external';
 		}
 		if (n.startsWith('auto_')) {
 			return 'auto';

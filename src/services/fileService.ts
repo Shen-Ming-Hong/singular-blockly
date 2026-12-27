@@ -363,7 +363,7 @@ export class FileService {
 	/**
 	 * Write a complete file using a temporary sibling and atomic rename.
 	 */
-	async writeFileAtomic(relativePath: string, content: string | Uint8Array): Promise<void> {
+	async writeFileAtomic(relativePath: string, content: string | Uint8Array, beforeReplace?: () => Promise<void>): Promise<void> {
 		if (!this.fs.promises.rename) {
 			throw new Error('Atomic rename is unavailable in the configured file system');
 		}
@@ -376,6 +376,8 @@ export class FileService {
 		const tempPath = `${fullPath}.tmp-${process.pid}-${randomUUID()}`;
 		try {
 			await this.fs.promises.writeFile(tempPath, content);
+			// 換掉原檔前的最後檢查；丟出錯誤就保留原檔
+			await beforeReplace?.();
 			await this.fs.promises.rename(tempPath, fullPath);
 		} catch (error) {
 			if (this.fs.existsSync(tempPath)) {

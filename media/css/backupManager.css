@@ -295,7 +295,7 @@ body.theme-dark #backupManagerV2 {
 	color: var(--ui-primary);
 }
 
-#backupManagerV2 .bm-k.before {
+#backupManagerV2 .bm-k:is(.before, .conflict-editor, .conflict-external) {
 	color: var(--diff-move);
 }
 

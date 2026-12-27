@@ -7,7 +7,7 @@
     {
       "source": "canonical/SKILL.md",
       "target": ".agents/skills/singular-blockly/SKILL.md",
-      "sha256": "8987018e4c2dea24043df9e3904179c13906470c09cf64cad4387807a306a873",
+      "sha256": "b8803d8be570ac5d83df6caee66533e9f770645a2849e0ac3afc14e372cdbe76",
       "kind": "canonical"
     },
     {

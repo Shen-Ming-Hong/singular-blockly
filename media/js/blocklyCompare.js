@@ -60,6 +60,7 @@ const S = {
 	left: null, // { ref, state, board }
 	right: null,
 	canRestore: false,
+	workspaceConflict: null, // { conflictId } while choosing between the editor's and an external version (spec 090)
 	importPreview: null, // { requestId } while previewing a block import (spec 085)
 	enabled: true,
 	items: [],
@@ -127,6 +128,12 @@ function versionName(ref) {
 	}
 	if (kind === 'before-restore') {
 		return t('BACKUP_MGR_TITLE_BEFORE', 'Before restore');
+	}
+	if (kind === 'conflict-editor') {
+		return t('BACKUP_MGR_TITLE_CONFLICT_EDITOR', 'Your version (before an external change)');
+	}
+	if (kind === 'conflict-external') {
+		return t('BACKUP_MGR_TITLE_CONFLICT_EXTERNAL', 'External version (AI or another program)');
 	}
 	return ref.name;
 }
@@ -926,8 +933,8 @@ function renderTxt() {
 		canvas.scrollTo(keep);
 		view.guardReadonly(canvas);
 	};
-	side($('bdTxtL'), S.left, data.leftDoc, 'left', t('BLOCK_DIFF_LEFT', 'Left (older)'));
-	side($('bdTxtR'), S.right, data.rightDoc ? rightShown : null, 'right', t('BLOCK_DIFF_RIGHT', 'Right (newer)'));
+	side($('bdTxtL'), S.left, data.leftDoc, 'left', sideLabel('LEFT'));
+	side($('bdTxtR'), S.right, data.rightDoc ? rightShown : null, 'right', sideLabel('RIGHT'));
 	// 右邊正在預覽套用後的樣子時，在標題後面註明（和積木的預覽同一個寫法）
 	if (ids.length && data.rightDoc) {
 		$('bdTxtR').querySelector('.bd-txt-side-h').insertAdjacentHTML(
@@ -1079,7 +1086,7 @@ function applyLayout(split) {
 	marks.removeAttribute('title');
 	$('frame').classList.toggle('bd-plain', !S.marks);
 	if (split && S.left && S.right) {
-		$('bdPaneLH').innerHTML = `${esc(t('BLOCK_DIFF_LEFT', 'Left (older)'))} <b>${esc(versionName(S.left.ref))}</b>${readOnlyTag(S.left.ref)}`;
+		$('bdPaneLH').innerHTML = `${esc(sideLabel('LEFT'))} <b>${esc(versionName(S.left.ref))}</b>${readOnlyTag(S.left.ref)}`;
 		paneRightHeader();
 	}
 	if (!split) {
@@ -1096,7 +1103,7 @@ function paneRightHeader() {
 				t('BLOCK_DIFF_PREVIEW', 'Preview after applying (not saved)')
 			)}</span>`
 		: '';
-	$('bdPaneRH').innerHTML = `${esc(t('BLOCK_DIFF_RIGHT', 'Right (newer)'))} <b>${esc(versionName(S.right.ref))}</b>${readOnlyTag(S.right.ref)}${prev}`;
+	$('bdPaneRH').innerHTML = `${esc(sideLabel('RIGHT'))} <b>${esc(versionName(S.right.ref))}</b>${readOnlyTag(S.right.ref)}${prev}`;
 }
 
 /** 待套用（含連帶）的項目 */
@@ -1576,14 +1583,33 @@ function updateRelatedTxt(rel) {
 	}
 }
 
+/** 衝突的兩份沒有新舊之分，只顯示版本名稱 */
+function sideLabel(side) {
+	if (S.workspaceConflict) {
+		return '';
+	}
+	return side === 'LEFT' ? t('BLOCK_DIFF_LEFT', 'Left (older)') : t('BLOCK_DIFF_RIGHT', 'Right (newer)');
+}
+
 /** spec 085: the import preview shows Add and Cancel instead of the version pickers and restore buttons. */
 function renderImportPreview() {
-	const preview = Boolean(S.importPreview);
+	const conflict = Boolean(S.workspaceConflict);
+	const preview = Boolean(S.importPreview) || conflict;
 	$('frame').classList.toggle('import-preview', preview);
 	$('bdImportActions').hidden = !preview;
 	for (const id of ['bdFrom', 'bdTo', 'bdSwap']) {
 		$(id).disabled = preview;
 	}
+	$('bdImportAdd').textContent = conflict ? t('WORKSPACE_CONFLICT_USE_EDITOR', 'Use my version') : t('BLOCK_IMPORT_ADD', 'Add');
+	$('bdImportCancel').textContent = conflict ? t('WORKSPACE_CONFLICT_USE_EXTERNAL', 'Use external version') : t('CONFIRM_DIALOG_CANCEL', 'Cancel');
+	$('bdLeftLabel').textContent = sideLabel('LEFT');
+	$('bdRightLabel').textContent = sideLabel('RIGHT');
+	// 兩份一樣可以選，不用主要樣式暗示哪一份比較好
+	$('bdImportAdd').classList.toggle('bd-primary', !conflict);
+}
+
+function chooseConflictVersion(choice) {
+	vscode.postMessage({ command: 'workspaceConflictChoice', conflictId: S.workspaceConflict.conflictId, choice });
 }
 
 function decideImportPreview(decision) {
@@ -1603,6 +1629,8 @@ function renderNote() {
 	let action = null;
 	if (S.loadError) {
 		text = t('BLOCK_DIFF_ERROR_MISSING', 'This backup no longer exists. Pick another version.');
+	} else if (S.workspaceConflict) {
+		text = t('WORKSPACE_CONFLICT_COMPARE_NOTE', 'Your version is on the left and the external version is on the right. Choose one to keep using; the other stays in your backups.');
 	} else if (S.importPreview) {
 		text = t('BLOCK_IMPORT_PREVIEW_NOTE', 'Preview only: the right side shows the project after adding the blocks. Nothing is written until you choose Add.');
 	} else if (!S.enabled) {
@@ -1870,8 +1898,6 @@ function updateTexts() {
 	document.title = title;
 	$('bdTitle').textContent = title;
 	$('bdVersions').setAttribute('aria-label', t('BLOCK_DIFF_VERSIONS', 'Choose two programs to compare'));
-	$('bdLeftLabel').textContent = t('BLOCK_DIFF_LEFT', 'Left (older)');
-	$('bdRightLabel').textContent = t('BLOCK_DIFF_RIGHT', 'Right (newer)');
 	applyLayout(isSplit());
 	for (const [id, key, fallback] of [
 		['bdSwap', 'BLOCK_DIFF_SWAP', 'Swap sides'],
@@ -1894,8 +1920,7 @@ function updateTexts() {
 		$(id).setAttribute('aria-label', label);
 	}
 	$('bdStageAll').textContent = t('BLOCK_DIFF_STAGE_ALL', 'Mark all to apply');
-	$('bdImportAdd').textContent = t('BLOCK_IMPORT_ADD', 'Add');
-	$('bdImportCancel').textContent = t('CONFIRM_DIALOG_CANCEL', 'Cancel');
+	renderImportPreview();
 	if (S.versions.length) {
 		fillSelects();
 	}
@@ -1941,8 +1966,8 @@ function bindEvents() {
 		renderTxt();
 	});
 	$('bdRestoreSel').addEventListener('click', confirmApply);
-	$('bdImportAdd').addEventListener('click', () => decideImportPreview('add'));
-	$('bdImportCancel').addEventListener('click', () => decideImportPreview('cancel'));
+	$('bdImportAdd').addEventListener('click', () => (S.workspaceConflict ? chooseConflictVersion('editor') : decideImportPreview('add')));
+	$('bdImportCancel').addEventListener('click', () => (S.workspaceConflict ? chooseConflictVersion('external') : decideImportPreview('cancel')));
 	$('bdClearStaged').addEventListener('click', () => {
 		S.checked.clear();
 		refreshPreview();
@@ -2014,6 +2039,7 @@ window.addEventListener('message', async event => {
 			S.right = msg.right;
 			S.canRestore = Boolean(msg.canRestore);
 			S.importPreview = msg.importPreview && typeof msg.importPreview.requestId === 'string' ? msg.importPreview : null;
+			S.workspaceConflict = msg.workspaceConflict && typeof msg.workspaceConflict.conflictId === 'string' ? msg.workspaceConflict : null;
 			renderImportPreview();
 			S.enabled = msg.enabled !== false;
 			S.loadError = null;

@@ -10,11 +10,16 @@ import * as vscode from 'vscode';
 import { FileService } from './fileService';
 import { log } from './logging';
 import { validateBlockPackSnapshot } from './blockPackValidator';
+import { ConflictRecord, WorkspaceConflictStore } from './workspaceConflictStore';
+import { collectParts, countChanges, sameParts, WorkspaceEditHistory, WorkspaceParts } from './workspaceParts';
 import {
 	ValidateWorkspaceCandidateMessage,
 	hasWorkspaceDocumentContent,
 	isWorkspaceDocument,
 	WorkspaceCandidateValidationResult,
+	WorkspaceConflictChoice,
+	WorkspaceConflictResolution,
+	WorkspaceConflictView,
 	WorkspaceDocument,
 	WorkspaceLiveLoadResultMessage,
 	WorkspaceRejectionOutcome,
@@ -36,8 +41,15 @@ type LiveLoadChannel = (
 	requestId: string,
 	generation: number,
 	deadlineAt: number,
-	document: WorkspaceDocument
+	document: WorkspaceDocument,
+	/** 不管畫面有沒有改過都載入（使用者已選擇，或要把畫面還原） */
+	force?: boolean
 ) => Promise<WorkspaceLiveLoadResultMessage>;
+
+export interface WorkspaceConflictChannel {
+	show(conflict: WorkspaceConflictView): void;
+	resolved(resolution: WorkspaceConflictResolution): void;
+}
 
 interface RejectedCandidateContext {
 	generation: number;
@@ -57,6 +69,41 @@ interface CandidateCommitPrecondition {
 type ExpectedMainState =
 	| { kind: 'present'; hash: string }
 	| { kind: 'absent' };
+
+/** 磁碟上有編輯器不知道的內容，所以沒寫進去的最新一次存檔；已另存成備份 */
+interface HeldSave {
+	document: WorkspaceDocument;
+	editorBackup: string;
+}
+
+/** 使用者和外部程式同時改了積木，等使用者選一份 */
+interface PendingConflict {
+	id: string;
+	editor: WorkspaceDocument;
+	external: WorkspaceDocument;
+	/** 磁碟上的外部內容；選定時要還是這一份才能寫入 */
+	externalBytes: Buffer;
+	record: Required<ConflictRecord>;
+	/** 兩邊共同的基準；重新開啟後不知道 */
+	base?: WorkspaceParts;
+	/** 畫面目前顯示哪一份 */
+	screen: WorkspaceConflictChoice | 'neither';
+}
+
+type CandidateDecision =
+	| { kind: 'load' }
+	| { kind: 'save-editor'; document: WorkspaceDocument }
+	| { kind: 'conflict'; editor: WorkspaceDocument; base: WorkspaceParts };
+
+/** 準備好新檔案後，發現原檔已經被別的程式換掉 */
+class MainFileReplacedError extends Error {}
+
+const STATUS_MESSAGES: Partial<Record<ValidationStatus, string>> = {
+	conflict: 'The user changed blocks in the editor at the same time. Your version is saved. Do not write blockly/main.json; ask the user to choose a version in the Singular Blockly editor.',
+	'user-kept-editor': 'The user kept the version in the editor. Read blockly/main.json again before making more changes.',
+};
+
+type ValidationStatus = 'accepted' | 'rejected' | 'conflict' | 'user-kept-editor';
 
 /** 還沒開始寫入的編輯器存檔，舊到新；只寫最新一筆，寫不進去才往前找 */
 interface QueuedSave {
@@ -86,6 +133,14 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	private lastValidMemory?: Buffer;
 	private expectedInternalMainState?: ExpectedMainState;
 	private queuedSave?: QueuedSave;
+	private conflictChannel?: WorkspaceConflictChannel;
+	private readonly conflictStore: WorkspaceConflictStore;
+	/** 編輯器和磁碟最後一次一致的程式 */
+	private synced?: { document: WorkspaceDocument; parts: WorkspaceParts };
+	private readonly editHistory = new WorkspaceEditHistory();
+	private held?: HeldSave;
+	private conflict?: PendingConflict;
+	private activeCandidates = 0;
 	private workspaceTransactionTail: Promise<void> = Promise.resolve();
 	private disposed = false;
 
@@ -98,7 +153,9 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			issue: WorkspaceValidationIssue,
 			outcome: WorkspaceRejectionOutcome
 		) => void | Promise<void>
-	) {}
+	) {
+		this.conflictStore = new WorkspaceConflictStore(fileService, now);
+	}
 
 	start(workspaceApi: Pick<typeof vscode.workspace, 'createFileSystemWatcher'> = vscode.workspace): this {
 		if (this.watcher || this.disposed) {return this;}
@@ -117,7 +174,7 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	attachChannels(validation: ValidationChannel, liveLoad: LiveLoadChannel, ready = true): void {
 		this.validationChannel = validation;
 		this.liveLoadChannel = liveLoad;
-		this.channelsReady = false;
+		this.markChannelsLoading();
 		if (ready) {this.markChannelsReady();}
 	}
 
@@ -129,17 +186,56 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			log('Replaying the workspace candidate deferred until the editor was ready', 'info');
 			this.scheduleCandidate(false);
 		}
+		if (this.conflictStore.hasRecord()) {
+			void this.runExclusiveWorkspaceTransaction(() => this.resumeConflict())
+				.catch(() => log('Unresolved workspace conflict could not be resumed', 'warn'));
+		}
 	}
 
-	/** The attached WebView is (re)loading; defer candidates until {@link markChannelsReady}. */
+	attachConflictChannel(channel: WorkspaceConflictChannel): void {
+		this.conflictChannel = channel;
+	}
+
+	/**
+	 * The attached WebView is (re)loading; defer candidates until {@link markChannelsReady}.
+	 * 還沒選的衝突已經寫成備份與記號，編輯器準備好之後由 {@link resumeConflict} 再問一次。
+	 */
 	markChannelsLoading(): void {
 		this.channelsReady = false;
+		this.held = undefined;
+		this.conflict = undefined;
+	}
+
+	/** 使用者放開拖曳中的積木：處理剛才延後的外部內容 */
+	markEditorIdle(): void {
+		if (this.channelsReady && this.hasDeferredCandidate) {this.scheduleCandidate(false);}
+	}
+
+	/** 開啟的專案還沒有 main.json；之後出現的檔案若不是編輯器寫的，就是外部程式建立的 */
+	markNewProject(): void {
+		this.expectedInternalMainState = { kind: 'absent' };
+		this.synced = undefined;
+		this.editHistory.clear();
+	}
+
+	/** 使用者自己要求換掉 main.json（還原備份）：和存檔依序執行，而且不當成外部修改 */
+	async replaceMainFile(write: () => Promise<void>): Promise<void> {
+		await this.runExclusiveWorkspaceTransaction(async () => {
+			await write();
+			const bytes = await this.fileService.readBuffer(MAIN_PATH);
+			this.expectMainBytes(bytes);
+			this.setSynced(WorkspaceCandidateService.parseDocument(bytes));
+			// 剛才沒寫進去的存檔已經在備份裡
+			this.held = undefined;
+			await this.conflictStore.deleteRecord();
+		});
 	}
 
 	detachChannels(): void {
 		this.validationChannel = undefined;
 		this.liveLoadChannel = undefined;
-		this.channelsReady = false;
+		this.conflictChannel = undefined;
+		this.markChannelsLoading();
 	}
 
 	/**
@@ -207,9 +303,16 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		return save;
 	}
 
+	/**
+	 * 一起寫入 main.json 與 .bak。
+	 * 編輯器的存檔（沒有 precondition 也沒有 replaces）遇到磁碟上有不認得的內容時不覆寫：先留成備份，
+	 * 交給外部內容的驗證流程決定，並回傳 false。
+	 * @param replaces 已經處理過、可以被換掉的磁碟內容
+	 */
 	private async commitValidDocument(
 		document: WorkspaceDocument,
-		precondition?: CandidateCommitPrecondition
+		precondition?: CandidateCommitPrecondition,
+		replaces?: { bytes: Buffer | undefined; byUser: boolean }
 	): Promise<boolean> {
 		if (this.disposed) {return false;}
 		const bytes = Buffer.from(`${JSON.stringify(document, null, 2)}\n`);
@@ -222,18 +325,87 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 				!previousMain?.equals(precondition.candidate)
 			)
 		) {return false;}
+		if (replaces && !WorkspaceCandidateService.sameBytes(previousMain, replaces.bytes)) {return false;}
+		const isEditorSave = !precondition && !replaces;
+		if (isEditorSave && (this.conflict || this.isUnknownMain(previousMain))) {
+			await this.holdEditorSave(document, bytes);
+			return false;
+		}
+		const previousExpected = this.expectedInternalMainState;
 		try {
 			this.expectMainBytes(bytes);
-			await this.fileService.writeFileAtomic(MAIN_PATH, bytes);
+			await this.fileService.writeFileAtomic(MAIN_PATH, bytes, async () => {
+				if (!WorkspaceCandidateService.sameBytes(await this.readExistingBytes(MAIN_PATH), previousMain)) {
+					throw new MainFileReplacedError();
+				}
+			});
 			await this.fileService.writeFileAtomic(BACKUP_PATH, bytes);
 			this.lastValidMemory = bytes;
+			this.setSynced(document, isEditorSave || replaces?.byUser);
+			// 之前沒寫進去的存檔比這一筆舊，不能再拿來寫
+			if (isEditorSave) {await this.releaseHeldSave();}
 			return true;
 		} catch (error) {
 			this.lastValidMemory = previousMemory;
-			await this.restoreBytes(MAIN_PATH, previousMain);
+			if (error instanceof MainFileReplacedError) {
+				this.expectedInternalMainState = previousExpected;
+				if (isEditorSave) {await this.holdEditorSave(document, bytes);}
+				return false;
+			}
+			// 失敗的同時外部又寫了新內容，就留著它，不拿舊內容蓋掉
+			if (!await this.restoreSnapshotIfUnchanged(MAIN_PATH, previousMain, bytes)) {
+				this.expectedInternalMainState = previousExpected;
+			}
 			await this.restoreBytes(BACKUP_PATH, previousBackup);
 			throw error;
 		}
+	}
+
+	/** 磁碟內容不是編輯器寫的，也不是它載入的 */
+	private isUnknownMain(main: Buffer | undefined): boolean {
+		const expected = this.expectedInternalMainState;
+		return Boolean(main && expected && (
+			expected.kind === 'absent' || expected.hash !== WorkspaceCandidateService.sha256(main)
+		));
+	}
+
+	private setSynced(document: WorkspaceDocument | undefined, editedByUser = false): void {
+		const parts = document && collectParts(document);
+		if (editedByUser && parts) {
+			this.editHistory.record(this.synced?.parts ?? new Map(), parts, this.now().getTime());
+		} else {
+			this.editHistory.clear();
+		}
+		this.synced = document && parts ? { document, parts } : undefined;
+	}
+
+	/** 先留備份，這樣還沒判斷完就關掉視窗也不會遺失 */
+	private async holdEditorSave(document: WorkspaceDocument, bytes: Buffer): Promise<void> {
+		if (this.conflict) {
+			// 畫面不是使用者的版本時（重新開啟後還沒選），載入時的整理不算使用者的修改
+			if (this.conflict.screen !== 'editor') {return;}
+			this.conflict.editor = document;
+			await this.conflictStore.writeBackup(this.conflict.record.editorBackup, bytes);
+			return;
+		}
+		const editorBackup = this.held?.editorBackup ?? this.conflictStore.createName('editor');
+		const isFirst = !this.held;
+		this.held = { document, editorBackup };
+		log('Editor save held: main.json was changed by another program', 'info');
+		await this.conflictStore.writeBackup(editorBackup, bytes);
+		if (isFirst) {await this.conflictStore.writeRecord({ editorBackup });}
+		// 監看事件可能晚到或漏掉；沒有正在處理的外部內容時自己排一次
+		if (!this.debounceTimer && this.activeCandidates === 0 && (this.channelsReady || !this.hasDeferredCandidate)) {
+			this.scheduleCandidate(false);
+		}
+	}
+
+	private async releaseHeldSave(): Promise<void> {
+		const held = this.held;
+		if (!held) {return;}
+		this.held = undefined;
+		await this.conflictStore.deleteRecord();
+		await this.conflictStore.deleteBackup(held.editorBackup);
 	}
 
 	/** Seed recovery state after the existing project has loaded successfully in Blockly. */
@@ -259,7 +431,13 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		} catch {
 			return false;
 		}
-		if (!currentMain.equals(expectedMainBytes)) {return false;}
+		this.setSynced(document);
+		this.editHistory.reset();
+		if (!currentMain.equals(expectedMainBytes)) {
+			// 載入期間檔案又被改了：編輯器只認得它載入的那一份
+			this.expectMainBytes(expectedMainBytes);
+			return false;
+		}
 
 		const bytes = Buffer.from(`${JSON.stringify(document, null, 2)}\n`);
 		if (mainBlockStateRepaired !== true) {
@@ -333,6 +511,15 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 
 	/** Process a candidate immediately; exposed for integration tests and explicit initial gates. */
 	async processCandidate(deleted = false, observationRevision = this.observationRevision): Promise<void> {
+		this.activeCandidates++;
+		try {
+			await this.checkCandidate(deleted, observationRevision);
+		} finally {
+			this.activeCandidates--;
+		}
+	}
+
+	private async checkCandidate(deleted: boolean, observationRevision: number): Promise<void> {
 		if (this.disposed) {return;}
 		const generation = ++this.generation;
 		let bytes: Buffer | undefined;
@@ -432,6 +619,7 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			return;
 		}
 		if (result.requestId !== requestId || result.generation !== generation) {return;}
+		if (result.valid) {this.noteEditorDocument(result.editorDocument);}
 		if (!result.valid) {
 			await this.rejectCandidate({
 				generation, observationRevision, candidate: bytes, issue: result.issue, deleted: false,
@@ -445,7 +633,8 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			bytes,
 			result.normalizedDocument,
 			requestId,
-			deadlineAt
+			deadlineAt,
+			result.editorDocument
 		));
 	}
 
@@ -455,14 +644,33 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		candidate: Buffer,
 		normalizedDocument: WorkspaceDocument,
 		requestId: string,
-		deadlineAt: number
+		deadlineAt: number,
+		editorDocument?: WorkspaceDocument
 	): Promise<void> {
 		if (!await this.isCandidateCurrent(generation, observationRevision, candidate)) {return;}
+		if (this.conflict) {
+			await this.updateConflict(this.conflict, generation, candidate, normalizedDocument);
+			return;
+		}
+		const decision = this.decide(normalizedDocument, editorDocument);
+		if (decision.kind === 'conflict') {
+			await this.startConflict(generation, candidate, normalizedDocument, decision);
+			return;
+		}
+		if (decision.kind === 'save-editor') {
+			if (await this.commitValidDocument(decision.document, undefined, { bytes: candidate, byUser: true })) {
+				await this.releaseHeldSave();
+				await this.writeValidationStatus(generation, 'accepted');
+			}
+			return;
+		}
 		const liveLoadChannel = this.liveLoadChannel;
 		if (!liveLoadChannel || !this.channelsReady) {
 			this.deferCandidate(generation, observationRevision);
 			return;
 		}
+
+		await this.backUpEditsBeforeLoad(normalizedDocument);
 
 		let liveResult: WorkspaceLiveLoadResultMessage;
 		try {
@@ -489,7 +697,9 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			return;
 		}
 		if (this.isSuperseded(generation, observationRevision)) {
-			await this.restoreLiveWorkspace(generation);
+			// 編輯器沒有載入：畫面還是使用者的，不用還原
+			if (!liveResult?.success && (liveResult?.editorBusy || liveResult?.editorDocument)) {return;}
+			await this.restoreLiveWorkspace(generation, !liveResult?.success);
 			return;
 		}
 		if (!isWorkspaceLiveLoadResultMessage(liveResult)) {
@@ -504,6 +714,18 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			});
 			return;
 		}
+		if (!liveResult.success && liveResult.editorBusy) {
+			this.deferCandidate(generation, observationRevision);
+			return;
+		}
+		if (!liveResult.success && liveResult.editorDocument) {
+			// 驗證之後畫面又改了：用最新的畫面重新判斷
+			this.noteEditorDocument(liveResult.editorDocument);
+			await this.processValidatedCandidate(
+				generation, observationRevision, candidate, normalizedDocument, requestId, deadlineAt, liveResult.editorDocument
+			);
+			return;
+		}
 		if (!liveResult.success) {
 			await this.rejectAfterLiveLoadFailure({
 				generation,
@@ -515,7 +737,7 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			return;
 		}
 		if (!await this.isCandidateCurrent(generation, observationRevision, candidate)) {
-			await this.restoreLiveWorkspace(generation);
+			await this.restoreLiveWorkspace(generation, false);
 			return;
 		}
 
@@ -526,11 +748,11 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 				candidate,
 			});
 			if (!committed) {
-				await this.restoreLiveWorkspace(generation);
+				await this.restoreLiveWorkspace(generation, false);
 				return;
 			}
 		} catch {
-			await this.restoreLiveWorkspace(generation);
+			await this.restoreLiveWorkspace(generation, false);
 			await this.quarantineAndRecover({
 				generation,
 				observationRevision,
@@ -540,8 +762,186 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			});
 			return;
 		}
+		await this.releaseHeldSave();
 		await this.writeValidationStatus(generation, 'accepted');
 		log(`Workspace candidate generation ${generation} committed after runtime validation`, 'info');
+	}
+
+	/** 編輯器回報的畫面比還沒寫的存檔新；之後再有存檔會換成更新的 */
+	private noteEditorDocument(document: WorkspaceDocument | undefined): void {
+		if (this.held && document) {this.held.document = document;}
+	}
+
+	/** 外部內容通過驗證後怎麼處理。editorDocument 是驗證時的畫面；之後才擋下的存檔比它新。 */
+	private decide(external: WorkspaceDocument, editorDocument?: WorkspaceDocument): CandidateDecision {
+		const editor = this.held?.document ?? editorDocument;
+		const editorParts = editor && collectParts(editor);
+		const externalParts = collectParts(external);
+		const synced = this.synced?.parts;
+		if (editor && editorParts && (synced ? !sameParts(editorParts, synced) : this.held)) {
+			const nothingToChoose = sameParts(editorParts, externalParts) || (synced && sameParts(externalParts, synced));
+			return nothingToChoose
+				? { kind: 'save-editor', document: editor }
+				: { kind: 'conflict', editor, base: synced ?? new Map() };
+		}
+		if (this.synced && synced && !sameParts(externalParts, synced)) {
+			const base = this.editHistory.findStaleBase(synced, externalParts, this.now().getTime());
+			if (base) {return { kind: 'conflict', editor: editor ?? this.synced.document, base };}
+		}
+		return { kind: 'load' };
+	}
+
+	/** 看起來不是同時修改，但使用者（可能）改過的內容即將被換掉：留一份，判斷錯了也找得回來 */
+	private async backUpEditsBeforeLoad(external: WorkspaceDocument): Promise<void> {
+		if (!this.synced || !this.editHistory.hasEdits || sameParts(collectParts(external), this.synced.parts)) {return;}
+		await this.conflictStore.writeBackup(
+			this.conflictStore.createName('editor'),
+			Buffer.from(`${JSON.stringify(this.synced.document, null, 2)}\n`)
+		);
+		this.editHistory.clear();
+	}
+
+	private async startConflict(
+		generation: number,
+		externalBytes: Buffer,
+		external: WorkspaceDocument,
+		{ editor, base }: { editor: WorkspaceDocument; base: WorkspaceParts }
+	): Promise<void> {
+		const record = {
+			editorBackup: this.held?.editorBackup ?? this.conflictStore.createName('editor'),
+			externalBackup: this.conflictStore.createName('external'),
+		};
+		await this.conflictStore.writeBackup(record.editorBackup, Buffer.from(`${JSON.stringify(editor, null, 2)}\n`));
+		await this.conflictStore.writeBackup(record.externalBackup, externalBytes);
+		await this.conflictStore.writeRecord(record);
+		this.held = undefined;
+		this.conflict = { id: randomUUID(), editor, external, externalBytes, record, base, screen: 'editor' };
+		log('Workspace conflict: waiting for the user to choose a version', 'info');
+		await this.writeValidationStatus(generation, 'conflict');
+		this.showConflict();
+	}
+
+	/** 還沒選之前，外部又寫了新內容 */
+	private async updateConflict(
+		conflict: PendingConflict,
+		generation: number,
+		externalBytes: Buffer,
+		external: WorkspaceDocument
+	): Promise<void> {
+		if (!externalBytes.equals(conflict.externalBytes)) {
+			await this.conflictStore.writeBackup(conflict.record.externalBackup, externalBytes);
+			conflict.external = external;
+			conflict.externalBytes = externalBytes;
+			if (conflict.screen === 'external') {conflict.screen = 'neither';}
+			await this.writeValidationStatus(generation, 'conflict');
+		}
+		this.showConflict();
+	}
+
+	/** 上次還沒選就關掉編輯器：畫面已經載入磁碟上的外部版本，再問一次 */
+	private async resumeConflict(): Promise<void> {
+		if (this.disposed || this.conflict || this.held || !this.channelsReady) {return;}
+		const record = await this.conflictStore.readRecord();
+		const externalBytes = await this.readExistingBytes(MAIN_PATH);
+		const external = externalBytes && WorkspaceCandidateService.parseDocument(externalBytes);
+		if (!record || !externalBytes || !external) {return;}
+		const packs = (record.editor.workspace as { customBlocks?: unknown }).customBlocks;
+		const sameProgram = sameParts(collectParts(record.editor), this.synced?.parts ?? collectParts(external));
+		if (sameProgram || (packs !== undefined && !validateBlockPackSnapshot(packs).ok)) {
+			await this.conflictStore.deleteRecord();
+			if (sameProgram) {
+				await this.conflictStore.deleteBackup(record.editorBackup);
+				await this.conflictStore.deleteBackup(record.externalBackup);
+			}
+			return;
+		}
+		const externalBackup = record.externalBackup ?? this.conflictStore.createName('external');
+		await this.conflictStore.writeBackup(externalBackup, externalBytes);
+		await this.conflictStore.writeRecord({ editorBackup: record.editorBackup, externalBackup });
+		this.conflict = {
+			id: randomUUID(),
+			editor: record.editor,
+			external,
+			externalBytes,
+			record: { editorBackup: record.editorBackup, externalBackup },
+			screen: 'external',
+		};
+		this.showConflict();
+	}
+
+	private showConflict(): void {
+		const conflict = this.conflict;
+		if (!conflict) {return;}
+		this.conflictChannel?.show({
+			conflictId: conflict.id,
+			...(conflict.base ? {
+				editorChanges: countChanges(conflict.base, collectParts(conflict.editor)),
+				externalChanges: countChanges(conflict.base, collectParts(conflict.external)),
+			} : {}),
+			...conflict.record,
+		});
+	}
+
+	/** 使用者選了一份；另一份留在備份。做不到時維持衝突並重新詢問，不會只留下一份。 */
+	async resolveConflict(conflictId: string, choice: WorkspaceConflictChoice): Promise<void> {
+		await this.runExclusiveWorkspaceTransaction(async () => {
+			const conflict = this.conflict;
+			if (!conflict || conflict.id !== conflictId) {return;}
+			try {
+				if (await this.applyChoice(conflict, choice)) {
+					this.conflict = undefined;
+					await this.conflictStore.deleteRecord();
+					const { editorBackup, externalBackup } = conflict.record;
+					await this.conflictStore.deleteBackup(choice === 'editor' ? editorBackup : externalBackup);
+					await this.writeValidationStatus(this.generation, choice === 'editor' ? 'user-kept-editor' : 'accepted');
+					this.conflictChannel?.resolved({
+						conflictId, choice, backupName: choice === 'editor' ? externalBackup : editorBackup,
+					});
+					return;
+				}
+			} catch {
+				log('Workspace conflict choice could not be applied', 'warn');
+			}
+			this.showConflict();
+		});
+	}
+
+	private async applyChoice(conflict: PendingConflict, choice: WorkspaceConflictChoice): Promise<boolean> {
+		// 外部剛好又寫了新內容：先更新對話框，不能蓋掉使用者沒看過的版本
+		if (!WorkspaceCandidateService.sameBytes(await this.readExistingBytes(MAIN_PATH), conflict.externalBytes)) {
+			this.scheduleCandidate(!this.fileService.fileExists(MAIN_PATH));
+			return false;
+		}
+		let document = conflict[choice];
+		if (conflict.screen !== choice) {
+			const loaded = await this.loadIntoEditor(document);
+			if (!loaded) {
+				conflict.screen = 'neither';
+				if (await this.loadIntoEditor(conflict.editor)) {conflict.screen = 'editor';}
+				return false;
+			}
+			conflict.screen = choice;
+			document = loaded;
+		}
+		return await this.commitValidDocument(document, undefined, {
+			bytes: conflict.externalBytes, byUser: choice === 'editor',
+		});
+	}
+
+	private async loadIntoEditor(document: WorkspaceDocument): Promise<WorkspaceDocument | undefined> {
+		if (!this.liveLoadChannel) {return undefined;}
+		const deadlineAt = Date.now() + this.timeoutMs;
+		const requestId = randomUUID();
+		try {
+			const result = await this.withDeadline(
+				this.liveLoadChannel(requestId, this.generation, deadlineAt, document, true), deadlineAt
+			);
+			return isWorkspaceLiveLoadResultMessage(result) && result.requestId === requestId && result.success
+				? result.normalizedDocument
+				: undefined;
+		} catch {
+			return undefined;
+		}
 	}
 
 	private runExclusiveWorkspaceTransaction<T>(operation: () => Promise<T>): Promise<T> {
@@ -579,7 +979,15 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		if (!deleted && expected?.kind === 'present' && this.fileService.fileExists(MAIN_PATH)) {
 			try {
 				const currentHash = WorkspaceCandidateService.sha256(await this.fileService.readBuffer(MAIN_PATH));
-				if (currentHash === expected.hash) {return;}
+				if (currentHash === expected.hash && !this.conflict) {
+					// 外部又改回編輯器認得的內容：剛才沒寫的存檔可以寫了
+					if (this.held) {
+						await this.runExclusiveWorkspaceTransaction(async () => {
+							if (this.held) {await this.commitValidDocument(this.held.document);}
+						});
+					}
+					return;
+				}
 			} catch {
 				// Process the event through the normal recovery path.
 			}
@@ -608,13 +1016,20 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		if (!await this.isRejectedCandidateCurrent(generation, observationRevision, candidate, deleted)) {return;}
 
 		let outcome: WorkspaceRejectionOutcome = 'quarantined';
-		const recovery = allowRecovery ? await this.getRecoveryBytes(candidate) : undefined;
+		let recovery = this.conflict?.externalBytes ?? (allowRecovery ? await this.getRecoveryBytes(candidate) : undefined);
 		if (!await this.isRejectedCandidateCurrent(generation, observationRevision, candidate, deleted)) {return;}
+		if (this.held) {
+			// 外部內容是壞的，沒有東西要選：直接存使用者的版本
+			if (!await this.commitValidDocument(this.held.document, undefined, { bytes: candidate, byUser: true })) {return;}
+			await this.releaseHeldSave();
+			outcome = 'restored';
+			recovery = undefined;
+		}
 		if (recovery) {
 			try {
 				this.expectMainBytes(recovery);
 				await this.fileService.writeFileAtomic(MAIN_PATH, recovery);
-				this.lastValidMemory = recovery;
+				if (!this.conflict) {this.lastValidMemory = recovery;}
 				outcome = 'restored';
 			} catch {
 				log(`Workspace candidate recovery write failed: ${issue.code}`, 'warn');
@@ -634,7 +1049,7 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 
 	private async writeValidationStatus(
 		generation: number,
-		status: 'accepted' | 'rejected',
+		status: ValidationStatus,
 		issue?: WorkspaceValidationIssue
 	): Promise<void> {
 		const document = {
@@ -642,6 +1057,7 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			status,
 			generation,
 			...(issue ? { issue } : {}),
+			...(STATUS_MESSAGES[status] ? { message: STATUS_MESSAGES[status] } : {}),
 			updatedAt: this.now().toISOString(),
 		};
 		try {
@@ -665,7 +1081,8 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			: undefined;
 	}
 
-	private async restoreLiveWorkspace(generation: number): Promise<void> {
+	/** @param force false：載入成功後使用者又改了畫面就不還原，下一次驗證會把它當成使用者的修改 */
+	private async restoreLiveWorkspace(generation: number, force = true): Promise<void> {
 		const recovery = await this.getRecoveryBytes();
 		if (!recovery || !this.liveLoadChannel) {return;}
 		try {
@@ -673,12 +1090,12 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 			if (!isWorkspaceDocument(document)) {return;}
 			const deadlineAt = Date.now() + this.timeoutMs;
 			const requestId = randomUUID();
-			const result = await this.withDeadline(this.liveLoadChannel(requestId, generation, deadlineAt, document), deadlineAt);
+			const result = await this.withDeadline(this.liveLoadChannel(requestId, generation, deadlineAt, document, force), deadlineAt);
 			if (
 				!isWorkspaceLiveLoadResultMessage(result) ||
 				result.requestId !== requestId ||
 				result.generation !== generation ||
-				!result.success
+				(!result.success && !(result.editorDocument || result.editorBusy))
 			) {
 				log('Workspace live rollback was not acknowledged', 'warn');
 			}
@@ -799,6 +1216,19 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 
 	private static timestamp(date: Date): string {
 		return date.toISOString().replace(/[-:.]/g, '');
+	}
+
+	private static sameBytes(a: Buffer | undefined, b: Buffer | undefined): boolean {
+		return a && b ? a.equals(b) : a === b;
+	}
+
+	private static parseDocument(bytes: Buffer): WorkspaceDocument | undefined {
+		try {
+			const document = JSON.parse(bytes.toString('utf8')) as unknown;
+			return isWorkspaceDocument(document) ? normalizeWorkspaceDocumentBoard(document) : undefined;
+		} catch {
+			return undefined;
+		}
 	}
 
 	private static sha256(bytes: Uint8Array): string {

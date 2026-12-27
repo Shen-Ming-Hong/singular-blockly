@@ -1,0 +1,5 @@
+# 使用者和 AI 同時改積木（spec 090）
+invariant NothingLost holds
+invariant ScreenMatchesDisk holds
+invariant AsksOnlyForBoth holds
+property HeldIsSettled holds

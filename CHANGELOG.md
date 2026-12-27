@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ✨ 新功能 Features
+
+- AI（或其他程式）和你同時改積木時，編輯器會停下來讓你選：可以先比較兩個版本，再決定用哪一份繼續。沒選的那份留在備份，兩邊的修改都不會不見
+  When AI (or another program) and you change the blocks at the same time, the editor now stops and lets you choose: compare the two versions first, then pick the one to keep using. The other version stays in your backups, so neither side's changes are lost
+
 ### ⚡ 改進 Improvements
 
 - 專案裡給 AI 用的技能改寫，讓免費版 GitHub Copilot 這類能力較弱的模型也容易照做：每塊板子有一份精簡的積木表，寫出用途、數值範圍與可以直接複製的寫法，另附範例、固定步驟與檢查清單。下次打開積木編輯器時會自動更新到專案裡
