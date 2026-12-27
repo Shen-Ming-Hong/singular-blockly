@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 專案裡給 AI 用的技能改寫，讓免費版 GitHub Copilot 這類能力較弱的模型也容易照做：每塊板子有一份精簡的積木表，寫出用途、數值範圍與可以直接複製的寫法，另附範例、固定步驟與檢查清單。下次打開積木編輯器時會自動更新到專案裡
   The AI skill installed in your project is rewritten so that smaller models such as the ones in GitHub Copilot Free can follow it: each board has a compact block sheet with purposes, value ranges, and JSON to copy, plus worked examples, fixed steps, and a checklist. It updates in your project the next time you open the block editor
+- 用鍵盤操作積木之後（方向鍵、Tab、Enter 或 D 等），貼上、重複、復原和打開積木清單不再卡住，大型專案差最多
+  After using the keyboard on blocks (arrow keys, Tab, Enter, D and others), pasting, duplicating, undoing and opening the block list no longer freeze; large projects improve the most
 
 ### 🐛 修復 Fixes
 
