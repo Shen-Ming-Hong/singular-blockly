@@ -1040,6 +1040,8 @@ def _unlink(path):
         raise OSError('no remove')
     fn(path)
 
+${CYBERBRICK_REPLACE_FILE_SCRIPT.join('\n')}
+
 try:
     if _exists('/app/rc_main.py'):
         with open('/app/rc_main.py', 'rb') as f:
@@ -1092,14 +1094,7 @@ try:
                             if chunk:
                                 dst.write(chunk)
                 gc.collect()
-                with open(tmp, 'rb') as src2:
-                    with open('/app/rc_main.py', 'w') as f:
-                        while True:
-                            chunk = src2.read(512)
-                            if not chunk:
-                                break
-                            f.write(chunk.decode('utf-8'))
-                _unlink(tmp)
+                _replace(tmp, '/app/rc_main.py')
                 result['rcMainPatched'] = True
 except Exception as exc:
     result['rcMainError'] = str(exc)
