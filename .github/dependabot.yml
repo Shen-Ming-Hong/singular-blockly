@@ -18,6 +18,11 @@ updates:
       - dependency-name: "vitest"
         update-types:
           - "version-update:semver-major"
+      # ts-loader 10 needs TypeScript 7.1.2 or later; this project uses TypeScript 6 (#453, 2026-12-28).
+      # Remove this entry together with the TypeScript 7 upgrade. Security updates are not affected.
+      - dependency-name: "ts-loader"
+        update-types:
+          - "version-update:semver-major"
     groups:
       worker-tests:
         patterns:
