@@ -160,6 +160,7 @@ Recommendation 只能是：
 5. npm 更新至少驗證：`npm ci`、`npm audit`、`npm ls {PACKAGE}`、`npm run ci:static`、`npm run test:unit:ci`（新 worktree 先跑 `npm run compile-tests`，否則沒有測試輸出可跑，#406）。工具鏈／發布相關更新再執行 `npm run test:release` 與 `npm run release:prepare`。
 6. GitHub Actions 更新必須保留完整 commit SHA pin，核對 upstream tag／SHA，並執行 workflow YAML、release contract 與受影響 CI 驗證。
 7. 使用本地 code review 比較 `origin/master...HEAD`，檢查 regression、breaking changes、lockfile 異常、engine／peer mismatch 與供應鏈風險。
+   - **有發布正在準備或凍結時，先比對安裝檔再決定能不能合併：** 在 `origin/master` 與 PR head 的 worktree 各跑一次 `npm run vscode:prepublish`，比對 `dist/` 內（不含 `*.map`）每個檔案的 SHA-256。全部相同才可照常合併，並通知發布的討論串；有任何不同（執行期套件、webpack 這類打包工具），先驗證好、保留到發布完成後再同步重驗。不要只看是不是 devDependency，也不要只看 `release:changes`，它把所有 `package.json` 變更都標成進 VSIX（2026-12-28：#451 相同，#452 的 `extension.js` 不同）。
 8. 例行 Version Update 不自動 bump extension 版本或發布。若使用者要求正式發布，再完整使用 [git-workflow](../git-workflow/SKILL.md) 與 [pr-review-release](../pr-review-release/SKILL.md)。
 
 ## Phase 6：遠端動作與完成條件
