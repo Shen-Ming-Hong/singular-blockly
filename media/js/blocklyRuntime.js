@@ -144,6 +144,83 @@
 		}
 	}
 
+	// Blockly's keyboard-navigation styles use :has(). While that mode is on (after an arrow key, Tab, Enter, D, C...
+	// until the next drag or right click), every inserted node restyles every block, and Blockly reads a computed style
+	// for each field it measures, so pasting or undoing a stack freezes the page. The same conditions are kept as
+	// classes that are refreshed in a microtask, before anything is painted, and only while the mode is on.
+	const FOCUS_CLASSES = [
+		{
+			has: ':has(.blocklyDropDownDiv:focus-within, .blocklyWidgetDiv:focus-within)',
+			className: 'sb-field-editor-focused',
+			find: nav => (nav.querySelector('.blocklyDropDownDiv:focus-within, .blocklyWidgetDiv:focus-within') ? [nav] : []),
+		},
+		{
+			has: ':has(> .blocklyFullBlockField.blocklyPassiveFocus)',
+			className: 'sb-has-passive-field',
+			find: nav => Array.from(nav.querySelectorAll('.blocklyFullBlockField.blocklyPassiveFocus'), field => field.parentElement),
+		},
+		{
+			has: ':has(.blocklyActiveFocus)',
+			className: 'sb-has-active-focus',
+			find: nav => {
+				const found = [];
+				for (const active of nav.querySelectorAll('.blocklyActiveFocus')) {
+					for (let element = active.parentElement; element && element !== nav; element = element.parentElement) {
+						if (element.matches('.blocklyFlyout, .blocklyToolbox, .blocklyWorkspace')) found.push(element);
+					}
+				}
+				return found;
+			},
+		},
+		{
+			has: ':has(~ .blocklyBlockDragSurface .blocklyActiveFocus)',
+			className: 'sb-drag-has-active-focus',
+			find: nav => {
+				const surface = nav.querySelector('.blocklyBlockDragSurface .blocklyActiveFocus')?.closest('.blocklyBlockDragSurface');
+				return surface ? Array.from(surface.parentElement.querySelectorAll(':scope > .blocklySvg')) : [];
+			},
+		},
+	];
+	let focusClassObserver = null;
+
+	function refreshFocusClasses() {
+		const nav = document.querySelector('.blocklyKeyboardNavigation');
+		for (const { className, find } of FOCUS_CLASSES) {
+			const wanted = new Set(nav ? find(nav) : []);
+			for (const element of Array.from(document.getElementsByClassName(className))) {
+				if (!wanted.delete(element)) element.classList.remove(className);
+			}
+			for (const element of wanted) element.classList.add(className);
+		}
+	}
+
+	function replaceKeyboardNavigationHasRules() {
+		const sheet = document.getElementById('blockly-common-style')?.sheet;
+		const controller = Blockly.keyboardNavigationController;
+		if (!sheet || focusClassObserver || typeof controller?.setIsActive !== 'function' || typeof MutationObserver === 'undefined') {
+			return;
+		}
+		for (const rule of sheet.cssRules) {
+			if (!rule.selectorText?.includes('.blocklyKeyboardNavigation') || !rule.selectorText.includes(':has(')) continue;
+			let selector = rule.selectorText;
+			for (const { has, className } of FOCUS_CLASSES) selector = selector.replaceAll(has, `.${className}`);
+			rule.selectorText = selector;
+		}
+		focusClassObserver = new MutationObserver(refreshFocusClasses);
+		document.addEventListener('focusin', refreshFocusClasses, true);
+		document.addEventListener('focusout', () => queueMicrotask(refreshFocusClasses), true);
+		const setIsActive = controller.setIsActive;
+		controller.setIsActive = function (...args) {
+			const result = setIsActive.apply(this, args);
+			focusClassObserver.disconnect();
+			if (controller.getIsActive()) {
+				focusClassObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+			}
+			refreshFocusClasses();
+			return result;
+		};
+	}
+
 	function isRebuilding() {
 		return rebuildDepth > 0;
 	}
@@ -167,6 +244,7 @@
 			});
 			lifecycleStatus = isRebuilding() ? 'rebuilding' : 'ready';
 			window.dispatchEvent(new CustomEvent('blocklyWorkspaceCreated', { detail: { workspace: canonicalWorkspace } }));
+			replaceKeyboardNavigationHasRules();
 			return canonicalWorkspace;
 		} catch (error) {
 			canonicalWorkspace = null;
