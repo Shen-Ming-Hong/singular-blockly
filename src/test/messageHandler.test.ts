@@ -6,6 +6,7 @@
 
 import assert = require('assert');
 import * as sinon from 'sinon';
+import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { describe, it, beforeEach, afterEach } from 'mocha';
@@ -715,6 +716,50 @@ describe('WebView Message Handler', () => {
 			await messageHandler.handleMessage({ command, message: 'Delete?', variableName: 'v', requestId: 'r1', kind: 'remove', packName: 'p', affectedBlocks: 1 });
 		}
 		assert(vscodeMock.window.showWarningMessage.notCalled);
+	});
+
+	describe('sample browser list', () => {
+		const originalFetch = globalThis.fetch;
+		const bundled = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'samples', 'index.json'), 'utf8'));
+		const lists = () => webviewMock.postMessage.args.map(([message]: any[]) => message).filter((message: any) => message.command === 'showSampleBrowser');
+		const settle = () => new Promise(resolve => setImmediate(resolve));
+
+		beforeEach(() => {
+			(messageHandler as any).context.extensionPath = path.join(__dirname, '..', '..');
+		});
+
+		afterEach(() => {
+			globalThis.fetch = originalFetch;
+		});
+
+		it('shows the bundled list before the network answers, then marks it offline', async () => {
+			let fail!: (error: Error) => void;
+			globalThis.fetch = (() => new Promise((_resolve, reject) => {fail = reject;})) as any;
+			const done = messageHandler.handleMessage({ command: 'openSampleBrowserRequest' });
+			await settle();
+
+			assert.strictEqual(lists().length, 1);
+			assert.deepStrictEqual(lists()[0].samples, bundled.samples);
+			assert.strictEqual(lists()[0].isOffline, false);
+
+			fail(new Error('offline'));
+			await done;
+			assert.strictEqual(lists().length, 2);
+			assert.deepStrictEqual(lists()[1].samples, bundled.samples);
+			assert.strictEqual(lists()[1].isOffline, true);
+		});
+
+		it('replaces the bundled list with the cloud list and starts from it next time', async () => {
+			const cloud = { ...bundled, version: 'cloud', samples: bundled.samples.slice(0, 1) };
+			globalThis.fetch = (async () => new Response(JSON.stringify(cloud))) as any;
+			await messageHandler.handleMessage({ command: 'openSampleBrowserRequest' });
+			assert.deepStrictEqual(lists().at(-1).samples, cloud.samples);
+			assert.strictEqual(lists().at(-1).isOffline, false);
+
+			webviewMock.postMessage.resetHistory();
+			await messageHandler.handleMessage({ command: 'openSampleBrowserRequest' });
+			assert.deepStrictEqual(lists()[0].samples, cloud.samples);
+		});
 	});
 
 	it('ignores a sample load over existing blocks that the editor did not confirm', async () => {

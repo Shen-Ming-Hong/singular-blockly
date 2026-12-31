@@ -46,7 +46,7 @@ import {
 	WorkspaceDocument,
 	WorkspaceInitialLoadResultMessage,
 } from '../types/workspaceValidation';
-import { fetchSampleIndex, fetchSampleWorkspace, validateSampleWorkspace, applyNameTranslations } from '../services/sampleBrowserService';
+import { fetchSampleIndex, readBundledSampleIndex, fetchSampleWorkspace, validateSampleWorkspace, applyNameTranslations, type SampleIndex } from '../services/sampleBrowserService';
 import { applyBoardConfig } from '../services/platformioIni';
 import { TxtConnectionService } from '../services/txtConnectionService';
 import { TxtUploader } from '../services/txtUploader';
@@ -360,6 +360,8 @@ export class WebViewMessageHandler {
 	>();
 	private readonly unpinnedPlatformWarnings = new Set<string>();
 	/** True from requestUpload until its result; editor code writes wait meanwhile (spec 078). */
+	/** 這次開啟編輯器後取得的雲端範例清單，再次打開範例瀏覽器時先用它 */
+	private cloudSampleIndex?: SampleIndex;
 	private uploadInProgress = false;
 	/** The latest updateCode received during an upload, written when the upload ends. */
 	private deferredCodeUpdate: any;
@@ -3264,20 +3266,30 @@ export class WebViewMessageHandler {
 
 	// ===== 範例瀏覽器（T011 / T013） =====
 
-	/** T011: 取得範例索引並回傳 WebView */
+	/** T011: 先顯示手邊的範例清單，再用雲端清單更新，網路慢時不必等 */
 	private async handleOpenSampleBrowser(): Promise<void> {
 		const extensionPath = this.context.extensionPath;
-		const result = await fetchSampleIndex(extensionPath);
-
 		const language = this.settingsManager.resolveLanguage(await this.settingsManager.getLanguage());
+		const show = (data: SampleIndex | undefined, isOffline: boolean) => {
+			this.panel.webview.postMessage({
+				command: 'showSampleBrowser',
+				samples: data?.samples ?? [],
+				categories: data?.categories ?? [],
+				language,
+				isOffline,
+			});
+		};
 
-		this.panel.webview.postMessage({
-			command: 'showSampleBrowser',
-			samples: result.data?.samples ?? [],
-			categories: result.data?.categories ?? [],
-			language,
-			isOffline: result.isOffline,
-		});
+		const available = this.cloudSampleIndex ?? readBundledSampleIndex(extensionPath);
+		if (available) {
+			show(available, false);
+		}
+
+		const result = await fetchSampleIndex(extensionPath);
+		if (!result.isOffline) {
+			this.cloudSampleIndex = result.data;
+		}
+		show(result.data, result.isOffline);
 	}
 
 	/** T013: 取得並驗證選定範例，回傳 WebView 以載入工作區 */
