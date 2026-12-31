@@ -55,8 +55,12 @@ function linkSignals(timeoutMs: number, outer?: AbortSignal): { signal: AbortSig
 	};
 }
 
-async function readJson(response: Response): Promise<unknown> {
-	const text = await response.text();
+interface AcademyAnswer {
+	response: Response;
+	body: unknown;
+}
+
+function parseJson(text: string): unknown {
 	if (!text || text.length > MAX_RESPONSE_CHARS) {return undefined;}
 	try {
 		return JSON.parse(text) as unknown;
@@ -107,15 +111,17 @@ export class AcademyAiClient {
 		return headers;
 	}
 
-	private async request(path: string, init: RequestInit, timeoutMs: number, outer?: AbortSignal): Promise<Response> {
+	/** Reads the whole answer before returning, so the time limit and `outer` also cover a body that stalls. */
+	private async request(path: string, init: RequestInit, timeoutMs: number, outer?: AbortSignal): Promise<AcademyAnswer> {
 		const linked = linkSignals(timeoutMs, outer);
 		this.inFlight += 1;
 		try {
-			return await this.fetchImpl(new URL(path, this.origin).toString(), {
+			const response = await this.fetchImpl(new URL(path, this.origin).toString(), {
 				...init,
 				redirect: 'error',
 				signal: linked.signal,
 			});
+			return { response, body: parseJson(await response.text()) };
 		} catch (error) {
 			if (isAbortError(error) && outer?.aborted) {throw error;}
 			throw new AcademyAiError({ status: 0, code: isAbortError(error) ? 'TIMEOUT' : 'NETWORK' });
@@ -133,20 +139,19 @@ export class AcademyAiClient {
 	 */
 	async warm(): Promise<void> {
 		try {
-			const response = await this.request(
+			// request() reads the short body, which hands the connection back for the next suggestion.
+			await this.request(
 				ACADEMY_SUGGEST_PATH,
 				{ method: 'GET', headers: { 'X-Singular-Client': `singular-blockly/${this.clientVersion || '0.0.0'}` } },
 				WARM_TIMEOUT_MS
 			);
-			// Reading the short body hands the connection back for the next suggestion.
-			await response.arrayBuffer().catch(() => undefined);
 		} catch {
 			// Only a head start; the next suggestion opens its own connection if this one failed.
 		}
 	}
 
 	async exchangeToken(code: string, codeVerifier: string, redirectUri: string): Promise<AcademyTokenResult> {
-		const response = await this.request(
+		const { response, body } = await this.request(
 			ACADEMY_TOKEN_PATH,
 			{
 				method: 'POST',
@@ -155,7 +160,6 @@ export class AcademyAiClient {
 			},
 			TOKEN_TIMEOUT_MS
 		);
-		const body = await readJson(response);
 		if (!response.ok) {throw new AcademyAiError(toErrorInfo(response, body));}
 		const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
 		const token = record.token;
@@ -180,13 +184,12 @@ export class AcademyAiClient {
 		signal?: AbortSignal,
 		options: AcademySuggestOptions = {}
 	): Promise<AcademySuggestReply> {
-		const response = await this.request(
+		const { response, body } = await this.request(
 			ACADEMY_SUGGEST_PATH,
 			{ method: 'POST', headers: this.headers(token, options), body: JSON.stringify({ prefix, suffix }) },
 			SUGGEST_TIMEOUT_MS,
 			signal
 		);
-		const body = await readJson(response);
 		if (!response.ok) {throw new AcademyAiError(toErrorInfo(response, body));}
 		const text = body && typeof body === 'object' ? (body as { text?: unknown }).text : undefined;
 		return {
@@ -198,8 +201,7 @@ export class AcademyAiClient {
 	/** Best effort; the platform always answers 204. Errors are swallowed. */
 	async revoke(token: string): Promise<void> {
 		try {
-			const response = await this.request(ACADEMY_TOKEN_PATH, { method: 'DELETE', headers: this.headers(token) }, REVOKE_TIMEOUT_MS);
-			await response.text().catch(() => '');
+			await this.request(ACADEMY_TOKEN_PATH, { method: 'DELETE', headers: this.headers(token) }, REVOKE_TIMEOUT_MS);
 		} catch {
 			// Local sign-out already happened; nothing else to do.
 		}
