@@ -17,6 +17,9 @@ function fileErrorDetails(error: unknown): { code: string } {
 	};
 }
 
+/** Entries inspected at the same time while adding up storage usage. */
+const STORAGE_USAGE_BATCH_SIZE = 32;
+
 /**
  * 檔案系統介面（用於依賴注入）
  */
@@ -443,9 +446,23 @@ export class FileService {
 		if (!stats) {return 0;}
 		if (stats.isFile()) {return stats.size;}
 		if (!stats.isDirectory()) {return 0;}
+		// The start path passed the symlink check above. Below it, one lstat per entry both
+		// skips symlinks and gives the size, so the parent chain is not checked again for
+		// every file (a Singular Core with ESP32 packages holds tens of thousands of them).
+		const entryStats = (this.fs.promises.lstat ?? this.fs.promises.stat).bind(this.fs.promises);
+		const pending = [this.resolveSafePath(relativePath)];
 		let total = 0;
-		for (const name of await this.listFiles(relativePath)) {
-			total += await this.calculateStorageUsage(path.join(relativePath, name));
+		for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {
+			const parent = directory;
+			const names = await this.fs.promises.readdir(parent).catch(() => [] as string[]);
+			for (let start = 0; start < names.length; start += STORAGE_USAGE_BATCH_SIZE) {
+				await Promise.all(names.slice(start, start + STORAGE_USAGE_BATCH_SIZE).map(async name => {
+					const entryPath = path.join(parent, name);
+					const entry = await entryStats(entryPath).catch(() => null);
+					if (entry?.isDirectory()) {pending.push(entryPath);}
+					if (entry?.isFile()) {total += entry.size;}
+				}));
+			}
 		}
 		return total;
 	}
