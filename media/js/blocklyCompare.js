@@ -593,7 +593,6 @@ function separateOverlaps(ws, keep) {
 }
 
 function loadInto(ws, state) {
-	const eventsWereEnabled = Blockly.Events.isEnabled();
 	Blockly.Events.disable();
 	try {
 		ws.clear();
@@ -602,9 +601,7 @@ function loadInto(ws, state) {
 	} catch (error) {
 		log.error('Failed to load compare canvas', error && error.message);
 	} finally {
-		if (eventsWereEnabled) {
-			Blockly.Events.enable();
-		}
+		Blockly.Events.enable();
 	}
 }
 
@@ -989,7 +986,15 @@ function render(recenter) {
 		}
 		loadInto(workspace, S.right.state);
 		// 左右用到同一個 id 但積木種類不同時，左邊換成和比較結果一樣的 id
-		loadInto(leftWs, core.disambiguate(S.left.state, S.right.state));
+		const leftState = core.disambiguate(S.left.state, S.right.state);
+		// 右邊存檔更新時左邊沒有變，不用重新載入
+		if (leftWs.loadedState === leftState && leftWs.loadedBoard === board) {
+			clearMarksOn(leftWs);
+		} else {
+			loadInto(leftWs, leftState);
+			leftWs.loadedState = leftState;
+			leftWs.loadedBoard = board;
+		}
 	} else if (!S.marks) {
 		// 不標示差異時合併畫面只放目前的程式，不疊上刪掉的積木
 		loadInto(workspace, S.right.state);
@@ -1107,7 +1112,7 @@ const stagedItems = () => S.items.filter(it => S.checked.has(it.key) || S.rel.ke
  * 用和主編輯器真正套用時同一套步驟，套在右邊這個唯讀畫面上，不寫回任何檔案。
  * 要拿掉的積木直接不見；要取消那一項，點它原本前一塊積木旁的「＋」標記。
  */
-function applyPreview() {
+function applyPreview(addTo = null) {
 	S.prev = null;
 	if (!isSplit() || !canEdit() || !window.blockDiffApply) {
 		return;
@@ -1116,14 +1121,19 @@ function applyPreview() {
 	if (!staged.length) {
 		return;
 	}
-	const keys = staged.flatMap(it => it.keys || [it.key]);
-	const eventsWereEnabled = Blockly.Events.isEnabled();
+	const keys = staged.filter(it => !addTo || !addTo.keys.has(it.key)).flatMap(it => it.keys || [it.key]);
+	let redo = false;
 	Blockly.Events.disable();
 	try {
 		const before = new Set(workspace.getTopBlocks(false).map(b => b.id));
 		const out = window.blockDiffApply.preview(workspace, S.left.state, keys);
+		if (addTo && out.skipped) {
+			// 已經套用的部分改變了比較結果，不能只加上新的：整個重來
+			redo = true;
+			return;
+		}
 		separateOverlaps(workspace, before);
-		const changed = new Set(out.touched);
+		const changed = new Set([...(addTo ? addTo.changed : []), ...out.touched].filter(id => workspace.getBlockById(id)));
 		for (const it of staged) {
 			if (it.kind === 'del') {
 				(it.ids || [it.id]).forEach(id => changed.add(id));
@@ -1133,10 +1143,15 @@ function applyPreview() {
 		S.prev = { keys: new Set(staged.map(it => it.key)), changed, kept: out.kept };
 	} catch (error) {
 		log.warn('Block diff preview failed', error && error.message);
-		loadInto(workspace, S.right.state);
+		redo = true;
 	} finally {
-		if (eventsWereEnabled) {
-			Blockly.Events.enable();
+		// 停用是計數的，要和上面的 disable 一對一，漏一次標記就不再跟著畫面移動
+		Blockly.Events.enable();
+		if (redo) {
+			loadInto(workspace, S.right.state);
+			if (addTo) {
+				applyPreview();
+			}
 		}
 	}
 }
@@ -1147,11 +1162,22 @@ function refreshPreview() {
 		return;
 	}
 	const keep = { x: workspace.scrollX, y: workspace.scrollY };
-	const was = Boolean(S.prev);
+	const was = S.prev;
 	updateRelated();
-	if (was || stagedItems().length) {
-		loadInto(workspace, S.right.state);
-		applyPreview();
+	const staged = stagedItems();
+	if (was || staged.length) {
+		// 只多標了幾項時接著畫就好；整個重新載入在大專案要好幾秒
+		const keys = new Set(staged.map(it => it.key));
+		const onlyAdded = !was || [...was.keys].every(k => keys.has(k));
+		if (onlyAdded) {
+			clearMarksOn(workspace);
+			if (!was || staged.length > was.keys.size) {
+				applyPreview(was);
+			}
+		} else {
+			loadInto(workspace, S.right.state);
+			applyPreview();
+		}
 		decorateOn(workspace, 'right');
 		workspace.scroll(keep.x, keep.y);
 	}
@@ -1208,6 +1234,13 @@ function decorate() {
 	decorateOn(workspace, split ? 'right' : 'merged');
 	if (split && leftWorkspace) {
 		decorateOn(leftWorkspace, 'left');
+	}
+}
+
+/** 拿掉 decorateOn 加的樣式，積木不用重新載入 */
+function clearMarksOn(workspace) {
+	for (const el of workspace.getCanvas().querySelectorAll('[class*="sb-diff-"]')) {
+		el.classList.remove(...[...el.classList].filter(c => c.startsWith('sb-diff-')));
 	}
 }
 
@@ -1397,7 +1430,6 @@ function placeBadgesOn(workspace, host, side) {
 		} else {
 			el.tabIndex = -1;
 		}
-		host.appendChild(el);
 		placed.push({ el, right: right - hostRect.left, cy, order: placed.length });
 		if (index !== undefined) {
 			firstBadge.set(rowKey, el);
@@ -1467,13 +1499,16 @@ function placeBadgesOn(workspace, host, side) {
 		}
 	}
 	// 同一排（例如外層積木和插在它輸入槽裡的變數）的標記由左到右接著排
+	host.append(...placed.map(p => p.el));
 	placed.sort((a, b) => a.right - b.right || a.order - b.order);
+	// 先量完全部寬度再改位置；邊改邊量會讓瀏覽器每個標記都重新排版一次
+	const widths = placed.map(p => p.el.offsetWidth);
 	const rows = [];
-	for (const p of placed) {
+	for (const [i, p] of placed.entries()) {
 		const row = rows.find(rw => Math.abs(rw.cy - p.cy) < 12 * scale);
 		const left = Math.max(p.right + 8 * scale, row ? row.end + 6 * scale : -Infinity);
 		p.el.style.left = `${left}px`;
-		const end = left + p.el.offsetWidth * scale;
+		const end = left + widths[i] * scale;
 		if (row) {
 			row.end = end;
 		} else {
@@ -1755,6 +1790,13 @@ function handleRestoreResult(msg) {
 		}
 		toast(text, true);
 	}
+	// 「剛還原」的標示跟著結果更新，不用等下一次存檔重畫
+	clearMarksOn(workspace);
+	if (isSplit() && leftWorkspace) {
+		clearMarksOn(leftWorkspace);
+	}
+	decorate();
+	placeBadges();
 	renderChrome();
 }
 
@@ -2012,6 +2054,7 @@ window.addEventListener('message', async event => {
 			S.versions = Array.isArray(msg.versions) ? msg.versions : [];
 			S.left = msg.left;
 			S.right = msg.right;
+			S.currentSignature = null;
 			S.canRestore = Boolean(msg.canRestore);
 			S.importPreview = msg.importPreview && typeof msg.importPreview.requestId === 'string' ? msg.importPreview : null;
 			renderImportPreview();
@@ -2032,6 +2075,12 @@ window.addEventListener('message', async event => {
 		}
 		case 'blockDiffCurrentChanged': {
 			// 存檔帶著 TXT 虛擬按鈕時一起換掉；沒帶（其他板子）就拿掉舊的
+			// 編輯器一次修改常連續存檔兩三次，內容一樣就不重畫
+			const signature = JSON.stringify([msg.state, msg.board, msg.txt]);
+			if (signature === S.currentSignature) {
+				break;
+			}
+			S.currentSignature = signature;
 			const next = v => ({ ...v, state: msg.state, board: msg.board || v.board, txt: msg.txt || (msg.board && msg.board !== 'txt' ? undefined : v.txt) });
 			if (S.right && S.right.ref.kind === 'current') {
 				S.right = next(S.right);
