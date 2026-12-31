@@ -1190,6 +1190,12 @@ Blockly.Blocks['arduino_function_call'] = {
 	_applyFunctionParameters: function (newArgs, newTypes, functionBlock) {
 		const oldArgs = this.arguments_ || [];
 
+		// 在參數視窗裡每打一個字都會走到這裡；只有名稱不同時改標籤就好，不必拆掉重建每個呼叫積木的輸入和預設值
+		if (this._isOnlyParameterRename(newArgs, newTypes)) {
+			this._renameParameters(newArgs, functionBlock);
+			return;
+		}
+
 		// 更新存儲的參數資訊
 		this.arguments_ = newArgs.slice();
 		this.argumentTypes_ = newTypes.slice();
@@ -1211,6 +1217,54 @@ Blockly.Blocks['arduino_function_call'] = {
 
 		// 更新提示文字
 		this._updateTooltip(functionBlock);
+	},
+
+	// 參數的數量、位置與型別都沒變，每個名稱不是照舊就是換成全新的名稱，而且輸入都完整。
+	// 調換位置或補預設值仍要重建輸入。
+	_isOnlyParameterRename: function (newArgs, newTypes) {
+		const oldArgs = this.arguments_ || [];
+		const oldTypes = this.argumentTypes_ || [];
+		return (
+			oldArgs.length === newArgs.length &&
+			newArgs.some((name, i) => name !== oldArgs[i]) &&
+			newArgs.every((name, i) => {
+				const input = this.getInput('ARG' + i);
+				return (
+					oldTypes[i] === newTypes[i] &&
+					(name === oldArgs[i] || (!oldArgs.includes(name) && !newArgs.includes(oldArgs[i]))) &&
+					Boolean(input?.fieldRow[0]) &&
+					Boolean(input.connection?.getShadowState() || !this._getShadowStateForType(newTypes[i]))
+				);
+			})
+		);
+	},
+
+	_renameParameters: function (newArgs, functionBlock) {
+		const oldState = JSON.stringify(this.saveExtraState());
+		this.arguments_ = newArgs.slice();
+
+		// 標籤沒有欄位名稱，單獨的欄位事件無法復原，所以由下面的事件代表整個改名
+		Blockly.Events.disable();
+		try {
+			newArgs.forEach((name, i) => {
+				this.getInput('ARG' + i).fieldRow[0].setValue(this._getParameterLabel(i));
+			});
+		} finally {
+			Blockly.Events.enable();
+		}
+		this.setInputsInline(true);
+		this._updateTooltip(functionBlock);
+
+		// 呼叫積木存了參數名稱，要通知編輯器存檔。復原由函式定義帶動，不另外佔一步。
+		if (Blockly.Events.isEnabled()) {
+			const event = new (Blockly.Events.get(Blockly.Events.BLOCK_CHANGE))(this, 'mutation', null, oldState, JSON.stringify(this.saveExtraState()));
+			event.recordUndo = false;
+			Blockly.Events.fire(event);
+		}
+	},
+
+	_getParameterLabel: function (index) {
+		return `${this.arguments_[index] || `arg${index + 1}`} (${this.argumentTypes_[index] || 'int'}):`;
 	},
 
 	// 依參數名稱把舊位置的內容對到新位置：刪掉或調換參數時，值要跟著原本的參數走。
@@ -1275,13 +1329,12 @@ Blockly.Blocks['arduino_function_call'] = {
 	_createParameterInputs: function () {
 		// 為每個參數建立輸入
 		for (let i = 0; i < this.arguments_.length; i++) {
-			const argName = this.arguments_[i] || `arg${i + 1}`;
 			const argType = this.argumentTypes_[i] || 'int';
 
 			// 參數輸入使用 null 檢查類型，允許最大兼容性
 			const input = this.appendValueInput('ARG' + i)
 				.setAlign(Blockly.ALIGN_RIGHT)
-				.appendField(`${argName} (${argType}):`)
+				.appendField(this._getParameterLabel(i))
 				.setCheck(null);
 
 			// 根據參數型別附加對應的 shadow block 作為預設值
