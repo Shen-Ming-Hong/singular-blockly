@@ -21,6 +21,8 @@ import {
 } from '../types/feedback';
 
 const RESPONSE_BYTES_MAX = 1024 * 1024;
+/** 截圖上傳時間以這個上傳速度估算（每秒 32 KB，約 256 kbps） */
+const UPLOAD_BYTES_PER_SECOND_MIN = 32 * 1024;
 
 async function readResponseText(response: Response, signal: AbortSignal, invalidResponseRetryable = false): Promise<string> {
 	if (signal.aborted) {throw new DOMException('The operation was aborted', 'AbortError');}
@@ -168,14 +170,20 @@ export class FeedbackClient {
 		idempotencyKey: string
 	): Promise<FeedbackDetail> {
 		const form = new FormData();
+		let uploadBytes = 0;
 		form.set('payload', JSON.stringify(input));
 		if (screenshot) {
 			const bytes = Buffer.from(screenshot.bytesBase64, 'base64');
+			uploadBytes = bytes.byteLength;
 			form.set('screenshot', new Blob([bytes], { type: screenshot.mediaType }), 'feedback-screenshot');
 		}
 
 		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+		// 這個計時器也包含上傳時間，所以依截圖大小延長
+		const timer = setTimeout(
+			() => controller.abort(),
+			this.timeoutMs + Math.ceil(uploadBytes / UPLOAD_BYTES_PER_SECOND_MIN) * 1000,
+		);
 		try {
 			const response = await this.fetchImpl(`${this.serviceOrigin}/api/v1/feedback`, {
 				method: 'POST',

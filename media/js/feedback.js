@@ -213,6 +213,7 @@
     }
 
 	const SCREENSHOT_SOURCE_BYTES_MAX = 16 * 1024 * 1024;
+	const SCREENSHOT_PNG_PREFERRED_MAX = 1024 * 1024;
 	const SCREENSHOT_HEADER_BYTES_MAX = 512 * 1024;
 	const SCREENSHOT_SOURCE_DIMENSION_MAX = 16384;
 	const SCREENSHOT_SOURCE_PIXELS_MAX = 40 * 1024 * 1024;
@@ -292,9 +293,11 @@
             context.drawImage(bitmap, 0, 0, width, height);
 
             let blob = await canvasBlob(canvas, 'image/png');
-            if (!blob || blob.size > 3 * 1024 * 1024) {
+            // PNG 超過 1 MB 的多半是照片；改用 JPEG 仍看得清楚，慢網路也送得完
+            if (!blob || blob.size > SCREENSHOT_PNG_PREFERRED_MAX) {
                 for (const quality of [0.9, 0.8, 0.7]) {
-                    blob = await canvasBlob(canvas, 'image/jpeg', quality);
+                    const jpeg = await canvasBlob(canvas, 'image/jpeg', quality);
+                    if (jpeg && (!blob || jpeg.size < blob.size)) blob = jpeg;
                     if (blob && blob.size <= 3 * 1024 * 1024) break;
                 }
             }
