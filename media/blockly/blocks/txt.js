@@ -400,8 +400,8 @@ Blockly.Blocks['txt_virtual_button_state'] = {
 	},
 	onchange: function (e) {
 		txtOrphanOnchange.call(this, e);
-		if (typeof window.refreshTxtVirtualButtonReferenceForBlock === 'function') {
-			window.refreshTxtVirtualButtonReferenceForBlock(this);
+		if (typeof window.refreshTxtVirtualButtonReferenceOnBlockEvent === 'function') {
+			window.refreshTxtVirtualButtonReferenceOnBlockEvent(this);
 		}
 	},
 };

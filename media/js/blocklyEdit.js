@@ -1934,6 +1934,11 @@ function refreshTxtVirtualButtonReferenceForBlock(block) {
 				matchedOption = Array.isArray(opts) ? opts.find(o => o[1] === stableId) : null;
 			}
 
+			// 畫面上的名稱已經是最新的就不重繪；按鈕多的專案每次捲動或編輯都重繪全部欄位會很慢。
+			if (matchedOption && field.getText?.() === matchedOption[0]) {
+				return null;
+			}
+
 			if (typeof field.doValueUpdate_ === 'function') {
 				field.doValueUpdate_(stableId);
 			}
@@ -1999,6 +2004,47 @@ function refreshTxtVirtualButtonReferences() {
 		.filter(Boolean);
 	refreshTxtVirtualControlsUI();
 	return txtVirtualControlsState.invalidReferences;
+}
+
+/**
+ * 同一批事件只做頭尾兩次：第一個事件照舊立刻執行，後面的併成整批派送完的一次。
+ * Blockly 在同一個工作裡連續派送整批事件（刪 100 個積木就是上百個），每個事件都重做只是重複；
+ * 補做用 microtask，在畫面更新與下一次點擊或計時器之前執行，不會有人看到過期的狀態。
+ * @param {() => void} run 只看目前狀態、重做也沒有副作用的工作
+ */
+function createEventBatchRunner(run) {
+	const batch = { open: false, again: false };
+	return {
+		run() {
+			if (batch.open) {
+				batch.again = true;
+				return;
+			}
+			batch.open = true;
+			queueMicrotask(() => {
+				const again = batch.again;
+				batch.open = false;
+				batch.again = false;
+				if (again) {
+					run();
+				}
+			});
+			run();
+		},
+		isOpen: () => batch.open,
+	};
+}
+
+// 只給工作區事件用；需要立刻拿到結果的地方（上傳前檢查、改按鈕名稱）直接呼叫 refreshTxtVirtualButtonReferences()。
+const txtVirtualButtonRefreshBatch = createEventBatchRunner(refreshTxtVirtualButtonReferences);
+
+/** 虛擬按鈕積木自己的 onchange：編輯工作區正在整批處理時併進去，其他（捲動、比較頁、預覽、工具箱）照舊只整理自己 */
+function refreshTxtVirtualButtonReferenceOnBlockEvent(block) {
+	if (txtVirtualButtonRefreshBatch.isOpen() && block.workspace === window.getBlocklyWorkspace()) {
+		txtVirtualButtonRefreshBatch.run();
+		return;
+	}
+	refreshTxtVirtualButtonReferenceForBlock(block);
 }
 
 function collectTxtVirtualControlPreflight() {
@@ -2270,7 +2316,7 @@ function initTxtVirtualControlsUI() {
 	window.getTxtVirtualButtonDropdownOptions = getTxtVirtualButtonDropdownOptions;
 	window.setTxtVirtualButtonReferenceState = setTxtVirtualButtonReferenceState;
 	window.getTxtVirtualButtonReferenceState = getTxtVirtualButtonReferenceState;
-	window.refreshTxtVirtualButtonReferenceForBlock = refreshTxtVirtualButtonReferenceForBlock;
+	window.refreshTxtVirtualButtonReferenceOnBlockEvent = refreshTxtVirtualButtonReferenceOnBlockEvent;
 	window.refreshTxtVirtualButtonReferences = refreshTxtVirtualButtonReferences;
 	window.collectTxtVirtualControlPreflight = collectTxtVirtualControlPreflight;
 	window.getTxtVirtualControlsForSave = () => cloneTxtVirtualControlsDocument(txtVirtualControlsState.document, { forceEditingMode: true });
@@ -4706,6 +4752,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	};
 
+	// 事件觸發的檢查才併批；執行時才讀 workspace，拿到的一定是目前的工作區。載入與換板直接呼叫 updateTxtWorkspaceValidation。
+	const txtWorkspaceValidationBatch = createEventBatchRunner(() => updateTxtWorkspaceValidation(workspace));
+
 	/**
 	 * 工作區完全沒有積木時，放一個該板子的主程式積木並回傳該積木（沒放就回傳 null）。
 	 * 只在空白時加，已經有積木（包含別的板子留下的）就不動。
@@ -4738,7 +4787,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		return ['arduino_setup_loop', 'micropython_main', 'txt_setup'].includes(block.type) && block.getChildren(false).length === 0;
 	};
 
-	const protectMainBlockState = workspace => {
+	const protectMainBlockState = (workspace, validateTxtWorkspace = updateTxtWorkspaceValidation) => {
 		if (!workspace) {
 			return false;
 		}
@@ -4754,7 +4803,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			mainBlockCountState.blockType = blockType;
 			mainBlockCountState.count = 0;
 			if (isTxtBoard) {
-				updateTxtWorkspaceValidation(workspace);
+				validateTxtWorkspace(workspace);
 			}
 			return mainBlockStateRepaired;
 		}
@@ -4791,7 +4840,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		mainBlockCountState.blockType = blockType;
 		mainBlockCountState.count = blocks.length;
 		if (isTxtBoard) {
-			updateTxtWorkspaceValidation(workspace);
+			validateTxtWorkspace(workspace);
 		}
 		return mainBlockStateRepaired;
 	};
@@ -5149,7 +5198,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				event.element === 'field' &&
 				window.blockPacks?.isPackBlockType(workspace.getBlockById(event.blockId)?.type))
 		) {
-			protectMainBlockState(workspace);
+			protectMainBlockState(workspace, txtWorkspaceValidationBatch.run);
 			updateEsp32BlockWarnings(workspace, window.getCurrentBoard());
 		}
 
@@ -5242,7 +5291,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			}, 800); // 延長等待時間，確保所有積木已完全載入和初始化
 		}
 		if (isBlockChangeEvent(event)) {
-			refreshTxtVirtualButtonReferences();
+			txtVirtualButtonRefreshBatch.run();
 		}
 
 		// 監聽函數定義變更，自動刷新工具箱
