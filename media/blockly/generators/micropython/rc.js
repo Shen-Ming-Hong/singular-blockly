@@ -246,6 +246,10 @@ def _reinit_espnow():
 	except Exception:
 		pass
 
+def _rc_linked():
+    """True while remote data arrived within the last 1500 ms"""
+    return _rc_connected and time.ticks_diff(time.ticks_ms(), _rc_last_recv) < 1500
+
 def _rc_maintenance():
     """Periodic maintenance: GC + reconnect; returns connection state"""
     global _rc_last_gc, _rc_connected, _rc_last_reinit
@@ -263,7 +267,7 @@ def _rc_maintenance():
         _reinit_espnow()
         _rc_last_reinit = time.ticks_ms()
     # Connected if data arrived within 1500 ms (tolerates occasional delays)
-    return _rc_connected and time.ticks_diff(now, _rc_last_recv) < 1500
+    return _rc_linked()
 
 _wlan = network.WLAN(network.WLAN.IF_STA)
 _wlan.active(True)
@@ -331,8 +335,9 @@ onboard_led.write()
 		// 取得參數
 		const channel = block.getFieldValue('CHANNEL');
 
-		// 生成程式碼 (含安全預設值 - 搖桿中點 2048)
-		const code = `(_rc_data[${channel}] if _rc_connected else 2048)`;
+		// 遙控器關機後 _rc_connected 仍是 True，要看最後一次收到資料的時間，否則馬達會照最後的搖桿值一直轉
+		// 超過 1500ms 沒收到資料就回傳搖桿中點 2048
+		const code = `(_rc_data[${channel}] if _rc_linked() else 2048)`;
 		return [code, generator.ORDER_MEMBER];
 	};
 
@@ -349,7 +354,7 @@ onboard_led.write()
 
 		// 生成程式碼 (線性映射: 0-4095 → min-max)
 		// 斷線時回傳映射後的中點值
-		const code = `(int((${min}) + (_rc_data[${channel}] - 0) * ((${max}) - (${min})) / 4095) if _rc_connected else int(((${min}) + (${max})) / 2))`;
+		const code = `(int((${min}) + (_rc_data[${channel}] - 0) * ((${max}) - (${min})) / 4095) if _rc_linked() else int(((${min}) + (${max})) / 2))`;
 		return [code, generator.ORDER_FUNCTION_CALL];
 	};
 
@@ -364,7 +369,7 @@ onboard_led.write()
 		const dataIndex = 6 + buttonIndex;
 
 		// 生成程式碼 (0=按下 轉換為 True)
-		const code = `(_rc_data[${dataIndex}] == 0 if _rc_connected else False)`;
+		const code = `(_rc_data[${dataIndex}] == 0 if _rc_linked() else False)`;
 		return [code, generator.ORDER_RELATIONAL];
 	};
 

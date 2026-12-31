@@ -528,8 +528,7 @@
 				code = 'max(' + list + ')';
 				break;
 			case 'AVERAGE':
-				code = 'sum(' + list + ') / len(' + list + ')';
-				break;
+				return ['sum(' + list + ') / len(' + list + ')', g.ORDER_MULTIPLICATIVE];
 			case 'MEDIAN':
 				g.addFunction(
 					'median',

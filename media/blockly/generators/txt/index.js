@@ -434,4 +434,8 @@ window.txtGenerator.RESERVED_WORDS_ =
 	'False,None,True,and,as,assert,async,await,break,class,continue,def,del,' +
 	'elif,else,except,finally,for,from,global,if,import,in,is,lambda,nonlocal,' +
 	'not,or,pass,raise,return,try,while,with,yield,' +
-	'ftrobopy,txt,motor,output,input,setSpeed,setLevel,state,range';
+	'ftrobopy,txt,motor,output,input,setSpeed,setLevel,state,range,' +
+	// 產生的程式會用到的模組與內建函式；學生的函式或變數同名時會改名，避免蓋掉它們
+	'json,math,os,random,threading,time,' +
+	'abs,float,int,len,list,max,min,open,print,round,str,sum,sorted,' +
+	'is_prime,map_value,median,mode,std_dev';

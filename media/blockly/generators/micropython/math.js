@@ -50,7 +50,9 @@
 	generator.forBlock['math_single'] = function (block) {
 		const operator = block.getFieldValue('OP');
 		let code;
-		let arg = generator.valueToCode(block, 'NUM', generator.ORDER_NONE) || '0';
+		// 負號與次方是運算子，要告訴 Blockly 優先順序，(a + b) 才會保留括號；其他運算都包在函式呼叫裡
+		const order = { NEG: generator.ORDER_UNARY_SIGN, POW10: generator.ORDER_EXPONENTIATION }[operator];
+		const arg = generator.valueToCode(block, 'NUM', order ?? generator.ORDER_NONE) || '0';
 
 		switch (operator) {
 			case 'ROOT':
@@ -81,7 +83,7 @@
 			default:
 				throw Error('Unknown math operator: ' + operator);
 		}
-		return [code, generator.ORDER_FUNCTION_CALL];
+		return [code, order ?? generator.ORDER_FUNCTION_CALL];
 	};
 
 	/**
@@ -98,18 +100,20 @@
 		};
 		const operator = OPERATORS[block.getFieldValue('OP')];
 		generator.addImport('import math');
-		const argument0 = generator.valueToCode(block, 'NUM', generator.ORDER_NONE) || '0';
+		const isInverse = block.getFieldValue('OP').startsWith('A');
+		// 角度後面會接 / 180，(a + b) 要保留括號；反三角函數的參數包在函式呼叫裡
+		const argument0 = generator.valueToCode(block, 'NUM', isInverse ? generator.ORDER_NONE : generator.ORDER_MULTIPLICATIVE) || '0';
 
 		// 角度轉弧度
 		let code;
-		if (block.getFieldValue('OP').startsWith('A')) {
+		if (isInverse) {
 			// 反三角函數，結果需要轉換為角度
 			code = operator + '(' + argument0 + ') / math.pi * 180';
 		} else {
 			// 三角函數，輸入需要轉換為弧度
 			code = operator + '(' + argument0 + ' / 180 * math.pi)';
 		}
-		return [code, generator.ORDER_FUNCTION_CALL];
+		return [code, isInverse ? generator.ORDER_MULTIPLICATIVE : generator.ORDER_FUNCTION_CALL];
 	};
 
 	/**
@@ -136,7 +140,8 @@
 	 */
 	generator.forBlock['math_number_property'] = function (block) {
 		const property = block.getFieldValue('PROPERTY');
-		const number = generator.valueToCode(block, 'NUMBER_TO_CHECK', generator.ORDER_NONE) || '0';
+		// 數字後面會接 % 或比較運算子，(a + b) 要保留括號
+		const number = generator.valueToCode(block, 'NUMBER_TO_CHECK', generator.ORDER_MULTIPLICATIVE) || '0';
 		let code;
 
 		switch (property) {
@@ -170,7 +175,7 @@
 				code = number + ' < 0';
 				break;
 			case 'DIVISIBLE_BY':
-				const divisor = generator.valueToCode(block, 'DIVISOR', generator.ORDER_NONE) || '1';
+				const divisor = generator.valueToCode(block, 'DIVISOR', generator.ORDER_MULTIPLICATIVE) || '1';
 				code = number + ' % ' + divisor + ' == 0';
 				break;
 			default:
@@ -264,8 +269,7 @@
 				code = 'max(' + list + ')';
 				break;
 			case 'AVERAGE':
-				code = 'sum(' + list + ') / len(' + list + ')';
-				break;
+				return ['sum(' + list + ') / len(' + list + ')', generator.ORDER_MULTIPLICATIVE];
 			case 'MEDIAN':
 				generator.addFunction(
 					'median',

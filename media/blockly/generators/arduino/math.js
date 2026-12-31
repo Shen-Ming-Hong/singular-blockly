@@ -48,7 +48,9 @@ window.arduinoGenerator.forBlock['math_constant'] = function (block) {
 
 window.arduinoGenerator.forBlock['math_single'] = function (block) {
 	const operator = block.getFieldValue('OP');
-	const arg = window.arduinoGenerator.valueToCode(block, 'NUM', window.arduinoGenerator.ORDER_NONE) || '0';
+	// 負號要告訴 Blockly 自己的優先順序，(a + b) 才會保留括號；其他運算都包在函式呼叫裡
+	const argOrder = operator === 'NEG' ? window.arduinoGenerator.ORDER_UNARY_PREFIX : window.arduinoGenerator.ORDER_NONE;
+	const arg = String(window.arduinoGenerator.valueToCode(block, 'NUM', argOrder) || '0');
 	let code;
 
 	switch (operator) {
@@ -71,8 +73,8 @@ window.arduinoGenerator.forBlock['math_single'] = function (block) {
 			code = `pow(10,${arg})`;
 			break;
 		case 'NEG':
-			code = `-${arg}`;
-			break;
+			// 負數常值也要括號，否則會變成 C++ 的遞減運算子（--3）
+			return [arg.startsWith('-') ? `-(${arg})` : `-${arg}`, window.arduinoGenerator.ORDER_UNARY_PREFIX];
 	}
 	return [code, window.arduinoGenerator.ORDER_ATOMIC];
 };
@@ -149,8 +151,8 @@ window.arduinoGenerator.forBlock['math_round'] = function (block) {
 };
 
 window.arduinoGenerator.forBlock['math_modulo'] = function (block) {
-	const dividend = window.arduinoGenerator.valueToCode(block, 'DIVIDEND', window.arduinoGenerator.ORDER_NONE) || '0';
-	const divisor = window.arduinoGenerator.valueToCode(block, 'DIVISOR', window.arduinoGenerator.ORDER_NONE) || '0';
+	const dividend = window.arduinoGenerator.valueToCode(block, 'DIVIDEND', window.arduinoGenerator.ORDER_MULTIPLICATIVE) || '0';
+	const divisor = window.arduinoGenerator.valueToCode(block, 'DIVISOR', window.arduinoGenerator.ORDER_MULTIPLICATIVE) || '0';
 	const code = `(${dividend} % ${divisor})`;
 	return [code, window.arduinoGenerator.ORDER_MULTIPLICATIVE];
 };

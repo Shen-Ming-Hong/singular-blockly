@@ -83,7 +83,9 @@
 
 	g.forBlock['math_single'] = function (block) {
 		const op = block.getFieldValue('OP');
-		const arg = g.valueToCode(block, 'NUM', g.ORDER_NONE) || '0';
+		// 負號與次方是運算子，要告訴 Blockly 優先順序，(a + b) 才會保留括號；其他運算都包在函式呼叫裡
+		const order = { NEG: g.ORDER_UNARY_SIGN, POW10: g.ORDER_EXPONENTIATION }[op];
+		const arg = g.valueToCode(block, 'NUM', order ?? g.ORDER_NONE) || '0';
 		let code;
 		switch (op) {
 			case 'ROOT':
@@ -114,16 +116,20 @@
 			default:
 				throw Error('Unknown math operator: ' + op);
 		}
-		return [code, g.ORDER_FUNCTION_CALL];
+		return [code, order ?? g.ORDER_FUNCTION_CALL];
 	};
 
 	g.forBlock['math_trig'] = function (block) {
 		const OPERATORS = { SIN: 'math.sin', COS: 'math.cos', TAN: 'math.tan', ASIN: 'math.asin', ACOS: 'math.acos', ATAN: 'math.atan' };
 		const operator = OPERATORS[block.getFieldValue('OP')];
 		g.addImport('import math');
-		const arg = g.valueToCode(block, 'NUM', g.ORDER_NONE) || '0';
-		const code = block.getFieldValue('OP').startsWith('A') ? operator + '(' + arg + ') / math.pi * 180' : operator + '(' + arg + ' / 180 * math.pi)';
-		return [code, g.ORDER_FUNCTION_CALL];
+		if (block.getFieldValue('OP').startsWith('A')) {
+			const value = g.valueToCode(block, 'NUM', g.ORDER_NONE) || '0';
+			return [operator + '(' + value + ') / math.pi * 180', g.ORDER_MULTIPLICATIVE];
+		}
+		// 角度後面會接 / 180，(a + b) 要保留括號
+		const angle = g.valueToCode(block, 'NUM', g.ORDER_MULTIPLICATIVE) || '0';
+		return [operator + '(' + angle + ' / 180 * math.pi)', g.ORDER_FUNCTION_CALL];
 	};
 
 	g.forBlock['math_constant'] = function (block) {
@@ -142,7 +148,8 @@
 
 	g.forBlock['math_number_property'] = function (block) {
 		const prop = block.getFieldValue('PROPERTY');
-		const number = g.valueToCode(block, 'NUMBER_TO_CHECK', g.ORDER_NONE) || '0';
+		// 數字後面會接 % 或比較運算子，(a + b) 要保留括號
+		const number = g.valueToCode(block, 'NUMBER_TO_CHECK', g.ORDER_MULTIPLICATIVE) || '0';
 		let code;
 		switch (prop) {
 			case 'EVEN':
@@ -168,7 +175,7 @@
 				code = number + ' < 0';
 				break;
 			case 'DIVISIBLE_BY': {
-				const divisor = g.valueToCode(block, 'DIVISOR', g.ORDER_NONE) || '1';
+				const divisor = g.valueToCode(block, 'DIVISOR', g.ORDER_MULTIPLICATIVE) || '1';
 				code = number + ' % ' + divisor + ' == 0';
 				break;
 			}
@@ -316,14 +323,30 @@
 		'controls_forEach',
 	]);
 
-	function hasTxtHardwareInSubtree(b, includeNextBlock) {
+	/** 找到呼叫積木對應的自訂函式（與工具箱「函式」分類的呼叫積木以名稱配對） */
+	function findCalledFunction(callBlock) {
+		const name = callBlock.getFieldValue('NAME');
+		return callBlock.workspace
+			.getBlocksByType('arduino_function', false)
+			.find(candidate => candidate.isEnabled() && candidate.getFieldValue('NAME') === name);
+	}
+
+	function hasTxtHardwareInSubtree(b, includeNextBlock, visitedFunctions = new Set()) {
 		if (!b) return false;
 		if (txtHardwareBlockTypes.has(b.type)) return true;
+		if (b.type === 'arduino_function_call') {
+			// 硬體積木放在自訂函式裡時，呼叫它的迴圈一樣需要節流；visitedFunctions 避免遞迴函式無限追蹤
+			const called = findCalledFunction(b);
+			if (called && !visitedFunctions.has(called.id)) {
+				visitedFunctions.add(called.id);
+				if (hasTxtHardwareInSubtree(called, false, visitedFunctions)) return true;
+			}
+		}
 		for (const inp of b.inputList || []) {
 			const t = inp.connection && inp.connection.targetBlock();
-			if (t && hasTxtHardwareInSubtree(t, true)) return true;
+			if (t && hasTxtHardwareInSubtree(t, true, visitedFunctions)) return true;
 		}
-		return includeNextBlock ? hasTxtHardwareInSubtree(b.getNextBlock(), true) : false;
+		return includeNextBlock ? hasTxtHardwareInSubtree(b.getNextBlock(), true, visitedFunctions) : false;
 	}
 
 	function orHardwareStates(states, hasHardware) {
@@ -556,6 +579,39 @@
 			code += g.INDENT + 'return\n';
 		}
 		return code;
+	};
+
+	// 工具箱「函式」分類使用的自訂函式積木。名稱與參數都經過 nameDB_，
+	// 中文、空格、保留字或與變數同名時才會是合法且一致的 Python 名稱。
+	g.forBlock['arduino_function'] = function (block) {
+		const displayName = (block.getFieldValue('NAME') || '').replace(/[\r\n]+/g, ' ').trim();
+		if (!displayName) return null;
+		const funcName = g.nameDB_.getName(displayName, Blockly.PROCEDURE_CATEGORY_NAME);
+		const args = (block.arguments_ || []).map(name => g.nameDB_.getName(name, Blockly.VARIABLE_CATEGORY_NAME));
+
+		const prevFunc = g.currentFunction_;
+		g.currentFunction_ = funcName;
+		if (!g.functionGlobals_.has(funcName)) g.functionGlobals_.set(funcName, new Set());
+
+		const branch = g.statementToCode(block, 'STACK') || g.INDENT + 'pass\n';
+
+		g.currentFunction_ = prevFunc;
+
+		// Python 不允許同一個名稱同時是參數與 global
+		const filteredGlobals = Array.from(g.functionGlobals_.get(funcName)).filter(name => !args.includes(name));
+		const globalDecl = filteredGlobals.length > 0 ? g.INDENT + 'global ' + filteredGlobals.join(', ') + '\n' : '';
+		const nameComment = funcName === displayName ? '' : '# Function: ' + displayName + '\n';
+
+		g.addFunction(funcName, nameComment + 'def ' + funcName + '(' + args.join(', ') + '):\n' + globalDecl + branch);
+		return null;
+	};
+
+	g.forBlock['arduino_function_call'] = function (block) {
+		const displayName = (block.getFieldValue('NAME') || '').replace(/[\r\n]+/g, ' ').trim();
+		if (!displayName) return '';
+		const funcName = g.nameDB_.getName(displayName, Blockly.PROCEDURE_CATEGORY_NAME);
+		const args = (block.arguments_ || []).map((_, i) => g.valueToCode(block, 'ARG' + i, g.ORDER_NONE) || 'None');
+		return funcName + '(' + args.join(', ') + ')\n';
 	};
 
 	// ── Text ──────────────────────────────────────────────────────────────────

@@ -23,6 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   When `blockly/main.json` is rejected because a block is connected wrongly or an input name does not exist, `blockly/.singular-blockly/workspace-validation-status.json` now names the block and the input, which makes hand edits and AI edits easier to fix
 - 打開編輯器時 `blockly/main.json` 已經損壞、又沒有備份可以還原時，編輯器不再不斷重新載入
   The editor no longer reloads over and over when `blockly/main.json` is already broken on opening and there is no backup to restore
+- CyberBrick 接收端在遙控器關機或斷訊超過 1.5 秒後，搖桿積木回到中間值、按鈕積木變成沒按下，馬達不再照最後的搖桿值一直轉。換算範圍的正中間不是 0 時（例如 0 到 100），仍要用「RC 已連線？」積木停下馬達
+  On a CyberBrick receiver, joystick blocks return to the center and button blocks read as not pressed once the remote has been off or out of range for 1.5 seconds, so motors no longer keep running on the last joystick value. If the middle of your mapped range is not 0 (for example 0 to 100), still use the "RC connected?" block to stop the motor
+- 編碼馬達 PID 的速度模式會照目標速度轉，不再不管目標多少都接近全速；重設 PID 或計數器後馬達也不會突然衝一下。目標值是每 10 毫秒的計數（迴圈一圈超過 10 毫秒時是每圈的計數），以前調過的 Kp、Ki、Kd 可能要重調
+  Speed mode of the encoder motor PID now follows the target speed instead of running near full speed whatever the target is, and the motor no longer jumps after the PID or the counter is reset. The target is in counts per 10 ms, or per loop when one loop takes longer than 10 ms; Kp, Ki, and Kd values tuned before may need retuning
+- 負號積木接上加減法時會先算完再變號：-(a + b) 不再變成 -a + b；CyberBrick 與 TXT 的「10 的次方」積木接上算式時也一樣
+  The negate block now applies to the whole calculation inside it: -(a + b) no longer becomes -a + b. The "10^" block on CyberBrick and TXT is fixed the same way
+- 下列積木接上加減法時會先算完再處理，不再算錯：CyberBrick 與 TXT 的「是偶數」這類數字檢查和三角函數、Arduino 的餘數、CyberBrick 的 X12 搖桿換算範圍。CyberBrick 與 TXT 拿反三角函數或清單平均值當除數時也一樣
+  These blocks now finish a calculation placed inside them first instead of giving a wrong result: number checks such as "is even" and trigonometry on CyberBrick and TXT, remainder on Arduino, and the X12 joystick mapping range on CyberBrick. Dividing by an inverse trigonometry result or a list average on CyberBrick and TXT is fixed too
+- TXT 可以使用「函式」分類的積木；以前只要放一個，整份程式就產生不出來
+  TXT can use the blocks in the Functions category; before, adding one stopped the whole program from being generated
 
 ## [0.106.1] - 2026-12-23
 
