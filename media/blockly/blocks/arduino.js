@@ -49,7 +49,72 @@ if (!window.pinModeTracker) {
 			}
 
 			// 當腳位模式變化時，通知所有相關積木更新警告
-			this.updateBlockWarnings(normalizedPin);
+			this.scheduleBlockWarnings(normalizedPin);
+		},
+
+		// 每個腳位積木都會收到工作區的每一個事件並呼叫 setMode。警告只取決於該腳位最後一次 setMode，
+		// 所以同一批事件只在結束時掃一次工作區；每次都掃的話，3000 個積木的專案刪 100 個會卡住二十幾秒。
+		// microtask 在這批事件之後、畫面更新之前執行，使用者看到的結果不變。
+		pendingWarningPins: new Map(),
+
+		scheduleBlockWarnings: function (normalizedPin) {
+			if (this.pendingWarningPins.size === 0) {
+				queueMicrotask(() => this.flushBlockWarnings());
+			}
+			// 值是「這次 setMode 之後，積木自己設的警告」；再次 setMode 時會被清掉，和逐次更新的結果相同。
+			// 先刪再放，讓更新順序等於各腳位最後一次 setMode 的順序（超音波積木會用到兩個腳位）
+			this.pendingWarningPins.delete(normalizedPin);
+			this.pendingWarningPins.set(normalizedPin, []);
+		},
+
+		// 積木自己設定或清除警告（不改變腳位模式）；該腳位正等著更新時，要在更新之後再套用，否則會被蓋掉
+		setOwnWarning: function (pin, block, text) {
+			block.setWarningText(text);
+			this.pendingWarningPins.get(this.normalizePin(pin))?.push({ block, text });
+		},
+
+		flushBlockWarnings: function () {
+			const pending = [...this.pendingWarningPins];
+			this.pendingWarningPins.clear();
+			if (!window.getBlocklyWorkspace()) {
+				return;
+			}
+			const blocksByPin = this.groupBlocksByPin();
+			for (const [pin, ownWarnings] of pending) {
+				this.updateBlockWarnings(pin, blocksByPin.get(pin) || []);
+				for (const { block, text } of ownWarnings) {
+					if (!block.isDeadOrDying()) {
+						block.setWarningText(text);
+					}
+				}
+			}
+		},
+
+		// 掃一次工作區，把使用腳位的積木依腳位分組（組內順序與 getAllBlocks 相同）
+		groupBlocksByPin: function () {
+			const groups = new Map();
+			for (const block of window.getBlocklyWorkspace().getAllBlocks(false)) {
+				const blockPin = this.isPinBlock(block) && block.getFieldValue('PIN');
+				if (blockPin) {
+					const pin = this.normalizePin(blockPin);
+					if (!groups.has(pin)) {
+						groups.set(pin, []);
+					}
+					groups.get(pin).push(block);
+				}
+			}
+			return groups;
+		},
+
+		isPinBlock: function (block) {
+			return [
+				'arduino_digital_write',
+				'arduino_digital_read',
+				'arduino_analog_write',
+				'arduino_analog_read',
+				'arduino_pullup',
+				'arduino_pin_mode',
+			].includes(block.type);
 		},
 
 		// 獲取腳位模式
@@ -88,11 +153,8 @@ if (!window.pinModeTracker) {
 		},
 
 		// 找到最近修改過的積木（基於時間戳）
-		getMostRecentBlock: function (pin) {
+		getMostRecentBlock: function (pin, blocks = this.getBlocksUsingPin(pin)) {
 			const normalizedPin = this.normalizePin(pin);
-
-			// 獲取所有使用此腳位的積木
-			const blocks = this.getBlocksUsingPin(pin);
 
 			// 如果沒有積木使用此腳位，返回 null
 			if (blocks.length === 0) {
@@ -121,34 +183,20 @@ if (!window.pinModeTracker) {
 			}
 
 			const normalizedPin = this.normalizePin(pin);
-			const blocks = window.getBlocklyWorkspace().getAllBlocks(false);
-
-			return blocks.filter(block => {
-				if (
-					[
-						'arduino_digital_write',
-						'arduino_digital_read',
-						'arduino_analog_write',
-						'arduino_analog_read',
-						'arduino_pullup',
-						'arduino_pin_mode',
-					].includes(block.type)
-				) {
-					const blockPin = block.getFieldValue('PIN');
+			return window
+				.getBlocklyWorkspace()
+				.getAllBlocks(false)
+				.filter(block => {
+					const blockPin = this.isPinBlock(block) && block.getFieldValue('PIN');
 					return blockPin && this.normalizePin(blockPin) === normalizedPin;
-				}
-				return false;
-			});
+				});
 		},
 
 		// 更新所有使用特定腳位的積木警告
-		updateBlockWarnings: function (pin) {
+		updateBlockWarnings: function (pin, blocks = window.getBlocklyWorkspace() ? this.getBlocksUsingPin(pin) : []) {
 			if (!window.getBlocklyWorkspace()) {
 				return;
 			}
-
-			const normalizedPin = this.normalizePin(pin);
-			const blocks = this.getBlocksUsingPin(pin);
 
 			// 先清除所有使用此腳位的積木的警告
 			blocks.forEach(block => block.setWarningText(null));
@@ -160,7 +208,7 @@ if (!window.pinModeTracker) {
 			}
 
 			// 獲取最後修改此腳位的積木
-			const lastBlock = this.getMostRecentBlock(pin);
+			const lastBlock = this.getMostRecentBlock(pin, blocks);
 			if (!lastBlock) {
 				return;
 			}
@@ -409,26 +457,11 @@ if (!window.pinModeTracker) {
 				return;
 			}
 
-			// 先清除所有積木的警告
-			const blocks = window.getBlocklyWorkspace().getAllBlocks(false);
-			blocks.forEach(block => {
-				if (
-					[
-						'arduino_digital_write',
-						'arduino_digital_read',
-						'arduino_analog_write',
-						'arduino_analog_read',
-						'arduino_pullup',
-						'arduino_pin_mode',
-					].includes(block.type)
-				) {
-					block.setWarningText(null);
-				}
-			});
-
-			// 遍歷所有腳位，更新警告
+			// 先清除所有腳位積木的警告，再依腳位更新；全部共用同一次掃描
+			const blocksByPin = this.groupBlocksByPin();
+			blocksByPin.forEach(blocks => blocks.forEach(block => block.setWarningText(null)));
 			for (const pin in this.modes) {
-				this.updateBlockWarnings(pin);
+				this.updateBlockWarnings(pin, blocksByPin.get(pin) || []);
 			}
 		},
 	};
@@ -745,7 +778,7 @@ Blockly.Blocks['arduino_pullup'] = {
 			const currentMode = window.pinModeTracker.getMode(pin);
 			// 只有當腳位模式已設定且不是輸入模式時顯示警告
 			if (currentMode && currentMode !== 'INPUT' && currentMode !== 'INPUT_PULLUP') {
-				this.setWarningText(`腳位 ${pin} 被設為 ${currentMode} 模式，但 內部上拉電阻 需要 INPUT 模式`);
+				window.pinModeTracker.setOwnWarning(pin, this, `腳位 ${pin} 被設為 ${currentMode} 模式，但 內部上拉電阻 需要 INPUT 模式`);
 			} else {
 				this.setWarningText(null);
 				// 設置腳位模式為 INPUT_PULLUP
