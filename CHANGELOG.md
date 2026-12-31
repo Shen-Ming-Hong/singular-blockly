@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   When `blockly/main.json` is rejected because a block is connected wrongly or an input name does not exist, `blockly/.singular-blockly/workspace-validation-status.json` now names the block and the input, which makes hand edits and AI edits easier to fix
 - 打開編輯器時 `blockly/main.json` 已經損壞、又沒有備份可以還原時，編輯器不再不斷重新載入
   The editor no longer reloads over and over when `blockly/main.json` is already broken on opening and there is no backup to restore
+- 離線或網路擋住下載時，打開 CyberBrick 專案不再於背景每隔幾十秒重裝一次工具、讓電腦變慢；找不到 PlatformIO 時，其他開發板的 USB 偵測也不再每秒重試。插上板子（macOS 與 Linux）、按重新整理或上傳會立刻重試
+  When the computer is offline or downloads are blocked, an open CyberBrick project no longer reinstalls its tools in the background every half minute and slows the computer down, and USB detection for other boards no longer retries every second when PlatformIO is missing. Plugging in a board (macOS and Linux), refreshing, or uploading retries at once
 
 ## [0.106.1] - 2026-12-23
 

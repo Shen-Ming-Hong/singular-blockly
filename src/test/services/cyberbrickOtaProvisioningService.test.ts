@@ -88,6 +88,36 @@ suite('CyberBrickOtaProvisioningService', () => {
 		assert.strictEqual(uploader.listPorts.callCount, 3, 'the refresh button always lists again');
 	});
 
+	test('quick USB checks back off while the tools cannot be prepared', async () => {
+		const start = Date.parse('2026-01-01T00:00:00Z');
+		let now = start;
+		let names: string[] = [];
+		uploader.ensureMpremoteAvailable.resetBehavior();
+		uploader.ensureMpremoteAvailable.callsFake(async () => {
+			now += 25_000; // a failed runtime install: unpack Python, then pip times out
+			return { success: false, stage: 'installing_tool', message: 'no tools' };
+		});
+		const service = new CyberBrickOtaProvisioningService(settingsService, uploader, {
+			now: () => new Date(now),
+			listSerialDeviceNames: () => names,
+		});
+		for (; now < start + 600_000; now += 1000) {
+			await assert.rejects(() => service.listUsbPorts({ quick: true }), { code: 'mpremote-unavailable' });
+		}
+		assert.ok(uploader.ensureMpremoteAvailable.callCount <= 2, `installs in 10 minutes: ${uploader.ensureMpremoteAvailable.callCount}`);
+
+		const before = uploader.ensureMpremoteAvailable.callCount;
+		service.retryUsbListNow();
+		await assert.rejects(() => service.listUsbPorts({ quick: true }));
+		assert.strictEqual(uploader.ensureMpremoteAvailable.callCount, before + 1, 'an upload that prepared the tools ends the wait');
+
+		uploader.ensureMpremoteAvailable.resetBehavior();
+		uploader.ensureMpremoteAvailable.resolves({ success: true });
+		uploader.listPorts.resolves({ ports: [{ path: '/dev/ttyACM0', vendorId: '303A', productId: '1001', manufacturer: 'CyberBrick' }] });
+		names = ['ttyACM0'];
+		assert.strictEqual((await service.listUsbPorts({ quick: true })).ports.length, 1, 'plugging a board in retries at once');
+	});
+
 	test('returns auto-detected CyberBrick USB port for settings dropdown preselection', async () => {
 		uploader.listPorts.resolves({
 			ports: [{ path: '/dev/cu.usbmodem1', vendorId: '303A', productId: '1001', manufacturer: 'CyberBrick' }],

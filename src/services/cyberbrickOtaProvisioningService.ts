@@ -10,6 +10,7 @@ import { log } from './logging';
 import { CyberBrickUploadSettingsService, normalizeCyberBrickNetworkNames } from './cyberbrickUploadSettingsService';
 import { CYBERBRICK_OTA_MAX_REMEMBERED_NETWORKS, MicropythonUploader, ComPortInfo } from './micropythonUploader';
 import { buildCyberBrickOtaAgentSource } from './cyberbrickOtaAgentSource';
+import { UsbListFailureBackoff } from './usbListFailureBackoff';
 import { createCyberBrickUploadError, classifyCyberBrickUploadError } from './cyberbrickUploadErrors';
 import {
 	CYBERBRICK_OTA_DEFAULT_PORT,
@@ -76,6 +77,8 @@ export class CyberBrickOtaProvisioningService {
 	private readonly listSerialDeviceNames: () => string[] | undefined;
 	private usbPortCache?: { signature: string; result: CyberBrickUsbPortList; at: number };
 	private mpremoteCheckedAt = 0;
+	private readonly usbListBackoff: UsbListFailureBackoff;
+	private lastUsbListError: unknown;
 
 	constructor(
 		private readonly settingsService: CyberBrickUploadSettingsService,
@@ -95,6 +98,7 @@ export class CyberBrickOtaProvisioningService {
 	) {
 		this.now = options.now ?? (() => new Date());
 		this.randomBytes = options.randomBytes ?? crypto.randomBytes;
+		this.usbListBackoff = new UsbListFailureBackoff(() => this.now().getTime());
 		this.listSerialDeviceNames = options.listSerialDeviceNames ?? listPosixSerialDeviceNames;
 	}
 
@@ -104,14 +108,34 @@ export class CyberBrickOtaProvisioningService {
 	 */
 	async listUsbPorts(options: { quick?: boolean } = {}): Promise<CyberBrickUsbPortList> {
 		const nowMs = this.now().getTime();
-		const names = options.quick ? this.listSerialDeviceNames() : undefined;
-		const signature = names ? names.join('|') : undefined;
+		const signature = this.listSerialDeviceNames()?.join('|');
 		const cache = this.usbPortCache;
-		if (signature !== undefined && cache && cache.signature === signature && nowMs - cache.at < USB_PORT_CACHE_MAX_AGE_MS) {
+		if (options.quick && signature !== undefined && cache && cache.signature === signature && nowMs - cache.at < USB_PORT_CACHE_MAX_AGE_MS) {
 			return cache.result;
 		}
+		// 工具還沒準備好時，每次檢查都會重試安裝執行環境（解壓縮、跑 pip），背景偵測不能每秒做一次
+		if (options.quick && this.usbListBackoff.shouldWait(signature)) {
+			throw this.lastUsbListError;
+		}
 
-		if (!options.quick || nowMs - this.mpremoteCheckedAt >= MPREMOTE_CHECK_TTL_MS) {
+		try {
+			const result = await this.listUsbPortsNow(options.quick === true, nowMs);
+			this.usbListBackoff.reset();
+			return result;
+		} catch (error) {
+			this.lastUsbListError = error;
+			this.usbListBackoff.recordFailure(signature, nowMs);
+			throw error;
+		}
+	}
+
+	/** 工具在別的地方準備好時（例如上傳），下一次背景偵測立刻重試 */
+	retryUsbListNow(): void {
+		this.usbListBackoff.reset();
+	}
+
+	private async listUsbPortsNow(quick: boolean, nowMs: number): Promise<CyberBrickUsbPortList> {
+		if (!quick || nowMs - this.mpremoteCheckedAt >= MPREMOTE_CHECK_TTL_MS) {
 			const mpremoteReady = await this.uploader.ensureMpremoteAvailable();
 			if (!mpremoteReady.success) {
 				this.mpremoteCheckedAt = 0;
