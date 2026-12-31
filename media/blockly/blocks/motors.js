@@ -37,25 +37,20 @@ Blockly.Blocks['servo_move'] = {
 					// 取得工作區 - 使用箭頭函數時 this 指向 Block 物件
 					const workspace = this.workspace;
 					if (!workspace) {
-						log.info('無法取得工作區，返回預設選項 myServo');
 						return [['myServo', 'myServo']];
 					}
 
 					// 優先使用從變異資料恢復的值，然後才是 getFieldValue
 					const currentValue = this.restoredServoValue || this.getFieldValue('VAR') || 'myServo';
-					log.info(`servo_move: 當前選擇的馬達名稱: ${currentValue}`);
 
 					// 先建立一個以當前值為首位的選項陣列
 					const options = [[currentValue, currentValue]];
 
 					// 找出所有 servo_setup 積木
-					const blocks = workspace.getAllBlocks(false);
-					const setupBlocks = blocks.filter(block => block.type === 'servo_setup');
-					log.info(`servo_move: 找到 ${setupBlocks.length} 個伺服馬達設定積木`);
+					const setupBlocks = getBlocksByTypeInScanOrder(workspace, 'servo_setup');
 
 					// 如果沒有找到設定積木，就只返回當前值
 					if (setupBlocks.length === 0) {
-						log.info('servo_move: 未找到伺服馬達設定積木，僅返回當前選項');
 						return options;
 					}
 
@@ -65,11 +60,9 @@ Blockly.Blocks['servo_move'] = {
 						if (name !== currentValue) {
 							// 避免重複添加當前值
 							options.push([name, name]);
-							log.info(`servo_move: 添加選項 ${name}`);
 						}
 					});
 
-					log.info(`servo_move: 返回選項清單: ${JSON.stringify(options)}`);
 					return options;
 				}),
 				'VAR'
@@ -157,25 +150,20 @@ Blockly.Blocks['servo_stop'] = {
 					// 取得工作區 - 使用箭頭函數時 this 指向 Block 物件
 					const workspace = this.workspace;
 					if (!workspace) {
-						log.info('無法取得工作區，返回預設選項 myServo');
 						return [['myServo', 'myServo']];
 					}
 
 					// 優先使用從變異資料恢復的值，然後才是 getFieldValue
 					const currentValue = this.restoredServoValue || this.getFieldValue('VAR') || 'myServo';
-					log.info(`servo_stop: 當前選擇的馬達名稱: ${currentValue}`);
 
 					// 先建立一個以當前值為首位的選項陣列
 					const options = [[currentValue, currentValue]];
 
 					// 找出所有 servo_setup 積木
-					const blocks = workspace.getAllBlocks(false);
-					const setupBlocks = blocks.filter(block => block.type === 'servo_setup');
-					log.info(`servo_stop: 找到 ${setupBlocks.length} 個伺服馬達設定積木`);
+					const setupBlocks = getBlocksByTypeInScanOrder(workspace, 'servo_setup');
 
 					// 如果沒有找到設定積木，就只返回當前值
 					if (setupBlocks.length === 0) {
-						log.info('servo_stop: 未找到伺服馬達設定積木，僅返回當前選項');
 						return options;
 					}
 
@@ -185,11 +173,9 @@ Blockly.Blocks['servo_stop'] = {
 						if (name !== currentValue) {
 							// 避免重複添加當前值
 							options.push([name, name]);
-							log.info(`servo_stop: 添加選項 ${name}`);
 						}
 					});
 
-					log.info(`servo_stop: 返回選項清單: ${JSON.stringify(options)}`);
 					return options;
 				}),
 				'VAR'
@@ -394,25 +380,20 @@ Blockly.Blocks['encoder_read'] = {
 					// 取得工作區 - 使用箭頭函數時 this 指向 Block 物件
 					const workspace = this.workspace;
 					if (!workspace) {
-						log.info('無法取得工作區，返回預設選項 myEncoder');
 						return [['myEncoder', 'myEncoder']];
 					}
 
 					// 優先使用從變異資料恢復的值，然後才是 getFieldValue
 					const currentValue = this.restoredEncoderValue || this.getFieldValue('VAR') || 'myEncoder';
-					log.info(`encoder_read: 當前選擇的編碼馬達名稱: ${currentValue}`);
 
 					// 先建立一個以當前值為首位的選項陣列
 					const options = [[currentValue, currentValue]];
 
 					// 找出所有 encoder_setup 積木
-					const blocks = workspace.getAllBlocks(false);
-					const setupBlocks = blocks.filter(block => block.type === 'encoder_setup');
-					log.info(`encoder_read: 找到 ${setupBlocks.length} 個編碼馬達設定積木`);
+					const setupBlocks = getBlocksByTypeInScanOrder(workspace, 'encoder_setup');
 
 					// 如果沒有找到設定積木，就只返回當前值
 					if (setupBlocks.length === 0) {
-						log.info('encoder_read: 未找到編碼馬達設定積木，僅返回當前選項');
 						return options;
 					}
 
@@ -422,11 +403,9 @@ Blockly.Blocks['encoder_read'] = {
 						if (name !== currentValue) {
 							// 避免重複添加當前值
 							options.push([name, name]);
-							log.info(`encoder_read: 添加選項 ${name}`);
 						}
 					});
 
-					log.info(`encoder_read: 返回選項清單: ${JSON.stringify(options)}`);
 					return options;
 				}),
 				'VAR'
@@ -501,25 +480,20 @@ Blockly.Blocks['encoder_reset'] = {
 					// 取得工作區 - 使用箭頭函數時 this 指向 Block 物件
 					const workspace = this.workspace;
 					if (!workspace) {
-						log.info('無法取得工作區，返回預設選項 myEncoder');
 						return [['myEncoder', 'myEncoder']];
 					}
 
 					// 優先使用從變異資料恢復的值，然後才是 getFieldValue
 					const currentValue = this.restoredEncoderValue || this.getFieldValue('VAR') || 'myEncoder';
-					log.info(`encoder_reset: 當前選擇的編碼馬達名稱: ${currentValue}`);
 
 					// 先建立一個以當前值為首位的選項陣列
 					const options = [[currentValue, currentValue]];
 
 					// 找出所有 encoder_setup 積木
-					const blocks = workspace.getAllBlocks(false);
-					const setupBlocks = blocks.filter(block => block.type === 'encoder_setup');
-					log.info(`encoder_reset: 找到 ${setupBlocks.length} 個編碼馬達設定積木`);
+					const setupBlocks = getBlocksByTypeInScanOrder(workspace, 'encoder_setup');
 
 					// 如果沒有找到設定積木，就只返回當前值
 					if (setupBlocks.length === 0) {
-						log.info('encoder_reset: 未找到編碼馬達設定積木，僅返回當前選項');
 						return options;
 					}
 
@@ -529,11 +503,9 @@ Blockly.Blocks['encoder_reset'] = {
 						if (name !== currentValue) {
 							// 避免重複添加當前值
 							options.push([name, name]);
-							log.info(`encoder_reset: 添加選項 ${name}`);
 						}
 					});
 
-					log.info(`encoder_reset: 返回選項清單: ${JSON.stringify(options)}`);
 					return options;
 				}),
 				'VAR'
@@ -612,25 +584,20 @@ Blockly.Blocks['encoder_pid_setup'] = {
 					// 取得工作區 - 使用箭頭函數時 this 指向 Block 物件
 					const workspace = this.workspace;
 					if (!workspace) {
-						log.info('無法取得工作區，返回預設選項 myEncoder');
 						return [['myEncoder', 'myEncoder']];
 					}
 
 					// 優先使用從變異資料恢復的值，然後才是 getFieldValue
 					const currentValue = this.restoredEncoderValue || this.getFieldValue('VAR') || 'myEncoder';
-					log.info(`encoder_pid_setup: 當前選擇的編碼馬達名稱: ${currentValue}`);
 
 					// 先建立一個以當前值為首位的選項陣列
 					const options = [[currentValue, currentValue]];
 
 					// 找出所有 encoder_setup 積木
-					const blocks = workspace.getAllBlocks(false);
-					const setupBlocks = blocks.filter(block => block.type === 'encoder_setup');
-					log.info(`encoder_pid_setup: 找到 ${setupBlocks.length} 個編碼馬達設定積木`);
+					const setupBlocks = getBlocksByTypeInScanOrder(workspace, 'encoder_setup');
 
 					// 如果沒有找到設定積木，就只返回當前值
 					if (setupBlocks.length === 0) {
-						log.info('encoder_pid_setup: 未找到編碼馬達設定積木，僅返回當前選項');
 						return options;
 					}
 
@@ -640,11 +607,9 @@ Blockly.Blocks['encoder_pid_setup'] = {
 						if (name !== currentValue) {
 							// 避免重複添加當前值
 							options.push([name, name]);
-							log.info(`encoder_pid_setup: 添加選項 ${name}`);
 						}
 					});
 
-					log.info(`encoder_pid_setup: 返回選項清單: ${JSON.stringify(options)}`);
 					return options;
 				}),
 				'VAR'
@@ -760,25 +725,20 @@ Blockly.Blocks['encoder_pid_compute'] = {
 					// 取得工作區 - 使用箭頭函數時 this 指向 Block 物件
 					const workspace = this.workspace;
 					if (!workspace) {
-						log.info('無法取得工作區，返回預設選項 myPID');
 						return [['myPID', 'myPID']];
 					}
 
 					// 優先使用從變異資料恢復的值，然後才是 getFieldValue
 					const currentValue = this.restoredPIDValue || this.getFieldValue('PID_VAR') || 'myPID';
-					log.info(`encoder_pid_compute: 當前選擇的PID名稱: ${currentValue}`);
 
 					// 先建立一個以當前值為首位的選項陣列
 					const options = [[currentValue, currentValue]];
 
 					// 找出所有 encoder_pid_setup 積木
-					const blocks = workspace.getAllBlocks(false);
-					const setupBlocks = blocks.filter(block => block.type === 'encoder_pid_setup');
-					log.info(`encoder_pid_compute: 找到 ${setupBlocks.length} 個PID設定積木`);
+					const setupBlocks = getBlocksByTypeInScanOrder(workspace, 'encoder_pid_setup');
 
 					// 如果沒有找到設定積木，就只返回當前值
 					if (setupBlocks.length === 0) {
-						log.info('encoder_pid_compute: 未找到PID設定積木，僅返回當前選項');
 						return options;
 					}
 
@@ -788,11 +748,9 @@ Blockly.Blocks['encoder_pid_compute'] = {
 						if (name !== currentValue) {
 							// 避免重複添加當前值
 							options.push([name, name]);
-							log.info(`encoder_pid_compute: 添加選項 ${name}`);
 						}
 					});
 
-					log.info(`encoder_pid_compute: 返回選項清單: ${JSON.stringify(options)}`);
 					return options;
 				}),
 				'PID_VAR'
@@ -878,25 +836,20 @@ Blockly.Blocks['encoder_pid_reset'] = {
 					// 取得工作區 - 使用箭頭函數時 this 指向 Block 物件
 					const workspace = this.workspace;
 					if (!workspace) {
-						log.info('無法取得工作區，返回預設選項 myPID');
 						return [['myPID', 'myPID']];
 					}
 
 					// 優先使用從變異資料恢復的值，然後才是 getFieldValue
 					const currentValue = this.restoredPIDValue || this.getFieldValue('PID_VAR') || 'myPID';
-					log.info(`encoder_pid_reset: 當前選擇的PID名稱: ${currentValue}`);
 
 					// 先建立一個以當前值為首位的選項陣列
 					const options = [[currentValue, currentValue]];
 
 					// 找出所有 encoder_pid_setup 積木
-					const blocks = workspace.getAllBlocks(false);
-					const setupBlocks = blocks.filter(block => block.type === 'encoder_pid_setup');
-					log.info(`encoder_pid_reset: 找到 ${setupBlocks.length} 個PID設定積木`);
+					const setupBlocks = getBlocksByTypeInScanOrder(workspace, 'encoder_pid_setup');
 
 					// 如果沒有找到設定積木，就只返回當前值
 					if (setupBlocks.length === 0) {
-						log.info('encoder_pid_reset: 未找到PID設定積木，僅返回當前選項');
 						return options;
 					}
 
@@ -906,11 +859,9 @@ Blockly.Blocks['encoder_pid_reset'] = {
 						if (name !== currentValue) {
 							// 避免重複添加當前值
 							options.push([name, name]);
-							log.info(`encoder_pid_reset: 添加選項 ${name}`);
 						}
 					});
 
-					log.info(`encoder_pid_reset: 返回選項清單: ${JSON.stringify(options)}`);
 					return options;
 				}),
 				'PID_VAR'

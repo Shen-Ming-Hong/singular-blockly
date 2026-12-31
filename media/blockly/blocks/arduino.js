@@ -1006,6 +1006,44 @@ Blockly.Blocks['threshold_function_setup'] = {
 	},
 };
 
+/**
+ * 依類型找積木，順序與 workspace.getAllBlocks(false) 篩選後相同，但不必走訪整個工作區。
+ * 下拉選單會列出所有設定積木的名稱；getBlocksByType(type, false) 是建立順序，
+ * getAllBlocks(false) 則是逐層（先頂層、再子積木）走訪，直接換掉會讓選項順序改變。
+ * @param {!Blockly.Workspace} workspace
+ * @param {string} type 積木類型
+ * @returns {!Array<!Blockly.Block>}
+ */
+function getBlocksByTypeInScanOrder(workspace, type) {
+	const blocks = workspace.getBlocksByType(type, false);
+	if (blocks.length < 2) {
+		return blocks;
+	}
+	const topBlocks = workspace.getTopBlocks(false);
+	// 從頂層到該積木，每一層是第幾個；逐層走訪的順序就是「先比深度、再由上往下比位置」
+	const paths = new Map(
+		blocks.map(block => {
+			const path = [];
+			let current = block;
+			for (let parent = current.getParent(); parent; parent = current.getParent()) {
+				path.push(parent.getChildren(false).indexOf(current));
+				current = parent;
+			}
+			path.push(topBlocks.indexOf(current));
+			return [block, path.reverse()];
+		})
+	);
+	return blocks.sort((blockA, blockB) => {
+		const pathA = paths.get(blockA);
+		const pathB = paths.get(blockB);
+		if (pathA.length !== pathB.length) {
+			return pathA.length - pathB.length;
+		}
+		const level = pathA.findIndex((position, index) => position !== pathB[index]);
+		return level < 0 ? 0 : pathA[level] - pathB[level];
+	});
+}
+
 Blockly.Blocks['threshold_function_read'] = {
 	init: function () {
 		// 初始化恢復函式名稱的屬性
@@ -1016,26 +1054,21 @@ Blockly.Blocks['threshold_function_read'] = {
 				// 取得工作區 - 使用箭頭函數時 this 指向 Block 物件
 				const workspace = this.workspace;
 				if (!workspace) {
-					log.info('無法取得工作區，返回預設選項 Func0');
 					return [['Func0', 'Func0']];
 				}
 
 				// 優先使用從變異資料恢復的值，然後才是 getFieldValue
 				// 這能解決初始化時序問題
 				const currentValue = this.restoredFuncValue || this.getFieldValue('FUNC') || 'Func0';
-				log.info(`threshold_function_read: 當前選擇的函式名稱: ${currentValue}`);
 
 				// 先建立一個以當前值為首位的選項陣列
 				const options = [[currentValue, currentValue]];
 
 				// 找出所有 threshold_function_setup 積木
-				const blocks = workspace.getAllBlocks(false);
-				const setupBlocks = blocks.filter(block => block.type === 'threshold_function_setup');
-				log.info(`threshold_function_read: 找到 ${setupBlocks.length} 個門檻值函式設定積木`);
+				const setupBlocks = getBlocksByTypeInScanOrder(workspace, 'threshold_function_setup');
 
 				// 如果沒有找到設定積木，就只返回當前值
 				if (setupBlocks.length === 0) {
-					log.info('threshold_function_read: 未找到門檻值設定積木，僅返回當前選項');
 					return options;
 				}
 
@@ -1045,11 +1078,9 @@ Blockly.Blocks['threshold_function_read'] = {
 					if (name !== currentValue) {
 						// 避免重複添加當前值
 						options.push([name, name]);
-						log.info(`threshold_function_read: 添加選項 ${name}`);
 					}
 				});
 
-				log.info(`threshold_function_read: 返回選項清單: ${JSON.stringify(options)}`);
 				return options;
 			}),
 			'FUNC'
