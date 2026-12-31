@@ -58,6 +58,13 @@ type ExpectedMainState =
 	| { kind: 'present'; hash: string }
 	| { kind: 'absent' };
 
+/** 還沒開始寫入的編輯器存檔，舊到新；只寫最新一筆，寫不進去才往前找 */
+interface QueuedSave {
+	documents: WorkspaceDocument[];
+	/** written 是磁碟上那一筆的位置，-1 是全部失敗；比它新的都算失敗 */
+	completion: Promise<{ written: number; saved: boolean; failure?: unknown }>;
+}
+
 const services = new Map<string, WorkspaceCandidateService>();
 
 export function getWorkspaceCandidateService(workspaceRoot: string): WorkspaceCandidateService | undefined {
@@ -78,6 +85,7 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	private observationRevision = 0;
 	private lastValidMemory?: Buffer;
 	private expectedInternalMainState?: ExpectedMainState;
+	private queuedSave?: QueuedSave;
 	private workspaceTransactionTail: Promise<void> = Promise.resolve();
 	private disposed = false;
 
@@ -149,14 +157,54 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 		return error instanceof Error && error.message === 'CHANNEL_UNAVAILABLE';
 	}
 
-	/** Record a document already produced by the live editor runtime. */
+	/**
+	 * Record a document already produced by the live editor runtime.
+	 *
+	 * 前一筆存檔還在寫入時，等待中的存檔併成一次，只寫最新一筆：每一筆都是整份文件，寫最新的就夠。
+	 * 被取代的呼叫者要等更新的內容寫好才完成。最新一筆寫不進去時改寫前一筆，所以磁碟不會比每一筆都寫更舊。
+	 * 只有排在最後的存檔能合併；中間排進其他交易後就另外排隊，和那筆交易的先後順序不變。
+	 */
 	async recordValidDocument(
 		document: WorkspaceDocument,
 		precondition?: CandidateCommitPrecondition
 	): Promise<boolean> {
-		return await this.runExclusiveWorkspaceTransaction(
-			() => this.commitValidDocument(document, precondition)
-		);
+		if (precondition) {
+			return await this.runExclusiveWorkspaceTransaction(
+				() => this.commitValidDocument(document, precondition)
+			);
+		}
+		const save = this.queuedSave ?? this.queueSave();
+		const index = save.documents.push(document) - 1;
+		const { written, saved, failure } = await save.completion;
+		if (index > written) {throw failure;}
+		return saved;
+	}
+
+	private queueSave(): QueuedSave {
+		const documents: WorkspaceDocument[] = [];
+		const completion = this.runExclusiveWorkspaceTransaction(async () => {
+			// 開始寫入後就不能再換內容
+			if (this.queuedSave === save) {this.queuedSave = undefined;}
+			const newest = documents.length - 1;
+			let written = -1;
+			let saved = false;
+			let failure: unknown;
+			const write = async (index: number) => {
+				try {
+					saved = await this.commitValidDocument(documents[index]);
+					written = index;
+				} catch (error) {
+					failure = error;
+				}
+			};
+			for (let index = newest; index >= 0 && written < 0; index--) {await write(index);}
+			// 前一筆寫得進去，檔案可能只是暫時被鎖住：最新一筆再試一次
+			if (written >= 0 && written < newest) {await write(newest);}
+			return { written, saved, failure };
+		});
+		const save: QueuedSave = { documents, completion };
+		this.queuedSave = save;
+		return save;
 	}
 
 	private async commitValidDocument(
@@ -497,6 +545,8 @@ export class WorkspaceCandidateService implements vscode.Disposable {
 	}
 
 	private runExclusiveWorkspaceTransaction<T>(operation: () => Promise<T>): Promise<T> {
+		// 後面的存檔不能越過這筆交易去取代更早的存檔
+		this.queuedSave = undefined;
 		const current = this.workspaceTransactionTail.then(operation);
 		this.workspaceTransactionTail = current.then(() => undefined, () => undefined);
 		return current;

@@ -31,7 +31,7 @@ bash specs/tla/run-tlc.sh <模型資料夾>
 
 ## 改到已建模的功能時
 
-改到任一模型 README 對應表裡的檔案（目前是 Arduino 快速重新上傳的快取與 `updateCode` 寫入時機、CyberBrick OTA 的上傳與代理程式），同一個 PR 要：
+改到任一模型 README 對應表裡的檔案（目前是 Arduino 快速重新上傳的快取與 `updateCode` 寫入時機、CyberBrick OTA 的上傳與代理程式、編輯器存檔 `blockly/main.json` 的排隊與外部修改分辨），同一個 PR 要：
 
 1. 對照新程式更新模型的動作與 README 對應表。
 2. 重跑 `bash specs/tla/run-tlc.sh`，結果寫進 PR 描述的驗證段落。
