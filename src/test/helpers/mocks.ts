@@ -399,7 +399,7 @@ export class FSMock {
 						ctime: new Date(),
 					};
 				}
-				throw new Error(`ENOENT: no such file or directory, stat '${path}'`);
+				throw Object.assign(new Error(`ENOENT: no such file or directory, stat '${path}'`), { code: 'ENOENT' });
 			},
 		};
 	}
@@ -435,7 +435,7 @@ export class FSMock {
 			};
 		}
 
-		throw new Error(`ENOENT: no such file or directory, stat '${path}'`);
+		throw Object.assign(new Error(`ENOENT: no such file or directory, stat '${path}'`), { code: 'ENOENT' });
 	});
 
 	/**

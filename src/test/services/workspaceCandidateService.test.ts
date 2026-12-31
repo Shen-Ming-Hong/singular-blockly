@@ -1411,6 +1411,12 @@ suite('WorkspaceCandidateService Tests', () => {
 	suite('editor not ready yet', () => {
 		const statusPath = () => path.join(workspace, 'blockly', '.singular-blockly', 'workspace-validation-status.json');
 		const waitForReplay = () => new Promise(resolve => setTimeout(resolve, 800));
+		/** 重播在 500 ms 後才開始，處理時間看機器快慢，所以等到狀態寫好為止 */
+		const waitForStatus = async () => {
+			for (let waited = 0; waited < 10_000 && !fs.existsSync(statusPath()); waited += 50) {
+				await new Promise(resolve => setTimeout(resolve, 50));
+			}
+		};
 
 		function acceptingChannels(onValidate?: () => void) {
 			const validation = sinon.spy(async (request: any): Promise<WorkspaceCandidateValidationResult> => {
@@ -1455,7 +1461,7 @@ suite('WorkspaceCandidateService Tests', () => {
 			assert.ok(!fs.existsSync(path.join(workspace, 'blockly', 'main.invalid.json')));
 
 			service.markChannelsReady();
-			await waitForReplay();
+			await waitForStatus();
 			assert.strictEqual(validation.callCount, 1);
 			assert.strictEqual(JSON.parse(fs.readFileSync(statusPath(), 'utf8')).status, 'accepted');
 			assert.deepStrictEqual(
@@ -1516,7 +1522,7 @@ suite('WorkspaceCandidateService Tests', () => {
 			await service.processCandidate();
 			assert.strictEqual(validation.callCount, 0);
 			service.markChannelsReady();
-			await waitForReplay();
+			await waitForStatus();
 			assert.strictEqual(validation.callCount, 1);
 			service.dispose();
 		});

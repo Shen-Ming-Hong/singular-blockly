@@ -79,9 +79,9 @@
 		renaming: null,
 		menuFor: null,
 		fresh: null,
-		states: new Map(), // name → { stamp, state } | { error }
-		sums: new Map(), // name → { add, mod, del, move }
-		pendingStates: new Set(),
+		states: new Map(), // name → { stamp, state } | { stamp, error }
+		sums: new Map(), // name → { add, mod, del, move } | { error }
+		pendingStates: new Map(), // 正在讀的那一批：name → 送出要求時的 stamp
 		interval: 30,
 		autoEnabled: true,
 		requestSeq: 0,
@@ -262,21 +262,53 @@
 		return ws ? Blockly.serialization.workspaces.save(ws) : null;
 	}
 
-	function recomputeSums() {
-		S.sums.clear();
-		const cur = currentState();
-		if (!cur) {
+	const SLICE_MS = 8;
+	const isShown = () => Boolean(document.getElementById('backupModal')?.open);
+	let sumsFor = null; // S.sums 是和哪一份目前程式比出來的
+	let sliceTimer = null;
+
+	/** 還沒算的備份，照 S.counted 的順序（畫面上看得到的在前面） */
+	function nextUncounted() {
+		return [...(S.counted || []), ...S.states.keys()].find(name => S.states.get(name)?.state && !S.sums.has(name));
+	}
+
+	/**
+	 * 和目前的程式比較，補上還沒算的差異數；程式變了就全部重算。
+	 * 每批約 SLICE_MS 就讓出主執行緒；對話框關著時不比較，下次打開更新清單時再繼續。
+	 */
+	function countSums() {
+		clearTimeout(sliceTimer);
+		if (!isShown() || !S.states.size) {
 			return;
 		}
-		for (const [name, entry] of S.states) {
-			if (entry.state) {
+		const cur = currentState();
+		const key = JSON.stringify(cur);
+		if (key !== sumsFor) {
+			sumsFor = key;
+			S.sums.clear();
+		}
+		const slice = () => {
+			if (!isShown()) {
+				return;
+			}
+			const until = performance.now() + SLICE_MS;
+			let name = cur ? nextUncounted() : undefined;
+			while (name !== undefined) {
 				try {
-					S.sums.set(name, core.summarize(core.groupItems(core.diff(entry.state, cur))));
+					S.sums.set(name, core.summarize(core.groupItems(core.diff(S.states.get(name).state, cur))));
 				} catch {
 					// 讀不懂的備份不顯示差異數
+					S.sums.set(name, { error: true });
 				}
+				if (performance.now() >= until) {
+					sliceTimer = setTimeout(slice, 0);
+					break;
+				}
+				name = nextUncounted();
 			}
-		}
+			updateSums();
+		};
+		slice();
 	}
 
 	function requestStates() {
@@ -284,36 +316,43 @@
 		const first = shown();
 		const firstNames = new Set(first.map(it => it.name));
 		const counted = [...first, ...S.items.filter(it => !firstNames.has(it.name))].slice(0, MAX_COUNTED);
+		// 收合起來的自動備份排到後面，看得到的列先讀、先算
+		const folded = new Set(collapse(first).flatMap(({ row, hidden }) => (S.open.has(row.name) ? [] : hidden.map(it => it.name))));
+		counted.sort((a, b) => folded.has(a.name) - folded.has(b.name));
 		S.counted = new Set(counted.map(it => it.name));
-		const wanted = counted
-			.filter(it => {
-				const cached = S.states.get(it.name);
-				return (!cached || cached.stamp !== it.date.getTime()) && !S.pendingStates.has(it.name);
-			})
-			.map(it => it.name);
-		for (let i = 0; i < wanted.length; i += STATE_BATCH) {
-			const names = wanted.slice(i, i + STATE_BATCH);
-			names.forEach(n => S.pendingStates.add(n));
-			vscode.postMessage({ command: 'getBackupStates', requestId: `bs${++S.requestSeq}`, names });
+		requestNextStates();
+	}
+
+	/** 一次只讀一批，回來再讀下一批：看得到的列不用等全部讀完，關掉對話框就不再讀 */
+	function requestNextStates() {
+		if (S.pendingStates.size || !isShown()) {
+			return;
 		}
+		const wanted = [...S.counted]
+			.map(byName)
+			.filter(it => it && !Object.is(S.states.get(it.name)?.stamp, it.date.getTime()))
+			.slice(0, STATE_BATCH);
+		if (!wanted.length) {
+			return;
+		}
+		wanted.forEach(it => S.pendingStates.set(it.name, it.date.getTime()));
+		vscode.postMessage({ command: 'getBackupStates', requestId: `bs${++S.requestSeq}`, names: wanted.map(it => it.name) });
 	}
 
 	function handleStates(message) {
-		const states = message.states || {};
-		const cur = currentState();
-		for (const [name, entry] of Object.entries(states)) {
-			S.pendingStates.delete(name);
-			const it = byName(name);
-			S.states.set(name, entry && entry.state ? { state: entry.state, stamp: it ? it.date.getTime() : 0 } : { error: true });
-			if (entry && entry.state && cur) {
-				try {
-					S.sums.set(name, core.summarize(core.groupItems(core.diff(entry.state, cur))));
-				} catch {
-					S.sums.delete(name);
-				}
-			}
+		if (message.requestId !== `bs${S.requestSeq}`) {
+			return;
 		}
+		const states = message.states || {};
+		for (const [name, stamp] of S.pendingStates) {
+			const state = states[name]?.state;
+			S.states.set(name, state ? { state, stamp } : { error: true, stamp });
+			S.sums.delete(name);
+		}
+		S.pendingStates.clear();
 		updateSums();
+		countSums();
+		requestNextStates();
 	}
 
 	/** 只更新每列的差異數，不重畫整個清單（重畫會打斷滑鼠提示與鍵盤焦點） */
@@ -334,10 +373,10 @@
 
 	function sumHtml(name) {
 		const c = S.sums.get(name);
-		if (!c) {
+		if (!c || c.error) {
 			// 還在算的留白；讀不到或超過計算上限的放一槓，不要看起來像壞掉（點進去仍可比較）
 			const entry = S.states.get(name);
-			const waiting = S.pendingStates.has(name) || (!entry && S.counted && S.counted.has(name));
+			const waiting = S.pendingStates.has(name) || (entry ? Boolean(entry.state) && !c : S.counted && S.counted.has(name));
 			return waiting ? '' : '<span class="bm-same" aria-hidden="true">—</span>';
 		}
 		const n = c.add + c.mod + c.del + c.move;
@@ -368,6 +407,11 @@
 			out.sort((a, b) => b.date - a.date);
 		}
 		return out;
+	}
+	/** 連續的自動備份只留最新一份，其餘收合（只在依日期排、看全部時） */
+	function collapse(items) {
+		const rows = items.map(it => ({ ...it, group: core.dateGroup(it.date, Date.now()) }));
+		return S.filter === 'all' && byDate() ? core.collapseAutoRuns(rows) : rows.map(row => ({ row, hidden: [] }));
 	}
 	const byDate = () => S.sort === 'new' || S.sort === 'old';
 	const shown = () => sorted(S.items.filter(it => S.filter === 'all' || (S.filter === 'manual' ? it.kind === 'manual' : it.kind !== 'manual')));
@@ -401,9 +445,7 @@
 
 		const out = [];
 		let group = null;
-		const rows = items.map(it => ({ ...it, group: core.dateGroup(it.date, Date.now()) }));
-		const collapsed = S.filter === 'all' && byDate() ? core.collapseAutoRuns(rows) : rows.map(row => ({ row, hidden: [] }));
-		for (const { row: it, hidden } of collapsed) {
+		for (const { row: it, hidden } of collapse(items)) {
 			if (byDate() && it.group !== group) {
 				group = it.group;
 				out.push(`<h3 class="bm-g">${esc(groupName(group))}</h3>`);
@@ -613,6 +655,8 @@
 			if (old) {
 				S.states.set(message.newName, old);
 				S.states.delete(message.name);
+				S.sums.delete(message.name);
+				S.sums.delete(message.newName);
 			}
 			if (S.sel.delete(message.name)) {
 				S.sel.add(message.newName);
@@ -925,6 +969,8 @@
 		const modal = document.getElementById('backupModal');
 		const oldBody = modal && modal.querySelector('.modal-body');
 		const enabled = Boolean(message && message.blockDiffEnabled) && Boolean(core) && Boolean(window.blockDiff);
+		// 每次更新清單都重新讀：設定關閉時擴充套件不會回覆，留著等回覆會擋住之後的讀取
+		S.pendingStates.clear();
 		if (!enabled) {
 			if (root) {
 				root.hidden = true;
@@ -963,13 +1009,15 @@
 			S.pick = null;
 		}
 		for (const name of [...S.states.keys()]) {
-			if (!names.has(name)) {
+			// 讀不到的備份每次更新清單都再試一次
+			if (!names.has(name) || S.states.get(name).error) {
 				S.states.delete(name);
+				S.sums.delete(name);
 			}
 		}
-		recomputeSums();
 		requestStates();
 		render();
+		countSums();
 		// 第一次打開新版備份管理時自動顯示說明卡片（清單畫好、對話框開著才開始）
 		setTimeout(() => window.guidedTour?.maybeStartBackupTour?.(), 300);
 		if (S.fresh) {
@@ -996,6 +1044,10 @@
 	window.addEventListener('message', event => {
 		const message = event.data || {};
 		if (!S.active) {
+			// 主程式的監聽要等工具箱載入才註冊，第一份清單常常更早到；漏掉的話第一次打開會先閃出舊版畫面
+			if (message.command === 'backupListResponse') {
+				handleList(message);
+			}
 			return;
 		}
 		if (message.command === 'backupStatesResponse') {
@@ -1009,16 +1061,23 @@
 		render();
 	});
 
-	// 程式一變（自己改、整份還原、重新載入），每列的差異數就重算；連續變動時等停下來再算
+	// 程式一變（自己改、整份還原、重新載入），每列的差異數就重算；連續變動時等停下來再算。
+	// 對話框關著時每次編輯都會走到這裡，不能做任何比較。
 	let sumTimer = null;
+	function dropSums() {
+		if (S.sums.size) {
+			S.sums.clear();
+			updateSums();
+		}
+	}
 	function workspaceChanged() {
 		clearTimeout(sumTimer);
-		sumTimer = setTimeout(() => {
-			if (S.states.size) {
-				recomputeSums();
-				updateSums();
-			}
-		}, 300);
+		clearTimeout(sliceTimer);
+		if (!isShown()) {
+			dropSums();
+			return;
+		}
+		sumTimer = setTimeout(() => (isShown() ? countSums() : dropSums()), 300);
 	}
 	const watched = new WeakSet();
 	function watch(ws) {
