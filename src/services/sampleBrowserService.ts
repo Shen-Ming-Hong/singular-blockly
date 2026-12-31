@@ -11,7 +11,10 @@ import { log } from './logging';
 // GitHub Raw URL for the sample index
 const SAMPLE_INDEX_URL = 'https://raw.githubusercontent.com/Shen-Ming-Hong/singular-blockly/master/media/samples/index.json';
 const SAMPLE_BASE_URL = 'https://raw.githubusercontent.com/Shen-Ming-Hong/singular-blockly/master/media/samples/';
+/** 等待回應標頭，或內容下載途中兩段資料之間的最長時間 */
 const FETCH_TIMEOUT_MS = 10000;
+/** 整個下載的上限：連線仍持續有極少量資料時，也不會無限等下去 */
+const FETCH_TOTAL_TIMEOUT_MS = 60000;
 
 // ─── Interfaces ─────────────────────────────────────────────────────────────
 
@@ -112,16 +115,43 @@ export interface FetchResult<T> {
 // ─── Fetch Utility ───────────────────────────────────────────────────────────
 
 /**
- * Fetch a URL with timeout support.
- * Throws on network error or timeout.
+ * 下載 URL，逾時限制涵蓋回應標頭與內容；網路錯誤或逾時（AbortError）時 throw。
+ * 逾時以「多久沒有新資料」計算，慢但仍有進度的連線不會在 timeoutMs 時被中斷；
+ * totalTimeoutMs 是整個下載的上限。成功的回應會先把內容收完才回傳，
+ * 呼叫端之後讀 json()／text() 不會再等網路；非 2xx 的回應不讀內容，直接回傳。
  */
-export async function fetchWithTimeout(url: string, timeoutMs: number = FETCH_TIMEOUT_MS): Promise<Response> {
+export async function fetchWithTimeout(
+	url: string,
+	timeoutMs: number = FETCH_TIMEOUT_MS,
+	totalTimeoutMs: number = FETCH_TOTAL_TIMEOUT_MS
+): Promise<Response> {
 	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	const idleTimer = setTimeout(() => controller.abort(), timeoutMs);
+	const totalTimer = setTimeout(() => controller.abort(), totalTimeoutMs);
 	try {
-		return await fetch(url, { signal: controller.signal });
+		const response = await fetch(url, { signal: controller.signal });
+		if (!response.ok || !response.body) {
+			return response;
+		}
+		idleTimer.refresh();
+		const reader = response.body.getReader();
+		const chunks: Uint8Array[] = [];
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) {
+				break;
+			}
+			chunks.push(value);
+			idleTimer.refresh();
+		}
+		return new Response(Buffer.concat(chunks), {
+			status: response.status,
+			statusText: response.statusText,
+			headers: response.headers,
+		});
 	} finally {
-		clearTimeout(timer);
+		clearTimeout(idleTimer);
+		clearTimeout(totalTimer);
 	}
 }
 
@@ -148,7 +178,7 @@ export async function fetchSampleIndex(
 		const isTimeout = err instanceof Error && err.name === 'AbortError';
 		log(
 			isTimeout
-				? `Sample index fetch timed out after ${FETCH_TIMEOUT_MS}ms, falling back to local copy`
+				? `Sample index fetch timed out (no data for ${FETCH_TIMEOUT_MS}ms, or over ${FETCH_TOTAL_TIMEOUT_MS}ms in total), falling back to local copy`
 				: `Sample index fetch failed: ${String(err)}, falling back to local copy`,
 			'warn'
 		);
@@ -211,7 +241,7 @@ export async function fetchSampleWorkspace(
 		const isTimeout = err instanceof Error && err.name === 'AbortError';
 		log(
 			isTimeout
-				? `Sample workspace '${safeFilename}' fetch timed out after ${FETCH_TIMEOUT_MS}ms, falling back to local copy`
+				? `Sample workspace '${safeFilename}' fetch timed out (no data for ${FETCH_TIMEOUT_MS}ms, or over ${FETCH_TOTAL_TIMEOUT_MS}ms in total), falling back to local copy`
 				: `Sample workspace '${safeFilename}' fetch failed: ${String(err)}, falling back to local copy`,
 			'warn'
 		);
