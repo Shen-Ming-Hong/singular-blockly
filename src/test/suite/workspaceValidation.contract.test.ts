@@ -18,8 +18,18 @@ suite('Workspace Candidate Runtime Contract', () => {
 	let runtime: any;
 
 	suiteSetup(() => {
-		const { loadRuntime } = require(path.join(ROOT, 'scripts', 'generate-skill-contract.js'));
-		runtime = loadRuntime();
+		// 積木定義在同一個程序只能載入一次；其他測試先載入時沿用，不依賴測試檔的執行順序
+		if ((global as any).Blockly?.Blocks?.arduino_setup_loop) {
+			runtime = {
+				Blockly: (global as any).Blockly,
+				setWorkspace(workspace: any) {
+					(global as any).window.getBlocklyWorkspace = () => workspace;
+				},
+			};
+		} else {
+			const { loadRuntime } = require(path.join(ROOT, 'scripts', 'generate-skill-contract.js'));
+			runtime = loadRuntime();
+		}
 		vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'media', 'js', 'blocklyRuntime.js'), 'utf8'), {
 			filename: path.join(ROOT, 'media', 'js', 'blocklyRuntime.js'),
 		});

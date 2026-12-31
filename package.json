@@ -342,8 +342,8 @@
 		"minimatch@3.1.5": {
 			"brace-expansion": "^1.1.18"
 		},
-		"minimatch": "^11.0.10",
-		"glob": "^14.0.6",
+		"minimatch": "^11.0.31",
+		"glob": "^15.0.20",
 		"undici": "^7.30.1",
 		"zod": "^4.6.7",
 		"@azure/identity": {
@@ -353,7 +353,7 @@
 			"ip-address": "^10.7.5"
 		},
 		"miniflare": {
-			"ws": "8.23.1"
+			"ws": "8.23.4"
 		}
 	}
 }

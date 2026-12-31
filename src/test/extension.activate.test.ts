@@ -29,6 +29,11 @@ describe('Extension activate', () => {
 	});
 
 	afterEach(() => {
+		// activate() 會把 /mock/workspace 的候選服務登記到全域，不釋放會讓之後的測試改走那個服務
+		for (const subscription of context.subscriptions) {
+			subscription?.dispose?.();
+		}
+
 		_reset();
 
 		sinon.restore();
